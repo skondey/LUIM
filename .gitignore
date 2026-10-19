@@ -1,0 +1,49 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
+# Secrets
+.env
+.env.production
+
+# Local backups (scripts/backup.sh)
+backups/
+
+# Local file storage (videos, audio, thumbnails)
+storage/
+storage-test/
+
+# Node
+node_modules/
+
+# Secrets (keep the examples)
+.env.*
+!.env.example
+!.env.production.example
+*.pem
+*.key
+
+# Test / tool caches
+.hypothesis/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Build output
+frontend/dist/
+dist/
+build/
+
+# Logs
+*.log
+logs/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

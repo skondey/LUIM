@@ -1,0 +1,75 @@
+"""E2E: register -> login -> generate (plan) -> read run, through the production app (task 32.3).
+
+Uses :func:`ddi_ai.api.app.build_app` (edge middleware included) with the test
+config and FastAPI's TestClient, so no uvicorn is needed. Stores are in-memory
+and the run launcher is the offline fake from ``tests/unit/api_helpers.py``
+(placeholder orchestrator executed inline: no LLM, no network, no Redis).
+"""
+
+from __future__ import annotations
+
+import pytest
+
+pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from ddi_ai.api.app import build_app  # noqa: E402
+from ddi_ai.api.auth import InMemoryUserStore  # noqa: E402
+from ddi_ai.api.deps import (  # noqa: E402
+    VoiceRepos,
+    get_repos,
+    get_run_launcher,
+    get_state_manager,
+    get_storage,
+    get_user_store,
+)
+from ddi_ai.api.routers.auth import get_password_hasher  # noqa: E402
+from ddi_ai.orchestrator.state_manager import InMemoryStateManager  # noqa: E402
+from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
+from ddi_ai.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
+from tests.unit.api_helpers import PASSWORD, FakeLauncher, fast_hasher, make_config  # noqa: E402
+
+EMAIL = "admin@example.com"
+
+
+@pytest.fixture
+def client(tmp_path):
+    config = make_config()
+    state = InMemoryStateManager()
+    users = InMemoryUserStore()
+    hasher = fast_hasher()
+    launcher = FakeLauncher(config, state)
+    storage = LocalFileStorage(tmp_path / "storage")
+    repos = VoiceRepos(consents=FileConsentStore(storage), profiles=InMemoryVoiceProfileStore())
+
+    app = build_app(config, environ={}, readiness_checks=[])
+    app.dependency_overrides[get_user_store] = lambda: users
+    app.dependency_overrides[get_password_hasher] = lambda: hasher
+    app.dependency_overrides[get_state_manager] = lambda: state
+    app.dependency_overrides[get_run_launcher] = lambda: launcher
+    app.dependency_overrides[get_storage] = lambda: storage
+    app.dependency_overrides[get_repos] = lambda: repos
+    with TestClient(app) as c:
+        yield c
+
+
+def test_register_login_generate_plan_and_read_run(client: TestClient) -> None:
+    r = client.post("/api/auth/register", json={"email": EMAIL, "password": PASSWORD})
+    assert r.status_code == 201, r.text
+    assert r.json()["role"] == "admin"  # the first account becomes admin
+
+    r = client.post("/api/auth/login", json={"email": EMAIL, "password": PASSWORD})
+    assert r.status_code == 200, r.text
+    headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+    r = client.post("/api/courses/generate", json={"program": "Git", "mode": "plan"}, headers=headers)
+    assert r.status_code == 202, r.text
+    run_id = r.json()["run_id"]
+
+    r = client.get(f"/api/runs/{run_id}", headers=headers)
+    assert r.status_code == 200, r.text
+    run = r.json()
+    assert run["program_name"] == "Git" and run["mode"] == "plan-only"
+    assert run["status"] == "completed"
+    assert r.headers.get("X-Request-ID")  # edge middleware from build_app is active

@@ -1,0 +1,180 @@
+# DDI-Ai production stack (tasks 33.1 / 35.3) for a single VPS (e.g. Hostinger KVM 4: 4 vCPU, 16 GB).
+#
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+#   docker compose --env-file .env.production -f docker-compose.prod.yml exec api alembic upgrade head
+#
+# `--env-file` is required: it feeds ${...} interpolation below (passwords, domain).
+# `env_file` additionally passes every key to the app containers.
+# Only Caddy publishes ports (80/443). Postgres, Redis, the API and the frontend are internal.
+# See docs/DEPLOY_HOSTINGER.md.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: ddi-ai:${DDI_IMAGE_TAG:-latest}
+  env_file: .env.production
+  environment: &app-env
+    DDI_PROFILE: prod
+    DATABASE_URL: postgresql://ddi_ai:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/ddi_ai
+    REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
+    STORAGE_BACKEND: local
+    STORAGE_PATH: /app/storage
+  volumes:
+    - ddi_storage:/app/storage
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+  logging: *logging
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  api:
+    <<: *app
+    environment:
+      <<: *app-env
+      # The API port is only reachable from Caddy on the internal network, so trusting
+      # X-Forwarded-* from any peer is safe here (real client IP for rate limiting, https for HSTS).
+      FORWARDED_ALLOW_IPS: "*"
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-4}
+    networks: [edge, backend]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+    deploy:
+      resources:
+        limits: { cpus: "2.0", memory: 3g }
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "ddi_ai.workers.celery_app", "worker", "--loglevel=INFO", "--concurrency=${CELERY_CONCURRENCY:-2}"]
+    networks: [edge, backend]   # edge = outbound internet (LLM / TTS / search APIs)
+    # ------------------------------------------------------------------ RISK
+    # The worker launches code sandboxes (task 16) through the host Docker daemon.
+    # Mounting /var/run/docker.sock gives this container ROOT-EQUIVALENT control of
+    # the host (":ro" does not restrict the Docker API). A compromised worker, or
+    # sandboxed code escaping into it, can take over the whole VPS.
+    # Safer alternative: run sandboxes on a DEDICATED, disposable sandbox host and
+    # point the worker at it over mutual TLS instead of mounting the socket:
+    #   DOCKER_HOST=tcp://sandbox-host:2376  DOCKER_TLS_VERIFY=1  DOCKER_CERT_PATH=/certs
+    # (remove the socket mount and group_add, mount the client certs read-only).
+    # If sandboxes are not needed, delete the two lines below.
+    volumes:
+      - ddi_storage:/app/storage
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:-999}"   # gid of /var/run/docker.sock on the host: stat -c %g /var/run/docker.sock
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A ddi_ai.workers.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10 >/dev/null"]
+      interval: 60s
+      timeout: 20s
+      start_period: 60s
+      retries: 3
+    deploy:
+      resources:
+        limits: { cpus: "2.0", memory: 6g }
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: ddi-ai-frontend:${DDI_IMAGE_TAG:-latest}
+    networks: [edge]
+    restart: unless-stopped
+    logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128m }
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ddi_ai
+      POSTGRES_USER: ddi_ai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ddi_ai -d ddi_ai"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *logging
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 2g }
+
+  redis:
+    image: redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redis_data:/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    logging: *logging
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 512m }
+
+  caddy:
+    image: caddy:2.8-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DDI_DOMAIN: ${DDI_DOMAIN:?set DDI_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+    depends_on:
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    restart: unless-stopped
+    logging: *logging
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256m }
+
+networks:
+  edge:
+    name: ddi-edge
+  backend:
+    name: ddi-backend
+    internal: true   # no outbound internet from postgres/redis
+
+volumes:
+  postgres_data:
+  redis_data:
+  ddi_storage:
+  caddy_data:
+  caddy_config:

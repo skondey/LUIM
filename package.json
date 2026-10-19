@@ -1,0 +1,19 @@
+{
+  "devDependencies": {
+    "@playwright/browser-chromium": "^1.63.0",
+    "playwright": "^1.63.0"
+  },
+  "name": "ddi-agent-ai",
+  "version": "1.0.0",
+  "main": "index.js",
+  "dependencies": {
+    "playwright-core": "^1.63.0"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": ""
+}

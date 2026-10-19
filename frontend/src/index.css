@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    @apply bg-brand-surface text-brand-ink font-sans antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading text-brand-navy;
+  }
+  /* Visible keyboard focus everywhere; mouse clicks stay clean via :focus-visible. */
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-brand-navy;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-brand-navy text-white hover:bg-[#0c2461];
+  }
+  .btn-accent {
+    @apply btn bg-brand-gold text-brand-navy hover:bg-[#d4af37];
+  }
+  .btn-secondary {
+    @apply btn border border-brand-navy bg-white text-brand-navy hover:bg-brand-surface;
+  }
+  .btn-danger {
+    @apply btn bg-red-700 text-white hover:bg-red-800;
+  }
+  .card {
+    @apply rounded-lg border border-slate-200 bg-white p-6 shadow-sm;
+  }
+  .field-label {
+    @apply mb-1 block text-sm font-medium text-brand-ink;
+  }
+  .field-input {
+    @apply block w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-brand-ink focus-visible:border-brand-navy;
+  }
+  .field-error {
+    @apply mt-1 text-sm text-red-700;
+  }
+  .field-hint {
+    @apply mt-1 text-sm text-slate-600;
+  }
+}

@@ -1,0 +1,346 @@
+"""Voice enrollment from an uploaded recording (task 31.2, Req 7.1-7.8).
+
+Endpoints:
+
+* ``POST /api/voice/enroll/upload`` (multipart: ``file``, ``consent_id``, ``profile_name``):
+  consent check first, magic-byte format sniffing (WAV/MP3/M4A/FLAC/OGG/MP4),
+  size cap (``voice.enrollment.max_total_mb``), then
+  :func:`ddi_ai.voice_engine.upload.process_upload` cuts 5-15 s scored clips.
+  Clips go to ``voice/uploads/<id>/clips/<clip_id>.wav``, metadata to
+  ``voice/uploads/<id>/upload.json``. The original upload is not stored.
+* ``GET /api/voice/uploads/{id}/clips``: clip list with scores and flags.
+* ``GET /api/voice/uploads/{id}/clips/{clip_id}/audio``: one clip (WAV) for review.
+* ``POST /api/voice/uploads/{id}/approve`` ``{clip_ids, include_flagged, attest_own_voice}``:
+  builds the voice profile from the approved clips with the same consent rules as
+  microphone enrollment (signed, in force, unlinked; cloning only with passed
+  live verification or the speaker's own attestation). ``attest_own_voice: true``
+  (attestation mode, caller = speaker; else 409 / 403) records the attestation and
+  clones right away, so the profile is ``active``; without it the profile is
+  ``pending_verification``. Flagged clips (possible other speaker) need
+  ``include_flagged: true``. All upload clips are deleted afterwards.
+
+Uploads are visible to the speaker, the uploader and admins only; anyone else
+gets 404 (no enumeration).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Response, UploadFile, status
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
+
+from ddi_ai.api.auth import AuthUser, require_role
+from ddi_ai.api.deps import VoiceRepos, get_config, get_provider, get_repos, get_storage
+from ddi_ai.api.routers.voice import (
+    HTTP_413,
+    HTTP_422,
+    MB,
+    EnrollmentResponse,
+    _check_consent_for_enrollment,
+    _discard,
+    _provider_label,
+    _read_capped,
+    clone_verified_voice,
+    pending_warning,
+    record_self_attestation,
+    require_self_attestation,
+    with_self_attestation,
+)
+from ddi_ai.config.schema import AppConfig
+from ddi_ai.models.base import utc_now
+from ddi_ai.models.voice import ConsentRecord, VoiceProfile
+from ddi_ai.storage.errors import ConflictError
+from ddi_ai.storage.files import FileStorage
+from ddi_ai.voice_engine import upload as upload_engine
+from ddi_ai.voice_engine.errors import MissingDependencyError
+from ddi_ai.voice_engine.providers.base import VoiceProvider
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api", tags=["voice"])
+
+UPLOAD_ID_PATTERN = r"^[0-9a-f]{32}$"
+CLIP_ID_PATTERN = r"^c[0-9]{3}$"
+_CLIP_ID = re.compile(CLIP_ID_PATTERN)
+
+UploadId = Annotated[str, Path(pattern=UPLOAD_ID_PATTERN)]
+
+
+def _prefix(upload_id: str) -> str:
+    return f"voice/uploads/{upload_id}"
+
+
+def _meta_key(upload_id: str) -> str:
+    return f"{_prefix(upload_id)}/upload.json"
+
+
+def _clip_key(upload_id: str, clip_id: str) -> str:
+    return f"{_prefix(upload_id)}/clips/{clip_id}.wav"
+
+
+class UploadClipOut(BaseModel):
+    id: str
+    start_s: float
+    end_s: float
+    duration_s: float
+    quality_score: float
+    snr_db: float
+    speaker_similarity: float | None
+    flagged: bool
+    recommended: bool
+    warnings: list[str]
+    audio_url: str
+
+
+class UploadResponse(BaseModel):
+    upload_id: str
+    profile_name: str
+    status: str  # pending_review | approved
+    format: str
+    decoder: str
+    duration_seconds: float
+    vad: str
+    speaker_check: str
+    clips: list[UploadClipOut]
+    warnings: list[str]
+    profile_id: str | None = None
+
+
+class ApproveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    clip_ids: list[str] = Field(min_length=1, max_length=500)
+    include_flagged: bool = False
+    # The speaker ticked "This is my own voice and I have the right to clone it" (attestation mode only).
+    attest_own_voice: bool = False
+
+
+def _response(meta: dict[str, Any]) -> UploadResponse:
+    uid = meta["upload_id"]
+    clips = [
+        UploadClipOut(**c, audio_url=f"/api/voice/uploads/{uid}/clips/{c['id']}/audio") for c in meta["clips"]
+    ]
+    return UploadResponse(
+        upload_id=uid, profile_name=meta["profile_name"], status=meta["status"], format=meta["format"],
+        decoder=meta["decoder"], duration_seconds=meta["duration_seconds"], vad=meta["vad"],
+        speaker_check=meta["speaker_check"], clips=clips, warnings=meta["warnings"],
+        profile_id=meta.get("profile_id"),
+    )
+
+
+def _load_meta(storage: FileStorage, upload_id: str, user: AuthUser) -> dict[str, Any]:
+    key = _meta_key(upload_id)
+    if not storage.exists(key):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "upload not found")
+    meta = json.loads(storage.read_bytes(key))
+    if not user.is_admin and user.id not in (meta.get("owner_id"), meta.get("uploaded_by")):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "upload not found")
+    return meta
+
+
+def _save_meta(storage: FileStorage, meta: dict[str, Any]) -> None:
+    storage.save(_meta_key(meta["upload_id"]), json.dumps(meta, indent=2).encode("utf-8"))
+
+
+def _consent_for(repos: VoiceRepos, consent_id: str, user: AuthUser) -> Any:
+    stored = repos.consents.get(consent_id)
+    if stored is None or (stored.record.speaker_id != user.id and not user.is_admin):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "no signed consent found for consent_id; sign the consent form first")
+    _check_consent_for_enrollment(stored.record, utc_now())
+    if stored.record.voice_profile_id is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"consent is already linked to voice profile {stored.record.voice_profile_id}; sign a new consent",
+        )
+    return stored
+
+
+@router.post("/voice/enroll/upload", status_code=status.HTTP_201_CREATED, response_model=UploadResponse)
+async def enroll_upload(
+    file: Annotated[UploadFile, File()],
+    consent_id: Annotated[str, Form(min_length=1, max_length=64)],
+    profile_name: Annotated[str, Form(min_length=1, max_length=255)],
+    config: AppConfig = Depends(get_config),
+    repos: VoiceRepos = Depends(get_repos),
+    storage: FileStorage = Depends(get_storage),
+    user: AuthUser = Depends(require_role("admin", "lecturer")),
+) -> UploadResponse:
+    name = " ".join(profile_name.split())
+    if not name:
+        raise HTTPException(HTTP_422, "profile_name must not be empty")
+    # Consent first: nothing is processed or stored without it (Req 11.1).
+    stored = _consent_for(repos, consent_id, user)
+
+    data = await _read_capped(file, int(config.voice.enrollment.max_total_mb * MB))
+    fmt = upload_engine.sniff_format(data)
+    if fmt is None:
+        raise HTTPException(
+            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            f"file {file.filename!r} is not WAV, MP3, M4A, FLAC, OGG or MP4 audio",
+        )
+    try:
+        analysis = await run_in_threadpool(
+            upload_engine.process_upload, data, fmt, ffmpeg_path=config.video.ffmpeg_path
+        )
+    except MissingDependencyError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
+    except upload_engine.UploadDecodeError as exc:
+        raise HTTPException(HTTP_422, str(exc)) from exc
+    del data  # the original upload is never stored
+    if not analysis.clips:
+        raise HTTPException(HTTP_422, "no 5-15 s clips of clear speech were found in the upload")
+
+    upload_id = uuid.uuid4().hex
+    for clip_id, wav in analysis.clip_wavs.items():
+        storage.save(_clip_key(upload_id, clip_id), wav)
+    meta = {
+        "upload_id": upload_id,
+        "owner_id": stored.record.speaker_id or user.id,
+        "uploaded_by": user.id,
+        "consent_id": consent_id,
+        "profile_name": name,
+        "status": "pending_review",
+        "created_at": utc_now().isoformat(),
+        "filename": (file.filename or "")[:255],
+        "format": analysis.format,
+        "decoder": analysis.decoder,
+        "duration_seconds": analysis.duration_seconds,
+        "vad": analysis.vad,
+        "speaker_check": analysis.speaker_check,
+        "clips": [c.to_dict() for c in analysis.clips],
+        "warnings": analysis.warnings,
+        "profile_id": None,
+    }
+    _save_meta(storage, meta)
+    logger.info("voice upload %s: %s, %.1fs, %d clips", upload_id, fmt, analysis.duration_seconds, len(analysis.clips))
+    return _response(meta)
+
+
+@router.get("/voice/uploads/{upload_id}/clips", response_model=UploadResponse)
+async def list_upload_clips(
+    upload_id: UploadId,
+    storage: FileStorage = Depends(get_storage),
+    user: AuthUser = Depends(require_role("admin", "lecturer")),
+) -> UploadResponse:
+    return _response(_load_meta(storage, upload_id, user))
+
+
+@router.get("/voice/uploads/{upload_id}/clips/{clip_id}/audio")
+async def get_upload_clip_audio(
+    upload_id: UploadId,
+    clip_id: Annotated[str, Path(pattern=CLIP_ID_PATTERN)],
+    storage: FileStorage = Depends(get_storage),
+    user: AuthUser = Depends(require_role("admin", "lecturer")),
+) -> Response:
+    _load_meta(storage, upload_id, user)
+    key = _clip_key(upload_id, clip_id)
+    if not storage.exists(key):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "clip not found")
+    return Response(storage.read_bytes(key), media_type="audio/wav", headers={"Cache-Control": "private, no-store"})
+
+
+@router.post(
+    "/voice/uploads/{upload_id}/approve", status_code=status.HTTP_201_CREATED, response_model=EnrollmentResponse
+)
+async def approve_upload_clips(
+    upload_id: UploadId,
+    body: ApproveRequest,
+    config: AppConfig = Depends(get_config),
+    repos: VoiceRepos = Depends(get_repos),
+    storage: FileStorage = Depends(get_storage),
+    provider: VoiceProvider = Depends(get_provider),
+    user: AuthUser = Depends(require_role("admin", "lecturer")),
+) -> EnrollmentResponse:
+    meta = _load_meta(storage, upload_id, user)
+    if meta["status"] != "pending_review":
+        raise HTTPException(status.HTTP_409_CONFLICT, f"upload is already {meta['status']}")
+    clips = {c["id"]: c for c in meta["clips"]}
+    selected = list(dict.fromkeys(body.clip_ids))
+    unknown = [c for c in selected if not _CLIP_ID.match(c) or c not in clips]
+    if unknown:
+        raise HTTPException(HTTP_422, f"unknown clip ids: {', '.join(unknown[:10])}")
+    flagged = [c for c in selected if clips[c]["flagged"]]
+    if flagged and not body.include_flagged:
+        raise HTTPException(
+            HTTP_422,
+            f"clips {', '.join(flagged)} may contain another speaker; remove them or set include_flagged "
+            "after listening to confirm only the consenting speaker is heard",
+        )
+    if len(selected) > config.voice.enrollment.max_files:
+        raise HTTPException(HTTP_413, f"at most {config.voice.enrollment.max_files} clips per enrollment")
+    total_seconds = sum(float(clips[c]["duration_s"]) for c in selected)
+    limits = config.voice.enrollment
+    if total_seconds < limits.min_total_seconds:
+        raise HTTPException(
+            HTTP_422,
+            f"approved clips have {total_seconds:.1f}s of audio; at least {limits.min_total_seconds:.0f}s is required",
+        )
+
+    # Same consent rules as microphone enrollment, checked again at approval time.
+    stored = _consent_for(repos, meta["consent_id"], user)
+    owner_id = stored.record.speaker_id or meta["owner_id"]
+    if body.attest_own_voice:  # 409 in live mode, 403 for someone else's voice; before anything is stored
+        require_self_attestation(config, user=user, owner_id=owner_id, consent=stored.record)
+    now = utc_now()
+
+    datas = [storage.read_bytes(_clip_key(upload_id, c)) for c in selected]
+    name = meta["profile_name"]
+    profile_id = uuid.uuid4()
+    existing = await repos.profiles.list_by_owner(owner_id)
+    version = 1 + max((p.version for p in existing if p.name == name), default=0)
+    keys = [
+        storage.save(f"voice/profiles/{profile_id}/enrollment/{i:02d}-upload-{c}.wav", d)
+        for i, (c, d) in enumerate(zip(selected, datas), start=1)
+    ]
+    quality = round(sum(float(clips[c]["quality_score"]) for c in selected) / len(selected), 4)
+    warnings: list[str] = []
+    if flagged:
+        warnings.append(f"included {len(flagged)} clip(s) flagged as possibly another speaker (user confirmed)")
+
+    consent = ConsentRecord.model_validate({**stored.record.model_dump(), "voice_profile_id": profile_id})
+    if body.attest_own_voice and not consent.verified:
+        consent = with_self_attestation(consent, user_id=user.id, at=now)
+    provider_voice_id: str | None = None
+    profile_status = "pending_verification"
+    if consent.verified:
+        provider_voice_id = await clone_verified_voice(
+            provider, datas=datas, keys=keys, name=name, consent=consent, now=now,
+            description=f"DDI-Ai voice profile {profile_id} (upload)", on_error=lambda: _discard(storage, keys),
+        )
+        profile_status = "active"
+    else:
+        warnings.append(pending_warning(config))
+
+    try:
+        profile = await repos.profiles.create(
+            VoiceProfile(
+                id=profile_id, owner_id=owner_id, name=name, provider=_provider_label(provider.name),
+                provider_voice_id=provider_voice_id, status=profile_status,  # type: ignore[arg-type]
+                version=version, quality_score=quality, consent=consent,
+            )
+        )
+    except ConflictError as exc:
+        _discard(storage, keys)
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    try:
+        repos.consents.link_profile(stored.id, profile_id)
+    except ConflictError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    if consent.attestation is not None and stored.record.attestation is None:
+        record_self_attestation(repos.consents, consent, profile_id=profile_id)
+
+    # Data minimization: upload clips are not kept once the profile has its copy.
+    _discard(storage, [_clip_key(upload_id, c) for c in clips])
+    meta.update(status="approved", profile_id=str(profile.id), approved_clip_ids=selected)
+    _save_meta(storage, meta)
+    return EnrollmentResponse(
+        profile_id=str(profile.id), status=profile.status, version=profile.version, provider=provider.name,
+        quality_score=quality, duration_seconds=round(total_seconds, 3), files=len(selected),
+        preprocessed=True, cloned=provider_voice_id is not None, warnings=warnings,
+    )

@@ -1,0 +1,34 @@
+# Optional audio preprocessing dependencies (ddi_ai/voice_engine/preprocessing.py).
+# Install with: pip install -r requirements-voice.txt
+# versions unverified, confirm on install (picked for Python 3.12 / Windows wheels)
+numpy==2.2.6
+soundfile==0.13.1
+librosa==0.11.0
+noisereduce==3.0.3
+pyloudnorm==0.1.1
+# Provides the `webrtcvad` module with prebuilt Windows wheels.
+webrtcvad-wheels==2.0.14
+
+# Narration quality checks (ddi_ai/voice_engine/quality.py).
+# Speaker similarity embeddings. Unverified pin: resemblyzer depends on `webrtcvad`
+# (needs a C compiler on Windows); if that build fails, install webrtcvad-wheels
+# first and then `pip install --no-deps resemblyzer==0.1.4` (it also needs torch).
+#
+# REQUIRED POST-INSTALL FIX: resemblyzer pulls the old `webrtcvad` package, which
+# overwrites the `webrtcvad` module from webrtcvad-wheels and imports `pkg_resources`
+# (removed in setuptools 84) -> "No module named 'pkg_resources'". After installing
+# this file, run:
+#   .\.venv\Scripts\python.exe -m pip install --force-reinstall --no-deps webrtcvad-wheels==2.0.14
+resemblyzer==0.1.4
+# Local ASR for WER checks. Unverified pin; downloads the Whisper model on first use.
+faster-whisper==1.1.1
+
+# Text language detection (ddi_ai/i18n/detect.py, task 31.4). Unverified pin;
+# a stopword/script heuristic is used when it is not installed.
+langdetect==1.0.9
+# Speaker diarization for upload enrollment (task 31.2) is optional and NOT pinned here:
+# pyannote.audio needs torch and a Hugging Face token (HF_TOKEN); without it a heuristic is used.
+
+# Free offline TTS (ddi_ai/voice_engine/providers/piper.py). 1.2.x needs piper-phonemize,
+# which has no Windows wheels; 1.3+ bundles espeak-ng. Unverified floor: confirm on PyPI.
+piper-tts>=1.3,<2

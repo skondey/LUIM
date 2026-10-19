@@ -1,0 +1,25 @@
+# Keep secrets, local state and heavy dev artefacts out of the build context.
+.env
+.env.*
+!.env.example
+!.env.production.example
+.git
+.gitignore
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.hypothesis
+.mypy_cache
+.ruff_cache
+.kiro
+**/node_modules
+frontend/dist
+storage
+storage-test
+backups
+tests
+discovery
+*.log
+docker-compose*.yml
+Dockerfile

@@ -1,0 +1,40 @@
+﻿# DDI-Ai local infrastructure
+# postgres: main database (courses, voice profiles, runs) + pgvector for AI search
+# redis:    fast in-memory store for job queues, run checkpoints, caching
+# Large files (videos, audio, thumbnails) are stored on disk in ./storage (STORAGE_BACKEND=local)
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ddi-ai-postgres
+    environment:
+      POSTGRES_DB: ddi_ai
+      POSTGRES_USER: ddi_ai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ddi_ai_dev_password}
+    ports:
+      - "127.0.0.1:15432:5432"   # host port 15432 (5432 in use, 5433 reserved by Windows); only reachable locally
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ddi_ai -d ddi_ai"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: ddi-ai-redis
+    command: ["redis-server", "--appendonly", "yes"]   # persist data to disk
+    ports:
+      - "127.0.0.1:6380:6379"   # host port 6380 (6379 is already used on this PC)
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  postgres_data:
+  redis_data:

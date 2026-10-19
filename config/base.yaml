@@ -1,0 +1,311 @@
+# DDI-Ai base configuration: shared defaults for every profile.
+# Profile overlays in config/profiles/<profile>.yaml are deep-merged on top,
+# then environment variables, then explicit overrides. See config/README.md.
+#
+# NO SECRETS HERE. API keys and SECRET_KEY come only from env / .env.
+# A top-level `secrets:` section is rejected by the loader.
+
+app:
+  name: DDI-Ai
+  environment: development
+  log_level: INFO
+  debug: false
+
+# Non-secret local default; DATABASE_URL in env/.env overrides it.
+database:
+  url: postgresql://ddi_ai:ddi_ai_dev_password@127.0.0.1:15432/ddi_ai
+  echo: false
+
+redis:
+  url: redis://127.0.0.1:6380/0
+
+storage:
+  backend: local          # local | s3
+  path: ./storage
+  s3:
+    endpoint: null
+    bucket: null
+    region: null
+
+llm:
+  default_provider: anthropic   # anthropic | openai | azure (azure: model = deployment name)
+  default_model: claude-sonnet-5-5
+  temperature: 0.7
+  max_tokens: 4096
+  timeout_seconds: 120
+  max_retries: 3
+  # Model router: role -> model (Req 4.8)
+  router:
+    planner:
+      provider: anthropic
+      model: claude-sonnet-5-5
+      temperature: 0.3
+    researcher:
+      provider: anthropic
+      model: claude-sonnet-5-5
+      max_tokens: 16000   # topic maps are long JSON; 4096 truncated them
+    scriptwriter:
+      provider: anthropic
+      model: claude-sonnet-5-5
+      temperature: 0.8
+      max_tokens: 8000    # one lesson's content + narration as JSON
+    reviewer:
+      provider: anthropic
+      model: claude-sonnet-5-5
+      temperature: 0.0
+    cheap:
+      provider: anthropic
+      model: claude-haiku-5-5
+      max_tokens: 2048
+    # SubjectProfiler: plans how to research a subject outside the keyword table (small JSON).
+    profiler:
+      provider: anthropic
+      model: claude-haiku-5-5
+      max_tokens: 1500
+    # Curriculum Architect: per-lesson edits (titles, demo + practice decisions) as JSON.
+    architect:
+      provider: anthropic
+      model: claude-sonnet-5-5
+      max_tokens: 16000
+    # Sandbox Builder: sandbox spec JSON with starter files and validator scripts.
+    sandbox_builder:
+      provider: anthropic
+      model: claude-sonnet-5-5
+      max_tokens: 8000
+    # Assessment Designer: quiz questions, season projects and capstone specs as JSON.
+    assessment:
+      provider: anthropic
+      model: claude-sonnet-5-5
+      max_tokens: 8000
+    # Interactive Designer: content for widget specs (case briefs, scenarios, problems).
+    interactive:
+      provider: anthropic
+      model: claude-sonnet-5-5
+      max_tokens: 4000
+  # model -> request params never sent to it (temperature | response_format | top_p | max_tokens).
+  # These models reject `temperature` and forced tool_choice (which LiteLLM uses for
+  # response_format on Anthropic); JSON output then relies on the prompt + parsing.
+  # The client also learns these automatically at runtime from "unsupported parameter"
+  # errors, so this list is only a head start. max_tokens is always sent to Anthropic.
+  unsupported_params:
+    claude-sonnet-5-5: [temperature, response_format]
+    claude-haiku-5-5: [temperature, response_format]
+    claude-opus-5-5: [temperature, response_format]
+  # Per-model prices, USD per 1M tokens. Checked first, before LiteLLM's price table and
+  # the built-in estimates. Models with no price here or there are costed with a
+  # conservative family estimate and logged once per model ("no exact price ...").
+  # TODO: fill in YOUR actual rates from your provider's pricing page / contract.
+  # The values are intentionally left empty; no prices are assumed.
+  pricing: {}
+  #  claude-sonnet-5-5: {input_per_mtok: <fill in>, output_per_mtok: <fill in>}
+  #  claude-haiku-5-5:  {input_per_mtok: <fill in>, output_per_mtok: <fill in>}
+  #  claude-opus-5-5:   {input_per_mtok: <fill in>, output_per_mtok: <fill in>}
+
+voice:
+  default_provider: elevenlabs
+  alternate_provider: cartesia
+  # Req 17.12: cloned voice -> alternate provider -> licensed stock voice
+  fallback_chain: [cloned_voice, alternate_provider, stock_voice]
+  warn_on_fallback: true
+  quality:
+    min_speaker_similarity: 0.80
+    max_wer: 0.03
+    max_silence_seconds: 3.0
+    max_volume_jump_db: 15.0
+    target_lufs: -16
+    max_true_peak_db: -1.0
+    auto_retry: true
+    max_retries: 3
+  # Live random-phrase check before a cloned voice goes active (Req 11.2; docs/VOICE_ENROLLMENT.md).
+  # Needs faster-whisper + resemblyzer (requirements-voice.txt); without them it fails closed (503).
+  verification:
+    max_wer: 0.25              # transcript vs phrase, normalized word error rate
+    min_similarity: 0.75       # resemblyzer cosine similarity to the enrollment samples (0-1)
+    challenge_ttl_seconds: 300 # a phrase must be read within 5 minutes
+    max_attempts: 3            # per challenge; then request a new phrase
+    # attestation (default): a speaker enrolling their OWN voice activates it by ticking
+    #   "This is my own voice and I have the right to clone it" (no live voice match).
+    #   Trade-off: weaker than the live check. It relies on the account being the speaker, so a
+    #   stolen login or a lecturer uploading someone else's recording could clone a voice.
+    #   Consent must still be signed and in force; admins enrolling for someone else still need live.
+    # live: only the live random-phrase check activates a voice (strongest; needs requirements-voice.txt).
+    mode: attestation
+  elevenlabs:
+    model: eleven_turbo_v2_5
+    stability: 0.5
+    similarity_boost: 0.75
+    base_url: https://api.elevenlabs.io
+    output_format: mp3_44100_128   # <codec>_<sample_rate>[_<kbps>]
+    timeout_seconds: 60
+    max_retries: 3                 # 429 (honours Retry-After) and 5xx only
+    # API key: ELEVENLABS_API_KEY in env / .env (never here)
+  # Voice profile id for new runs that do not pass --voice-profile (copy it from `ddi list voices`).
+  # null: the stock voice below. The profile must be active (live-verified) with consent covering
+  # narration, otherwise narration is skipped with a hint; never silently replaced by the stock voice.
+  # Per run, --voice-profile stock forces the stock voice. Env: DDI__VOICE__DEFAULT_PROFILE_ID.
+  default_profile_id: null
+  # Narration voice when a run has no --voice-profile (docs/VOICE_ENROLLMENT.md).
+  # A stock voice is a premade provider voice, not a cloned likeness: no consent needed.
+  # A run that names a voice profile never falls back to this voice.
+  stock_voice:
+    enabled: true
+    provider: elevenlabs
+    voice_id: ""             # REQUIRED for real narration: a premade voice id from ElevenLabs
+                             # (Voices -> Default voices). Empty: narration is skipped with a message.
+                             # The offline fake provider (dev/test profiles) ignores this.
+    label: null              # display name for logs / credits (null: the voice id)
+    model_id: null           # null: voice.elevenlabs.model
+    usd_per_1k_chars: null   # TODO: your ElevenLabs rate per 1,000 characters (null: cost recorded
+                             # as 0 with a warning; nothing is assumed)
+  # Self-hosted XTTS-v2 (task 31.3; docs/voice_xtts.md). Use with engine_provider: xtts.
+  xtts:
+    base_url: http://localhost:8020   # no auth on the server: keep it on localhost / a private network
+    language: en
+    cache_dir: data/voice/xtts_cache  # speaker latents keyed by sample sha256
+    timeout_seconds: 120
+    stream_chunk_size: 20
+  # Free, offline Piper TTS (stock voice only, no cloning). Use with stock_voice.provider: piper.
+  # Install: pip install -r requirements-voice.txt. Without it, narration falls back to the test tone.
+  piper:
+    voice: en_US-lessac-medium        # rhasspy/piper-voices name; check its model card licence
+    model_dir: storage/models/piper   # relative to the repo root; model downloaded on first use (~60 MB)
+    length_scale: 1.0                 # >1 slower speech, <1 faster
+    sentence_silence: 0.2             # seconds of silence between sentences
+
+video:
+  resolution: 1920x1080
+  fps: 30
+  codec: libx264
+  preset: medium
+  crf: 23
+  audio:
+    codec: aac
+    bitrate: 192k
+    target_lufs: -16
+  captions:
+    enabled: true
+    font: Arial
+    size: 24
+    position: bottom
+    burn_in: false        # .vtt sidecar is always written; true also burns captions into the picture
+  ffmpeg_path: null       # null: ffmpeg from PATH
+  generative_enabled: false  # generated_video shots render as slides when false
+  music_path: null        # optional licensed music file (looped, ducked under narration)
+  music_volume: 0.25
+  backgrounds:
+    mode: auto            # auto: photos from dir/<theme>/ (else dir/any/) if present, else brand gradient | image | gradient | solid
+    dir: assets/backgrounds   # relative to the repo root; see assets/backgrounds/README.md (licences)
+    overlay_opacity: 0.55 # theme-colour wash over photos so text keeps WCAG AA contrast
+    blur_radius: 6        # Gaussian blur of photos (px)
+    vary_per_slide: true  # false: one background per lesson
+
+sandbox:
+  cpu_limit: 1.0          # cores
+  memory_mb: 2048
+  disk_mb: 4096
+  ttl_seconds: 3600       # 60 min; containers also self-exit after this
+  network_enabled: false  # off by default; a sandbox spec may only request egress when true
+  max_concurrent: 2
+  pids_limit: 256
+  # Docker-in-Docker lessons run a PRIVILEGED daemon sidecar (docker:27-dind).
+  # Privileged containers can escape to the Docker host; enable only on a
+  # dedicated/disposable Docker host. Learner shells are never privileged.
+  allow_dind: false
+  # Prod strict checks refuse allow_dind: true unless this host is explicitly a
+  # dedicated, disposable sandbox host (never the shared VPS running the app).
+  dind_dedicated_host: false
+  dind_ready_timeout_seconds: 30   # wait for the inner dockerd before handing out the sandbox
+
+budget:
+  per_run_ceiling_usd: 25.0   # hard stop for a single generation run
+  require_estimate: true      # show a cost estimate before any paid work
+  warn_at_fraction: 0.8
+
+modes:
+  default: review
+  allowed: [auto, review, plan-only]
+
+orchestrator:
+  parallel_tasks: 4
+  timeout_per_task_seconds: 3600
+  max_retries: 3
+  checkpoint_frequency_seconds: 300
+  max_clarifying_questions: 1
+  required_gates: [coverage, accuracy, voice_fidelity, accessibility]
+
+# Lesson scripts (EXECUTE phase, tasks 9.2 / 9.3).
+scripts:
+  # celery: one task per lesson on the redis.url broker
+  #   (worker: celery -A ddi_ai.workers.celery_app worker --loglevel=info --pool=solo on Windows)
+  # local: in-process asyncio with bounded concurrency
+  executor: celery
+  fallback_to_local: true     # celery: run locally when Redis or no worker answers
+  concurrency: null           # null -> orchestrator.parallel_tasks
+  max_retries: 2              # per lesson, after the first attempt
+  task_timeout_seconds: 900
+  words_per_minute: 150       # narration pace used for shot timestamps
+  min_section_seconds: 3.0
+  retrieval_k: 8              # research snippets per lesson
+
+# Optional EXECUTE stages after scripts + narration (task 24.4 integration).
+# Each stage failure is recorded in the run state; it only fails the phase
+# when fail_on_stage_error is true. Missing Docker / ffmpeg skips with a warning.
+execute:
+  stages: [sandboxes, demos, videos, thumbnails, assessments, widgets]
+  fail_on_stage_error: false
+  # Resumed runs reuse sandboxes, assessments, widgets, thumbnails and QA accuracy
+  # reviews whose inputs (script, spec, config, prompt version) are unchanged.
+  # true: bypass every such cache and regenerate (costs LLM / image money again).
+  force_regenerate: false
+
+# VERIFY phase. auto_revise: after the first QA pass, rewrite the shots flagged by the
+# accuracy review (Scriptwriter.revise), re-narrate + re-render those lessons, re-run QA.
+qa:
+  auto_revise:
+    enabled: true
+    max_rounds: 1          # rounds per run (tracked in the run state; a resume does not repeat them)
+    max_cost_usd: null     # null: limited only by what the run budget has left
+
+# Thumbnail art (tasks 20.1 / 20.2). Token: REPLICATE_API_TOKEN in env / .env (never here).
+# Without a token the brand-styled placeholder renderer is used (no network, no cost).
+image:
+  provider: replicate          # replicate | placeholder
+  model: black-forest-labs/flux-schnell
+  models:
+    flux-schnell: black-forest-labs/flux-schnell
+    sdxl: stability-ai/sdxl
+  base_url: https://api.replicate.com/v1
+  timeout_seconds: 120
+  poll_interval_seconds: 1.0
+  max_poll_interval_seconds: 8.0
+  max_download_bytes: 20000000
+  cost_per_image_usd: 0.003    # estimate used for the batch cost cap
+  max_cost_usd: 2.0            # per course batch
+  concurrency: 3
+
+# RAG store over research and course content (task 23; Req 4.7). Postgres + pgvector
+# (documents table, migration 0001). Embedding key: OPENAI_API_KEY in env / .env.
+# Disabled or DB unreachable -> the Scriptwriter uses lexical BM25 retrieval.
+rag:
+  enabled: false
+  embedder: litellm            # litellm (text-embedding-3-small) | hashing (offline, deterministic)
+  embedding_provider: openai
+  embedding_model: text-embedding-3-small
+  embedding_dim: 1536          # must match documents.embedding
+  chunk_tokens: 500
+  chunk_overlap_tokens: 50
+  embed_batch_size: 64
+  reranker: auto               # auto (cross-encoder if installed, else rrf) | cross_encoder | rrf | none
+  cross_encoder_model: cross-encoder/ms-marco-MiniLM-L-6-v2
+  candidate_multiplier: 4      # vector candidates fetched = k * this, then reranked
+
+# DELIVER phase (task 26). Secrets in env / .env only: DDI_SIGNING_KEY (signed URLs),
+# DDI_WEBHOOK_SECRET (X-DDI-Signature header), SLACK_WEBHOOK_URL.
+publish:
+  prefix: published            # uploads land in published/<slug>/<version>/
+  signed_url_base: /files      # local signed URL path prefix
+  signed_url_ttl_seconds: 604800
+  notifier: log                # log | webhook | slack
+  webhook_url: null
+  webhook_timeout_seconds: 10
+  auto_draft: false            # orchestrator DELIVER: draft instead of refusing when QA blocks

@@ -1,0 +1,768 @@
+"""Video Producer sub-agent (task 19.4; Req 5.8, 13.1-13.14).
+
+Renders one lesson MP4 from what earlier agents stored. No LLM is used, so
+this is not a :class:`~ddi_ai.agents.base.SubAgent`.
+
+Inputs:
+
+* ``courses/<slug>/scripts/<id>.json`` - :class:`LessonScriptDocument` (shots);
+* ``courses/<slug>/narration/<id>.wav`` + ``<id>.timing.json`` - real
+  per-section audio spans (optional: without them a silent video is rendered
+  on the script's estimated timeline, with a warning);
+* ``courses/<slug>/demos/<id>/shotlist.json`` + ``terminal.cast`` /
+  ``browser.webm`` - real screen recordings (optional).
+
+Steps:
+
+1. **Shot list (EDL).** :func:`build_edl` gives every script section a frame
+   span taken from the narration timing (section *i* runs from its audio start
+   to the next section's start, so pauses stay with the section that precedes
+   them) and a list of clips:
+
+   * ``slide`` shots - a branded slide (title card, code highlight for code /
+     terminal samples, else concept bullets from the narration sentences);
+   * ``animation`` shots - the bullet slide with a progressive reveal;
+   * ``screen_capture`` shots - the recorded terminal / browser clips of the
+     section from the demo shot list, frozen on the last frame or trimmed at
+     the end to fit the narration. Without recorded media the section falls
+     back to a slide (warning); footage is never faked;
+   * ``generated_video`` shots - slides, unless ``video.generative_enabled``;
+     no generative provider is integrated yet, so even then slides are used
+     with a warning (Req 13.6);
+   * a short branded outro (``outro_seconds``).
+2. **Render** slides with Pillow (:mod:`ddi_ai.video_pipeline.slides`) and
+   terminal casts with :mod:`ddi_ai.video_pipeline.compositor`.
+3. **Compose / encode** with FFmpeg (:mod:`ddi_ai.video_pipeline.ffmpeg`):
+   narration, optional ducked music, -16 LUFS, H.264 1080p30 CRF 23,
+   chapters, WebVTT captions (sidecar; burned in when ``video.captions.burn_in``).
+4. **Store** ``courses/<slug>/videos/<id>.mp4``, ``<id>.vtt`` and
+   ``<id>.edl.json``.
+
+Resumed runs reuse a lesson's stored MP4 / VTT / EDL when nothing that goes into
+it changed (:meth:`VideoProducer.input_fingerprint`: script, narration timing +
+WAV byte length, demo shot list, video config, brand kit + logo hashes, fonts,
+background settings + background image names / sizes; record under
+``courses/<slug>/cache/videos/``). ``produce(force=True)``
+(``execute.force_regenerate``) always re-renders.
+
+CLI::
+
+    python -m ddi_ai.agents.video_producer --slug docker --lesson s01e01 [--dry-run]
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import logging
+import sys
+import tempfile
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import Field, ValidationError
+
+from ddi_ai.agents.scriptwriter import LessonScriptDocument, ScriptSection, script_keys
+from ddi_ai.brand.kit import REPO_ROOT, BrandKit
+from ddi_ai.cache.reuse import fingerprint, remember, reusable_outputs
+from ddi_ai.models.base import DomainModel, utc_now
+from ddi_ai.storage.files import FileStorage
+from ddi_ai.templates.lesson_scripts import DEMO_HEADINGS
+from ddi_ai.video_pipeline.captions import spans_from_timing, split_sentences, webvtt_for
+from ddi_ai.video_pipeline.compositor import CastError, Compositor, fit_clips
+from ddi_ai.video_pipeline.ffmpeg import (
+    EncodeSettings,
+    FFmpegError,
+    FFmpegRunner,
+    ffmetadata_chapters,
+    final_command,
+    find_binary,
+)
+from ddi_ai.video_pipeline.slides import (
+    BackgroundSettings,
+    SlideRender,
+    SlideStyle,
+    background_inventory,
+    render_code,
+    render_concept,
+    render_outro,
+    render_title_card,
+)
+
+logger = logging.getLogger(__name__)
+
+VIDEOS_DIR = "videos"
+EDL_SCHEMA_VERSION = 1
+DEFAULT_OUTRO_SECONDS = 3.0
+MAX_BULLETS = 5
+MAX_BULLET_CHARS = 140
+MAX_CODE_SLIDES = 3
+
+_SECTION_HEADINGS = {"exercise": "Your turn", "summary": "Key takeaways"}
+_CHAPTER_TITLES = {
+    "title_card": "Introduction",
+    "concept": "Concepts",
+    "demo": "Demo",
+    "exercise": "Exercise",
+    "summary": "Summary",
+    "outro": "Outro",
+}
+
+Render = Literal["slide", "animation", "screen_capture", "outro"]
+
+
+class VideoProducerError(RuntimeError):
+    """The lesson cannot be rendered (no script, unreadable inputs)."""
+
+
+# ================================================================ EDL
+
+
+class EDLClip(DomainModel):
+    kind: Literal["slide", "terminal", "browser"]
+    template: Literal["title_card", "concept", "code", "outro"] | None = None
+    source: str | None = None  # storage key of the recorded media (terminal / browser)
+    media_start_seconds: float = Field(default=0.0, ge=0)
+    media_end_seconds: float = Field(default=0.0, ge=0)
+    frames: int = Field(ge=0)  # media frames shown
+    freeze_frames: int = Field(default=0, ge=0)  # last frame held for sync
+    reveal: int | None = None  # concept slides: bullets shown
+    sample_index: int | None = None  # code slides: script sample shown
+    label: str = ""
+    failed: bool = False  # the recorded command / step failed (shown as it happened)
+
+    @property
+    def total_frames(self) -> int:
+        return self.frames + self.freeze_frames
+
+
+class EDLEntry(DomainModel):
+    id: str
+    section: str
+    shot: str  # shot kind from the script
+    render: Render
+    fallback: str | None = None  # why the shot kind was not rendered as asked
+    start_seconds: float = Field(ge=0)
+    end_seconds: float = Field(ge=0)
+    start_frame: int = Field(ge=0)
+    frames: int = Field(ge=0)
+    heading: str = ""
+    bullets: list[str] = Field(default_factory=list)
+    clips: list[EDLClip] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+    @property
+    def duration_seconds(self) -> float:
+        return round(self.end_seconds - self.start_seconds, 3)
+
+
+class EditDecisionList(DomainModel):
+    """``courses/<slug>/videos/<lesson_id>.edl.json``."""
+
+    schema_version: int = EDL_SCHEMA_VERSION
+    course_slug: str
+    lesson_id: str
+    lesson_title: str
+    fps: int
+    width: int
+    height: int
+    timing_source: Literal["narration", "script"]
+    narration: bool
+    total_frames: int
+    duration_seconds: float
+    entries: list[EDLEntry]
+    warnings: list[str] = Field(default_factory=list)
+    generated_at: str = Field(default_factory=lambda: utc_now().isoformat())
+
+
+def video_keys(slug: str, lesson_id: str) -> tuple[str, str, str]:
+    """``(mp4, vtt, edl)`` storage keys."""
+    prefix = f"courses/{slug}/{VIDEOS_DIR}"
+    return f"{prefix}/{lesson_id}.mp4", f"{prefix}/{lesson_id}.vtt", f"{prefix}/{lesson_id}.edl.json"
+
+
+def _bullets(narration: str) -> list[str]:
+    out = []
+    for sentence in split_sentences(narration)[:MAX_BULLETS]:
+        if len(sentence) > MAX_BULLET_CHARS:
+            sentence = sentence[: MAX_BULLET_CHARS - 1].rsplit(" ", 1)[0] + "…"
+        out.append(sentence)
+    return out
+
+
+def _heading(script: LessonScriptDocument, section: ScriptSection) -> str:
+    if section.section == "demo":
+        return DEMO_HEADINGS.get(section.attrs.get("demo", ""), "") or "Walkthrough"
+    return _SECTION_HEADINGS.get(section.section, script.lesson_title)
+
+
+def _split(frames: int, parts: int) -> list[int]:
+    parts = max(1, min(parts, frames)) if frames > 0 else 1
+    base, extra = divmod(frames, parts)
+    return [base] * (parts - 1) + [base + extra]
+
+
+def _spans(
+    script: LessonScriptDocument, timing: Mapping[str, Any] | None, fps: int, warnings: list[str]
+) -> tuple[list[tuple[float, float]], Literal["narration", "script"]]:
+    sections = script.sections
+    rows = list((timing or {}).get("sections") or [])
+    if timing is not None and [str(r.get("id")) for r in rows] == [s.id for s in sections]:
+        starts = [float(r["start_seconds"]) for r in rows]
+        starts[0] = 0.0
+        end = max(float(timing.get("duration_seconds") or 0.0), float(rows[-1]["end_seconds"]))
+        bounds = [*starts, end]
+        return [(bounds[i], bounds[i + 1]) for i in range(len(sections))], "narration"
+    if timing is not None:
+        warnings.append("narration timing does not match the script sections; using the script timeline")
+    return [(s.start_seconds, s.end_seconds) for s in sections], "script"
+
+
+def _demo_shots(shotlist: Mapping[str, Any] | None, section_id: str, prefix: str) -> list[dict[str, Any]]:
+    if not shotlist:
+        return []
+    shots = []
+    for shot in shotlist.get("shots") or []:
+        if shot.get("section_id") != section_id or not shot.get("source"):
+            continue
+        if shot.get("kind") not in ("terminal", "browser"):
+            continue
+        shots.append({**shot, "key": f"{prefix}/{shot['source']}"})
+    return sorted(shots, key=lambda s: s.get("order", 0))
+
+
+def _slide_clips(
+    script: LessonScriptDocument, section: ScriptSection, frames: int, bullets: list[str], animate: bool
+) -> list[EDLClip]:
+    if section.section == "title_card":
+        return [EDLClip(kind="slide", template="title_card", frames=frames, label="title card")]
+    if section.samples and not animate:
+        n = min(len(section.samples), MAX_CODE_SLIDES)
+        return [
+            EDLClip(kind="slide", template="code", frames=f, sample_index=i, label=f"code sample {i + 1}")
+            for i, f in enumerate(_split(frames, n))
+        ]
+    if animate and bullets:
+        counts = _split(frames, len(bullets))
+        return [
+            EDLClip(kind="slide", template="concept", frames=f, reveal=i + 1, label=f"reveal {i + 1}/{len(counts)}")
+            for i, f in enumerate(counts)
+        ]
+    if section.samples:  # animation of a code-only section
+        return [EDLClip(kind="slide", template="code", frames=frames, sample_index=0, label="code sample 1")]
+    return [EDLClip(kind="slide", template="concept", frames=frames, reveal=len(bullets), label="concept")]
+
+
+def build_edl(
+    script: LessonScriptDocument,
+    timing: Mapping[str, Any] | None = None,
+    shotlist: Mapping[str, Any] | None = None,
+    *,
+    fps: int = 30,
+    width: int = 1920,
+    height: int = 1080,
+    generative_enabled: bool = False,
+    outro_seconds: float = DEFAULT_OUTRO_SECONDS,
+    available: set[str] | None = None,
+) -> EditDecisionList:
+    """Shot list with frame-exact spans. ``available``: storage keys of recorded media that exist (None = trust)."""
+    warnings: list[str] = []
+    spans, source = _spans(script, timing, fps, warnings)
+    demo_prefix = f"courses/{script.course_slug}/demos/{script.lesson_id}"
+    if shotlist and shotlist.get("review_required"):
+        for reason in shotlist.get("review_reasons") or []:
+            warnings.append(f"demo review required: {reason}")
+
+    entries: list[EDLEntry] = []
+    frame_bounds = [int(round(a * fps)) for a, _ in spans] + [int(round(spans[-1][1] * fps))] if spans else [0]
+    for i, section in enumerate(script.sections):
+        start_frame, end_frame = frame_bounds[i], max(frame_bounds[i], frame_bounds[i + 1])
+        frames = end_frame - start_frame
+        entry_warnings: list[str] = []
+        if frames == 0:
+            warnings.append(f"{section.id}: zero-length span; section skipped in the video")
+            continue
+        bullets = _bullets(section.narration)
+        render: Render = "slide"
+        fallback: str | None = None
+        clips: list[EDLClip] = []
+        if section.shot == "screen_capture":
+            shots = [
+                s for s in _demo_shots(shotlist, section.id, demo_prefix) if available is None or s["key"] in available
+            ]
+            if shots:
+                render = "screen_capture"
+                media = [
+                    max(0, int(round(float(s["media_end_seconds"]) * fps)) - int(round(float(s["media_start_seconds"]) * fps)))
+                    for s in shots
+                ]
+                fits = fit_clips(media, frames)
+                trimmed = sum(media) - sum(f.used_frames for f in fits)
+                if trimmed > 0:
+                    entry_warnings.append(f"recording is {trimmed / fps:.1f}s longer than the narration; end trimmed")
+                for shot, fit in zip(shots, fits, strict=True):
+                    if fit.used_frames == 0 and fit.freeze_frames == 0:
+                        continue
+                    clips.append(
+                        EDLClip(
+                            kind=shot["kind"],
+                            source=shot["key"],
+                            media_start_seconds=float(shot["media_start_seconds"]),
+                            media_end_seconds=float(shot["media_end_seconds"]),
+                            frames=fit.used_frames,
+                            freeze_frames=fit.freeze_frames,
+                            label=str(shot.get("label") or shot.get("id") or ""),
+                            failed=bool(shot.get("failed")),
+                        )
+                    )
+            else:
+                fallback = "no recorded screen capture for this section; slide shown (footage is never faked)"
+        elif section.shot == "animation":
+            render = "animation"
+        elif section.shot == "generated_video":
+            fallback = (
+                "video.generative_enabled is on but no generative video provider is integrated; slide shown"
+                if generative_enabled
+                else "generative video disabled (video.generative_enabled=false); slide shown"
+            )
+        elif section.shot != "slide":
+            fallback = f"unknown shot kind {section.shot!r}; slide shown"
+        if not clips:
+            if render == "screen_capture":
+                render = "slide"
+            clips = _slide_clips(script, section, frames, bullets, animate=render == "animation")
+        if fallback:
+            entry_warnings.append(fallback)
+        entries.append(
+            EDLEntry(
+                id=section.id,
+                section=section.section,
+                shot=section.shot,
+                render=render,
+                fallback=fallback,
+                start_seconds=round(spans[i][0], 3),
+                end_seconds=round(spans[i][1], 3),
+                start_frame=start_frame,
+                frames=frames,
+                heading=script.lesson_title if section.section == "title_card" else _heading(script, section),
+                bullets=bullets,
+                clips=clips,
+                warnings=entry_warnings,
+            )
+        )
+        warnings += [f"{section.id}: {w}" for w in entry_warnings]
+
+    total = frame_bounds[-1] if entries else 0
+    outro_frames = int(round(max(0.0, outro_seconds) * fps))
+    if outro_frames:
+        entries.append(
+            EDLEntry(
+                id="outro",
+                section="outro",
+                shot="slide",
+                render="outro",
+                start_seconds=round(total / fps, 3),
+                end_seconds=round((total + outro_frames) / fps, 3),
+                start_frame=total,
+                frames=outro_frames,
+                heading=script.course_title,
+                clips=[EDLClip(kind="slide", template="outro", frames=outro_frames, label="outro")],
+            )
+        )
+        total += outro_frames
+    return EditDecisionList(
+        course_slug=script.course_slug,
+        lesson_id=script.lesson_id,
+        lesson_title=script.lesson_title,
+        fps=fps,
+        width=width,
+        height=height,
+        timing_source=source,
+        narration=source == "narration",
+        total_frames=total,
+        duration_seconds=round(total / fps, 3),
+        entries=entries,
+        warnings=warnings,
+    )
+
+
+def chapters_for(edl: EditDecisionList) -> list[tuple[float, float, str]]:
+    chapters: list[tuple[float, float, str]] = []
+    for entry in edl.entries:
+        title = _CHAPTER_TITLES.get(entry.section, entry.section.title())
+        start, end = entry.start_frame / edl.fps, (entry.start_frame + entry.frames) / edl.fps
+        if chapters and chapters[-1][2] == title:
+            chapters[-1] = (chapters[-1][0], end, title)
+        else:
+            chapters.append((start, end, title))
+    return chapters
+
+
+# ================================================================ producer
+
+
+@dataclass
+class VideoResult:
+    edl: EditDecisionList
+    keys: list[str] = field(default_factory=list)  # storage keys written (empty on dry run)
+    commands: list[list[str]] = field(default_factory=list)
+    webvtt: str = ""
+    warnings: list[str] = field(default_factory=list)
+    dry_run: bool = False
+    reused: bool = False  # inputs unchanged: the stored MP4 / VTT / EDL were kept, nothing rendered
+
+
+REUSE_STAGE = "videos"
+# Bump when the rendering code changes in a way that should invalidate stored videos.
+# 2: image / gradient slide backgrounds with effective-background contrast.
+RENDER_VERSION = 2
+
+
+class VideoProducer:
+    """Script + narration + demo recordings -> lesson MP4 / VTT / EDL."""
+
+    def __init__(
+        self,
+        storage: FileStorage,
+        video_config: Any | None = None,
+        *,
+        kit: BrandKit | None = None,
+        dry_run: bool = False,
+        use_agg: bool = False,
+        outro_seconds: float = DEFAULT_OUTRO_SECONDS,
+        burn_captions: bool | None = None,
+        runner: FFmpegRunner | None = None,
+    ) -> None:
+        self.storage = storage
+        self.config = video_config
+        self.settings = EncodeSettings.from_config(video_config)
+        self.kit = kit
+        self.dry_run = dry_run
+        self.outro_seconds = outro_seconds
+        ffmpeg_path = getattr(video_config, "ffmpeg_path", None)
+        self.runner = runner or FFmpegRunner.create(ffmpeg_path, dry_run=dry_run)
+        self.agg = find_binary("agg") if use_agg else None
+        captions = getattr(video_config, "captions", None)
+        self.captions_enabled = bool(getattr(captions, "enabled", True))
+        self.burn_captions = burn_captions if burn_captions is not None else bool(getattr(captions, "burn_in", False))
+        self.generative_enabled = bool(getattr(video_config, "generative_enabled", False))
+
+    # -------------------------------------------------------------- inputs
+
+    def _json(self, key: str) -> dict[str, Any] | None:
+        if not self.storage.exists(key):
+            return None
+        try:
+            data = json.loads(self.storage.read_bytes(key))
+        except ValueError as exc:
+            raise VideoProducerError(f"{key} is not valid JSON: {exc}") from exc
+        return data if isinstance(data, dict) else None
+
+    def load_script(self, slug: str, lesson_id: str) -> LessonScriptDocument:
+        _, key = script_keys(slug, lesson_id)
+        if not self.storage.exists(key):
+            raise VideoProducerError(f"no lesson script at {key}; run the scriptwriter first")
+        try:
+            return LessonScriptDocument.model_validate_json(self.storage.read_bytes(key))
+        except ValidationError as exc:
+            raise VideoProducerError(f"{key} is not a valid lesson script: {exc}") from exc
+
+    def plan(self, slug: str, lesson_id: str) -> tuple[LessonScriptDocument, EditDecisionList, dict[str, Any] | None, list[str]]:
+        script = self.load_script(slug, lesson_id)
+        warnings: list[str] = []
+        wav_key = f"courses/{slug}/narration/{lesson_id}.wav"
+        timing = self._json(f"courses/{slug}/narration/{lesson_id}.timing.json")
+        if timing is None or not self.storage.exists(wav_key):
+            warnings.append("narration missing; rendering a silent video on the script timeline")
+            timing = None
+        shotlist = self._json(f"courses/{slug}/demos/{lesson_id}/shotlist.json")
+        prefix = f"courses/{slug}/demos/{lesson_id}"
+        available = set(self.storage.list(prefix)) if shotlist else set()
+        edl = build_edl(
+            script,
+            timing,
+            shotlist,
+            fps=self.settings.fps,
+            width=self.settings.width,
+            height=self.settings.height,
+            generative_enabled=self.generative_enabled,
+            outro_seconds=self.outro_seconds,
+            available=available,
+        )
+        edl.warnings[:0] = warnings
+        return script, edl, timing, warnings
+
+    # -------------------------------------------------------------- rendering
+
+    def _slide(
+        self,
+        style: SlideStyle,
+        script: LessonScriptDocument,
+        section: ScriptSection | None,
+        entry: EDLEntry,
+        clip: EDLClip,
+        index: int = 0,
+    ) -> SlideRender:
+        # Background is chosen per lesson + EDL entry, so the reveals of one
+        # animated section keep the same background.
+        bg: dict[str, Any] = {"lesson": f"{script.course_slug}/{script.lesson_id}", "slide_index": index}
+        if clip.template == "title_card":
+            return render_title_card(style, title=script.lesson_title, subtitle=script.course_title, label=f"Lesson {script.lesson_id}", **bg)
+        if clip.template == "outro":
+            return render_outro(style, course_title=script.course_title, **bg)
+        if clip.template == "code" and section is not None and section.samples:
+            sample = section.samples[clip.sample_index or 0]
+            return render_code(style, heading=entry.heading, code=sample.code, caption=sample.caption or "", language=sample.language, **bg)
+        return render_concept(style, heading=entry.heading, bullets=entry.bullets, reveal=clip.reveal, **bg)
+
+    def _local(self, key: str, workdir: Path, cache: dict[str, Path]) -> Path:
+        if key not in cache:
+            path = workdir / "inputs" / key.replace("/", "_")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with self.storage.open(key) as src, open(path, "wb") as dst:
+                while chunk := src.read(1 << 20):
+                    dst.write(chunk)
+            cache[key] = path
+        return cache[key]
+
+    def _music(self, warnings: list[str]) -> Path | None:
+        configured = getattr(self.config, "music_path", None)
+        if not configured:
+            return None
+        path = Path(configured)
+        path = path if path.is_absolute() else REPO_ROOT / path
+        if not path.is_file():
+            warnings.append(f"background music {configured} not found; rendering without music")
+            return None
+        return path
+
+    # -------------------------------------------------------------- reuse
+
+    def _byte_length(self, key: str) -> int | None:
+        if not self.storage.exists(key):
+            return None
+        with self.storage.open(key) as fh:
+            fh.seek(0, 2)
+            return fh.tell()
+
+    def _brand_part(self) -> Any:
+        """Brand kit content + sha256 of the prepared logo files (small PNGs)."""
+        if self.kit is None:
+            return None
+        logos: dict[str, str | None] = {}
+        for name, logo in self.kit.logos.items():
+            try:
+                path = self.kit.resolve(logo.prepared)
+                logos[name] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+            except (OSError, ValueError, AttributeError):
+                logos[name] = None
+        return {"kit": self.kit.model_dump(mode="json"), "logos": logos}
+
+    def _backgrounds_part(self, style: SlideStyle | None) -> dict[str, Any]:
+        """Background settings + every background image name and byte size (adding / replacing a photo re-renders)."""
+        settings = getattr(style, "backgrounds", None)
+        if not isinstance(settings, BackgroundSettings):
+            settings = BackgroundSettings.from_config(getattr(self.config, "backgrounds", None))
+        return {"settings": settings.fingerprint(), "images": background_inventory(settings.dir)}
+
+    def input_fingerprint(self, slug: str, lesson_id: str, style: SlideStyle | None = None) -> str:
+        """Fingerprint of everything that goes into the lesson video (see ddi_ai.cache.reuse)."""
+        _, script_key = script_keys(slug, lesson_id)
+        narration = f"courses/{slug}/narration/{lesson_id}"
+        demos = f"courses/{slug}/demos/{lesson_id}"
+        shotlist = self._json(f"{demos}/shotlist.json")
+        fonts = getattr(style, "fonts", None)
+        config = self.config.model_dump(mode="json") if hasattr(self.config, "model_dump") else self.config
+        return fingerprint(
+            {"render_version": RENDER_VERSION},
+            self._json(script_key),
+            self._json(f"{narration}.timing.json"),
+            self._byte_length(f"{narration}.wav"),
+            shotlist,
+            sorted(self.storage.list(demos)) if shotlist else [],
+            {
+                "config": config,
+                "settings": asdict(self.settings),
+                "outro_seconds": self.outro_seconds,
+                "burn_captions": self.burn_captions,
+                "captions_enabled": self.captions_enabled,
+                "generative_enabled": self.generative_enabled,
+                "agg": bool(self.agg),
+            },
+            self._brand_part(),
+            {role: getattr(getattr(fonts, role, None), "name", None) for role in ("heading", "body", "mono")},
+            self._backgrounds_part(style),
+        )
+
+    def _reused(self, slug: str, lesson_id: str, fp: str) -> VideoResult | None:
+        keys = reusable_outputs(self.storage, slug, REUSE_STAGE, lesson_id, fp)
+        mp4_key, vtt_key, edl_key = video_keys(slug, lesson_id)
+        if keys is None or not all(k in keys and self.storage.exists(k) for k in (mp4_key, vtt_key, edl_key)):
+            return None
+        try:
+            edl = EditDecisionList.model_validate_json(self.storage.read_bytes(edl_key))
+            vtt = self.storage.read_bytes(vtt_key).decode("utf-8")
+        except (OSError, ValueError):
+            return None
+        logger.info("video %s/%s: inputs unchanged; reusing %s", slug, lesson_id, mp4_key)
+        return VideoResult(edl, [mp4_key, vtt_key, edl_key], [], vtt, list(edl.warnings), False, reused=True)
+
+    def produce(self, slug: str, lesson_id: str, *, force: bool = False) -> VideoResult:
+        """Render the lesson; reuse the stored outputs when no input changed (unless ``force``)."""
+        script, edl, timing, _ = self.plan(slug, lesson_id)
+        warnings = list(edl.warnings)
+        style = SlideStyle.from_kit(
+            self.kit,
+            domain=script.domain,
+            program_name=script.course_title,
+            backgrounds=getattr(self.config, "backgrounds", None),
+        )
+        fp = "" if self.dry_run else self.input_fingerprint(slug, lesson_id, style)
+        if fp and not force:
+            reused = self._reused(slug, lesson_id, fp)
+            if reused is not None:
+                return reused
+        # Font fallbacks are process-wide and already logged once by slides.find_fonts;
+        # repeating them in every lesson's warnings is noise.
+        font_warnings = set(style.fonts.warnings)
+        warnings += [w for w in style.warnings if w not in warnings and w not in font_warnings]
+        sections = {s.id: s for s in script.sections}
+        s = self.settings
+        mp4_key, vtt_key, edl_key = video_keys(slug, lesson_id)
+        start_cmd = len(self.runner.commands)
+
+        with tempfile.TemporaryDirectory(prefix="ddi_video_") as tmp:
+            work = Path(tmp)
+            comp = Compositor(self.runner, s, style, work, agg=self.agg)
+            cache: dict[str, Path] = {}
+            slide_cache: dict[tuple, Path] = {}
+            for index, entry in enumerate(edl.entries):
+                section = sections.get(entry.id)
+                for clip in entry.clips:
+                    if clip.kind == "slide":
+                        ident = (entry.id, clip.template, clip.reveal, clip.sample_index)
+                        if ident not in slide_cache:
+                            render = self._slide(style, script, section, entry, clip, index)
+                            warnings += [w for w in render.warnings if w not in warnings]
+                            if not render.contrast_ok:  # ensure_contrast makes this unreachable; keep the guard
+                                warnings.append(f"{entry.id}: slide text below WCAG AA contrast")
+                            slide_cache[ident] = render.save(work / f"slide_{len(slide_cache):04d}.png")
+                        comp.slide(slide_cache[ident], clip.total_frames)
+                        continue
+                    local = self._local(clip.source or "", work, cache)
+                    try:
+                        if clip.kind == "terminal":
+                            comp.terminal(local, media_start=clip.media_start_seconds, frames=clip.frames,
+                                          freeze_frames=clip.freeze_frames, title=clip.label)  # fmt: skip
+                        else:
+                            comp.media(local, media_start=clip.media_start_seconds, frames=clip.frames,
+                                       freeze_frames=clip.freeze_frames)  # fmt: skip
+                    except (CastError, OSError, UnicodeDecodeError) as exc:
+                        raise VideoProducerError(f"{entry.id}: cannot use recording {clip.source}: {exc}") from exc
+
+            # captions follow the real audio; a silent video gets an empty caption file
+            vtt = "WEBVTT\n"
+            if timing is not None and self.captions_enabled:
+                spans = spans_from_timing(timing, {sec.id: sec.narration for sec in script.sections})
+                vtt = webvtt_for(spans)
+            elif timing is None:
+                warnings.append("no narration audio, so no captions were generated")
+            vtt_path = work / "captions.vtt"
+            vtt_path.write_text(vtt, encoding="utf-8")
+            chapters_path = work / "chapters.txt"
+            chapters_path.write_text(ffmetadata_chapters(chapters_for(edl), title=script.lesson_title), encoding="utf-8")
+
+            narration = self._local(f"courses/{slug}/narration/{lesson_id}.wav", work, cache) if timing is not None else None
+            music = self._music(warnings) if narration is not None else None
+            out = work / "lesson.mp4"
+            self.runner.run(
+                final_command(
+                    self.runner.ffmpeg,
+                    comp.segments_list(),
+                    out,
+                    total_seconds=edl.total_frames / s.fps,
+                    s=s,
+                    narration=narration,
+                    music=music,
+                    music_volume=float(getattr(self.config, "music_volume", 0.25)),
+                    burn_captions=vtt_path if (self.burn_captions and timing is not None and self.captions_enabled) else None,
+                    chapters=chapters_path,
+                )
+            )
+            edl.warnings = warnings
+            keys: list[str] = []
+            if not self.dry_run:
+                with open(out, "rb") as fh:
+                    keys.append(self.storage.save(mp4_key, fh))
+                keys.append(self.storage.save(vtt_key, vtt.encode("utf-8")))
+                keys.append(self.storage.save(edl_key, (edl.to_json() + "\n").encode("utf-8")))
+                remember(self.storage, slug, REUSE_STAGE, lesson_id, fp, keys)
+        for w in warnings:
+            logger.warning("video %s/%s: %s", slug, lesson_id, w)
+        return VideoResult(edl, keys, self.runner.commands[start_cmd:], vtt, warnings, self.dry_run)
+
+
+# ================================================================ CLI
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Render the MP4 of one lesson.")
+    parser.add_argument("--slug", required=True, help="course slug")
+    parser.add_argument("--lesson", required=True, help="lesson id, e.g. s01e01")
+    parser.add_argument("--profile", choices=["dev", "test", "prod"], default=None)
+    parser.add_argument("--dry-run", action="store_true", help="print the FFmpeg commands; write nothing")
+    parser.add_argument("--agg", action="store_true", help="render terminal casts with agg when it is on PATH")
+    parser.add_argument("--burn-captions", action="store_true", help="burn captions into the picture")
+    args = parser.parse_args(list(argv) if argv is not None else None)
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+
+    from ddi_ai.config.loader import load_config
+    from ddi_ai.storage.files import get_storage
+
+    try:
+        config = load_config(args.profile)
+        producer = VideoProducer(
+            get_storage(),
+            config.video,
+            dry_run=args.dry_run,
+            use_agg=args.agg,
+            burn_captions=True if args.burn_captions else None,
+        )
+        result = producer.produce(args.slug, args.lesson)
+    except (VideoProducerError, FFmpegError, ValidationError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    edl = result.edl
+    print(f"{edl.lesson_id}: {len(edl.entries)} shots, {edl.duration_seconds:.1f}s ({edl.timing_source} timing)")
+    if result.dry_run:
+        import shlex
+
+        for cmd in result.commands:
+            print("  " + shlex.join(cmd))
+    for key in result.keys:
+        print(f"  {key}")
+    for w in result.warnings:
+        print(f"  warning: {w}")
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
+
+
+__all__ = [
+    "EDLClip",
+    "EDLEntry",
+    "EditDecisionList",
+    "VideoProducer",
+    "VideoProducerError",
+    "VideoResult",
+    "build_edl",
+    "chapters_for",
+    "video_keys",
+]

@@ -1,0 +1,22 @@
+# dev profile: local development on this machine.
+app:
+  environment: development
+  log_level: DEBUG
+  debug: true
+
+voice:
+  engine_provider: fake   # cloning stays offline in dev; set elevenlabs (needs ELEVENLABS_API_KEY) to clone for real
+  stock_voice:
+    provider: piper       # free local narration; falls back to the test tone if piper-tts is missing
+    voice_id: en_US-lessac-medium
+
+video:
+  preset: veryfast   # faster renders while iterating
+
+sandbox:
+  # Docker-course demos need Docker-in-Docker: a PRIVILEGED daemon container,
+  # here confined to Docker Desktop's VM. Dev only; never set in test or prod.
+  allow_dind: true
+
+budget:
+  per_run_ceiling_usd: 10.0

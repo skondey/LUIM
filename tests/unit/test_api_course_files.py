@@ -1,0 +1,85 @@
+"""GET /api/courses/{slug}/files/{path} (task 29.2, Req 1.3)."""
+
+from __future__ import annotations
+
+import pytest
+
+pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
+
+from fastapi import HTTPException  # noqa: E402
+
+from ddi_ai.api.routers.courses import is_restricted_asset, media_type_for, safe_asset_path  # noqa: E402
+from tests.unit.api_helpers import build_env  # noqa: E402
+
+SLUG = "intro-python"
+
+
+@pytest.fixture()
+def env(tmp_path):
+    env = build_env(tmp_path)
+    base = f"courses/{SLUG}"
+    env.storage.save(f"{base}/videos/s01-l01.mp4", b"\x00\x00\x00\x18ftypmp42" + b"0123456789" * 10)
+    env.storage.save(f"{base}/captions/s01-l01.vtt", b"WEBVTT\n\n00:00.000 --> 00:01.000\nHi\n")
+    env.storage.save(f"{base}/quizzes/s01-quiz.json", b'{"questions": []}')
+    env.storage.save(f"{base}/assessments/solutions/s01.json", b'{"answer": 42}')
+    env.storage.save(f"{base}/qa/report.json", b'{"ok": true}')
+    return env
+
+
+def _url(path: str) -> str:
+    return f"/api/courses/{SLUG}/files/{path}"
+
+
+def test_requires_authentication(env) -> None:
+    assert env.client.get(_url("quizzes/s01-quiz.json")).status_code == 401
+
+
+def test_serves_file_with_media_type(env) -> None:
+    uid = env.add_user("lect@example.com", "lecturer")
+    r = env.client.get(_url("quizzes/s01-quiz.json"), headers=env.auth(uid))
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/json")
+    assert r.json() == {"questions": []}
+    vtt = env.client.get(_url("captions/s01-l01.vtt"), headers=env.auth(uid))
+    assert vtt.headers["content-type"].startswith("text/vtt")
+
+
+def test_video_supports_range_requests(env) -> None:
+    uid = env.add_user("lect@example.com", "lecturer")
+    r = env.client.get(_url("videos/s01-l01.mp4"), headers={**env.auth(uid), "Range": "bytes=0-3"})
+    assert r.status_code == 206
+    assert r.headers["content-type"] == "video/mp4"
+    assert r.content == b"\x00\x00\x00\x18"
+
+
+def test_missing_file_is_404(env) -> None:
+    uid = env.add_user("lect@example.com", "lecturer")
+    assert env.client.get(_url("videos/nope.mp4"), headers=env.auth(uid)).status_code == 404
+
+
+@pytest.mark.parametrize("path", ["assessments/solutions/s01.json", "qa/report.json"])
+def test_restricted_assets_hidden_from_non_admins(env, path: str) -> None:
+    lect = env.add_user("lect@example.com", "lecturer")
+    admin = env.add_user("admin@example.com", "admin")
+    assert env.client.get(_url(path), headers=env.auth(lect)).status_code == 404
+    assert env.client.get(_url(path), headers=env.auth(admin, "admin")).status_code == 200
+
+
+@pytest.mark.parametrize("path", ["a%20b.json", "videos/%2e%2e/x.mp4", "videos//x.mp4", "a;b.json"])
+def test_invalid_paths_rejected(env, path: str) -> None:
+    uid = env.add_user("lect@example.com", "lecturer")
+    assert env.client.get(_url(path), headers=env.auth(uid)).status_code in (404, 422)
+
+
+@pytest.mark.parametrize("path", ["../secret", "/etc/passwd", "a/../b", "a/./b", "x\\y", "", "a b"])
+def test_safe_asset_path_rejects(path: str) -> None:
+    with pytest.raises(HTTPException):
+        safe_asset_path(path)
+
+
+def test_helpers() -> None:
+    assert safe_asset_path("videos/s01-l01.mp4") == "videos/s01-l01.mp4"
+    assert is_restricted_asset("labs/solution.py") and is_restricted_asset("qa/x.json")
+    assert not is_restricted_asset("quizzes/s01-quiz.json")
+    assert media_type_for("x.wav") == "audio/wav" and media_type_for("x.md").startswith("text/markdown")
+    assert media_type_for("noext") == "application/octet-stream"

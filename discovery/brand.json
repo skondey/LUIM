@@ -1,0 +1,2834 @@
+{
+  "schema_version": 1,
+  "source_url": "https://desertdiamondinc.com/",
+  "final_url": "https://desertdiamondinc.com/",
+  "fetched_at": "2026-10-12T02:30:35.050Z",
+  "status": "ok",
+  "status_detail": "Rendered 4851 characters of visible text, HTTP 200",
+  "http_status": 200,
+  "usable": true,
+  "note": "Every value was extracted from the rendered site and carries evidence. Nothing was invented.",
+  "name": {
+    "value": "Desert Diamond",
+    "evidence": [
+      {
+        "source": "application-name",
+        "value": "Desert Diamond"
+      },
+      {
+        "source": "title segment",
+        "value": "Desert Diamond"
+      },
+      {
+        "source": "copyright holder",
+        "value": "Desert Diamond"
+      },
+      {
+        "source": "logo alt text",
+        "value": "Amazon Web Services"
+      }
+    ]
+  },
+  "logo": {
+    "best": {
+      "dom_index": 0,
+      "kind": "img",
+      "src": "https://silvadew.com/storage/2023/04/aws-logo-white.png",
+      "alt": "Amazon Web Services",
+      "type": "png",
+      "location": "other",
+      "visible": true,
+      "natural": {
+        "width": null,
+        "height": null
+      },
+      "rendered": {
+        "width": 130,
+        "height": 40
+      },
+      "page_y": 4734,
+      "element": "img",
+      "evidence": [
+        "src contains \"logo\""
+      ],
+      "score": 40,
+      "file": "discovery/output/logo/logo_1_img.png",
+      "sha256": "3da125c2da3cd7493482cce3042e4dac6cc7adedf7b73ef4f557e47749e69fc7",
+      "bytes": 2813
+    },
+    "candidates": [
+      {
+        "dom_index": 0,
+        "kind": "img",
+        "src": "https://silvadew.com/storage/2023/04/aws-logo-white.png",
+        "alt": "Amazon Web Services",
+        "type": "png",
+        "location": "other",
+        "visible": true,
+        "natural": {
+          "width": null,
+          "height": null
+        },
+        "rendered": {
+          "width": 130,
+          "height": 40
+        },
+        "page_y": 4734,
+        "element": "img",
+        "evidence": [
+          "src contains \"logo\""
+        ],
+        "score": 40,
+        "file": "discovery/output/logo/logo_1_img.png",
+        "sha256": "3da125c2da3cd7493482cce3042e4dac6cc7adedf7b73ef4f557e47749e69fc7",
+        "bytes": 2813
+      },
+      {
+        "dom_index": 1,
+        "kind": "img",
+        "src": "https://silvadew.com/storage/2023/04/vmware-logo-white-1.png",
+        "alt": "VMware",
+        "type": "png",
+        "location": "other",
+        "visible": true,
+        "natural": {
+          "width": null,
+          "height": null
+        },
+        "rendered": {
+          "width": 130,
+          "height": 40
+        },
+        "page_y": 4734,
+        "element": "img",
+        "evidence": [
+          "src contains \"logo\""
+        ],
+        "score": 40,
+        "file": "discovery/output/logo/logo_2_img.png",
+        "sha256": "08ef6a6ca1ca4b93a0d8d20248ac94db43d025ac61531f804f14f48a7e416dd7",
+        "bytes": 3074
+      },
+      {
+        "dom_index": 2,
+        "kind": "img",
+        "src": "https://silvadew.com/storage/2023/04/cisco-logo-white.png",
+        "alt": "Cisco",
+        "type": "png",
+        "location": "other",
+        "visible": true,
+        "natural": {
+          "width": null,
+          "height": null
+        },
+        "rendered": {
+          "width": 130,
+          "height": 40
+        },
+        "page_y": 4734,
+        "element": "img",
+        "evidence": [
+          "src contains \"logo\""
+        ],
+        "score": 40,
+        "file": "discovery/output/logo/logo_3_img.png",
+        "sha256": "0a14bb5794c50f5d5fc2549e8355562a8b83176bf31b0bb8cfbcaa6649478aa6",
+        "bytes": 2409
+      },
+      {
+        "dom_index": 3,
+        "kind": "img",
+        "src": "https://silvadew.com/storage/2023/04/ibm-logo-white.png",
+        "alt": "IBM",
+        "type": "png",
+        "location": "other",
+        "visible": true,
+        "natural": {
+          "width": null,
+          "height": null
+        },
+        "rendered": {
+          "width": 130,
+          "height": 40
+        },
+        "page_y": 4734,
+        "element": "img",
+        "evidence": [
+          "src contains \"logo\""
+        ],
+        "score": 40,
+        "file": "discovery/output/logo/logo_4_img.png",
+        "sha256": "f13c7c941d5fdf00b69822ea3e14a2b1e30672236de5d2a58a7d4b0ef08f5973",
+        "bytes": 1658
+      },
+      {
+        "dom_index": 4,
+        "kind": "img",
+        "src": "https://silvadew.com/storage/2023/04/microsoft-logo-white.png",
+        "alt": "Microsoft",
+        "type": "png",
+        "location": "other",
+        "visible": true,
+        "natural": {
+          "width": null,
+          "height": null
+        },
+        "rendered": {
+          "width": 130,
+          "height": 40
+        },
+        "page_y": 4734,
+        "element": "img",
+        "evidence": [
+          "src contains \"logo\""
+        ],
+        "score": 40,
+        "file": "discovery/output/logo/logo_5_img.png",
+        "sha256": "2f8d9337ef515068552bd1b11434e48e159208667a25a96e6135aafaee54c593",
+        "bytes": 2600
+      },
+      {
+        "dom_index": 5,
+        "kind": "img",
+        "src": "https://silvadew.com/storage/2023/04/red-hat-logo-white.png",
+        "alt": "Red Hat",
+        "type": "png",
+        "location": "other",
+        "visible": true,
+        "natural": {
+          "width": null,
+          "height": null
+        },
+        "rendered": {
+          "width": 130,
+          "height": 40
+        },
+        "page_y": 4734,
+        "element": "img",
+        "evidence": [
+          "src contains \"logo\""
+        ],
+        "score": 40,
+        "file": "discovery/output/logo/logo_6_img.png",
+        "sha256": "2de1538461c302745fb213ec5174ddf4550d0c7e8b06972214deb39407c4ca1a",
+        "bytes": 4895
+      },
+      {
+        "dom_index": null,
+        "kind": "icon_link",
+        "rel": "apple-touch-icon",
+        "sizes": null,
+        "src": "https://desertdiamondinc.com/assets/desert-diamond-logo-kk.png",
+        "alt": null,
+        "type": "png",
+        "location": "head",
+        "visible": false,
+        "natural": {
+          "width": null,
+          "height": null
+        },
+        "rendered": {
+          "width": null,
+          "height": null
+        },
+        "evidence": [
+          "<link rel=\"icon\">",
+          "<link rel=\"apple-touch-icon\">"
+        ],
+        "score": 8
+      }
+    ],
+    "selection_note": "best = highest score (header location, \"logo\" in alt/src/class, home link, near top, size). Review candidates before use."
+  },
+  "colors": {
+    "roles": {
+      "primary": {
+        "hex": "#c81e1e",
+        "evidence": [
+          "nav_link background-color (1x)",
+          "button background-color (4x)",
+          "button background-image(gradient) (1x)"
+        ],
+        "confidence": "high"
+      },
+      "accent": {
+        "hex": "#e8c547",
+        "evidence": [
+          "button background-image(gradient) (4x)",
+          "button background-color (1x)",
+          "button border-top-color (1x)"
+        ],
+        "confidence": "medium"
+      },
+      "background": {
+        "hex": "#f4f7fc",
+        "evidence": [
+          "computed background-color of <body>"
+        ],
+        "confidence": "high"
+      },
+      "text": {
+        "hex": "#0f172a",
+        "evidence": [
+          "computed color of <body>"
+        ],
+        "confidence": "high"
+      },
+      "heading": {
+        "hex": "#f8fafc",
+        "evidence": [
+          "computed color of first visible h1 (h1.h2-hero__title)"
+        ],
+        "confidence": "high"
+      }
+    },
+    "palette": [
+      {
+        "hex": "#0f172a",
+        "count": 22,
+        "area_weight": 8688180,
+        "sources": [
+          "body body :: color",
+          "header ion-header.ion-no-border.site-header :: color",
+          "header header.h2-section__head.h2-section__head--center :: color",
+          "header header.h2-section__head :: color",
+          "header header.h2-partners__head :: color",
+          "nav nav.mobile-menu-nav :: color",
+          "nav nav.site-footer-nav :: color",
+          "nav_link a.mobile-menu-link.mobile-menu-link--utility :: color",
+          "nav_link a.mobile-menu-link :: color",
+          "footer footer.h2-stories__author :: color",
+          "footer footer.site-footer-shell :: color",
+          "hero section.h2-hero :: color"
+        ],
+        "area_share": 0.5185,
+        "neutral": false
+      },
+      {
+        "hex": "#f4f7fc",
+        "count": 1,
+        "area_weight": 1296000,
+        "sources": [
+          "body body :: background-color"
+        ],
+        "area_share": 0.0773,
+        "neutral": true
+      },
+      {
+        "hex": "#081a45f0",
+        "count": 1,
+        "area_weight": 1140480,
+        "sources": [
+          "hero div.h2-hero__scrim :: background-image(gradient)"
+        ],
+        "area_share": 0.0681,
+        "neutral": false
+      },
+      {
+        "hex": "#091a44b3",
+        "count": 1,
+        "area_weight": 1140480,
+        "sources": [
+          "hero div.h2-hero__scrim :: background-image(gradient)"
+        ],
+        "area_share": 0.0681,
+        "neutral": true
+      },
+      {
+        "hex": "#081c4440",
+        "count": 1,
+        "area_weight": 1140480,
+        "sources": [
+          "hero div.h2-hero__scrim :: background-image(gradient)"
+        ],
+        "area_share": 0.0681,
+        "neutral": true
+      },
+      {
+        "hex": "#091b4573",
+        "count": 1,
+        "area_weight": 1140480,
+        "sources": [
+          "hero div.h2-hero__scrim :: background-image(gradient)"
+        ],
+        "area_share": 0.0681,
+        "neutral": true
+      },
+      {
+        "hex": "#091a46d1",
+        "count": 1,
+        "area_weight": 1140480,
+        "sources": [
+          "hero div.h2-hero__scrim :: background-image(gradient)"
+        ],
+        "area_share": 0.0681,
+        "neutral": true
+      },
+      {
+        "hex": "#f8fafc",
+        "count": 8,
+        "area_weight": 385869,
+        "sources": [
+          "header header.h2-section__head.h2-section__head--light :: color",
+          "nav nav.header-utility-nav.header-utility-nav--left :: color",
+          "nav nav.header-utility-nav.header-utility-nav--right :: color",
+          "h1 h1.h2-hero__title :: color",
+          "h2 h2#h2-industries-title.h2-section__title :: color",
+          "h2 h2#h2-partners-title.h2-partners__title :: color",
+          "button a.h2-btn.h2-btn--line :: color",
+          "button a.h2-btn.h2-btn--ghost-light :: color"
+        ],
+        "area_share": 0.023,
+        "neutral": true
+      },
+      {
+        "hex": "#081a45",
+        "count": 17,
+        "area_weight": 286315,
+        "sources": [
+          "h2 h2.h2-section__title :: color",
+          "h2 h2#h2-about-title.h2-section__title :: color",
+          "h2 h2#h2-career-title.h2-career__title :: color",
+          "h2 h2#h2-tech-title.h2-section__title :: color",
+          "h2 h2#h2-stories-title.h2-stories__title :: color",
+          "h3 h3.h2-card__title :: color",
+          "h3 h3.h2-career__showcase-title :: color",
+          "h3 h3.h2-tech__col-title :: color",
+          "button a.h2-btn.h2-btn--gold :: color",
+          "button a.h2-btn.h2-btn--outline :: color",
+          "button button.h2-stories__nav.h2-stories__nav--prev :: color",
+          "button button.h2-stories__nav.h2-stories__nav--next :: color"
+        ],
+        "area_share": 0.0171,
+        "neutral": false
+      },
+      {
+        "hex": "#ffffff",
+        "count": 17,
+        "area_weight": 132964,
+        "sources": [
+          "nav_link a.h2-btn.h2-btn--red :: color",
+          "nav_link a.h2-stories__cta :: color",
+          "h2 h2.site-footer-hero__headline :: color",
+          "h3 h3.site-footer-nav__title :: color",
+          "h3 h3.site-footer-connect__title :: color",
+          "button ion-button.mobile-menu-close.md :: color",
+          "button button.h2-hero__carousel-btn.h2-hero__carousel-btn--prev :: color",
+          "button button.h2-hero__carousel-btn.h2-hero__carousel-btn--next :: color",
+          "button a.h2-btn.h2-btn--red :: color",
+          "button a.h2-btn.h2-btn--outline :: background-color",
+          "button button.h2-stories__nav.h2-stories__nav--prev :: background-color",
+          "button button.h2-stories__nav.h2-stories__nav--next :: background-color"
+        ],
+        "area_share": 0.0079,
+        "neutral": true
+      },
+      {
+        "hex": "#c9a227",
+        "count": 7,
+        "area_weight": 55846,
+        "sources": [
+          "nav_link a.mobile-menu-link.mobile-menu-link-primary :: color",
+          "button a.btn.btn-primary :: background-image(gradient)",
+          "button a.h2-btn.h2-btn--gold :: background-image(gradient)",
+          "link a :: color"
+        ],
+        "area_share": 0.0033,
+        "neutral": false
+      },
+      {
+        "hex": "#c81e1e",
+        "count": 6,
+        "area_weight": 47279,
+        "sources": [
+          "nav_link a.h2-btn.h2-btn--red :: background-color",
+          "button a.h2-btn.h2-btn--red :: background-color",
+          "button button.h2-stories__dot.h2-stories__dot--on :: background-image(gradient)"
+        ],
+        "area_share": 0.0028,
+        "neutral": false
+      },
+      {
+        "hex": "#e8c547",
+        "count": 7,
+        "area_weight": 22091,
+        "sources": [
+          "button a.btn.btn-primary :: background-image(gradient)",
+          "button button.h2-hero__carousel-dot.h2-hero__carousel-dot--active :: background-color",
+          "button button.h2-hero__carousel-dot.h2-hero__carousel-dot--active :: border-top-color",
+          "button button.h2-hero__carousel-dot.h2-hero__carousel-dot--active :: border-bottom-color",
+          "button a.h2-btn.h2-btn--gold :: background-image(gradient)"
+        ],
+        "area_share": 0.0013,
+        "neutral": false
+      },
+      {
+        "hex": "#f8f9fcb8",
+        "count": 7,
+        "area_weight": 18834,
+        "sources": [
+          "nav_link a :: color",
+          "link a :: color"
+        ],
+        "area_share": 0.0011,
+        "neutral": true
+      },
+      {
+        "hex": "#ffffff73",
+        "count": 2,
+        "area_weight": 16496,
+        "sources": [
+          "button a.h2-btn.h2-btn--ghost-light :: border-top-color",
+          "button a.h2-btn.h2-btn--ghost-light :: border-bottom-color"
+        ],
+        "area_share": 0.001,
+        "neutral": true
+      },
+      {
+        "hex": "#ffffff8c",
+        "count": 8,
+        "area_weight": 16452,
+        "sources": [
+          "button button.h2-hero__carousel-dot :: border-top-color",
+          "button button.h2-hero__carousel-dot :: border-bottom-color",
+          "button a.h2-btn.h2-btn--line :: border-top-color",
+          "button a.h2-btn.h2-btn--line :: border-bottom-color"
+        ],
+        "area_share": 0.001,
+        "neutral": true
+      },
+      {
+        "hex": "#0a27621a",
+        "count": 2,
+        "area_weight": 15756,
+        "sources": [
+          "button a.h2-btn.h2-btn--outline :: border-top-color",
+          "button a.h2-btn.h2-btn--outline :: border-bottom-color"
+        ],
+        "area_share": 0.0009,
+        "neutral": true
+      },
+      {
+        "hex": "#c4a7271a",
+        "count": 1,
+        "area_weight": 14400,
+        "sources": [
+          "nav_link a.mobile-menu-link.mobile-menu-link--utility :: background-color"
+        ],
+        "area_share": 0.0009,
+        "neutral": true
+      },
+      {
+        "hex": "#f8fafceb",
+        "count": 6,
+        "area_weight": 11844,
+        "sources": [
+          "nav_link a.header-utility-link :: color",
+          "nav_link a.header-utility-link.header-utility-link--sign-in :: color",
+          "button a.nav-icon-btn :: color"
+        ],
+        "area_share": 0.0007,
+        "neutral": true
+      },
+      {
+        "hex": "#ffffff59",
+        "count": 4,
+        "area_weight": 7744,
+        "sources": [
+          "button button.h2-hero__carousel-btn.h2-hero__carousel-btn--prev :: border-top-color",
+          "button button.h2-hero__carousel-btn.h2-hero__carousel-btn--prev :: border-bottom-color",
+          "button button.h2-hero__carousel-btn.h2-hero__carousel-btn--next :: border-top-color",
+          "button button.h2-hero__carousel-btn.h2-hero__carousel-btn--next :: border-bottom-color"
+        ],
+        "area_share": 0.0005,
+        "neutral": true
+      },
+      {
+        "hex": "#1414141a",
+        "count": 4,
+        "area_weight": 7744,
+        "sources": [
+          "button button.h2-stories__nav.h2-stories__nav--prev :: border-top-color",
+          "button button.h2-stories__nav.h2-stories__nav--prev :: border-bottom-color",
+          "button button.h2-stories__nav.h2-stories__nav--next :: border-top-color",
+          "button button.h2-stories__nav.h2-stories__nav--next :: border-bottom-color"
+        ],
+        "area_share": 0.0005,
+        "neutral": true
+      },
+      {
+        "hex": "#0c2461",
+        "count": 3,
+        "area_weight": 5701,
+        "sources": [
+          "link a.h2-link :: color"
+        ],
+        "area_share": 0.0003,
+        "neutral": false
+      },
+      {
+        "hex": "#0a1628",
+        "count": 2,
+        "area_weight": 5305,
+        "sources": [
+          "button a.btn.btn-primary :: color"
+        ],
+        "area_share": 0.0003,
+        "neutral": false
+      },
+      {
+        "hex": "#d4af37",
+        "count": 2,
+        "area_weight": 5305,
+        "sources": [
+          "button a.btn.btn-primary :: background-image(gradient)"
+        ],
+        "area_share": 0.0003,
+        "neutral": false
+      },
+      {
+        "hex": "#071a458c",
+        "count": 2,
+        "area_weight": 3872,
+        "sources": [
+          "button button.h2-hero__carousel-btn.h2-hero__carousel-btn--prev :: background-color",
+          "button button.h2-hero__carousel-btn.h2-hero__carousel-btn--next :: background-color"
+        ],
+        "area_share": 0.0002,
+        "neutral": true
+      },
+      {
+        "hex": "#fefce8",
+        "count": 1,
+        "area_weight": 3147,
+        "sources": [
+          "nav_link a.header-utility-link.header-utility-link--emphasize :: color"
+        ],
+        "area_share": 0.0002,
+        "neutral": true
+      },
+      {
+        "hex": "#00000038",
+        "count": 1,
+        "area_weight": 3147,
+        "sources": [
+          "nav_link a.header-utility-link.header-utility-link--emphasize :: background-color"
+        ],
+        "area_share": 0.0002,
+        "neutral": true
+      },
+      {
+        "hex": "#1e3a8a",
+        "count": 1,
+        "area_weight": 1113,
+        "sources": [
+          "link a.h2-career__showcase-link :: color"
+        ],
+        "area_share": 0.0001,
+        "neutral": false
+      },
+      {
+        "hex": "#000000",
+        "count": 7,
+        "area_weight": 784,
+        "sources": [
+          "button button.h2-hero__carousel-dot.h2-hero__carousel-dot--active :: color",
+          "button button.h2-hero__carousel-dot :: color",
+          "button button.h2-stories__dot.h2-stories__dot--on :: color",
+          "button button.h2-stories__dot :: color"
+        ],
+        "area_share": 0,
+        "neutral": true
+      },
+      {
+        "hex": "#ffffff40",
+        "count": 3,
+        "area_weight": 300,
+        "sources": [
+          "button button.h2-hero__carousel-dot :: background-color"
+        ],
+        "area_share": 0,
+        "neutral": true
+      },
+      {
+        "hex": "#991b1b",
+        "count": 1,
+        "area_weight": 224,
+        "sources": [
+          "button button.h2-stories__dot.h2-stories__dot--on :: background-image(gradient)"
+        ],
+        "area_share": 0,
+        "neutral": false
+      },
+      {
+        "hex": "#0e151524",
+        "count": 2,
+        "area_weight": 128,
+        "sources": [
+          "button button.h2-stories__dot :: background-color"
+        ],
+        "area_share": 0,
+        "neutral": true
+      }
+    ],
+    "css_variables": {
+      "--border": {
+        "raw": "#e2e8f0",
+        "hex": "#e2e8f0",
+        "scope": ":root"
+      },
+      "--dark-2": {
+        "raw": "#1e293b",
+        "hex": "#1e293b",
+        "scope": ":root"
+      },
+      "--ion-color-medium-tint": {
+        "raw": "#737478",
+        "hex": "#737478",
+        "scope": ":root"
+      },
+      "--primary-dark": {
+        "raw": "#a68419",
+        "hex": "#a68419",
+        "scope": ":root"
+      },
+      "--ion-color-light-tint": {
+        "raw": "#f5f6f9",
+        "hex": "#f5f6f9",
+        "scope": ":root"
+      },
+      "--theme-wash": {
+        "raw": "#faf8f3",
+        "hex": "#faf8f3",
+        "scope": ":root"
+      },
+      "--gold": {
+        "raw": "#c9a227",
+        "hex": "#c9a227",
+        "scope": ":root"
+      },
+      "--theme-toolbar-wash": {
+        "raw": "#f0f4fb",
+        "hex": "#f0f4fb",
+        "scope": ":root"
+      },
+      "--swal2-progress-step-background": {
+        "raw": "#add8e6",
+        "hex": "#add8e6",
+        "scope": ":root"
+      },
+      "--success": {
+        "raw": "#10b981",
+        "hex": "#10b981",
+        "scope": ":root"
+      },
+      "--ion-color-light-contrast": {
+        "raw": "#000",
+        "hex": "#000000",
+        "scope": ":root"
+      },
+      "--ion-color-tertiary": {
+        "raw": "#d4af37",
+        "hex": "#d4af37",
+        "scope": ":root"
+      },
+      "--ion-color-tertiary-tint": {
+        "raw": "#e8c547",
+        "hex": "#e8c547",
+        "scope": ":root"
+      },
+      "--swal2-timer-progress-bar-background": {
+        "raw": "rgba(0, 0, 0, 0.3)",
+        "hex": "#0000004d",
+        "scope": ":root"
+      },
+      "--primary-light": {
+        "raw": "#e8c547",
+        "hex": "#e8c547",
+        "scope": ":root"
+      },
+      "--swal2-close-button-color": {
+        "raw": "#ccc",
+        "hex": "#cccccc",
+        "scope": ":root"
+      },
+      "--ion-background-color": {
+        "raw": "#f4f7fc",
+        "hex": "#f4f7fc",
+        "scope": ":root"
+      },
+      "--on-primary": {
+        "raw": "#0a1628",
+        "hex": "#0a1628",
+        "scope": ":root"
+      },
+      "--gray-light": {
+        "raw": "#94a3b8",
+        "hex": "#94a3b8",
+        "scope": ":root"
+      },
+      "--warning": {
+        "raw": "#d4af37",
+        "hex": "#d4af37",
+        "scope": ":root"
+      },
+      "--ion-color-light-shade": {
+        "raw": "#d7d8da",
+        "hex": "#d7d8da",
+        "scope": ":root"
+      },
+      "--ion-text-color": {
+        "raw": "#0f172a",
+        "hex": "#0f172a",
+        "scope": ":root"
+      },
+      "--secondary-dark": {
+        "raw": "#081a45",
+        "hex": "#081a45",
+        "scope": ":root"
+      },
+      "--ion-color-tertiary-contrast": {
+        "raw": "#0a1628",
+        "hex": "#0a1628",
+        "scope": ":root"
+      },
+      "--ion-color-dark-contrast": {
+        "raw": "#fff",
+        "hex": "#ffffff",
+        "scope": ":root"
+      },
+      "--danger": {
+        "raw": "#ef4444",
+        "hex": "#ef4444",
+        "scope": ":root"
+      },
+      "--ion-color-dark": {
+        "raw": "#222428",
+        "hex": "#222428",
+        "scope": ":root"
+      },
+      "--swal2-backdrop": {
+        "raw": "rgba(0, 0, 0, 0.4)",
+        "hex": "#00000066",
+        "scope": ":root"
+      },
+      "--royal": {
+        "raw": "#0c2461",
+        "hex": "#0c2461",
+        "scope": ":root"
+      },
+      "--ion-color-secondary-tint": {
+        "raw": "#3d5a9e",
+        "hex": "#3d5a9e",
+        "scope": ":root"
+      },
+      "--swal2-validation-message-background": {
+        "raw": "#f0f0f0",
+        "hex": "#f0f0f0",
+        "scope": ":root"
+      },
+      "--theme-wash-2": {
+        "raw": "#f5f2ea",
+        "hex": "#f5f2ea",
+        "scope": ":root"
+      },
+      "--gold-bright": {
+        "raw": "#e8c547",
+        "hex": "#e8c547",
+        "scope": ":root"
+      },
+      "--ion-color-primary-shade": {
+        "raw": "#a68419",
+        "hex": "#a68419",
+        "scope": ":root"
+      },
+      "--ion-color-secondary-contrast": {
+        "raw": "#ffffff",
+        "hex": "#ffffff",
+        "scope": ":root"
+      },
+      "--ion-color-danger": {
+        "raw": "#c5000f",
+        "hex": "#c5000f",
+        "scope": ":root"
+      },
+      "--swal2-background": {
+        "raw": "white",
+        "hex": "#ffffff",
+        "scope": ":root"
+      },
+      "--ion-color-primary": {
+        "raw": "#c9a227",
+        "hex": "#c9a227",
+        "scope": ":root"
+      },
+      "--royal-muted": {
+        "raw": "#3d5a9e",
+        "hex": "#3d5a9e",
+        "scope": ":root"
+      },
+      "--swal2-confirm-button-background-color": {
+        "raw": "#7066e0",
+        "hex": "#7066e0",
+        "scope": ":root"
+      },
+      "--ion-color-success-contrast": {
+        "raw": "#000",
+        "hex": "#000000",
+        "scope": ":root"
+      },
+      "--surface": {
+        "raw": "#f4f7fc",
+        "hex": "#f4f7fc",
+        "scope": ":root"
+      },
+      "--primary-lighter": {
+        "raw": "rgba(201, 162, 39, .14)",
+        "hex": "#c6a32a24",
+        "scope": ":root"
+      },
+      "--swal2-confirm-button-color": {
+        "raw": "#fff",
+        "hex": "#ffffff",
+        "scope": ":root"
+      },
+      "--ion-color-danger-shade": {
+        "raw": "#ad000d",
+        "hex": "#ad000d",
+        "scope": ":root"
+      },
+      "--swal2-deny-button-color": {
+        "raw": "#fff",
+        "hex": "#ffffff",
+        "scope": ":root"
+      },
+      "--ion-color-dark-tint": {
+        "raw": "#383a3e",
+        "hex": "#383a3e",
+        "scope": ":root"
+      },
+      "--ion-color-light": {
+        "raw": "#f4f5f8",
+        "hex": "#f4f5f8",
+        "scope": ":root"
+      },
+      "--primary-darker": {
+        "raw": "#7c6112",
+        "hex": "#7c6112",
+        "scope": ":root"
+      },
+      "--secondary-light": {
+        "raw": "#3d5a9e",
+        "hex": "#3d5a9e",
+        "scope": ":root"
+      },
+      "--accent": {
+        "raw": "#8b5cf6",
+        "hex": "#8b5cf6",
+        "scope": ":root"
+      },
+      "--gray-lighter": {
+        "raw": "#cbd5e1",
+        "hex": "#cbd5e1",
+        "scope": ":root"
+      },
+      "--ion-color-warning-contrast": {
+        "raw": "#000",
+        "hex": "#000000",
+        "scope": ":root"
+      },
+      "--royal-soft": {
+        "raw": "#1e3a8a",
+        "hex": "#1e3a8a",
+        "scope": ":root"
+      },
+      "--white": {
+        "raw": "#ffffff",
+        "hex": "#ffffff",
+        "scope": ":root"
+      },
+      "--swal2-cancel-button-color": {
+        "raw": "#fff",
+        "hex": "#ffffff",
+        "scope": ":root"
+      },
+      "--royal-deep": {
+        "raw": "#081a45",
+        "hex": "#081a45",
+        "scope": ":root"
+      },
+      "--swal2-footer-border-color": {
+        "raw": "#eee",
+        "hex": "#eeeeee",
+        "scope": ":root"
+      },
+      "--ion-color-warning": {
+        "raw": "#ffc409",
+        "hex": "#ffc409",
+        "scope": ":root"
+      },
+      "--ion-color-primary-tint": {
+        "raw": "#e8c547",
+        "hex": "#e8c547",
+        "scope": ":root"
+      },
+      "--ion-color-secondary-shade": {
+        "raw": "#081a45",
+        "hex": "#081a45",
+        "scope": ":root"
+      },
+      "--ion-color-danger-tint": {
+        "raw": "#cb1a27",
+        "hex": "#cb1a27",
+        "scope": ":root"
+      },
+      "--ion-color-warning-tint": {
+        "raw": "#ffca22",
+        "hex": "#ffca22",
+        "scope": ":root"
+      },
+      "--swal2-validation-message-color": {
+        "raw": "#666",
+        "hex": "#666666",
+        "scope": ":root"
+      },
+      "--gold-mid": {
+        "raw": "#d4af37",
+        "hex": "#d4af37",
+        "scope": ":root"
+      },
+      "--info": {
+        "raw": "#3b82f6",
+        "hex": "#3b82f6",
+        "scope": ":root"
+      },
+      "--ion-color-danger-contrast": {
+        "raw": "#fff",
+        "hex": "#ffffff",
+        "scope": ":root"
+      },
+      "--ion-color-warning-shade": {
+        "raw": "#e0ac08",
+        "hex": "#e0ac08",
+        "scope": ":root"
+      },
+      "--ion-color-primary-contrast": {
+        "raw": "#0a1628",
+        "hex": "#0a1628",
+        "scope": ":root"
+      },
+      "--swal2-cancel-button-background-color": {
+        "raw": "#6e7881",
+        "hex": "#6e7881",
+        "scope": ":root"
+      },
+      "--theme-heading-amber": {
+        "raw": "#1e3a8a",
+        "hex": "#1e3a8a",
+        "scope": ":root"
+      },
+      "--gray": {
+        "raw": "#64748b",
+        "hex": "#64748b",
+        "scope": ":root"
+      },
+      "--swal2-color": {
+        "raw": "#545454",
+        "hex": "#545454",
+        "scope": ":root"
+      },
+      "--dark-3": {
+        "raw": "#334155",
+        "hex": "#334155",
+        "scope": ":root"
+      },
+      "--ion-color-dark-shade": {
+        "raw": "#1e2023",
+        "hex": "#1e2023",
+        "scope": ":root"
+      },
+      "--ion-color-medium-shade": {
+        "raw": "#57585c",
+        "hex": "#57585c",
+        "scope": ":root"
+      },
+      "--dark": {
+        "raw": "#0f172a",
+        "hex": "#0f172a",
+        "scope": ":root"
+      },
+      "--swal2-deny-button-background-color": {
+        "raw": "#dc3741",
+        "hex": "#dc3741",
+        "scope": ":root"
+      },
+      "--ion-color-success-tint": {
+        "raw": "#42d96b",
+        "hex": "#42d96b",
+        "scope": ":root"
+      },
+      "--on-gold": {
+        "raw": "#0a1628",
+        "hex": "#0a1628",
+        "scope": ":root"
+      },
+      "--theme-border-soft": {
+        "raw": "rgba(201, 162, 39, .28)",
+        "hex": "#c9a22847",
+        "scope": ":root"
+      },
+      "--ion-color-success": {
+        "raw": "#2dd55b",
+        "hex": "#2dd55b",
+        "scope": ":root"
+      },
+      "--ion-color-medium-contrast": {
+        "raw": "#fff",
+        "hex": "#ffffff",
+        "scope": ":root"
+      },
+      "--primary": {
+        "raw": "#c9a227",
+        "hex": "#c9a227",
+        "scope": ":root"
+      },
+      "--ion-color-tertiary-shade": {
+        "raw": "#a68419",
+        "hex": "#a68419",
+        "scope": ":root"
+      },
+      "--ion-color-success-shade": {
+        "raw": "#28bb50",
+        "hex": "#28bb50",
+        "scope": ":root"
+      },
+      "--accent-dark": {
+        "raw": "#7c3aed",
+        "hex": "#7c3aed",
+        "scope": ":root"
+      },
+      "--secondary": {
+        "raw": "#1e3a8a",
+        "hex": "#1e3a8a",
+        "scope": ":root"
+      },
+      "--ion-color-secondary": {
+        "raw": "#1e3a8a",
+        "hex": "#1e3a8a",
+        "scope": ":root"
+      },
+      "--ion-color-medium": {
+        "raw": "#636469",
+        "hex": "#636469",
+        "scope": ":root"
+      }
+    },
+    "inaccessible_stylesheets": [],
+    "note": "All values come from computed styles of the rendered page. Neutral = near-white/near-black/grey (not eligible for primary/accent)."
+  },
+  "fonts": {
+    "roles": {
+      "body": {
+        "family": "Inter",
+        "stack": "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+        "weight": "400",
+        "size": "16px",
+        "element": "body",
+        "webfont_loaded": true,
+        "evidence": "computed font-family of <body> (body)"
+      },
+      "headings": {
+        "family": "Fraunces",
+        "stack": "Fraunces, Georgia, serif",
+        "weight": "800",
+        "size": "54.4px",
+        "element": "h1.h2-hero__title",
+        "webfont_loaded": true,
+        "evidence": "computed font-family of first visible h1 (h1.h2-hero__title)"
+      }
+    },
+    "families": [
+      {
+        "family": "Inter",
+        "elements": 112,
+        "chars": 3867,
+        "tags": {
+          "span": 72,
+          "a": 15,
+          "p": 25
+        },
+        "generic": false,
+        "webfont_loaded": true
+      },
+      {
+        "family": "Fraunces",
+        "elements": 29,
+        "chars": 493,
+        "tags": {
+          "h1": 1,
+          "span": 9,
+          "h2": 7,
+          "h3": 7,
+          "p": 5
+        },
+        "generic": false,
+        "webfont_loaded": true
+      },
+      {
+        "family": "DM Sans",
+        "elements": 9,
+        "chars": 161,
+        "tags": {
+          "a": 9
+        },
+        "generic": false,
+        "webfont_loaded": true
+      },
+      {
+        "family": "Outfit",
+        "elements": 4,
+        "chars": 85,
+        "tags": {
+          "h2": 1,
+          "h3": 3
+        },
+        "generic": false,
+        "webfont_loaded": true
+      }
+    ],
+    "font_faces": [
+      {
+        "family": "Cairo",
+        "weight": "300",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "300",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "300",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "800",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "800",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Cairo",
+        "weight": "800",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "300",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "300",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "300",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "300",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "300",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "300",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "300",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "400",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "500",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "600",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "700",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "800",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "800",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "800",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "800",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "800",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "800",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "800",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "900",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "900",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "900",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "900",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "900",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "900",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Inter",
+        "weight": "900",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Outfit",
+        "weight": "300",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Outfit",
+        "weight": "300",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Outfit",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Outfit",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Outfit",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Outfit",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Outfit",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Outfit",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Outfit",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Outfit",
+        "weight": "700",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "Outfit",
+        "weight": "800",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Outfit",
+        "weight": "800",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "400",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "500",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "700",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "600",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "700",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "700",
+        "style": "normal",
+        "status": "loaded"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "800",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "800",
+        "style": "normal",
+        "status": "unloaded"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "800",
+        "style": "normal",
+        "status": "loaded"
+      }
+    ],
+    "font_face_rules": [
+      {
+        "family": "Cairo",
+        "weight": "300",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscQyyS4J0.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "300",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscSCyS4J0.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "300",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscRiyS.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscQyyS4J0.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscSCyS4J0.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscRiyS.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscQyyS4J0.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscSCyS4J0.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscRiyS.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscQyyS4J0.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscSCyS4J0.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscRiyS.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscQyyS4J0.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscSCyS4J0.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscRiyS.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscQyyS4J0.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscSCyS4J0.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Cairo",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscRiyS.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "300",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "300",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "300",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "300",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "300",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "300",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "300",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "900",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "900",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "900",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "900",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "900",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "900",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Inter",
+        "weight": "900",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Outfit",
+        "weight": "300",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/outfit/v15/QGYvz_MVcBeNP4NJuktqQ4E.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Outfit",
+        "weight": "300",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/outfit/v15/QGYvz_MVcBeNP4NJtEtq.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Outfit",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/outfit/v15/QGYvz_MVcBeNP4NJuktqQ4E.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Outfit",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/outfit/v15/QGYvz_MVcBeNP4NJtEtq.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Outfit",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/outfit/v15/QGYvz_MVcBeNP4NJuktqQ4E.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Outfit",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/outfit/v15/QGYvz_MVcBeNP4NJtEtq.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Outfit",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/outfit/v15/QGYvz_MVcBeNP4NJuktqQ4E.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Outfit",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/outfit/v15/QGYvz_MVcBeNP4NJtEtq.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Outfit",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/outfit/v15/QGYvz_MVcBeNP4NJuktqQ4E.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Outfit",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/outfit/v15/QGYvz_MVcBeNP4NJtEtq.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Outfit",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/outfit/v15/QGYvz_MVcBeNP4NJuktqQ4E.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Outfit",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/outfit/v15/QGYvz_MVcBeNP4NJtEtq.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/dmsans/v17/rP2Hp2ywxg089UriCZ2IHSeH.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "400",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/dmsans/v17/rP2Hp2ywxg089UriCZOIHQ.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/dmsans/v17/rP2Hp2ywxg089UriCZ2IHSeH.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "500",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/dmsans/v17/rP2Hp2ywxg089UriCZOIHQ.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/dmsans/v17/rP2Hp2ywxg089UriCZ2IHSeH.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/dmsans/v17/rP2Hp2ywxg089UriCZOIHQ.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/dmsans/v17/rP2Hp2ywxg089UriCZ2IHSeH.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "DM Sans",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/dmsans/v17/rP2Hp2ywxg089UriCZOIHQ.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/fraunces/v38/6NU78FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0KxCBTeO-U.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/fraunces/v38/6NU78FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0KxCFTeO-U.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "600",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/fraunces/v38/6NU78FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0KxC9TeA.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/fraunces/v38/6NU78FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0KxCBTeO-U.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/fraunces/v38/6NU78FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0KxCFTeO-U.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "700",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/fraunces/v38/6NU78FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0KxC9TeA.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/fraunces/v38/6NU78FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0KxCBTeO-U.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/fraunces/v38/6NU78FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0KxCFTeO-U.woff2\") format(\"woff2\")"
+      },
+      {
+        "family": "Fraunces",
+        "weight": "800",
+        "style": "normal",
+        "src": "url(\"https://fonts.gstatic.com/s/fraunces/v38/6NU78FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0KxC9TeA.woff2\") format(\"woff2\")"
+      }
+    ],
+    "webfont_links": [
+      {
+        "rel": "network:font",
+        "href": "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2"
+      },
+      {
+        "rel": "network:font",
+        "href": "https://fonts.gstatic.com/s/fraunces/v38/6NU78FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0KxC9TeA.woff2"
+      },
+      {
+        "rel": "network:font",
+        "href": "https://fonts.gstatic.com/s/outfit/v15/QGYvz_MVcBeNP4NJtEtq.woff2"
+      },
+      {
+        "rel": "network:font",
+        "href": "https://fonts.gstatic.com/s/dmsans/v17/rP2Hp2ywxg089UriCZOIHQ.woff2"
+      }
+    ],
+    "element_fonts": {
+      "body": {
+        "element": "body",
+        "stack": "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+        "weight": "400",
+        "size": "16px"
+      },
+      "h1": {
+        "element": "h1.h2-hero__title",
+        "stack": "Fraunces, Georgia, serif",
+        "weight": "800",
+        "size": "54.4px"
+      },
+      "h2": {
+        "element": "h2.h2-section__title",
+        "stack": "Fraunces, Georgia, serif",
+        "weight": "700",
+        "size": "40px"
+      },
+      "h3": {
+        "element": "h3.h2-card__title",
+        "stack": "Fraunces, Georgia, serif",
+        "weight": "700",
+        "size": "20px"
+      },
+      "nav": {
+        "element": "nav.header-utility-nav.header-utility-nav--left",
+        "stack": "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+        "weight": "500",
+        "size": "12px"
+      },
+      "button": {
+        "element": "a.nav-icon-btn",
+        "stack": "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+        "weight": "400",
+        "size": "16px"
+      },
+      "paragraph": {
+        "element": "p.h2-hero__brand",
+        "stack": "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+        "weight": "600",
+        "size": "14px"
+      }
+    },
+    "note": "webfont_loaded=false means the first family in the stack was not loaded as a web font; the browser may have rendered a fallback."
+  },
+  "tone": null,
+  "tone_note": "to be written by a human or the LLM from tone_evidence",
+  "tone_evidence": [
+    {
+      "text": "Secure, Smart, and Scalable IT Education Done Right",
+      "source": "h1"
+    },
+    {
+      "text": "Transforming ambition into mastery.",
+      "source": "element p.h2-about__tagline"
+    },
+    {
+      "text": "Empowering learners through high-quality online education.",
+      "source": "element p.site-footer-hero__tagline"
+    },
+    {
+      "text": "Desert Diamond · Discovery and Pursuit",
+      "source": "hero paragraph"
+    },
+    {
+      "text": "At Desert Diamond, you are a step closer—not a step away—from your success.",
+      "source": "hero paragraph"
+    },
+    {
+      "text": "Services we offer",
+      "source": "h2"
+    },
+    {
+      "text": "Industries we serve",
+      "source": "h2"
+    },
+    {
+      "text": "We design simple, focused paths into tech careers",
+      "source": "h2"
+    },
+    {
+      "text": "Build your tech career online with us",
+      "source": "h2"
+    },
+    {
+      "text": "Technologies we design and teach",
+      "source": "h2"
+    }
+  ],
+  "content": {
+    "title": "Desert Diamond",
+    "description": null,
+    "meta": {
+      "og:title": null,
+      "og:description": null,
+      "og:site_name": null,
+      "og:image": null,
+      "application-name": "Desert Diamond",
+      "twitter:title": null
+    },
+    "lang": "en",
+    "headings": [
+      {
+        "level": "h1",
+        "text": "Secure, Smart, and Scalable IT Education Done Right"
+      },
+      {
+        "level": "h2",
+        "text": "Services we offer"
+      },
+      {
+        "level": "h3",
+        "text": "Online IT training"
+      },
+      {
+        "level": "h3",
+        "text": "Hands-on labs & projects"
+      },
+      {
+        "level": "h3",
+        "text": "Career coaching & placement"
+      },
+      {
+        "level": "h2",
+        "text": "Industries we serve"
+      },
+      {
+        "level": "h2",
+        "text": "We design simple, focused paths into tech careers"
+      },
+      {
+        "level": "h2",
+        "text": "Build your tech career online with us"
+      },
+      {
+        "level": "h3",
+        "text": "Featured course"
+      },
+      {
+        "level": "h2",
+        "text": "Technologies we design and teach"
+      },
+      {
+        "level": "h3",
+        "text": "Cloud & systems engineering"
+      },
+      {
+        "level": "h3",
+        "text": "DevOps & platform engineering"
+      },
+      {
+        "level": "h3",
+        "text": "Security & career readiness"
+      },
+      {
+        "level": "h2",
+        "text": "Authorized Training Partner For The Biggest Names In Tech"
+      },
+      {
+        "level": "h2",
+        "text": "Our Success Stories"
+      },
+      {
+        "level": "h2",
+        "text": "Our team of experts can help you scale your career in tech"
+      },
+      {
+        "level": "h3",
+        "text": "EXPLORE"
+      },
+      {
+        "level": "h3",
+        "text": "SUPPORT"
+      },
+      {
+        "level": "h3",
+        "text": "Let's Connect"
+      }
+    ],
+    "nav": [
+      {
+        "text": "FAQ",
+        "href": "https://desertdiamondinc.com/faq",
+        "visible": true
+      },
+      {
+        "text": "Help & Support",
+        "href": "https://desertdiamondinc.com/pages/contact",
+        "visible": true
+      },
+      {
+        "text": "Blog",
+        "href": "https://desertdiamondinc.com/blog",
+        "visible": true
+      },
+      {
+        "text": "Book consultation",
+        "href": "https://desertdiamondinc.com/pages/contact",
+        "visible": true
+      },
+      {
+        "text": "Student login",
+        "href": "https://desertdiamondinc.com/auth/login",
+        "visible": true
+      },
+      {
+        "text": "Instructor login",
+        "href": "https://desertdiamondinc.com/auth/login",
+        "visible": true
+      },
+      {
+        "text": "Search courses",
+        "href": "https://desertdiamondinc.com/courses",
+        "visible": true
+      },
+      {
+        "text": "Teach with us",
+        "href": "https://desertdiamondinc.com/become-instructor",
+        "visible": true
+      },
+      {
+        "text": "Login",
+        "href": "https://desertdiamondinc.com/auth/login",
+        "visible": true
+      },
+      {
+        "text": "Signup",
+        "href": "https://desertdiamondinc.com/auth/register",
+        "visible": true
+      },
+      {
+        "text": "Request a free proposal",
+        "href": "https://desertdiamondinc.com/pages/contact",
+        "visible": true
+      },
+      {
+        "text": "VIEW MORE STORIES",
+        "href": "https://desertdiamondinc.com/instructors",
+        "visible": true
+      },
+      {
+        "text": "Courses",
+        "href": "https://desertdiamondinc.com/courses",
+        "visible": true
+      },
+      {
+        "text": "Instructors",
+        "href": "https://desertdiamondinc.com/instructors",
+        "visible": true
+      },
+      {
+        "text": "Verify Certificate",
+        "href": "https://desertdiamondinc.com/certificates/verify",
+        "visible": true
+      }
+    ],
+    "ctas": [
+      {
+        "text": "Browse courses",
+        "href": "https://desertdiamondinc.com/courses",
+        "element": "a.nav-icon-btn"
+      },
+      {
+        "text": "Teach with us",
+        "href": "https://desertdiamondinc.com/become-instructor",
+        "element": "a.btn.btn-primary"
+      },
+      {
+        "text": "Signup",
+        "href": "https://desertdiamondinc.com/auth/register",
+        "element": "a.btn.btn-primary"
+      },
+      {
+        "text": "Book consultation",
+        "href": "https://desertdiamondinc.com/pages/contact",
+        "element": "a.mobile-menu-link.mobile-menu-link--utility"
+      },
+      {
+        "text": "Previous slide",
+        "href": null,
+        "element": "button.h2-hero__carousel-btn.h2-hero__carousel-btn--prev"
+      },
+      {
+        "text": "Next slide",
+        "href": null,
+        "element": "button.h2-hero__carousel-btn.h2-hero__carousel-btn--next"
+      },
+      {
+        "text": "Slide 1",
+        "href": null,
+        "element": "button.h2-hero__carousel-dot.h2-hero__carousel-dot--active"
+      },
+      {
+        "text": "Slide 2",
+        "href": null,
+        "element": "button.h2-hero__carousel-dot"
+      },
+      {
+        "text": "Slide 3",
+        "href": null,
+        "element": "button.h2-hero__carousel-dot"
+      },
+      {
+        "text": "Slide 4",
+        "href": null,
+        "element": "button.h2-hero__carousel-dot"
+      },
+      {
+        "text": "Explore programs",
+        "href": "https://desertdiamondinc.com/courses",
+        "element": "a.h2-btn.h2-btn--gold"
+      },
+      {
+        "text": "Free consultation",
+        "href": "https://desertdiamondinc.com/pages/contact",
+        "element": "a.h2-btn.h2-btn--line"
+      },
+      {
+        "text": "Request a free proposal",
+        "href": "https://desertdiamondinc.com/pages/contact",
+        "element": "a.h2-btn.h2-btn--red"
+      },
+      {
+        "text": "Create your account",
+        "href": "https://desertdiamondinc.com/auth/register",
+        "element": "a.h2-btn.h2-btn--red"
+      },
+      {
+        "text": "Browse programs",
+        "href": "https://desertdiamondinc.com/courses",
+        "element": "a.h2-btn.h2-btn--outline"
+      },
+      {
+        "text": "Request a proposal",
+        "href": "https://desertdiamondinc.com/pages/contact",
+        "element": "a.h2-btn.h2-btn--gold"
+      },
+      {
+        "text": "Create an account",
+        "href": "https://desertdiamondinc.com/auth/register",
+        "element": "a.h2-btn.h2-btn--ghost-light"
+      },
+      {
+        "text": "Explore services",
+        "href": "https://desertdiamondinc.com/courses",
+        "element": "a.h2-btn.h2-btn--red"
+      },
+      {
+        "text": "Explore more courses",
+        "href": "https://desertdiamondinc.com/courses",
+        "element": "a.h2-btn.h2-btn--red"
+      },
+      {
+        "text": "VIEW MORE STORIES",
+        "href": "https://desertdiamondinc.com/instructors",
+        "element": "a.h2-stories__cta"
+      },
+      {
+        "text": "Previous story",
+        "href": null,
+        "element": "button.h2-stories__nav.h2-stories__nav--prev"
+      },
+      {
+        "text": "Next story",
+        "href": null,
+        "element": "button.h2-stories__nav.h2-stories__nav--next"
+      },
+      {
+        "text": "Show story 1",
+        "href": null,
+        "element": "button.h2-stories__dot.h2-stories__dot--on"
+      },
+      {
+        "text": "Show story 2",
+        "href": null,
+        "element": "button.h2-stories__dot"
+      },
+      {
+        "text": "Show story 3",
+        "href": null,
+        "element": "button.h2-stories__dot"
+      },
+      {
+        "text": "GET STARTED",
+        "href": "https://desertdiamondinc.com/auth/register",
+        "element": "a.site-footer-hero__cta"
+      }
+    ],
+    "footer_text": "Michael R.",
+    "social": [],
+    "contact": {
+      "emails": [
+        "kondey@desertdiamondinc.com"
+      ],
+      "phones": [
+        "631-914-4239",
+        "631-836-5402"
+      ],
+      "addresses": []
+    },
+    "copyright": "© 2026 Desert Diamond. All rights reserved."
+  },
+  "artifacts": {
+    "screenshot": "discovery/output/homepage.png",
+    "viewport": "discovery/output/viewport.png",
+    "html": "discovery/output/page.html",
+    "text": "discovery/output/text.txt",
+    "network": "discovery/output/network.json",
+    "logo_rendered": null,
+    "logo_files": [
+      {
+        "path": "discovery/output/logo/logo_1_img.png",
+        "sha256": "3da125c2da3cd7493482cce3042e4dac6cc7adedf7b73ef4f557e47749e69fc7",
+        "bytes": 2813,
+        "source": "https://silvadew.com/storage/2023/04/aws-logo-white.png",
+        "kind": "img"
+      },
+      {
+        "path": "discovery/output/logo/logo_2_img.png",
+        "sha256": "08ef6a6ca1ca4b93a0d8d20248ac94db43d025ac61531f804f14f48a7e416dd7",
+        "bytes": 3074,
+        "source": "https://silvadew.com/storage/2023/04/vmware-logo-white-1.png",
+        "kind": "img"
+      },
+      {
+        "path": "discovery/output/logo/logo_3_img.png",
+        "sha256": "0a14bb5794c50f5d5fc2549e8355562a8b83176bf31b0bb8cfbcaa6649478aa6",
+        "bytes": 2409,
+        "source": "https://silvadew.com/storage/2023/04/cisco-logo-white.png",
+        "kind": "img"
+      },
+      {
+        "path": "discovery/output/logo/logo_4_img.png",
+        "sha256": "f13c7c941d5fdf00b69822ea3e14a2b1e30672236de5d2a58a7d4b0ef08f5973",
+        "bytes": 1658,
+        "source": "https://silvadew.com/storage/2023/04/ibm-logo-white.png",
+        "kind": "img"
+      },
+      {
+        "path": "discovery/output/logo/logo_5_img.png",
+        "sha256": "2f8d9337ef515068552bd1b11434e48e159208667a25a96e6135aafaee54c593",
+        "bytes": 2600,
+        "source": "https://silvadew.com/storage/2023/04/microsoft-logo-white.png",
+        "kind": "img"
+      },
+      {
+        "path": "discovery/output/logo/logo_6_img.png",
+        "sha256": "2de1538461c302745fb213ec5174ddf4550d0c7e8b06972214deb39407c4ca1a",
+        "bytes": 4895,
+        "source": "https://silvadew.com/storage/2023/04/red-hat-logo-white.png",
+        "kind": "img"
+      }
+    ]
+  },
+  "errors": [
+    {
+      "step": "logo_rendered_screenshot",
+      "message": "locator.screenshot: Timeout 9985.016ms exceeded."
+    }
+  ]
+}

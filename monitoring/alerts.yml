@@ -1,0 +1,33 @@
+groups:
+  - name: ddi-ai
+    rules:
+      - alert: ServiceDown
+        expr: up{job="ddi-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "DDI-Ai API is down"
+          description: "Prometheus cannot scrape {{ $labels.instance }} for 2 minutes."
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="ddi-api",status=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_requests_total{job="ddi-api"}[5m])), 1e-9) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API 5xx rate above 5%"
+          description: "{{ $value | humanizePercentage }} of requests failed over the last 5 minutes."
+
+      - alert: HighLatencyP99
+        expr: |
+          histogram_quantile(0.99,
+            sum by (le) (rate(http_request_duration_seconds_bucket{job="ddi-api"}[5m]))) > 30
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API p99 latency above 30s"
+          description: "p99 latency is {{ $value | humanizeDuration }}."

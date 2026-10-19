@@ -1,0 +1,17 @@
+# prod profile. Strict checks run automatically when this profile is loaded:
+# SECRET_KEY must be set (not the placeholder, >= 32 chars) and DATABASE_URL
+# must not use the development default password.
+app:
+  environment: production
+  log_level: INFO
+  debug: false
+
+storage:
+  backend: local   # switch to s3 once the S3 backend lands
+
+video:
+  preset: slow
+  crf: 20
+
+budget:
+  per_run_ceiling_usd: 50.0

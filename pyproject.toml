@@ -1,0 +1,74 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ddi-ai"
+version = "0.1.0"
+description = "DDI-Ai: autonomous course creator that turns a program name into a narrated video course series"
+readme = "README.md"
+requires-python = ">=3.11"
+# Exact runtime pins live in requirements.txt; dev/test pins in requirements-dev.txt.
+dynamic = ["dependencies", "optional-dependencies"]
+
+[project.scripts]
+# Task 27: `ddi make "Docker"`
+ddi = "ddi_ai.cli.main:app"
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+optional-dependencies.dev = { file = ["requirements-dev.txt"] }
+optional-dependencies.voice = { file = ["requirements-voice.txt"] }
+
+[tool.setuptools.packages.find]
+include = ["ddi_ai*"]
+
+[tool.setuptools.package-data]
+# Lesson script templates (task 9.1) are read from the package directory at runtime.
+"ddi_ai.templates.lesson_scripts" = ["*.md", "sections/*.md"]
+# Global pronunciation dictionary (task 13.2).
+"ddi_ai.voice_engine" = ["data/*.json"]
+# Sandbox starter files and validator scripts (task 16.2), copied into containers at runtime.
+"ddi_ai.sandbox" = ["templates/**/*", "validators/*"]
+# Widget JSON Schema for the frontend (task 22.2; `python -m ddi_ai.interactive.widget_specs --export-schema`).
+"ddi_ai.interactive" = ["schema/*.json"]
+
+[tool.bandit]
+# Task 33.4: bandit -c pyproject.toml -r ddi_ai
+exclude_dirs = ["tests", ".venv", "node_modules", "migrations"]
+# B101 (assert) is used for internal invariants only, never for auth/validation decisions.
+skips = ["B101"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+# pytest-asyncio: plain `async def test_...` functions run without a marker.
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "integration: needs running Docker services (Postgres/Redis/Docker Engine); skipped if unreachable",
+    "e2e: end-to-end tests (tests/e2e); skipped unless DDI_E2E=1",
+]
+
+[tool.coverage.run]
+# Task 32.1: pytest --cov --cov-report=term-missing
+source = ["ddi_ai"]
+branch = true
+omit = [
+    "ddi_ai/prompts/*",
+    "ddi_ai/templates/*",
+    "*/__pycache__/*",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+# Target: 80% line coverage. Not enforced yet (current figure unmeasured);
+# uncomment once `pytest --cov` reports >= 80% locally.
+# fail_under = 80
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+]

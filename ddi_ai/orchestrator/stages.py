@@ -1,0 +1,489 @@
+"""Optional per-course EXECUTE stages after scripts + narration (task 24.4 integration; Req 2.8).
+
+:class:`LessonStageRunner` runs, in this fixed order, the stages enabled in
+``execute.stages`` (default all of them):
+
+``sandboxes`` (Sandbox Builder, sandbox lessons) -> ``demos`` (Demo Engineer;
+skipped when Docker is unavailable) -> ``videos`` (Video Producer; skipped when
+ffmpeg is missing) -> ``thumbnails`` (Thumbnail Designer; branded placeholder
+art without an image token) -> ``assessments`` (Assessment Designer, every
+season + capstone) -> ``widgets`` (Interactive Designer).
+
+Every stage is built by an injectable :data:`StageFactory` (tests use fakes)
+and wrapped: a crash, a missing dependency (:class:`StageSkipped`) or failed
+lessons are recorded in ``ctx.state["execute"]["stages"][name]`` as
+``{"status": "ok" | "failed" | "error" | "skipped", ...}``. They fail the
+EXECUTE phase only with ``execute.fail_on_stage_error: true``; the QA Critic
+(VERIFY) still sees what is missing and blocks publishing. An
+:class:`~ddi_ai.llm.errors.LLMAccountError` (no credit, bad key) is never
+recorded: it always fails the phase so the run can be resumed after the fix.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import inspect
+import json
+import logging
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from decimal import Decimal
+from typing import Any
+
+from ddi_ai.agents.research_models import TopicMap
+from ddi_ai.config.schema import EXECUTE_STAGES, AppConfig
+from ddi_ai.llm.errors import LLMAccountError
+from ddi_ai.models.course import Course
+from ddi_ai.orchestrator.agent import PhaseContext
+from ddi_ai.storage.files import FileStorage, get_storage
+
+logger = logging.getLogger("ddi_ai.orchestrator")
+
+StorageFactory = Callable[[], FileStorage]
+
+
+class StageSkipped(Exception):  # noqa: N818 - a signal, not an error
+    """A stage cannot run here (missing Docker, ffmpeg, ...); recorded with a warning."""
+
+
+class StagePhaseError(RuntimeError):
+    """A stage failed and ``execute.fail_on_stage_error`` is true."""
+
+
+@dataclass
+class StageContext:
+    """What a stage sees: the course, its topic map and the saved lesson scripts."""
+
+    phase: PhaseContext
+    storage: FileStorage
+    slug: str
+    course: Course
+    topic_map: TopicMap | None
+    scripts: dict[str, dict[str, str]] = field(default_factory=dict)  # lesson id -> {"json": key, ...}
+    costs: list[Decimal] = field(default_factory=list)
+
+    @property
+    def config(self) -> AppConfig:
+        return self.phase.config
+
+    @property
+    def lesson_ids(self) -> list[str]:
+        return [lesson.id for lesson in self.course.lessons if lesson.id in self.scripts]
+
+    def log(self, message: str, *, level: str = "INFO", **extra: Any) -> None:
+        self.phase.run.log(message, level=level, **extra)  # type: ignore[arg-type]
+
+    def script(self, lesson_id: str) -> dict[str, Any] | None:
+        """Raw ``scripts/<lesson_id>.json`` document (None when missing or unreadable)."""
+        key = (self.scripts.get(lesson_id) or {}).get("json")
+        if not key:
+            return None
+        try:
+            data = json.loads(self.storage.read_bytes(key).decode("utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def add_cost(self, amount: Any) -> None:
+        try:
+            self.costs.append(Decimal(str(amount or 0)))
+        except ArithmeticError:
+            pass
+
+
+Stage = Callable[[StageContext], "dict[str, Any] | None"]
+StageFactory = Callable[[PhaseContext], Stage]
+
+LESSON_FILTER_PARAM = "lesson_ids"
+
+
+def run_lesson_filter(ctx: PhaseContext) -> list[str] | None:
+    """``run.params["lesson_ids"]`` (``ddi make/resume --lessons``); None = every lesson."""
+    params = getattr(ctx.run, "params", None) or {}
+    value = params.get(LESSON_FILTER_PARAM) if isinstance(params, Mapping) else None
+    if not value:
+        return None
+    return [str(v) for v in value]
+
+
+def run_items(items: Iterable[str], fn: Callable[[str], Any]) -> dict[str, Any]:
+    """Run ``fn(item)`` (sync or async) for each item; one failure never stops the others.
+
+    Returns ``{"items": {item: result}, "failed": {item: "Type: message"}}``. Results
+    must be JSON-serializable (they go into the run state).
+    """
+
+    async def _all() -> dict[str, Any]:
+        done: dict[str, Any] = {}
+        failed: dict[str, str] = {}
+        for item in items:
+            try:
+                result = fn(item)
+                if inspect.isawaitable(result):
+                    result = await result
+            except LLMAccountError:
+                raise  # no credit / bad key: every other item would fail too
+            except Exception as exc:  # noqa: BLE001 - recorded per item
+                failed[item] = f"{type(exc).__name__}: {exc}"
+                continue
+            done[item] = result
+        return {"items": done, "failed": failed}
+
+    return asyncio.run(_all())
+
+
+class LessonStageRunner:
+    """EXECUTE phase, part 3: the optional per-course stages (see module docstring)."""
+
+    def __init__(
+        self,
+        factories: Mapping[str, StageFactory],
+        *,
+        storage_factory: StorageFactory = get_storage,
+        stages: Sequence[str] | None = None,
+        lesson_ids: Sequence[str] | None = None,
+    ) -> None:
+        self.factories = dict(factories)
+        self.storage_factory = storage_factory
+        self.stages = list(stages) if stages is not None else None
+        # Only these lessons' scripts are visible to the stages (VERIFY auto-revision);
+        # their per-item results are merged into the previous stage results.
+        self.lesson_ids = list(lesson_ids) if lesson_ids is not None else None
+
+    def _context(self, ctx: PhaseContext, execute: dict[str, Any]) -> StageContext:
+        storage = self.storage_factory()
+        slug = execute["course_slug"]
+        course = Course.from_json(storage.read_bytes(f"courses/{slug}/spec/course.json"))
+        raw_map = (ctx.state.get("understand") or {}).get("topic_map")
+        topic_map = TopicMap.from_dict(raw_map) if raw_map else None
+        scripts = dict(execute.get("scripts") or {})
+        selected = self.lesson_ids if self.lesson_ids is not None else run_lesson_filter(ctx)
+        if selected is not None:
+            scripts = {lid: keys for lid, keys in scripts.items() if lid in selected}
+        return StageContext(ctx, storage, slug, course, topic_map, scripts)
+
+    def _merge(self, previous: Any, summary: dict[str, Any], selected: Sequence[str] | None = None) -> dict[str, Any]:
+        """Partial run (``lesson_ids``): keep the other lessons' earlier items and failures."""
+        selected = self.lesson_ids if selected is None else selected
+        if selected is None or not isinstance(previous, dict):
+            return summary
+        rerun = set(selected)
+        old_items = previous.get("items") if isinstance(previous.get("items"), dict) else {}
+        old_failed = previous.get("failed") if isinstance(previous.get("failed"), dict) else {}
+        items = {k: v for k, v in old_items.items() if k not in rerun}
+        failed = {k: v for k, v in old_failed.items() if k not in rerun}
+        return {
+            **summary,
+            "items": {**items, **(summary.get("items") or {})},
+            "failed": {**failed, **(summary.get("failed") or {})},
+        }
+
+    def __call__(self, ctx: PhaseContext) -> None:
+        execute = ctx.state.get("execute")
+        if not isinstance(execute, dict) or execute.get("placeholder") is not False:
+            ctx.run.log("no lesson scripts; execute stages not run")
+            return
+        configured = self.stages if self.stages is not None else list(ctx.config.execute.stages)
+        names = [n for n in EXECUTE_STAGES if n in configured]
+        results: dict[str, Any] = execute.setdefault("stages", {})
+        sctx = self._context(ctx, execute)
+        problems: list[str] = []
+        for name in names:
+            factory = self.factories.get(name)
+            if factory is None:
+                results[name] = {"status": "skipped", "reason": "no stage registered"}
+                continue
+            ctx.run.log(f"stage {name} started", stage=name)
+            before = len(sctx.costs)
+            try:
+                summary = dict(factory(ctx)(sctx) or {})
+            except StageSkipped as exc:
+                results[name] = {"status": "skipped", "reason": str(exc)}
+                ctx.run.log(f"stage {name} skipped: {exc}", level="WARNING", stage=name)
+                continue
+            except LLMAccountError as exc:
+                # Not a stage error: the LLM account is unusable (no credit, bad key), so
+                # the phase fails regardless of execute.fail_on_stage_error and the run
+                # can be resumed once the account is fixed.
+                ctx.run.log(f"stage {name} stopped: {exc}", level="ERROR", stage=name)
+                raise
+            except Exception as exc:  # noqa: BLE001 - recorded, fatal only when configured
+                results[name] = {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
+                ctx.run.log(f"stage {name} failed: {results[name]['error']}", level="ERROR", stage=name)
+                problems.append(name)
+                continue
+            finally:
+                self._record_cost(ctx, sctx.costs[before:])
+            summary = self._merge(results.get(name), summary,
+                                  self.lesson_ids if self.lesson_ids is not None else run_lesson_filter(ctx))
+            failed = summary.get("failed") or {}
+            status = "failed" if failed else "ok"
+            results[name] = {"status": status, **summary}
+            if failed:
+                problems.append(name)
+                ctx.run.log(f"stage {name}: {len(failed)} item(s) failed: {', '.join(failed)}",
+                            level="ERROR", stage=name)
+            else:
+                ctx.run.log(f"stage {name} done", stage=name)
+        if problems and ctx.config.execute.fail_on_stage_error:
+            raise StagePhaseError(f"execute stage(s) failed: {', '.join(problems)} (execute.fail_on_stage_error)")
+
+    @staticmethod
+    def _record_cost(ctx: PhaseContext, amounts: Sequence[Decimal]) -> None:
+        total = sum(amounts, Decimal(0))
+        if total:
+            from ddi_ai.orchestrator.phases import _add_cost
+
+            _add_cost(ctx, total)
+
+
+# ------------------------------------------------------------- live stages
+
+
+def docker_available() -> bool:
+    """True when the Docker daemon answers a ping."""
+    try:
+        import docker  # type: ignore[import-untyped]
+
+        client = docker.from_env(timeout=5)
+        try:
+            return bool(client.ping())
+        finally:
+            client.close()
+    except Exception:  # noqa: BLE001 - SDK missing, daemon down, ...
+        return False
+
+
+def ffmpeg_available(config: AppConfig) -> str | None:
+    """Why ffmpeg cannot be used (None = found)."""
+    from ddi_ai.video_pipeline.ffmpeg import find_ffmpeg
+
+    try:
+        find_ffmpeg(config.video.ffmpeg_path)
+    except Exception as exc:  # noqa: BLE001
+        return str(exc) or "ffmpeg not found"
+    return None
+
+
+def _llm(config: AppConfig, ctx: PhaseContext, purpose: str) -> Any:
+    from ddi_ai.llm.client import LLMClient
+    from ddi_ai.orchestrator.phases import _remaining_budget_tracker
+
+    return LLMClient(config, tracker=_remaining_budget_tracker(config, ctx, purpose))
+
+
+def _llm_cost(llm: Any) -> Any:
+    return getattr(getattr(llm, "usage", None), "cost_usd", 0)
+
+
+def _force(config: AppConfig) -> bool:
+    """``execute.force_regenerate``: bypass every fingerprint cache."""
+    return bool(getattr(config.execute, "force_regenerate", False))
+
+
+def _log_reuse(s: StageContext, stage: str, out: dict[str, Any]) -> dict[str, Any]:
+    """Log ``<stage>: reused N/M (no changes)`` and add ``reused`` / ``total`` to the summary."""
+    from ddi_ai.cache.reuse import reuse_line
+
+    items = out.get("items") or {}
+    total = len(items) + len(out.get("failed") or {})
+    reused = sum(1 for r in items.values() if isinstance(r, dict) and r.get("reused"))
+    s.log(reuse_line(stage, reused, total), stage=stage, reused=reused, total=total)
+    return {**out, "reused": reused, "total": total}
+
+
+def _kit() -> Any:
+    try:
+        from ddi_ai.brand.kit import load_brand_kit
+
+        return load_brand_kit()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("brand kit unavailable: %s", exc)
+        return None
+
+
+def sandboxes_stage(config: AppConfig) -> StageFactory:
+    def factory(ctx: PhaseContext) -> Stage:
+        def stage(s: StageContext) -> dict[str, Any]:
+            from ddi_ai.agents.sandbox_builder import SandboxBuilder, needs_sandbox
+
+            lessons = {les.id: les for les in s.course.lessons if needs_sandbox(les)}
+            if not lessons:
+                return {"items": {}, "failed": {}, "note": "no sandbox lessons"}
+            llm = _llm(config, ctx, "sandbox specs")
+            builder = SandboxBuilder(llm, storage=s.storage, sandbox_config=config.sandbox)
+            subject = getattr(s.topic_map, "subject", "") or s.course.title
+
+            async def one(lid: str) -> dict[str, Any]:
+                res = await builder.build(lessons[lid], s.script(lid), course_title=s.course.title,
+                                          subject=str(subject), slug=s.slug, force=_force(config))
+                return {"built": res is not None, "source": getattr(res, "source", None),
+                        "reused": bool(getattr(res, "reused", False))}
+
+            out = run_items(lessons, one)
+            s.add_cost(_llm_cost(llm))
+            return _log_reuse(s, "sandboxes", out)
+
+        return stage
+
+    return factory
+
+
+def demos_stage(config: AppConfig, *, docker_check: Callable[[], bool] = docker_available) -> StageFactory:
+    def factory(ctx: PhaseContext) -> Stage:
+        def stage(s: StageContext) -> dict[str, Any]:
+            if not docker_check():
+                raise StageSkipped("Docker is unavailable; demos not recorded")
+            from ddi_ai.agents.demo_engineer import DemoEngineer
+
+            # The LLM drives the off-camera setup planner (ddi_ai/agents/demo_setup.py).
+            engineer = DemoEngineer(s.storage, sandbox_config=config.sandbox,
+                                    llm=_llm(config, ctx, "demo setup"))
+
+            async def one(lid: str) -> dict[str, Any]:
+                res = await engineer.build(s.slug, lid)
+                if res is not None:
+                    s.add_cost(getattr(res, "llm_cost_usd", 0))
+                return {"recorded": res is not None, "review_required": bool(res and res.review_required)}
+
+            return run_items(s.lesson_ids, one)
+
+        return stage
+
+    return factory
+
+
+def videos_stage(config: AppConfig, *, ffmpeg_check: Callable[[AppConfig], str | None] = ffmpeg_available) -> StageFactory:
+    def factory(ctx: PhaseContext) -> Stage:
+        def stage(s: StageContext) -> dict[str, Any]:
+            missing = ffmpeg_check(config)
+            if missing:
+                raise StageSkipped(f"ffmpeg unavailable ({missing}); videos not rendered")
+            from ddi_ai.agents.video_producer import VideoProducer
+
+            producer = VideoProducer(s.storage, config.video, kit=_kit())
+
+            def one(lid: str) -> dict[str, Any]:
+                res = producer.produce(s.slug, lid, force=_force(config))
+                return {"rendered": True, "reused": bool(getattr(res, "reused", False)),
+                        "warnings": [str(w) for w in getattr(res, "warnings", []) or []]}
+
+            return _log_reuse(s, "videos", run_items(s.lesson_ids, one))
+
+        return stage
+
+    return factory
+
+
+def thumbnails_stage(config: AppConfig) -> StageFactory:
+    def factory(ctx: PhaseContext) -> Stage:
+        def stage(s: StageContext) -> dict[str, Any]:
+            from ddi_ai.agents.thumbnail_designer import ThumbnailDesigner
+            from ddi_ai.image.generator import get_image_provider
+
+            provider = get_image_provider(config)  # branded placeholder without a token
+            designer = ThumbnailDesigner(provider, s.storage, kit=_kit())
+
+            counts: dict[str, int] = {}
+
+            async def all_() -> dict[str, Any]:
+                batch = await designer.design_course(s.course, force=_force(config))
+                counts.update(total=len(batch.items), reused=int(batch.reused))
+                return {"count": len(batch.items), "reused": int(batch.reused),
+                        "provider": getattr(provider, "name", None)}
+
+            out = run_items(["course"], lambda _: all_())
+            s.add_cost(designer.spent_usd)
+            if counts:
+                from ddi_ai.cache.reuse import reuse_line
+
+                s.log(reuse_line("thumbnails", counts["reused"], counts["total"]), stage="thumbnails", **counts)
+            return {**out, "spent_usd": designer.spent_usd, **counts}
+
+        return stage
+
+    return factory
+
+
+def assessments_stage(config: AppConfig) -> StageFactory:
+    def factory(ctx: PhaseContext) -> Stage:
+        def stage(s: StageContext) -> dict[str, Any]:
+            from ddi_ai.agents.assessment_designer import AssessmentDesigner
+
+            llm = _llm(config, ctx, "assessments")
+            designer = AssessmentDesigner(llm)
+            scripts = {lid: s.script(lid) for lid in s.lesson_ids}
+            seasons = {season.id: season.number for season in s.course.seasons}
+
+            async def one(item: str) -> dict[str, Any]:
+                if item == "capstone":
+                    res = await designer.design_capstone(s.course, topic_map=s.topic_map, scripts=scripts,
+                                                         storage=s.storage, force=_force(config))
+                else:
+                    res = await designer.design_season(s.course, seasons[item], topic_map=s.topic_map,
+                                                       scripts=scripts, storage=s.storage, force=_force(config))
+                return {"designed": True, "reused": bool(getattr(res, "reused", False))}
+
+            out = run_items([*seasons, "capstone"], one)
+            s.add_cost(_llm_cost(llm))
+            return _log_reuse(s, "assessments", out)
+
+        return stage
+
+    return factory
+
+
+def widgets_stage(config: AppConfig) -> StageFactory:
+    def factory(ctx: PhaseContext) -> Stage:
+        def stage(s: StageContext) -> dict[str, Any]:
+            from ddi_ai.interactive.widget_specs import WidgetDesigner
+
+            llm = _llm(config, ctx, "widgets")
+            designer = WidgetDesigner(llm)
+            lessons = {les.id: les for les in s.course.lessons if les.id in s.scripts}
+
+            async def one(lid: str) -> dict[str, Any]:
+                res = await designer.build(lessons[lid], course_slug=s.slug, course_title=s.course.title,
+                                           script=s.script(lid), storage=s.storage, force=_force(config))
+                return {"widgets": len(res.widgets.widgets), "llm_used": res.llm_used,
+                        "reused": bool(getattr(res, "reused", False))}
+
+            out = run_items(lessons, one)
+            s.add_cost(_llm_cost(llm))
+            return _log_reuse(s, "widgets", out)
+
+        return stage
+
+    return factory
+
+
+def live_stage_factories(config: AppConfig) -> dict[str, StageFactory]:
+    return {
+        "sandboxes": sandboxes_stage(config),
+        "demos": demos_stage(config),
+        "videos": videos_stage(config),
+        "thumbnails": thumbnails_stage(config),
+        "assessments": assessments_stage(config),
+        "widgets": widgets_stage(config),
+    }
+
+
+__all__ = [
+    "LessonStageRunner",
+    "Stage",
+    "StageContext",
+    "StageFactory",
+    "StagePhaseError",
+    "StageSkipped",
+    "assessments_stage",
+    "demos_stage",
+    "docker_available",
+    "ffmpeg_available",
+    "live_stage_factories",
+    "run_items",
+    "run_lesson_filter",
+    "sandboxes_stage",
+    "thumbnails_stage",
+    "videos_stage",
+    "widgets_stage",
+]

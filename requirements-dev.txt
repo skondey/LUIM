@@ -1,0 +1,7 @@
+# Development and test dependencies (exact pins)
+pytest==9.1.1
+httpx==0.28.1
+hypothesis==6.168.5
+pytest-asyncio==1.4.0
+# Task 32.1 coverage (pin unverified against pytest 9 in this environment)
+pytest-cov==6.0.0

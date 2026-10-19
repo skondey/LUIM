@@ -1,0 +1,5 @@
+Project notes
+=============
+
+- Keep commits small and focused.
+- Write commit messages that say why, not only what.

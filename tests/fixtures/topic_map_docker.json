@@ -1,0 +1,78 @@
+{
+  "program_name": "Docker",
+  "resolved_name": "Docker",
+  "domain": "software",
+  "summary": "Docker packages applications and their dependencies into portable containers that run the same way on any host.",
+  "categories": [
+    "Foundations",
+    "Images",
+    "Containers & Commands",
+    "Networking",
+    "Storage",
+    "Registries",
+    "Docker Compose",
+    "Orchestration",
+    "Security & Production"
+  ],
+  "concepts": [
+    {"id": "containers-vs-vms", "name": "Containers vs virtual machines", "summary": "How containers share the host kernel while virtual machines run a full guest OS.", "category": "Foundations", "difficulty": "beginner", "prerequisites": [], "source_ids": ["S1"]},
+    {"id": "docker-architecture", "name": "Docker architecture", "summary": "The Docker client, the daemon (dockerd), images, containers and registries.", "category": "Foundations", "difficulty": "beginner", "prerequisites": ["containers-vs-vms"], "source_ids": ["S1"]},
+    {"id": "docker-engine-install", "name": "Installing Docker Engine", "summary": "Installing Docker Engine or Docker Desktop and verifying the installation.", "category": "Foundations", "difficulty": "beginner", "prerequisites": ["docker-architecture"], "source_ids": ["S1"]},
+    {"id": "docker-cli-basics", "name": "Docker CLI basics", "summary": "The docker command, its subcommands and getting help.", "category": "Foundations", "difficulty": "beginner", "prerequisites": ["docker-engine-install"], "source_ids": ["S1"]},
+    {"id": "hello-world-container", "name": "Running your first container", "summary": "Pulling and running the hello-world image.", "category": "Foundations", "difficulty": "beginner", "prerequisites": ["docker-cli-basics"], "source_ids": ["S1"]},
+
+    {"id": "image-layers", "name": "Image layers", "summary": "Images are stacks of read-only layers addressed by content digests.", "category": "Images", "difficulty": "beginner", "prerequisites": ["docker-architecture"], "source_ids": ["S2"]},
+    {"id": "dockerfile-basics", "name": "Dockerfile basics", "summary": "FROM, RUN, COPY, CMD and other Dockerfile instructions.", "category": "Images", "difficulty": "beginner", "prerequisites": ["image-layers"], "source_ids": ["S2"]},
+    {"id": "building-images", "name": "Building images", "summary": "Building an image from a Dockerfile with docker build.", "category": "Images", "difficulty": "beginner", "prerequisites": ["dockerfile-basics", "docker-cli-basics"], "source_ids": ["S2"]},
+    {"id": "build-cache", "name": "Build cache", "summary": "How layer caching works and how instruction order affects rebuilds.", "category": "Images", "difficulty": "intermediate", "prerequisites": ["building-images"], "source_ids": ["S2"]},
+    {"id": "multi-stage-builds", "name": "Multi-stage builds", "summary": "Using several FROM stages to keep final images small.", "category": "Images", "difficulty": "intermediate", "prerequisites": ["building-images"], "source_ids": ["S2"]},
+
+    {"id": "container-lifecycle", "name": "Container lifecycle", "summary": "Creating, starting, stopping and removing containers.", "category": "Containers & Commands", "difficulty": "beginner", "prerequisites": ["hello-world-container"], "source_ids": ["S1"]},
+    {"id": "docker-run-options", "name": "docker run options", "summary": "Detached mode, naming, restart policies and other docker run flags.", "category": "Containers & Commands", "difficulty": "beginner", "prerequisites": ["container-lifecycle"], "source_ids": ["S1"]},
+    {"id": "exec-and-logs", "name": "Exec and logs", "summary": "Running commands inside a container and reading its output.", "category": "Containers & Commands", "difficulty": "beginner", "prerequisites": ["container-lifecycle"], "source_ids": ["S1"]},
+    {"id": "environment-variables", "name": "Environment variables", "summary": "Passing configuration to containers with -e and env files.", "category": "Containers & Commands", "difficulty": "beginner", "prerequisites": ["docker-run-options"], "source_ids": ["S1"]},
+    {"id": "resource-limits", "name": "Resource limits", "summary": "Limiting container memory and CPU.", "category": "Containers & Commands", "difficulty": "intermediate", "prerequisites": ["docker-run-options"], "source_ids": ["S1"]},
+
+    {"id": "network-drivers", "name": "Network drivers", "summary": "bridge, host, none and overlay network drivers.", "category": "Networking", "difficulty": "intermediate", "prerequisites": ["container-lifecycle"], "source_ids": ["S3"]},
+    {"id": "bridge-networks", "name": "User-defined bridge networks", "summary": "Creating bridge networks and attaching containers to them.", "category": "Networking", "difficulty": "intermediate", "prerequisites": ["network-drivers"], "source_ids": ["S3"]},
+    {"id": "port-publishing", "name": "Port publishing", "summary": "Exposing container ports on the host with -p.", "category": "Networking", "difficulty": "beginner", "prerequisites": ["docker-run-options"], "source_ids": ["S3"]},
+    {"id": "container-dns", "name": "Container DNS and service discovery", "summary": "Containers on a user-defined network resolve each other by name.", "category": "Networking", "difficulty": "intermediate", "prerequisites": ["bridge-networks"], "source_ids": ["S3"]},
+
+    {"id": "volumes", "name": "Volumes", "summary": "Docker-managed persistent storage that outlives containers.", "category": "Storage", "difficulty": "beginner", "prerequisites": ["container-lifecycle"], "source_ids": ["S1"]},
+    {"id": "bind-mounts", "name": "Bind mounts", "summary": "Mounting a host directory into a container.", "category": "Storage", "difficulty": "beginner", "prerequisites": ["volumes"], "source_ids": ["S1"]},
+    {"id": "tmpfs-mounts", "name": "tmpfs mounts", "summary": "In-memory mounts for temporary, non-persistent data.", "category": "Storage", "difficulty": "intermediate", "prerequisites": ["volumes"], "source_ids": ["S1"]},
+    {"id": "volume-backups", "name": "Backing up volumes", "summary": "Backing up and restoring volume data with a helper container.", "category": "Storage", "difficulty": "intermediate", "prerequisites": ["volumes"], "source_ids": ["S1"]},
+
+    {"id": "docker-hub", "name": "Docker Hub", "summary": "The default public registry for finding and sharing images.", "category": "Registries", "difficulty": "beginner", "prerequisites": ["building-images"], "source_ids": ["S1"]},
+    {"id": "image-tagging", "name": "Image tagging", "summary": "Repository names, tags and digests.", "category": "Registries", "difficulty": "beginner", "prerequisites": ["building-images"], "source_ids": ["S2"]},
+    {"id": "push-and-pull", "name": "Pushing and pulling images", "summary": "docker push and docker pull against a registry.", "category": "Registries", "difficulty": "beginner", "prerequisites": ["docker-hub", "image-tagging"], "source_ids": ["S1"]},
+    {"id": "private-registry", "name": "Running a private registry", "summary": "Running the registry image to host images privately.", "category": "Registries", "difficulty": "intermediate", "prerequisites": ["push-and-pull", "volumes"], "source_ids": ["S1"]},
+
+    {"id": "compose-file", "name": "Compose file format", "summary": "The compose.yaml file and its top-level elements.", "category": "Docker Compose", "difficulty": "intermediate", "prerequisites": ["building-images", "bridge-networks"], "source_ids": ["S4"]},
+    {"id": "compose-services", "name": "Defining services", "summary": "Describing an application's containers as services.", "category": "Docker Compose", "difficulty": "intermediate", "prerequisites": ["compose-file"], "source_ids": ["S4"]},
+    {"id": "compose-networks-volumes", "name": "Compose networks and volumes", "summary": "Declaring networks and volumes shared between services.", "category": "Docker Compose", "difficulty": "intermediate", "prerequisites": ["compose-services", "volumes"], "source_ids": ["S4"]},
+    {"id": "compose-workflow", "name": "Compose development workflow", "summary": "docker compose up, down, logs and watch during development.", "category": "Docker Compose", "difficulty": "intermediate", "prerequisites": ["compose-services"], "source_ids": ["S4"]},
+
+    {"id": "orchestration-concepts", "name": "Orchestration concepts", "summary": "Why clusters schedule, scale and heal containers across hosts.", "category": "Orchestration", "difficulty": "intermediate", "prerequisites": ["compose-services"], "source_ids": ["S1"]},
+    {"id": "swarm-mode", "name": "Swarm mode", "summary": "Turning Docker Engines into a cluster of managers and workers.", "category": "Orchestration", "difficulty": "advanced", "prerequisites": ["orchestration-concepts"], "source_ids": ["S1"]},
+    {"id": "swarm-services", "name": "Swarm services and stacks", "summary": "Replicated services and deploying Compose files as stacks.", "category": "Orchestration", "difficulty": "advanced", "prerequisites": ["swarm-mode", "compose-file"], "source_ids": ["S1", "S4"]},
+    {"id": "kubernetes-intro", "name": "Introduction to Kubernetes", "summary": "How Kubernetes relates to Docker and container images.", "category": "Orchestration", "difficulty": "advanced", "prerequisites": ["orchestration-concepts"], "source_ids": ["S1"]},
+    {"id": "kubernetes-pods", "name": "Kubernetes Pods", "summary": "The Pod as the smallest deployable unit, running one or more containers.", "category": "Orchestration", "difficulty": "advanced", "prerequisites": ["kubernetes-intro"], "source_ids": ["S1"]},
+    {"id": "kubernetes-deployments", "name": "Kubernetes Deployments and ReplicaSets", "summary": "Declarative rollouts and scaling of Pods.", "category": "Orchestration", "difficulty": "advanced", "prerequisites": ["kubernetes-pods"], "source_ids": ["S1"], "out_of_scope": true, "suggested_home": "Kubernetes"},
+    {"id": "helm-charts", "name": "Helm charts", "summary": "Packaging Kubernetes applications as charts.", "category": "Orchestration", "difficulty": "advanced", "prerequisites": ["kubernetes-deployments"], "source_ids": [], "out_of_scope": true, "suggested_home": "Kubernetes"},
+
+    {"id": "image-scanning", "name": "Image vulnerability scanning", "summary": "Scanning images for known vulnerabilities before shipping them.", "category": "Security & Production", "difficulty": "intermediate", "prerequisites": ["building-images"], "source_ids": ["S2"]},
+    {"id": "rootless-and-users", "name": "Non-root users and rootless mode", "summary": "Running processes as non-root users and the daemon in rootless mode.", "category": "Security & Production", "difficulty": "advanced", "prerequisites": ["docker-run-options", "dockerfile-basics"], "source_ids": ["S1"]},
+    {"id": "secrets-management", "name": "Secrets management", "summary": "Providing sensitive data to services without baking it into images.", "category": "Security & Production", "difficulty": "advanced", "prerequisites": ["swarm-services"], "source_ids": ["S1"]},
+    {"id": "logging-monitoring", "name": "Logging and monitoring", "summary": "Logging drivers, docker stats and health checks.", "category": "Security & Production", "difficulty": "intermediate", "prerequisites": ["exec-and-logs"], "source_ids": ["S1"]},
+    {"id": "production-best-practices", "name": "Production best practices", "summary": "Small images, pinned versions, resource limits and restart policies in production.", "category": "Security & Production", "difficulty": "advanced", "prerequisites": ["multi-stage-builds", "resource-limits", "image-scanning"], "source_ids": ["S1", "S2"]}
+  ],
+  "sources": [
+    {"id": "S1", "citation": {"title": "Docker Docs: Get started", "url": "https://docs.docker.com/get-started/", "accessed_at": "2025-01-15T10:00:00Z", "publisher": "docs.docker.com"}},
+    {"id": "S2", "citation": {"title": "Docker Docs: Build", "url": "https://docs.docker.com/build/", "accessed_at": "2025-01-15T10:00:00Z", "publisher": "docs.docker.com"}},
+    {"id": "S3", "citation": {"title": "Docker Docs: Networking overview", "url": "https://docs.docker.com/engine/network/", "accessed_at": "2025-01-15T10:00:00Z", "publisher": "docs.docker.com"}},
+    {"id": "S4", "citation": {"title": "Docker Docs: Docker Compose", "url": "https://docs.docker.com/compose/", "accessed_at": "2025-01-15T10:00:00Z", "publisher": "docs.docker.com"}}
+  ],
+  "scope_notes": ["Kubernetes beyond an introduction to Pods belongs in a separate Kubernetes course."],
+  "created_at": "2025-01-15T10:05:00Z"
+}

@@ -1,0 +1,32 @@
+# test profile: automated tests / CI. Cheap and fast; never spends real money by default.
+app:
+  environment: test
+  log_level: WARNING
+
+storage:
+  path: ./storage-test
+
+voice:
+  engine_provider: fake   # tests never call a paid voice API
+
+video:
+  preset: ultrafast
+  crf: 30
+
+sandbox:
+  ttl_seconds: 300
+  max_concurrent: 1
+
+budget:
+  per_run_ceiling_usd: 1.0
+
+modes:
+  default: plan-only
+
+orchestrator:
+  parallel_tasks: 1
+  timeout_per_task_seconds: 300
+  max_retries: 1
+
+scripts:
+  executor: local   # tests never need Redis or a Celery worker

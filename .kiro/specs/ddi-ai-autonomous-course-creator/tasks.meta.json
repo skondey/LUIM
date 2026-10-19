@@ -1,0 +1,817 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Initialize project structure and dependencies": [
+      {
+        "executionId": "cf345068-d6b7-4a3d-8b2d-910ac9003d10",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791509749327
+      }
+    ],
+    "1.2 Set up database schema and migrations": [
+      {
+        "executionId": "af8b15c8-022d-4a87-87d2-36d66eb1aab6",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791511028873
+      },
+      {
+        "executionId": "af8b15c8-022d-4a87-87d2-36d66eb1aab6",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512413608
+      }
+    ],
+    "1.3 Implement configuration management system": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512881145
+      },
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512894360
+      },
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791513930502
+      }
+    ],
+    "2. Checkpoint - Infrastructure Validation": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512881265
+      },
+      {
+        "executionId": "e90ad210-ca70-4a4e-972b-5b0a4647abb4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791599151659
+      }
+    ],
+    "3.1 Implement Pydantic data models": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512881400
+      },
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791513943937
+      },
+      {
+        "executionId": "984fcb51-7ea8-45d0-9f40-545a4e1166d5",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791543901632
+      },
+      {
+        "executionId": "984fcb51-7ea8-45d0-9f40-545a4e1166d5",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791545410527
+      }
+    ],
+    "3.2 Implement database repositories": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512881497
+      },
+      {
+        "executionId": "984fcb51-7ea8-45d0-9f40-545a4e1166d5",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791545418442
+      },
+      {
+        "executionId": "e90ad210-ca70-4a4e-972b-5b0a4647abb4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791599121591
+      }
+    ],
+    "4.1 Implement orchestrator agent skeleton": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512881589
+      },
+      {
+        "executionId": "984fcb51-7ea8-45d0-9f40-545a4e1166d5",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791545419908
+      }
+    ],
+    "4.2 Implement state persistence and resume capability": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512881690
+      },
+      {
+        "executionId": "e90ad210-ca70-4a4e-972b-5b0a4647abb4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791599127664
+      }
+    ],
+    "4.3 Integrate LiteLLM for multi-provider LLM calls": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512881790
+      },
+      {
+        "executionId": "e90ad210-ca70-4a4e-972b-5b0a4647abb4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791599128970
+      }
+    ],
+    "5. Checkpoint - Basic Agent Loop Working": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512881901
+      },
+      {
+        "executionId": "e90ad210-ca70-4a4e-972b-5b0a4647abb4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791599152590
+      }
+    ],
+    "6.1 Implement web search and content fetching": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512882002
+      },
+      {
+        "executionId": "e90ad210-ca70-4a4e-972b-5b0a4647abb4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791599158570
+      },
+      {
+        "executionId": "7d90bf04-2dbd-4ba8-ac7a-1135f5439941",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791652008561
+      }
+    ],
+    "6.2 Implement Researcher sub-agent": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512882086
+      },
+      {
+        "executionId": "e90ad210-ca70-4a4e-972b-5b0a4647abb4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791599159942
+      }
+    ],
+    "6.3 Integrate Researcher into UNDERSTAND phase": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512882179
+      },
+      {
+        "executionId": "7d90bf04-2dbd-4ba8-ac7a-1135f5439941",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791652088475
+      },
+      {
+        "executionId": "dd6ee379-41df-4adb-8ea6-9b4d94ef9508",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791769761307
+      }
+    ],
+    "7.1 Implement backward curriculum design algorithm": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512882281
+      },
+      {
+        "executionId": "7d90bf04-2dbd-4ba8-ac7a-1135f5439941",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791652089512
+      }
+    ],
+    "7.2 Implement Curriculum Architect sub-agent": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512882369
+      },
+      {
+        "executionId": "92088803-bb78-422d-8b79-6833145416e6",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791908478053
+      }
+    ],
+    "7.3 Implement SPEC phase document generation": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512882454
+      }
+    ],
+    "8. Checkpoint - Research and Curriculum Working": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512882553
+      }
+    ],
+    "9.1 Implement lesson script template system": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512882665
+      },
+      {
+        "executionId": "92088803-bb78-422d-8b79-6833145416e6",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791908486741
+      }
+    ],
+    "9.2 Implement Scriptwriter sub-agent": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512882819
+      }
+    ],
+    "9.3 Implement parallel script generation": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512882904
+      }
+    ],
+    "10.1 Create Voice Studio frontend skeleton": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512882990
+      }
+    ],
+    "10.2 Implement microphone capture UI": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512883072
+      }
+    ],
+    "10.3 Implement audio recording and chunking": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512883170
+      }
+    ],
+    "10.4 Implement consent capture and digital signature": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512883266
+      }
+    ],
+    "11.1 Implement voice provider interface and adapter pattern": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512883358
+      }
+    ],
+    "11.2 Implement ElevenLabs provider adapter": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512883454
+      }
+    ],
+    "11.3 Implement audio preprocessing pipeline": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512883553
+      }
+    ],
+    "11.4 Implement voice enrollment workflow (backend)": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512883642
+      }
+    ],
+    "12. Checkpoint - Voice Enrollment MVP Working": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512883734
+      }
+    ],
+    "13.1 Implement Voice Producer sub-agent": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512883821
+      }
+    ],
+    "13.2 Implement pronunciation dictionary": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512883915
+      }
+    ],
+    "13.3 Integrate Voice Producer into EXECUTE phase": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512884017
+      }
+    ],
+    "14.1 Implement speaker similarity verification": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512884091
+      }
+    ],
+    "14.2 Implement ASR-based transcription verification": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512884193
+      }
+    ],
+    "14.3 Implement artifact detection": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512884305
+      }
+    ],
+    "14.4 Integrate quality checks into voice synthesis workflow": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512884447
+      }
+    ],
+    "15. Checkpoint - Voice Pipeline Complete": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512884525
+      }
+    ],
+    "16.1 Implement Docker-based sandbox manager": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512884607
+      }
+    ],
+    "16.2 Implement sandbox starter files and validation": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512884697
+      }
+    ],
+    "16.3 Implement Sandbox Builder sub-agent": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512884782
+      }
+    ],
+    "17.1 Implement command execution in sandboxes with capture": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512884864
+      }
+    ],
+    "17.2 Implement browser automation for web demos": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512884939
+      }
+    ],
+    "17.3 Implement Demo Engineer sub-agent": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512885024
+      }
+    ],
+    "18. Checkpoint - Sandbox and Demo System Working": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512885123
+      }
+    ],
+    "19.1 Implement slide rendering with Remotion": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512885212
+      }
+    ],
+    "19.2 Implement screen capture integration": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512885288
+      }
+    ],
+    "19.3 Implement video composition and encoding": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512885380
+      }
+    ],
+    "19.4 Implement Video Producer sub-agent": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512885480
+      }
+    ],
+    "20.1 Integrate image generation API": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512885583
+      }
+    ],
+    "20.2 Implement Thumbnail Designer sub-agent": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512885688
+      }
+    ],
+    "21. Checkpoint - Video Pipeline MVP Complete": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512885782
+      }
+    ],
+    "22.1 Implement quiz generation": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512885883
+      }
+    ],
+    "22.2 Implement interactive widget specifications": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512886016
+      }
+    ],
+    "22.3 Implement Assessment Designer sub-agent": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512886150
+      }
+    ],
+    "23.1 Implement document chunking and embedding": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512886237
+      }
+    ],
+    "23.2 Implement semantic search": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512886321
+      }
+    ],
+    "23.3 Integrate RAG into sub-agents": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512886415
+      }
+    ],
+    "24.1 Implement content coverage checker": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512886504
+      }
+    ],
+    "24.2 Implement technical accuracy checker": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512886596
+      }
+    ],
+    "24.3 Implement accessibility compliance checker": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512886687
+      }
+    ],
+    "24.4 Implement QA Critic sub-agent": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512886799
+      }
+    ],
+    "25. Checkpoint - Quality Verification Complete": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512886899
+      }
+    ],
+    "26.1 Implement course packaging": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512886996
+      }
+    ],
+    "26.2 Implement asset upload to storage": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512887087
+      }
+    ],
+    "26.3 Implement Publisher sub-agent": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512887173
+      }
+    ],
+    "27.1 Implement CLI commands": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512887266
+      }
+    ],
+    "27.2 Implement mode flags (auto, review, plan)": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512887356
+      }
+    ],
+    "28.1 Implement REST API endpoints": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512887437
+      }
+    ],
+    "28.2 Implement authentication and authorization": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512887521
+      }
+    ],
+    "29.1 Implement course creation form": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512887625
+      }
+    ],
+    "29.2 Implement course viewer": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512887767
+      }
+    ],
+    "29.3 Implement voice profile management UI": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512887864
+      }
+    ],
+    "30. Checkpoint - End-to-End System Working": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512887940
+      }
+    ],
+    "31.1 Implement SCOPE CHECK phase": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512888023
+      }
+    ],
+    "31.2 Implement voice upload enrollment path": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512888105
+      }
+    ],
+    "31.3 Implement self-hosted voice provider (XTTS)": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512888187
+      }
+    ],
+    "31.4 Implement multi-language support": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512888286
+      }
+    ],
+    "31.5 Implement course versioning and incremental updates": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512888371
+      }
+    ],
+    "31.6 Implement caching and performance optimization": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512888471
+      }
+    ],
+    "32.1 Write comprehensive unit tests": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512888549
+      }
+    ],
+    "32.2 Write integration tests": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512888641
+      }
+    ],
+    "32.3 Write end-to-end tests": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512888731
+      }
+    ],
+    "32.4 Write comprehensive documentation": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512888820
+      }
+    ],
+    "33.1 Create production Docker Compose configuration": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512888930
+      }
+    ],
+    "33.2 Implement monitoring and alerting": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512889006
+      }
+    ],
+    "33.3 Implement backup and disaster recovery": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512889096
+      }
+    ],
+    "33.4 Security hardening": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512889183
+      }
+    ],
+    "35.1 Create production-ready FastAPI service entrypoint": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512889286
+      }
+    ],
+    "35.2 Dockerize the application": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512889449
+      }
+    ],
+    "35.3 Create deployment configurations": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512889565
+      }
+    ],
+    "35.4 Implement authentication and security": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512889668
+      }
+    ],
+    "36.1 Test locally with production configuration": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512889757
+      }
+    ],
+    "36.2 Deploy to cloud provider (AWS/GCP/Azure/Heroku example)": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512889859
+      }
+    ],
+    "36.3 Configure DNS and SSL": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512889951
+      }
+    ],
+    "36.4 Set up monitoring and alerting for production": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512890049
+      }
+    ],
+    "36.5 Create deployment documentation": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512890136
+      }
+    ],
+    "37. Final Validation and Launch": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791512890239
+      }
+    ],
+    "1. Project Foundation and Infrastructure Setup": [
+      {
+        "executionId": "9ceec921-a0a3-4fcb-ac3e-4ce68dde4a52",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791513930683
+      }
+    ],
+    "3. Core Data Models and Storage Layer": [
+      {
+        "executionId": "e90ad210-ca70-4a4e-972b-5b0a4647abb4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791599121708
+      }
+    ],
+    "4. Basic Orchestrator Agent (Minimal Loop)": [
+      {
+        "executionId": "e90ad210-ca70-4a4e-972b-5b0a4647abb4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791599129095
+      }
+    ],
+    "6. Research and Topic Understanding (UNDERSTAND Phase)": [
+      {
+        "executionId": "dd6ee379-41df-4adb-8ea6-9b4d94ef9508",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1791769761396
+      }
+    ]
+  }
+}

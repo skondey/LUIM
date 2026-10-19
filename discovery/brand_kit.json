@@ -1,0 +1,252 @@
+{
+  "schema_version": 1,
+  "name": "Desert Diamond",
+  "tagline": "Discovery and Pursuit",
+  "website": "https://desertdiamondinc.com",
+  "colors": {
+    "primary": "#081a45",
+    "accent": "#e8c547",
+    "background": "#f4f7fc",
+    "text": "#0f172a",
+    "text_on_dark": "#ffffff"
+  },
+  "logo_colors": {
+    "gold": "#cc9f5e",
+    "blue": "#0423ba",
+    "sampled": true,
+    "note": "sampled by prepare_logos from discovery/desert diamond logo1.png (Pillow quantize, 32 colors; most frequent warm and cool colors)"
+  },
+  "fonts": {
+    "headings": {
+      "family": "Fraunces",
+      "fallback": "Georgia, serif",
+      "source": "Google Fonts (OFL)"
+    },
+    "body": {
+      "family": "Inter",
+      "fallback": "-apple-system, Segoe UI, Arial, sans-serif",
+      "source": "Google Fonts (OFL)"
+    }
+  },
+  "logos": {
+    "full_color": {
+      "source": "discovery/desert diamond logo1.png",
+      "prepared": "assets/brand/logo_full_color.png",
+      "mark": "assets/brand/logo_full_color_mark.png",
+      "use_on": "light",
+      "status": "ready",
+      "note": "source has transparency; alpha kept",
+      "mark_status": "ready"
+    },
+    "black": {
+      "source": "discovery/desert diamond logo2.png",
+      "prepared": "assets/brand/logo_black.png",
+      "mark": "assets/brand/logo_black_mark.png",
+      "use_on": "light",
+      "status": "ready",
+      "note": "source has transparency; alpha kept",
+      "mark_status": "ready"
+    },
+    "white": {
+      "source": "discovery/desert diamond logo3.png",
+      "prepared": "assets/brand/logo_white.png",
+      "mark": "assets/brand/logo_white_mark.png",
+      "use_on": "dark",
+      "derive_from": "black",
+      "status": "derived",
+      "note": "white version derived from the black logo by recoloring (shape unchanged); pending user review",
+      "mark_status": "ready",
+      "original_source": "discovery/desert diamond logo3.png",
+      "original_source_note": "logo3 contains dark content, not a reversed logo",
+      "derived_from": "black",
+      "derived_source": "discovery/desert diamond logo2.png",
+      "review": "pending"
+    }
+  },
+  "subject_themes_note": "Accent and background values are design choices made to sit with the navy/gold identity; they are not extracted brand colors. Every theme keeps the Desert Diamond logo and fonts.",
+  "subject_themes": {
+    "default": {
+      "label": "Desert Diamond (site default)",
+      "accent": "#e8c547",
+      "accent_2": "#cc9f5f",
+      "background_dark": "#081a45",
+      "background_light": "#f4f7fc",
+      "default_background": "dark",
+      "logo_preference": [
+        "white",
+        "full_color",
+        "black"
+      ]
+    },
+    "technology": {
+      "label": "Technology (IT, software, cloud, DevOps, security, computer engineering)",
+      "accent": "#22d3ee",
+      "accent_2": "#e8c547",
+      "background_dark": "#0b1630",
+      "background_light": "#eef6fb",
+      "default_background": "dark",
+      "logo_preference": [
+        "white",
+        "full_color",
+        "black"
+      ]
+    },
+    "engineering": {
+      "label": "Engineering (civil, mechanical, building, electrical)",
+      "accent": "#f59e0b",
+      "accent_2": "#94a3b8",
+      "background_dark": "#111827",
+      "background_light": "#f5f5f4",
+      "default_background": "dark",
+      "logo_preference": [
+        "white",
+        "full_color",
+        "black"
+      ]
+    },
+    "science": {
+      "label": "Science (physics, chemistry, biology, food science)",
+      "accent": "#34d399",
+      "accent_2": "#60a5fa",
+      "background_dark": "#062a2a",
+      "background_light": "#effaf6",
+      "default_background": "dark",
+      "logo_preference": [
+        "white",
+        "full_color",
+        "black"
+      ]
+    },
+    "mathematics": {
+      "label": "Mathematics and statistics",
+      "accent": "#a78bfa",
+      "accent_2": "#e8c547",
+      "background_dark": "#1a1446",
+      "background_light": "#f5f3ff",
+      "default_background": "dark",
+      "logo_preference": [
+        "white",
+        "full_color",
+        "black"
+      ]
+    },
+    "health": {
+      "label": "Health (medicine, nursing, clinical psychology)",
+      "accent": "#0f766e",
+      "accent_2": "#2dd4bf",
+      "background_dark": "#08302f",
+      "background_light": "#effcf9",
+      "default_background": "light",
+      "logo_preference": [
+        "full_color",
+        "black",
+        "white"
+      ]
+    },
+    "psychology": {
+      "label": "Psychology and behavioral science",
+      "accent": "#7e22ce",
+      "accent_2": "#c084fc",
+      "background_dark": "#241338",
+      "background_light": "#faf5ff",
+      "default_background": "light",
+      "logo_preference": [
+        "full_color",
+        "black",
+        "white"
+      ]
+    },
+    "business": {
+      "label": "Business (management, marketing, finance, economics)",
+      "accent": "#e8c547",
+      "accent_2": "#0369a1",
+      "background_dark": "#0a2540",
+      "background_light": "#f4f7fc",
+      "default_background": "light",
+      "logo_preference": [
+        "full_color",
+        "black",
+        "white"
+      ]
+    },
+    "law": {
+      "label": "Law and legal studies",
+      "accent": "#9f1239",
+      "accent_2": "#d4a373",
+      "background_dark": "#2a0f17",
+      "background_light": "#faf6f0",
+      "default_background": "light",
+      "logo_preference": [
+        "full_color",
+        "black",
+        "white"
+      ]
+    },
+    "humanities": {
+      "label": "Humanities (philosophy, history, literature)",
+      "accent": "#b45309",
+      "accent_2": "#7c2d12",
+      "background_dark": "#2b1d14",
+      "background_light": "#fbf7f0",
+      "default_background": "light",
+      "logo_preference": [
+        "full_color",
+        "black",
+        "white"
+      ]
+    },
+    "language": {
+      "label": "Languages and linguistics",
+      "accent": "#e11d48",
+      "accent_2": "#38bdf8",
+      "background_dark": "#1e1b4b",
+      "background_light": "#fff7f5",
+      "default_background": "light",
+      "logo_preference": [
+        "black",
+        "full_color",
+        "white"
+      ]
+    },
+    "arts": {
+      "label": "Arts, design, music, media",
+      "accent": "#f472b6",
+      "accent_2": "#facc15",
+      "background_dark": "#2a0a2e",
+      "background_light": "#fdf4ff",
+      "default_background": "dark",
+      "logo_preference": [
+        "white",
+        "black",
+        "full_color"
+      ]
+    },
+    "trades": {
+      "label": "Skilled trades (electrical, plumbing, HVAC, welding, carpentry, automotive)",
+      "accent": "#f97316",
+      "accent_2": "#fde047",
+      "background_dark": "#1c1917",
+      "background_light": "#fafaf9",
+      "default_background": "dark",
+      "logo_preference": [
+        "white",
+        "full_color",
+        "black"
+      ]
+    },
+    "other": {
+      "label": "Other / general",
+      "accent": "#0626bd",
+      "accent_2": "#e8c547",
+      "background_dark": "#081a45",
+      "background_light": "#f4f7fc",
+      "default_background": "light",
+      "logo_preference": [
+        "full_color",
+        "black",
+        "white"
+      ]
+    }
+  },
+  "provenance": "user-confirmed 2026-10 + site extraction discovery/brand.json"
+}

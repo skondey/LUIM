@@ -1,0 +1,623 @@
+"""``ddi``: one command from a program name to a course (tasks 27.1 / 27.2, Req 1.1 / 2.7).
+
+Usage::
+
+    ddi make "Docker" [--mode auto|review|plan] [--voice-profile ID] [--hours H]
+        [--level beginner|intermediate|advanced] [--language en] [--cost-cap USD]
+        [--profile dev|test|prod] [--yes]
+    ddi generate --program "Docker" ...          # alias of ``make``
+    ddi resume RUN_ID [--from PHASE] [--voice-profile ID|stock] [--cost-cap USD] [--yes]
+    ddi status RUN_ID
+    ddi list courses|voices|runs
+
+The phase loop is not reimplemented here: ``make``/``generate``/``resume``
+build an argv for :func:`ddi_ai.orchestrator.agent.main` and pass it a Rich
+progress callback plus an interactive approval callback.
+
+Modes (Req 2.7): ``auto`` runs straight through; ``review`` pauses after SPEC
+(and after VERIFY once that phase is enabled), prints a summary and asks to
+approve; ``plan`` maps to the orchestrator's ``plan-only`` and stops after
+SPEC. Rejecting (or a non-interactive prompt without ``--yes``) leaves the run
+paused and resumable with ``ddi resume RUN_ID``.
+
+Exit codes: 0 ok, 1 failure, 2 usage error, 3 aborted by the user (paused).
+
+Never prints configuration values or exception messages from the database
+layer (they can contain connection URLs); only exception type names.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import Mapping, Sequence
+from enum import Enum
+from typing import Annotated, Any, NoReturn, Optional
+from uuid import UUID
+
+import typer
+from rich.console import Console
+from rich.progress import (
+    BarColumn,
+    MofNCompleteColumn,
+    Progress,
+    SpinnerColumn,
+    TextColumn,
+    TimeElapsedColumn,
+)
+from rich.markup import escape
+from rich.table import Table
+
+from ddi_ai.models.run import GenerationRun, RunPhase
+from ddi_ai.orchestrator.agent import PHASE_ORDER
+from ddi_ai.utils.proactor import use_selector_event_loop_on_windows
+
+EXIT_OK = 0
+EXIT_FAILURE = 1
+EXIT_USAGE = 2
+EXIT_ABORTED = 3
+
+app = typer.Typer(
+    name="ddi",
+    help="DDI-Ai: turn a program name into a full course.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+
+
+@app.callback()
+def _setup() -> None:
+    # Runs before every subcommand (``ddi`` script and ``python -m ddi_ai.cli.main``); no
+    # docstring so the app help stays the one passed to ``typer.Typer``.
+    # psycopg async (voice profiles, list voices) rejects Windows' default ProactorEventLoop.
+    use_selector_event_loop_on_windows()
+
+
+# Tables go to stdout; progress, prompts and status messages to stderr.
+out = Console()
+err = Console(stderr=True)
+
+
+class Mode(str, Enum):
+    auto = "auto"
+    review = "review"
+    plan = "plan"
+
+
+# CLI mode -> orchestrator RunMode.
+MODE_MAP: dict[Mode, str] = {Mode.auto: "auto", Mode.review: "review", Mode.plan: "plan-only"}
+
+
+class Level(str, Enum):
+    beginner = "beginner"
+    intermediate = "intermediate"
+    advanced = "advanced"
+
+
+class Profile(str, Enum):
+    dev = "dev"
+    test = "test"
+    prod = "prod"
+
+
+class Store(str, Enum):
+    redis = "redis"
+    memory = "memory"
+
+
+class Research(str, Enum):
+    live = "live"
+    placeholder = "placeholder"
+
+
+class ListKind(str, Enum):
+    courses = "courses"
+    voices = "voices"
+    runs = "runs"
+
+
+Phase = Enum("Phase", [(p, p) for p in PHASE_ORDER], type=str)  # type: ignore[misc]
+
+
+# --------------------------------------------------------------- seams
+
+
+def _orchestrator_main(argv: list[str], **kwargs: Any) -> int:
+    """The orchestrator entry point (monkeypatched in tests)."""
+    from ddi_ai.orchestrator.agent import main
+
+    return main(argv, **kwargs)
+
+
+def _get_storage() -> Any:
+    from ddi_ai.storage.files import get_storage
+
+    return get_storage()
+
+
+def _open_store(state: Store | None, profile: Profile | None) -> Any:
+    from ddi_ai.config.loader import load_config
+    from ddi_ai.orchestrator.agent import _open_state_manager
+
+    config = load_config(profile.value if profile else None)
+    return _open_state_manager((state or Store.redis).value, config)
+
+
+async def _fetch_voices() -> list[Any]:
+    from ddi_ai.db.session import get_async_engine, get_async_sessionmaker
+    from ddi_ai.storage.voice_repository import VoiceRepository
+
+    try:
+        async with get_async_sessionmaker()() as session:
+            return list(await VoiceRepository(session).list_active())
+    finally:
+        await get_async_engine().dispose()
+
+
+# ------------------------------------------------------- run execution
+
+
+def exit_code_for(rc: int) -> int:
+    """Map :func:`ddi_ai.orchestrator.agent.main` codes to the CLI contract."""
+    return {0: EXIT_OK, 2: EXIT_USAGE, 3: EXIT_ABORTED, 130: EXIT_ABORTED}.get(rc, EXIT_FAILURE)
+
+
+def _spec_summary(state: Mapping[str, Any]) -> Table | None:
+    spec = state.get("spec") or {}
+    seasons = (spec.get("outline") or {}).get("seasons") or []
+    table = Table(title="Planned course", show_lines=False)
+    table.add_column("Season", justify="right")
+    table.add_column("Title")
+    table.add_column("Lessons", justify="right")
+    for season in seasons:
+        if isinstance(season, Mapping):
+            table.add_row(
+                str(season.get("number", "?")),
+                escape(str(season.get("title", ""))),
+                str(len(season.get("lessons") or [])),
+            )
+    return table if seasons else None
+
+
+def render_review_summary(console: Console, run: GenerationRun, state: Mapping[str, Any]) -> None:
+    """What the reviewer sees at a gate: seasons/lessons and spec document paths."""
+    spec = state.get("spec") or {}
+    console.print(f"[bold]Review gate after {run.phase.upper()}[/bold] ({escape(run.program_name)})")
+    console.print(f"run id: {run.id}", soft_wrap=True)
+    table = _spec_summary(state)
+    if table is not None:
+        console.print(table)
+    else:
+        console.print("no seasons planned (placeholder spec)")
+    if spec.get("lesson_count") is not None:
+        console.print(f"lessons: {spec['lesson_count']}; total minutes: {spec.get('total_minutes', '?')}")
+    documents = spec.get("documents") or []
+    if documents:
+        console.print("spec documents:")
+        for key in documents:
+            console.print(f"  {escape(str(key))}", soft_wrap=True)
+    verify = state.get("verify")
+    if run.phase == "verify" and isinstance(verify, Mapping) and verify.get("summary"):
+        console.print(f"verify: {escape(str(verify['summary']))}")
+    console.print(f"cost so far: ${run.cost_usd:.4f}")
+
+
+class RunTracker:
+    """Rich progress bar fed by the orchestrator's progress callback, plus the approval prompt."""
+
+    def __init__(self, console: Console, *, yes: bool) -> None:
+        self.console = console
+        self.yes = yes
+        self.run_id: str | None = None
+        self.run: GenerationRun | None = None  # last run seen by a callback (status/error after the run)
+        self.progress = Progress(
+            SpinnerColumn(),
+            TextColumn("{task.description}"),
+            BarColumn(),
+            MofNCompleteColumn(),
+            TimeElapsedColumn(),
+            console=console,
+        )
+        self.task_id: Any = None
+
+    def __enter__(self) -> RunTracker:
+        self.progress.start()
+        self.task_id = self.progress.add_task("starting", total=len(PHASE_ORDER))
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.progress.stop()
+
+    def on_progress(self, run: GenerationRun, phase: RunPhase, event: str) -> None:
+        self.run_id = str(run.id)
+        self.run = run
+        index = PHASE_ORDER.index(phase)
+        if event == "started":
+            self.progress.update(self.task_id, description=f"{phase} ...", completed=index)
+        else:
+            self.progress.update(self.task_id, description=f"{phase} {event}", completed=index + 1)
+
+    def approve(self, run: GenerationRun, state: Mapping[str, Any]) -> bool:
+        self.run_id = str(run.id)
+        self.progress.stop()
+        try:
+            render_review_summary(self.console, run, state)
+            if self.yes:
+                self.console.print("approved (--yes)")
+                return True
+            try:
+                return typer.confirm(f"Approve {run.phase} and continue?", default=False)
+            except typer.Abort:  # EOF / Ctrl+C at the prompt: do not approve
+                return False
+        finally:
+            self.progress.start()
+
+
+def _execute(argv: list[str], *, yes: bool) -> NoReturn:
+    tracker = RunTracker(err, yes=yes)
+    with tracker:
+        try:
+            rc = _orchestrator_main(argv, approval=tracker.approve, progress=tracker.on_progress)
+        except KeyboardInterrupt:
+            rc = 130
+    code = exit_code_for(rc)
+    if code == EXIT_ABORTED:
+        hint = f"ddi resume {tracker.run_id}" if tracker.run_id else "ddi resume RUN_ID"
+        err.print("aborted by user; the run is paused and resumable with:")
+        err.print(f"  {hint}", soft_wrap=True)
+    elif code == EXIT_OK:
+        err.print("done")
+    elif code == EXIT_FAILURE and tracker.run is not None:
+        print_account_error(err, tracker.run)
+    raise typer.Exit(code)
+
+
+ACCOUNT_ERROR_PREFIX = "LLMAccountError: "
+
+
+def account_error_message(run: GenerationRun) -> str | None:
+    """The LLM account problem (no credit, bad key, no permission) a failed run stopped on, else None."""
+    error = run.error or ""
+    if run.status != "failed" or not error.startswith(ACCOUNT_ERROR_PREFIX):
+        return None
+    return error[len(ACCOUNT_ERROR_PREFIX):]
+
+
+def print_account_error(console: Console, run: GenerationRun) -> bool:
+    """Print an LLM account failure prominently (red) with the resume command. True if printed."""
+    message = account_error_message(run)
+    if message is None:
+        return False
+    console.print("")
+    console.print("[bold red]LLM provider account problem: the run stopped.[/bold red]")
+    console.print(f"[red]{escape(message)}[/red]", soft_wrap=True)
+    console.print("[bold]After fixing it, continue the run with:[/bold]")
+    console.print(f"  ddi resume {run.id}", soft_wrap=True, markup=False)
+    return True
+
+
+def build_generate_argv(
+    program: str,
+    *,
+    mode: Mode,
+    voice_profile: str | None,
+    hours: float | None,
+    level: Level,
+    language: str,
+    cost_cap: float | None,
+    profile: Profile | None,
+    state: Store | None,
+    research: Research | None,
+    json_output: bool,
+    lessons: str | None = None,
+) -> list[str]:
+    argv = ["--program", program, "--mode", MODE_MAP[mode], "--level", level.value, "--language", language]
+    if lessons:
+        argv += ["--lessons", lessons]
+    if voice_profile:
+        argv += ["--voice-profile", voice_profile]
+    if hours is not None:
+        argv += ["--hours", str(hours)]
+    if cost_cap is not None:
+        argv += ["--cost-cap", str(cost_cap)]
+    if profile is not None:
+        argv += ["--profile", profile.value]
+    if state is not None:
+        argv += ["--state", state.value]
+    if research is not None:
+        argv += ["--research", research.value]
+    if json_output:
+        argv.append("--json")
+    return argv
+
+
+# Shared option declarations for ``make`` and ``generate``.
+VoiceOpt = Annotated[Optional[str], typer.Option(
+    "--voice-profile",
+    help="voice profile id for narration ('stock' = stock voice; default: voice.default_profile_id)")]
+ModeOpt = Annotated[Mode, typer.Option("--mode", help="auto: no approval; review: approve after SPEC/VERIFY; plan: stop after SPEC")]
+HoursOpt = Annotated[Optional[float], typer.Option("--hours", help="target total course length in hours")]
+LevelOpt = Annotated[Level, typer.Option("--level")]
+LanguageOpt = Annotated[str, typer.Option("--language")]
+CostCapOpt = Annotated[Optional[float], typer.Option("--cost-cap", help="per-run cost ceiling in USD")]
+ProfileOpt = Annotated[Optional[Profile], typer.Option("--profile", help="config profile")]
+YesOpt = Annotated[bool, typer.Option("--yes", "-y", help="approve review gates without prompting")]
+StoreOpt = Annotated[Optional[Store], typer.Option("--state", help="checkpoint store (default: redis)")]
+ResearchOpt = Annotated[Optional[Research], typer.Option("--research", help="UNDERSTAND phase research (default: live)")]
+JsonOpt = Annotated[bool, typer.Option("--json", help="print the final run and state as JSON")]
+LessonsOpt = Annotated[Optional[str], typer.Option(
+    "--lessons", help="partial run: only these lessons, e.g. s01e01,s01e02 (never published); resume: 'all' clears it")]
+
+
+@app.command()
+def make(
+    program: Annotated[str, typer.Argument(help='program name, e.g. "Docker"')],
+    voice_profile: VoiceOpt = None,
+    mode: ModeOpt = Mode.auto,
+    hours: HoursOpt = None,
+    level: LevelOpt = Level.beginner,
+    language: LanguageOpt = "en",
+    cost_cap: CostCapOpt = None,
+    profile: ProfileOpt = None,
+    yes: YesOpt = False,
+    state: StoreOpt = None,
+    research: ResearchOpt = None,
+    json_output: JsonOpt = False,
+    lessons: LessonsOpt = None,
+) -> None:
+    """Generate a full course for PROGRAM."""
+    argv = build_generate_argv(
+        program, mode=mode, voice_profile=voice_profile, hours=hours, level=level,
+        language=language, cost_cap=cost_cap, profile=profile, state=state,
+        research=research, json_output=json_output, lessons=lessons,
+    )
+    _execute(argv, yes=yes)
+
+
+@app.command()
+def generate(
+    program: Annotated[str, typer.Option("--program", help='program name, e.g. "Docker"')],
+    voice_profile: VoiceOpt = None,
+    mode: ModeOpt = Mode.auto,
+    hours: HoursOpt = None,
+    level: LevelOpt = Level.beginner,
+    language: LanguageOpt = "en",
+    cost_cap: CostCapOpt = None,
+    profile: ProfileOpt = None,
+    yes: YesOpt = False,
+    state: StoreOpt = None,
+    research: ResearchOpt = None,
+    json_output: JsonOpt = False,
+) -> None:
+    """Alias of ``make`` (``--program`` instead of a positional argument)."""
+    make(
+        program, voice_profile=voice_profile, mode=mode, hours=hours, level=level,
+        language=language, cost_cap=cost_cap, profile=profile, yes=yes, state=state,
+        research=research, json_output=json_output,
+    )
+
+
+def _require_uuid(run_id: str) -> str:
+    try:
+        return str(UUID(run_id))
+    except ValueError:
+        err.print(f"error: invalid run id {run_id!r}")
+        raise typer.Exit(EXIT_USAGE) from None
+
+
+@app.command()
+def resume(
+    run_id: Annotated[str, typer.Argument(help="run id printed by `ddi make`")],
+    from_phase: Annotated[Optional[Phase], typer.Option("--from", help="restart from this phase")] = None,  # type: ignore[valid-type]
+    yes: YesOpt = False,
+    profile: ProfileOpt = None,
+    state: StoreOpt = None,
+    research: ResearchOpt = None,
+    lessons: LessonsOpt = None,
+    voice_profile: VoiceOpt = None,
+    cost_cap: CostCapOpt = None,
+) -> None:
+    """Continue a paused, failed or crashed run.
+
+    ``--voice-profile ID`` switches the run's narration voice (``stock`` = stock voice);
+    for a finished run add ``--from execute`` to re-narrate and re-render.
+    ``--cost-cap USD`` replaces the run's stored cost cap (e.g. after it blocked a phase).
+    """
+    argv = ["--resume", _require_uuid(run_id)]
+    if from_phase is not None:
+        argv += ["--resume-from", from_phase.value]
+    if cost_cap is not None:
+        argv += ["--cost-cap", str(cost_cap)]
+    if lessons:
+        argv += ["--lessons", lessons]
+    if voice_profile:
+        argv += ["--voice-profile", voice_profile]
+    if profile is not None:
+        argv += ["--profile", profile.value]
+    if state is not None:
+        argv += ["--state", state.value]
+    if research is not None:
+        argv += ["--research", research.value]
+    _execute(argv, yes=yes)
+
+
+def _store_or_exit(state: Store | None, profile: Profile | None) -> Any:
+    from ddi_ai.config.loader import ConfigError
+    from ddi_ai.orchestrator.state_manager import STATE_STORE_HINT, StateStoreError
+
+    try:
+        return _open_store(state, profile)
+    except ConfigError as exc:
+        err.print(f"error: {exc}")
+        raise typer.Exit(EXIT_USAGE) from None
+    except StateStoreError as exc:
+        err.print(f"run store unavailable: {exc}. {STATE_STORE_HINT}", markup=False)
+        raise typer.Exit(EXIT_FAILURE) from None
+
+
+def _close(store: Any) -> None:
+    close = getattr(store, "close", None)
+    if callable(close):
+        close()
+
+
+@app.command()
+def status(
+    run_id: Annotated[str, typer.Argument(help="run id")],
+    profile: ProfileOpt = None,
+    state: StoreOpt = None,
+) -> None:
+    """Show the checkpointed state of a run."""
+    from ddi_ai.orchestrator.state_manager import STATE_STORE_HINT, StateStoreError
+
+    key = _require_uuid(run_id)
+    store = _store_or_exit(state, profile)
+    try:
+        loaded = store.load(key)
+    except StateStoreError as exc:
+        err.print(f"run store unavailable: {exc}. {STATE_STORE_HINT}", markup=False)
+        raise typer.Exit(EXIT_FAILURE) from None
+    finally:
+        _close(store)
+    if loaded is None:
+        err.print(f"no checkpoint found for run {key}")
+        raise typer.Exit(EXIT_FAILURE)
+    run, run_state = loaded
+    completed = run.checkpoint.completed_task_ids if run.checkpoint else []
+    table = Table(title=f"Run {run.id}", show_header=False)
+    table.add_column("field", style="bold")
+    table.add_column("value")
+    cap = f" / ${run.cost_cap_usd:.4f}" if run.cost_cap_usd is not None else ""
+    for name, value in (
+        ("program", run.program_name),
+        ("mode", run.mode),
+        ("phase", run.phase),
+        ("status", run.status),
+        ("completed", ", ".join(completed) or "-"),
+        ("cost", f"${run.cost_usd:.4f}{cap}"),
+        ("started", str(run.started_at or "-")),
+        ("updated", str(run.updated_at)),
+        ("error", run.error or "-"),
+    ):
+        table.add_row(name, escape(str(value)))
+    out.print(table)
+    for key_name in (run_state.get("spec") or {}).get("documents") or []:
+        out.print(f"  spec: {key_name}")
+    for entry in run.logs[-5:]:
+        out.print(escape(f"  [{entry.level}] {entry.message}"), soft_wrap=True)
+    if run.status in ("paused", "failed"):
+        out.print(f"resume with: ddi resume {run.id}")
+
+
+def _list_courses() -> None:
+    try:
+        storage = _get_storage()
+        keys = storage.list("courses")
+    except Exception as exc:  # noqa: BLE001 - storage misconfiguration is reported, not raised
+        err.print(f"course storage unavailable ({type(exc).__name__})")
+        raise typer.Exit(EXIT_FAILURE) from None
+    table = Table(title="Courses")
+    for column in ("slug", "title", "seasons", "lessons", "status"):
+        table.add_column(column)
+    count = 0
+    for key in keys:
+        parts = key.split("/")
+        if len(parts) != 4 or parts[2] != "spec" or parts[3] != "course.json":
+            continue
+        count += 1
+        try:
+            data = json.loads(storage.read_bytes(key))
+            seasons = [s for s in data.get("seasons") or [] if isinstance(s, dict)]
+            lessons = sum(len(s.get("lessons") or []) for s in seasons)
+            table.add_row(
+                escape(parts[1]), escape(str(data.get("title", ""))), str(len(seasons)),
+                str(lessons), escape(str(data.get("status", ""))),
+            )
+        except (OSError, ValueError, AttributeError):
+            table.add_row(escape(parts[1]), "(unreadable course.json)", "-", "-", "-")
+    if count == 0:
+        out.print("no courses found")
+        return
+    out.print(table)
+
+
+def _list_voices() -> None:
+    try:
+        profiles = asyncio.run(_fetch_voices())
+    except Exception as exc:  # noqa: BLE001 - messages may embed the DB URL; print the type only
+        err.print(f"database unreachable ({type(exc).__name__}); start Postgres and run migrations")
+        raise typer.Exit(EXIT_FAILURE) from None
+    if not profiles:
+        out.print("no active voice profiles")
+        return
+    # One block per profile instead of a wide table: rich shrinks/ellipsizes table columns on
+    # narrow terminals, and users need to copy the full id. soft_wrap=True disables wrapping
+    # and cropping, so every line is printed verbatim at any width.
+    out.print("Active voice profiles", soft_wrap=True)
+    for p in profiles:
+        out.print(f"- {p.id}", soft_wrap=True, highlight=False)
+        out.print(
+            f"    name: {escape(p.name)}   version: {p.version}   status: {escape(str(p.status))}"
+            f"   verified_at: {_verified_at(p)}   provider: {escape(str(p.provider))}"
+            f"   language: {escape(str(p.language))}   owner: {escape(p.owner_id)}",
+            soft_wrap=True,
+            highlight=False,
+        )
+    out.print("use one with: ddi make PROGRAM --voice-profile ID, or set voice.default_profile_id")
+
+
+def _verified_at(profile: Any) -> str:
+    """When the profile's live verification passed (``-`` when not verified)."""
+    verification = getattr(getattr(profile, "consent", None), "verification", None)
+    if verification is None or not getattr(verification, "passed", False):
+        return "-"
+    return verification.verified_at.isoformat(timespec="seconds")
+
+
+def _list_runs(state: Store | None, profile: Profile | None) -> None:
+    from ddi_ai.orchestrator.state_manager import STATE_STORE_HINT, StateStoreError
+
+    store = _store_or_exit(state, profile)
+    try:
+        runs = [loaded[0] for rid in store.list_run_ids() if (loaded := store.load(rid)) is not None]
+    except StateStoreError as exc:
+        err.print(f"run store unavailable: {exc}. {STATE_STORE_HINT}", markup=False)
+        raise typer.Exit(EXIT_FAILURE) from None
+    finally:
+        _close(store)
+    if not runs:
+        out.print("no runs found")
+        return
+    table = Table(title="Runs")
+    for column in ("id", "program", "mode", "phase", "status", "cost", "updated"):
+        table.add_column(column)
+    for run in sorted(runs, key=lambda r: r.updated_at, reverse=True):
+        table.add_row(
+            str(run.id), escape(run.program_name), run.mode, run.phase, run.status,
+            f"${run.cost_usd:.4f}", run.updated_at.isoformat(timespec="seconds"),
+        )
+    out.print(table)
+
+
+@app.command("list")
+def list_(
+    kind: Annotated[ListKind, typer.Argument(help="courses | voices | runs")],
+    profile: ProfileOpt = None,
+    state: StoreOpt = None,
+) -> None:
+    """List courses (file storage), active voice profiles (database) or runs (checkpoint store)."""
+    if kind is ListKind.courses:
+        _list_courses()
+    elif kind is ListKind.voices:
+        _list_voices()
+    else:
+        _list_runs(state, profile)
+
+
+def run(argv: Sequence[str] | None = None) -> None:
+    """Programmatic entry point (``python -m ddi_ai.cli.main``)."""
+    app(args=list(argv) if argv is not None else None)
+
+
+if __name__ == "__main__":
+    run()

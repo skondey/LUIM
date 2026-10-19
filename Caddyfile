@@ -1,0 +1,41 @@
+# Caddy reverse proxy with automatic HTTPS (Let's Encrypt) for DDI-Ai.
+# DDI_DOMAIN and ACME_EMAIL come from .env.production via docker-compose.prod.yml.
+# The DNS A record for DDI_DOMAIN must point at this server before first start.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DDI_DOMAIN} {
+	encode zstd gzip
+
+	# Prometheus scrapes the API on the internal network; never expose metrics publicly.
+	@metrics path /metrics /metrics/*
+	respond @metrics 404
+
+	# API, run progress WebSockets and health probes -> FastAPI (gunicorn on :8080).
+	@api path /api/* /health /ready
+	handle @api {
+		reverse_proxy api:8080 {
+			# Course generation requests can be slow.
+			transport http {
+				read_timeout 300s
+				write_timeout 300s
+			}
+		}
+	}
+
+	# Everything else -> React SPA (nginx).
+	handle {
+		reverse_proxy frontend:8080
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

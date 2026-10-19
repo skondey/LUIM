@@ -1,0 +1,14 @@
+# Alertmanager routing. Alertmanager does not expand env vars here:
+# edit the receiver below with your webhook (Slack, Discord, ntfy, ...) or SMTP settings.
+route:
+  receiver: default
+  group_by: [alertname]
+  group_wait: 30s
+  repeat_interval: 4h
+
+receivers:
+  - name: default
+    # Example (uncomment and set your URL):
+    # webhook_configs:
+    #   - url: https://ntfy.sh/<your-private-topic>
+    #     send_resolved: true

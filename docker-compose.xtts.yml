@@ -1,0 +1,30 @@
+# Self-hosted XTTS-v2 server for DDI-Ai (task 31.3). See docs/voice_xtts.md.
+#
+#   docker compose -f docker-compose.xtts.yml up -d
+#
+# Needs an NVIDIA GPU, a recent driver and the NVIDIA Container Toolkit.
+# The image below is an EXAMPLE (coqui-ai/xtts-streaming-server); confirm the
+# tag, its licence (Coqui Public Model License for the XTTS-v2 weights) and
+# its API before use.
+# The server has NO authentication: it is bound to 127.0.0.1 only.
+services:
+  xtts:
+    image: ghcr.io/coqui-ai/xtts-streaming-server:latest-cuda121  # example, confirm before use
+    environment:
+      COQUI_TOS_AGREED: "1"   # set only after you have read and accepted the CPML
+      NUM_THREADS: "4"
+    ports:
+      - "127.0.0.1:8020:80"
+    volumes:
+      - xtts-models:/root/.local/share/tts
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+volumes:
+  xtts-models:

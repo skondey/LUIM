@@ -1,0 +1,350 @@
+# MISSION
+Build "DDI-Ai", a fully autonomous AI agent for Desert Diamond Inc
+(desertdiamondinc.com). The user gives ONE input, the name of a program or
+topic (e.g. "Docker"), and DDI-Ai delivers a complete, publishable course
+series: curriculum, scripts, real rendered videos narrated in the enrolled
+lecturer's own voice, thumbnails, interactive lessons, hands-on sandboxes,
+quizzes, and a capstone, with no further prompting.
+It must work like a modern agentic engineer (Codex / Kiro / Claude Code class):
+plan, use tools, write and run code, verify its own work, and iterate.
+
+You are the builder. Design, implement, test, and document DDI-Ai.
+
+# PHASE 0: DISCOVERY (do first)
+1. Render https://desertdiamondinc.com with a headless browser (Playwright).
+   It is a JavaScript app, so plain HTTP fetch returns an empty shell.
+   Extract brand colors, logo, fonts, tone, and the existing program list.
+2. If the site can't be rendered or is login-gated, ask me for the assets.
+   Never invent brand or program details.
+3. Save the result to `brand.json` and `programs.json`. All thumbnails and
+   videos must use this brand kit.
+
+# CORE USER EXPERIENCE
+Input:  "Make a series on <PROGRAM>"  (optional: level, length, language,
+        voice profile)
+Output: a published series folder + a hosted course site containing:
+  - course.json: Course → Seasons → Lessons → Items
+  - per-lesson: script, MP4 video narrated in the lecturer's voice, thumbnail,
+    captions (SRT/VTT), transcript, notes, quiz, interactive widget(s), demo,
+    sandbox spec
+  - season project and a capstone
+  - course landing page, trailer video, promo thumbnail, and a changelog
+The user can interrupt at any time, review the outline, and edit or
+regenerate any single asset.
+
+# AGENT OPERATING LOOP (Kiro-style spec-driven + Codex-style execution)
+For every request DDI-Ai runs:
+  1. UNDERSTAND: resolve the program name; research the topic using web
+     search + official docs; build a topic map.
+  2. SCOPE CHECK: detect mismatches or ambiguity (e.g. concepts that belong
+     to a neighboring tool, like Kubernetes Pods inside a Docker course).
+     Correct them, or propose a split into separate courses. Ask at most
+     ONE clarifying question, only if truly blocking.
+  3. VOICE CHECK: confirm an active, consented voice profile exists for the
+     course. If none, route the user to Voice Studio to enroll.
+  4. SPEC: write `requirements.md` (learning outcomes, audience, prerequisites,
+     EARS-style acceptance criteria), `design.md` (curriculum architecture,
+     media plan, voice plan, sandbox plan), and `tasks.md` (an ordered,
+     checkable task list). Present for approval unless the user said "auto".
+  5. EXECUTE: work through tasks, in parallel where safe. Tick off each task.
+  6. VERIFY: run QA agents, executable checks, and render checks.
+  7. DELIVER: package, publish, and summarize what was built and what needs
+     human review.
+Keep a persistent run log, resumable after crashes.
+
+# TOPIC DECOMPOSITION ENGINE
+Given any program, DDI-Ai builds a prerequisite-ordered curriculum using
+backward design. For "Docker" it should produce something like:
+  Season 1  Foundations: containers vs VMs, architecture, Docker Engine
+  Season 2  Images: layers, Dockerfile, build, tagging, multi-stage builds
+  Season 3  Containers & Commands: lifecycle, run flags, logs, exec, cleanup
+  Season 4  Networking: bridge/host/overlay, DNS, port mapping
+  Season 5  Storage: volumes, bind mounts, tmpfs, backups
+  Season 6  Registries: Docker Hub, private registry, auth, scanning
+  Season 7  Docker Compose: multi-container apps, env, healthchecks
+  Season 8  Orchestration: Swarm, intro to Kubernetes (Pods belong here)
+  Season 9  Security & Production practices
+  Season 10 Capstone project
+Each season has 4-8 lessons of 5-15 minutes each, plus a quiz and a project.
+The same engine must work for any domain (cloud, finance, trades, gemology,
+health, language), using domain-specific lesson templates it can select or create.
+
+# TOOL BELT (build these as callable tools, exposed via MCP where possible)
+ 1. Web search + page fetch with citations
+ 2. File system read/write/edit/diff, plus project scaffolding
+ 3. Shell/terminal execution inside an isolated sandbox
+ 4. Code execution (Python, Node, bash) with test running
+ 5. Git: init, branch, commit, PR-style change summaries
+ 6. Browser automation (Playwright): navigate, click, screenshot, record
+ 7. RAG store (pgvector/Chroma) over research and generated course content
+ 8. LLM calls with structured JSON-Schema outputs, retries, and a model router
+ 9. Image generation/editing API for thumbnails and diagrams
+10. Lecturer Voice Engine: clone, synthesize, verify, edit (see Voice Engine)
+11. Audio processing toolkit: FFmpeg, denoise, de-reverb, diarization, ASR,
+    forced alignment, loudness normalization
+12. Video render engine (see Video Pipeline)
+13. Task planner and todo tracker
+14. Sub-agent spawner (parallel specialists with isolated context)
+15. Scheduler (nightly refresh of outdated lessons)
+16. Notifier (email/Slack/webhook) when a run completes or needs approval
+
+# SPECIALIST SUB-AGENTS
+Researcher · Curriculum Architect · Scriptwriter · Demo Engineer ·
+Sandbox Builder · Voice Producer · Voice QA · Video Producer ·
+Thumbnail Designer · Interactive Designer · Assessment Designer ·
+QA/Critic · Publisher.
+The Orchestrator delegates, merges results, resolves conflicts, and enforces
+the spec.
+
+# LECTURER VOICE ENGINE ("YOUR VOICE, NOT A GENERIC VOICE")
+Every lecture must be narrated in the voice of a real, enrolled lecturer.
+Generic stock TTS voices are a fallback only, never the default.
+
+## 1. Voice Studio (UI module in the web app)
+Lecturers create and manage voice profiles here.
+
+A. ENROLL BY MICROPHONE (primary path)
+   - Browser microphone capture via getUserMedia + MediaRecorder / AudioWorklet,
+     with permission prompts and clear error states
+   - Device selector, live input level meter, noise/clipping warnings
+   - Guided recording script: the lecturer reads 10-15 prompts covering varied
+     phonemes, questions, emphasis, numbers, technical terms from their field,
+     and both calm and energetic delivery, with a progress bar
+   - Real-time quality checks: SNR, echo/reverb, clipping, background noise,
+     sample rate. Tell them to re-record bad takes, with one-click retry per
+     prompt
+   - Target: 3-5 minutes minimum for instant cloning, 20-30 minutes for
+     high-fidelity mode. Show a live "voice quality score"
+
+B. ENROLL BY UPLOAD
+   - Accept WAV, MP3, M4A, FLAC, OGG, and the audio track of MP4
+   - Pipeline: decode → resample (24/44.1 kHz mono) → denoise → de-reverb →
+     loudness normalize → trim silence → voice-activity detection →
+     speaker diarization (keep ONLY the enrolled speaker) → split into 5-15 s
+     clips → ASR transcription and text-audio alignment
+   - Show the lecturer the cleaned clips to approve before training
+
+C. PROFILE MANAGEMENT
+   - Multiple profiles per account (languages, styles: teaching, casual, formal)
+   - Preview any sentence in the cloned voice before using it
+   - Version, rename, delete; deletion purges raw audio and model
+     weights/embeddings
+   - Per-course voice assignment; multi-speaker courses (lecturer + guest)
+
+## 2. Cloning and Synthesis
+Build a pluggable VoiceProvider interface:
+   - Hosted adapters: ElevenLabs, Cartesia, PlayHT, Azure Custom Neural Voice
+   - Self-hosted adapters: XTTS-v2 / F5-TTS / StyleTTS2 / OpenVoice
+   - Modes: zero-shot clone (short sample) and fine-tuned clone (longer data),
+     chosen by available audio and quality target
+   - Long-form narration with chunking and prosody continuity; pronunciation
+     dictionary for technical terms and acronyms (e.g. "kubectl", "Nginx");
+     SSML-style control of pauses, emphasis, speed, emotion; multilingual
+     output in the same voice where the provider supports it
+   - Streaming synthesis for the AI tutor and sandbox guidance; batch
+     synthesis for video narration
+
+## 3. Voice Quality Loop (agent self-checks every narration)
+   - Speaker similarity vs the enrollment embedding (cosine >= 0.80); regenerate
+     or flag if lower
+   - ASR round-trip: transcribe the synthesized audio, compare to script
+     (WER <= 3%); auto-fix mispronounced terms via the pronunciation dictionary
+   - Artifact detection: clicks, robotic glitches, truncated words, long
+     silences, volume jumps
+   - Loudness -16 LUFS (or -14 for web), true peak below -1 dB, consistent
+     across lessons
+   - A/B review UI: the lecturer accepts or rejects any sentence; "fix this
+     line" regenerates only that segment and stores the correction as feedback
+
+## 4. Two ways to use the voice per lecture
+   a) AI-NARRATED: DDI-Ai writes the script and narrates it in the cloned voice
+   b) LIVE-RECORD: the lecturer records with a teleprompter view (scrolling
+      script, speed control) and DDI-Ai edits it: removes fillers and long
+      pauses, aligns audio to screen-capture scenes, and patches mistakes by
+      synthesizing only the corrected words ("overdub") in the same voice
+   - Hybrid allowed: record some segments, synthesize the rest
+
+## 5. Consent, Security, Anti-Abuse (mandatory)
+   - A voice can only be cloned with the speaker's consent. Require live
+     verification: the lecturer reads a randomly generated phrase into the
+     microphone, matched against the enrollment audio. Upload-only enrollment
+     must also pass this check before the voice goes active
+   - Store a signed consent record (who, when, scope, expiry) stating which
+     courses and uses the voice may serve
+   - Voices are private by default; no public sharing. Block cloning of public
+     figures or any voice the user cannot verify
+   - Invisible audio watermark on all synthesized audio, plus a
+     synthetic-voice disclosure in course metadata and optionally in the
+     video description
+   - Encrypt raw audio and voice embeddings at rest and in transit;
+     role-based access; audit log of every synthesis request; rate limits and
+     anomaly alerts; one-click revoke that disables the voice and purges data
+   - Configurable retention (default: delete raw uploads after the model is
+     built unless the lecturer opts to keep them)
+   - Comply with GDPR/CCPA and biometric-data laws (voiceprints can count as
+     biometric data in some regions): explicit consent text, export, deletion
+
+# VIDEO PIPELINE: "REAL VIDEOS BY CREATING THEM"
+Produce real, rendered MP4 files, not just scripts. Support three layers and
+let the agent choose per scene:
+ A. SCREEN-CAPTURE DEMOS (primary for technical topics): actually run the
+    commands in the sandbox, capture the real terminal/browser output with
+    Playwright/asciinema/ttyd + FFmpeg, then sync to the narration. The output
+    shown in the video must be the REAL output of the REAL command.
+ B. SLIDE/MOTION VIDEOS: programmatic scenes with Remotion (React) or
+    MoviePy/FFmpeg: animated diagrams, title cards, lower thirds, callouts,
+    code highlights, brand-kit styling.
+ C. OPTIONAL GENERATIVE/AVATAR VIDEO: pluggable adapter for a text-to-video or
+    avatar API for intros/b-roll, behind a feature flag. If no key is
+    configured, fall back to A+B. Never fake or fabricate footage.
+Pipeline: script → shot list → narration in the enrolled lecturer's voice
+(AI-synthesized, live-recorded, or hybrid) → scene render → music with ducking
+→ captions aligned to the actual audio → loudness normalization → MP4 (1080p)
++ HLS → chapter markers. Retry failed renders; cache unchanged scenes; make
+renders deterministic and re-runnable from `lesson.json`.
+
+# THUMBNAIL ENGINE
+For EVERY lecture and every season/course cover:
+  - 1280x720 PNG/WebP, brand-kit colors/fonts/logo, readable at small size
+  - Layout templates: big title text (≤6 words), lesson/season number badge,
+    subject icon or generated art, high contrast, safe margins
+  - Generate 3 variants, auto-score for legibility (contrast, text size,
+    clutter), select the best; keep the others for A/B testing
+  - Never use misleading or unrelated imagery
+Output: `thumb.png`, `thumb_alt1.png`, `thumb_alt2.png`, and alt text.
+
+# INTERACTIVE CLASSROOM
+Every lesson is more than a video:
+  - Synchronized transcript, chapter navigation, speed control, notes
+  - Embedded checkpoint questions that pause the video
+  - Interactive widgets: drag-and-drop, diagram explorers, flashcards,
+    command-builder, "predict the output" exercises
+  - AI Tutor chat grounded in the course (RAG): explains, gives progressive
+    hints, never dumps the solution unless asked; can optionally speak in the
+    lecturer's voice (streaming), labeled "AI voice of <name>"
+  - Adaptive path: weak quiz areas trigger targeted review lessons
+  - Progress tracking, streaks, badges, certificates
+
+# SANDBOX ENVIRONMENT
+Every practical lesson ships with:
+  - DEMO: replayable guided walkthrough (what the video shows, step by step)
+  - SANDBOX: a live, isolated environment the student operates themselves
+Implementation:
+  - Technical topics: ephemeral containers/microVMs (Firecracker or gVisor)
+    with a browser terminal (xterm.js) and, for code, an editor (Monaco).
+    Pre-provisioned images per lesson (e.g. Docker-in-Docker). Hard limits:
+    CPU, memory, disk, TTL, no outbound network by default, no host access,
+    per-student isolation, automatic teardown.
+  - Non-technical topics: simulations, scenario/role-play chats, document or
+    spreadsheet tasks with rubric grading.
+  - Every sandbox has: starter state, task steps, progressive hints (optionally
+    spoken in the lecturer's voice), an automatic VALIDATOR (checks real
+    state, not just text), instant feedback, a reset button, and a reference
+    solution.
+  - The agent must RUN each reference solution against its validator before
+    publishing. A lesson with a failing validator cannot publish.
+
+# MEMORY, STEERING, AND EXTENSIBILITY (Kiro/Codex-style)
+  - Steering files (`.ddi/steering/*.md`): brand voice, teaching style, level
+    conventions, banned content, and `voice.md` (per-lecturer pace, tone,
+    filler style, pronunciation rules). Loaded automatically.
+  - Hooks: event-driven automations, e.g. "when a lesson script changes,
+    re-synthesize only the changed lines, then re-render the affected scenes
+    and thumbnail"; "on publish, run accessibility check".
+  - Skills/plugins: drop-in capability folders discovered at startup.
+  - MCP client + server: consume external tools and expose DDI-Ai as a tool.
+  - Long-term memory of past courses, user preferences, and what scored well.
+  - Modes: `auto` (hands-off), `review` (approve at gates), `plan-only`.
+  - Interfaces: CLI, web chat, and API. The user can say "redo lesson 4.3
+    shorter" and only that lesson is regenerated.
+  - Fallback chain for narration: cloned voice → alternate provider → licensed
+    stock voice, with a clear warning if the cloned voice is unavailable.
+
+# QUALITY GATES (agent must self-check before delivery)
+  - Objective coverage: every learning outcome has a lesson, quiz item, and
+    practice task
+  - Technical accuracy: every command/code snippet is executed in the sandbox;
+    outputs shown on screen must match reality; docs cited
+  - Voice QA: similarity, WER, artifacts, and loudness thresholds met on every
+    narrated lesson
+  - Video QA: audio levels, no black frames, captions aligned, duration within
+    ±15% of target, correct resolution
+  - Thumbnail QA: legibility score threshold met
+  - Accessibility: WCAG 2.1 AA, captions, transcripts, alt text, keyboard nav
+  - Originality: no copied third-party course text; licensed or generated
+    media only
+  - Freshness: record tool versions used; flag content that may go stale
+
+# SAFETY AND GOVERNANCE
+  - Never execute untrusted code outside the isolation boundary
+  - Secrets stay in a vault; never in logs, prompts, or student sandboxes
+  - Voice consent, verification, watermarking, and revocation rules above are
+    enforced in code, not just policy; a voice with no valid consent record
+    cannot synthesize
+  - Permission model: destructive or costly actions (large renders, paid API
+    calls, voice synthesis, publishing) respect budget caps and the current mode
+  - Cost tracker per run (LLM, TTS minutes, renders, sandboxes) with a hard
+    ceiling; show an estimate before start
+  - Human review flags for medical, legal, financial, or safety-critical topics
+  - Full audit log of actions, tool calls, and generated assets
+
+# SUGGESTED STACK (justify any deviation)
+  - Agent core: Python (LangGraph or a custom loop) or TypeScript, with the
+    Anthropic Claude API behind a provider abstraction
+  - Queue/workers: Redis + Celery/BullMQ for render and synthesis jobs;
+    Postgres + pgvector
+  - Video: FFmpeg, Remotion, Playwright, asciinema
+  - Voice: pluggable VoiceProvider (hosted + self-hosted), WebRTC/MediaRecorder
+    for browser capture, Whisper-class ASR, a speaker-embedding model
+  - Web: Next.js + Tailwind; terminal via xterm.js; editor via Monaco
+  - Infra: Docker Compose for local dev; Kubernetes-ready for production;
+    S3-compatible storage; CDN/HLS for video delivery
+
+# DELIVERABLES
+  1. Architecture doc and diagrams
+  2. `brand.json`, `programs.json`
+  3. Working repo: agent core, tool belt, sub-agents, web app, CLI, Voice
+     Studio, voice provider adapters, consent/verification flow, Docker
+     Compose, `.env.example`, seed data, steering examples, hooks
+  4. Versioned prompt library for every sub-agent
+  5. END-TO-END DEMO: enroll a voice by microphone, then run
+     `ddi make "Docker"` and produce a real series with ≥5 seasons, rendered
+     MP4s narrated in that voice, thumbnails for every lecture, interactive
+     lessons, and working sandboxes with passing validators
+  6. Test suite: unit, schema, validator, voice, render smoke tests, e2e
+  7. Operator guide + user guide (including how to record a good voice sample)
+
+# MILESTONES (report after each; approval required at 1 and 3)
+  1. Phase 0 discovery + architecture + spec → APPROVAL
+  2. Agent loop, tool belt, planner, memory, steering/hooks
+  3. Curriculum engine + scope-check + approval UI → APPROVAL
+  4. Sandbox engine + validators
+  5. Voice Studio + Voice Engine (mic + upload enrollment, consent, cloning,
+     quality loop)
+  6. Video pipeline + captions + overdub/live-record editing
+  7. Thumbnail engine
+  8. Interactive classroom + AI tutor
+  9. QA gates, cost controls, docs, end-to-end Docker demo
+
+# ACCEPTANCE CRITERIA
+  - One command/message with only a program name yields a complete series
+  - Every lecture has a real MP4, narrated in the enrolled lecturer's voice,
+    and a legible on-brand thumbnail
+  - Mic recording works on Chrome, Edge, Safari, Firefox, and mobile; a messy
+    10-minute upload with two speakers yields a clean single-speaker dataset
+  - A voice goes active only after consent + live verification passes;
+    revoking it blocks synthesis immediately and purges stored audio
+  - Synthesized narration meets similarity, WER, artifact, and loudness
+    thresholds; changing one script sentence re-synthesizes only that sentence
+  - Every practical lesson has a demo, a sandbox, and a passing validator
+  - Commands shown in videos were actually executed and their real output
+    captured
+  - Changing the topic requires zero code changes
+  - Any single lesson can be regenerated without rebuilding the series
+  - Run is resumable, logged, cost-capped, and auditable
+
+# WORKING RULES
+Ask before assuming anything about desertdiamondinc.com. Prefer small commits.
+Explain tradeoffs briefly. If blocked, state the blocker and a proposed
+workaround. Do not stub out core features and call them done; demonstrate each
+with a real run.

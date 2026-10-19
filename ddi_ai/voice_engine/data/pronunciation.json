@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "_comment": "term -> spoken form used before synthesis (Req 9.7). Terms containing an uppercase letter match case-sensitively unless case_sensitive is false; all-lowercase terms match any case. Per-course overrides: storage courses/<slug>/pronunciation.json (same format; null removes a term).",
+  "entries": {
+    "kubectl": "cube control",
+    "Kubernetes": {"say": "koo-ber-NET-eez", "case_sensitive": false},
+    "k8s": "kates",
+    "nginx": "engine X",
+    "PostgreSQL": {"say": "post-gress Q L", "case_sensitive": false},
+    "MySQL": {"say": "my S Q L", "case_sensitive": false},
+    "SQL": "S Q L",
+    "YAML": "yammel",
+    "JSON": "jay-son",
+    "sudo": "soo-doo",
+    "chmod": "change mod",
+    "GUI": "gooey",
+    "CLI": "C L I",
+    "Linux": {"say": "linnux", "case_sensitive": false},
+    "Ubuntu": {"say": "oo-BOON-too", "case_sensitive": false},
+    "systemd": "system D",
+    "etcd": "et-see-dee",
+    "OAuth": "oh-auth",
+    "PyPI": "pie P I",
+    "certiorari": "sir-shee-oh-RAIR-ee",
+    "habeas corpus": "HAY-bee-us KOR-pus",
+    "voir dire": "vwahr deer",
+    "mens rea": "mens RAY-uh",
+    "Varroa": {"say": "vuh-ROH-uh", "case_sensitive": false},
+    "Apis mellifera": {"say": "AY-pis meh-LIF-er-uh", "case_sensitive": false}
+  }
+}

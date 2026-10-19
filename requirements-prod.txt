@@ -1,0 +1,6 @@
+# Production server image dependencies (Dockerfile).
+-r requirements.txt
+
+# WSGI/ASGI process manager running uvicorn workers.
+# NOTE: added without installing it here; version unverified.
+gunicorn==23.0.0
