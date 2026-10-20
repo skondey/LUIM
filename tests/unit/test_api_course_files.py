@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
@@ -75,6 +77,48 @@ def test_invalid_paths_rejected(env, path: str) -> None:
 def test_safe_asset_path_rejects(path: str) -> None:
     with pytest.raises(HTTPException):
         safe_asset_path(path)
+
+
+SANDBOX_SPEC = {
+    "lesson_id": "s01e01",
+    "instructions": "Run a container named web.",
+    "reference_solution": "docker run -d --name web nginx",
+    "validators": [
+        {
+            "id": "v1",
+            "filename": "check_web.sh",
+            "timeout_seconds": 30,
+            "content": (
+                'check web.running true "container web is running"\n'
+                'check web.running false "run: docker run -d --name web nginx"\n'
+                'check port true "port 80 is exposed"\n'
+            ),
+        }
+    ],
+}
+
+
+def test_sandbox_spec_redacted_for_non_admins(env) -> None:
+    env.storage.save(f"courses/{SLUG}/sandboxes/s01e01.json", json.dumps(SANDBOX_SPEC).encode())
+    lect = env.add_user("lect@example.com", "lecturer")
+    r = env.client.get(_url("sandboxes/s01e01.json"), headers=env.auth(lect))
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/json")
+    body = r.json()
+    assert "reference_solution" not in body
+    assert body["instructions"] == SANDBOX_SPEC["instructions"]
+    assert body["validators"] == [{
+        "id": "v1", "filename": "check_web.sh", "timeout_seconds": 30,
+        "checks": ["container web is running", "port 80 is exposed"],
+    }]
+    assert "docker run" not in r.text  # neither the answer key nor the failure hint leaks
+
+
+def test_sandbox_spec_unchanged_for_admins(env) -> None:
+    raw = json.dumps(SANDBOX_SPEC).encode()
+    env.storage.save(f"courses/{SLUG}/sandboxes/s01e01.json", raw)
+    admin = env.add_user("admin@example.com", "admin")
+    r = env.client.get(_url("sandboxes/s01e01.json"), headers=env.auth(admin, "admin"))
+    assert r.status_code == 200 and r.content == raw
 
 
 def test_helpers() -> None:

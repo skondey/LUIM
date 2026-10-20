@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Desert Diamond theme (discovery/brand_kit.json): deep navy shell with brand-blue and
+ * bronze glows, gold accents, and light elevated surfaces for all reading content so body
+ * text keeps WCAG AA contrast. Pages keep using the shared class names below.
+ */
+
 @layer base {
   html {
     @apply bg-brand-surface text-brand-ink font-sans antialiased;
@@ -11,41 +17,149 @@
   h3 {
     @apply font-heading text-brand-navy;
   }
+  h1 {
+    @apply tracking-tight;
+  }
   /* Visible keyboard focus everywhere; mouse clicks stay clean via :focus-visible. */
   :focus-visible {
     @apply outline outline-2 outline-offset-2 outline-brand-navy;
   }
+  /* Dark bands (sidebar, hero) switch the focus ring to gold so it stays visible. */
+  .on-dark :focus-visible,
+  .hero-band :focus-visible {
+    @apply outline-brand-gold;
+  }
+  ::selection {
+    @apply bg-brand-gold text-brand-navy;
+  }
 }
 
 @layer components {
+  /* ------------------------------------------------------------- shell */
+  .app-shell {
+    @apply min-h-screen bg-brand-night bg-brand-shell bg-fixed text-brand-ink;
+  }
+  /* Light reading surface that holds every page. */
+  .content-surface {
+    @apply rounded-3xl border border-white/10 bg-brand-surface p-4 shadow-card sm:p-6 lg:p-8;
+  }
+
+  /* ------------------------------------------------------------- hero bands */
+  .hero-band {
+    @apply relative isolate overflow-hidden rounded-2xl bg-brand-navy bg-brand-hero px-6 py-8 text-white shadow-glow-blue sm:px-8 sm:py-10;
+  }
+  .hero-band::before {
+    content: '';
+    @apply pointer-events-none absolute inset-0 -z-10 bg-brand-dots bg-dots opacity-80;
+  }
+  .hero-band h1,
+  .hero-band h2,
+  .hero-band h3 {
+    @apply text-white;
+  }
+  .hero-title {
+    @apply font-heading text-3xl font-semibold leading-tight sm:text-4xl;
+  }
+  .hero-lead {
+    @apply mt-3 max-w-2xl text-base text-white/80 sm:text-lg;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.18em] text-brand-gold;
+  }
+  /* Gold underline highlight for a key word in a heading. */
+  .text-highlight {
+    @apply bg-gradient-to-r from-brand-gold to-brand-bronze bg-[length:100%_0.3em] bg-bottom bg-no-repeat;
+  }
+  /* ------------------------------------------------------------- buttons */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-brand-navy text-white hover:bg-[#0c2461];
+    @apply btn bg-brand-navy text-white shadow-sm hover:bg-brand-blue hover:shadow-glow-blue;
   }
   .btn-accent {
-    @apply btn bg-brand-gold text-brand-navy hover:bg-[#d4af37];
+    @apply btn bg-brand-gold bg-brand-accent text-brand-navy shadow-sm hover:shadow-glow motion-safe:hover:-translate-y-px;
   }
   .btn-secondary {
-    @apply btn border border-brand-navy bg-white text-brand-navy hover:bg-brand-surface;
+    @apply btn border border-brand-navy/70 bg-white text-brand-navy hover:border-brand-navy hover:bg-brand-surface;
   }
   .btn-danger {
     @apply btn bg-red-700 text-white hover:bg-red-800;
   }
-  .card {
-    @apply rounded-lg border border-slate-200 bg-white p-6 shadow-sm;
+  /* For dark bands: outlined light button. */
+  .btn-ghost {
+    @apply btn border border-white/30 bg-white/5 text-white hover:border-brand-gold hover:bg-white/10;
   }
+
+  /* ------------------------------------------------------------- cards */
+  .card {
+    @apply rounded-2xl border border-brand-navy/10 bg-white p-6 shadow-card;
+  }
+  .card-interactive {
+    @apply card transition hover:border-brand-gold/60 hover:shadow-card-hover motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none;
+  }
+  /* Small icon tile used in card and section headings. */
+  .icon-tile {
+    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-brand-gold shadow-sm;
+  }
+  .section-title {
+    @apply flex items-center gap-3 font-heading text-xl font-semibold text-brand-navy;
+  }
+
+  /* ------------------------------------------------------------- badges */
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  }
+  .badge-gold {
+    @apply badge bg-brand-gold text-brand-navy;
+  }
+  .badge-navy {
+    @apply badge bg-brand-navy text-white;
+  }
+  .badge-outline {
+    @apply badge border border-brand-navy/30 bg-white text-brand-navy;
+  }
+  .badge-on-dark {
+    @apply badge border border-white/20 bg-white/10 text-white;
+  }
+
+  /* ------------------------------------------------------------- forms */
   .field-label {
-    @apply mb-1 block text-sm font-medium text-brand-ink;
+    @apply mb-1 block text-sm font-semibold text-brand-ink;
   }
   .field-input {
-    @apply block w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-brand-ink focus-visible:border-brand-navy;
+    @apply block w-full rounded-lg border border-slate-400 bg-white px-3 py-2 text-brand-ink shadow-sm transition placeholder:text-slate-500 hover:border-brand-navy/60 focus-visible:border-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold motion-reduce:transition-none aria-[invalid=true]:border-red-700;
   }
   .field-error {
     @apply mt-1 text-sm text-red-700;
   }
   .field-hint {
     @apply mt-1 text-sm text-slate-600;
+  }
+
+  /* ------------------------------------------------------------- sidebar */
+  .nav-link {
+    @apply flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white motion-reduce:transition-none;
+  }
+  .nav-link[aria-current='page'] {
+    @apply border-brand-gold/40 bg-white/10 text-white shadow-glow;
+  }
+  .nav-link[aria-current='page'] svg {
+    @apply text-brand-gold;
+  }
+  .nav-heading {
+    @apply px-3 pb-1 pt-4 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-brand-bronze;
+  }
+}
+
+/* Respect reduced motion everywhere, including third-party transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

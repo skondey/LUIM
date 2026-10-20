@@ -138,6 +138,7 @@ voice:
     output_format: mp3_44100_128   # <codec>_<sample_rate>[_<kbps>]
     timeout_seconds: 60
     max_retries: 3                 # 429 (honours Retry-After) and 5xx only
+    max_clone_samples: 25          # files per clone request; extra clips are merged (no audio dropped)
     # API key: ELEVENLABS_API_KEY in env / .env (never here)
   # Voice profile id for new runs that do not pass --voice-profile (copy it from `ddi list voices`).
   # null: the stock voice below. The profile must be active (live-verified) with consent covering
@@ -198,6 +199,22 @@ video:
     overlay_opacity: 0.55 # theme-colour wash over photos so text keeps WCAG AA contrast
     blur_radius: 6        # Gaussian blur of photos (px)
     vary_per_slide: true  # false: one background per lesson
+  # Technical lessons: at least this share of the lesson is screen_capture demo
+  # (narrate-over-demo). Run param demo_emphasis: demo_heavy (0.6) | balanced (0.35) | off (0).
+  demo_ratio_target: 0.6
+  demo:                   # render-time only: never re-records, never changes real output
+    typing_cps: 14              # typed characters per second
+    pause_before_command_s: 0.5
+    pause_after_command_s: 0.8  # after Enter, before the output appears
+    pause_after_output_s: 1.5   # plus pause_per_output_line_s per output line, capped
+    pause_per_output_line_s: 0.04
+    max_pause_after_output_s: 4.0
+    min_pace_scale: 0.5         # pacing may speed up to 2x to fit the narration ...
+    max_pace_stretch: 1.5       # ... or slow down to 1.5x; then the last frame is held
+    min_font_px: 30             # terminal text size at 1080p (crop / zoom to the active lines)
+    layout: split               # split: terminal 70% + concept side panel | full
+    prompt: "user@sandbox:~/workspace$ "
+    zoom: true                  # browser demos: zoom to the element interacted with + callout
 
 sandbox:
   cpu_limit: 1.0          # cores
@@ -246,6 +263,9 @@ scripts:
   words_per_minute: 150       # narration pace used for shot timestamps
   min_section_seconds: 3.0
   retrieval_k: 8              # research snippets per lesson
+  # true (or run param force_scripts): rewrite technical scripts not yet written under the
+  # current demo policy, even when their fingerprint matches (Claude cost, ~$2-3 / 30 lessons)
+  force_scripts: false
 
 # Optional EXECUTE stages after scripts + narration (task 24.4 integration).
 # Each stage failure is recorded in the run state; it only fails the phase

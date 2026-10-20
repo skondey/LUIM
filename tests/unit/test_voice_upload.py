@@ -21,6 +21,7 @@ from ddi_ai.config.loader import load_config  # noqa: E402
 from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
 from ddi_ai.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
 from ddi_ai.voice_engine import upload as up  # noqa: E402
+from ddi_ai.voice_engine.errors import VoiceProviderRequestError  # noqa: E402
 from ddi_ai.voice_engine.preprocessing import encode_wav  # noqa: E402
 from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider  # noqa: E402
 from tests.unit.voice_helpers import make_consent  # noqa: E402
@@ -216,3 +217,81 @@ def test_flagged_clip_needs_explicit_inclusion_and_others_cannot_see_upload(env)
     r = client.post(f"/api/voice/uploads/{uid}/approve", json={"clip_ids": [first], "include_flagged": True})
     assert r.status_code == 201, r.text
     assert any("flagged" in w for w in r.json()["warnings"])
+
+
+class RecordingProvider(FakeVoiceProvider):
+    """Fake provider that records the samples it receives and can fail the next clone."""
+
+    def __init__(self, fail_times: int = 0) -> None:
+        super().__init__()
+        self.fail_times = fail_times
+        self.received: list = []
+
+    async def _clone_voice(self, samples, name, *, description):
+        if self.fail_times > 0:
+            self.fail_times -= 1
+            raise VoiceProviderRequestError("ElevenLabs rejected voice clone (HTTP 400): try again", status_code=400)
+        self.received = list(samples)
+        return await super()._clone_voice(samples, name, description=description)
+
+
+def expand_upload(storage, uid: str, count: int) -> list[str]:
+    """Turn a reviewed upload into ``count`` clips (copies of the first one), like a long recording."""
+    key = f"voice/uploads/{uid}/upload.json"
+    meta = json.loads(storage.read_bytes(key))
+    template = meta["clips"][0]
+    wav = storage.read_bytes(f"voice/uploads/{uid}/clips/{template['id']}.wav")
+    meta["clips"] = [{**template, "id": f"c{i:03d}"} for i in range(1, count + 1)]
+    for clip in meta["clips"]:
+        storage.save(f"voice/uploads/{uid}/clips/{clip['id']}.wav", wav)
+    storage.save(key, json.dumps(meta).encode())
+    return [c["id"] for c in meta["clips"]]
+
+
+def test_approving_30_clips_sends_at_most_25_samples_with_all_audio(env):
+    from ddi_ai.voice_engine.sample_merge import GAP_SECONDS
+    from ddi_ai.voice_engine.wav import wav_info
+
+    app, client, storage, repos, _ = env
+    provider = RecordingProvider()
+    app.dependency_overrides[get_provider] = lambda: provider
+    stored = repos.consents.save(make_consent())
+    uid = post_upload(client, str(stored.id)).json()["upload_id"]
+    ids = expand_upload(storage, uid, 30)
+    clip_frames = wav_info(storage.read_bytes(f"voice/uploads/{uid}/clips/c001.wav")).frames
+    rate = wav_info(storage.read_bytes(f"voice/uploads/{uid}/clips/c001.wav")).sample_rate
+
+    r = client.post(f"/api/voice/uploads/{uid}/approve", json={"clip_ids": ids})
+
+    assert r.status_code == 201, r.text
+    assert r.json()["files"] == 30 and r.json()["status"] == "active"
+    received = provider.received
+    assert 1 <= len(received) <= 25
+    total = sum(wav_info(s.data).frames for s in received)
+    assert total == 30 * clip_frames + round(GAP_SECONDS * rate) * (30 - len(received))
+
+
+def test_failed_clone_on_approve_is_retryable(env):
+    app, client, storage, repos, _ = env
+    provider = RecordingProvider(fail_times=1)
+    app.dependency_overrides[get_provider] = lambda: provider
+    stored = repos.consents.save(make_consent())
+    body = post_upload(client, str(stored.id)).json()
+    uid, ids = body["upload_id"], [c["id"] for c in body["clips"]]
+
+    r = client.post(f"/api/voice/uploads/{uid}/approve", json={"clip_ids": ids})
+    assert r.status_code == 502
+    detail = r.json()["detail"]
+    assert detail.startswith("voice cloning failed: ElevenLabs rejected voice clone") and "approve again" in detail
+    # Nothing half-created: no profile, no copied samples, consent unlinked, upload untouched.
+    assert repos.profiles.profiles == {}
+    assert storage.list("voice/profiles") == []
+    assert repos.consents.get(str(stored.id)).record.voice_profile_id is None
+    assert len(storage.list(f"voice/uploads/{uid}/clips")) == len(ids)
+    assert client.get(f"/api/voice/uploads/{uid}/clips").json()["status"] == "pending_review"
+
+    r = client.post(f"/api/voice/uploads/{uid}/approve", json={"clip_ids": ids})
+    assert r.status_code == 201, r.text
+    assert r.json()["status"] == "active" and r.json()["cloned"] is True
+    assert str(repos.consents.get(str(stored.id)).record.voice_profile_id) == r.json()["profile_id"]
+    assert storage.list(f"voice/uploads/{uid}/clips") == []

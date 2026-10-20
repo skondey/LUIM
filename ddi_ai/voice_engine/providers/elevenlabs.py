@@ -2,7 +2,8 @@
 
 Endpoints (``xi-api-key`` header auth):
 
-* ``POST   /v1/voices/add``                       multipart: ``name``, ``files`` (repeated), ``description``
+* ``POST   /v1/voices/add``                       multipart: ``name``, ``files`` (repeated, at most
+  ``max_clone_samples`` = 25 of <= 10 MB; :meth:`VoiceProvider.clone_voice` merges extra clips)
 * ``POST   /v1/text-to-speech/{voice_id}``        JSON body, ``?output_format=``; returns audio bytes
 * ``POST   /v1/text-to-speech/{voice_id}/stream`` same, chunked audio
 * ``DELETE /v1/voices/{voice_id}``
@@ -64,6 +65,9 @@ DEFAULT_OUTPUT_FORMAT = "mp3_44100_128"
 MAX_RETRY_AFTER_SECONDS = 120.0
 MAX_BREAK_SECONDS = 3.0
 STREAM_CHUNK_BYTES = 4096
+# Instant voice cloning: at most 25 files per request, each up to 10 MB (decimal, to stay safely under).
+MAX_CLONE_SAMPLES = 25
+MAX_CLONE_SAMPLE_BYTES = 10 * 1000 * 1000
 # Models documented as honouring <phoneme> tags. Unverified against the live API;
 # other models get the tag replaced by its inner text.
 PHONEME_MODELS = frozenset({"eleven_flash_v2", "eleven_turbo_v2", "eleven_monolingual_v1"})
@@ -221,6 +225,8 @@ def _error_detail(response: httpx.Response, limit: int = 500) -> str:
 
 class ElevenLabsProvider(VoiceProvider):
     name = "elevenlabs"
+    max_clone_samples: int | None = MAX_CLONE_SAMPLES
+    max_clone_sample_bytes: int | None = MAX_CLONE_SAMPLE_BYTES
 
     def __init__(
         self,
@@ -233,6 +239,7 @@ class ElevenLabsProvider(VoiceProvider):
         output_format: str = DEFAULT_OUTPUT_FORMAT,
         timeout_seconds: float = 60.0,
         max_retries: int = 3,
+        max_clone_samples: int = MAX_CLONE_SAMPLES,
         retry_policy: RetryPolicy | None = None,
         sleep: SleepFn = asyncio.sleep,
         rng: random.Random | None = None,
@@ -248,6 +255,9 @@ class ElevenLabsProvider(VoiceProvider):
         if not key.get_secret_value().strip():
             raise VoiceProviderConfigError("ELEVENLABS_API_KEY is not set; it is required for the ElevenLabs provider (add it to .env)")
         parse_output_format(output_format)  # fail fast on typos
+        if not 1 <= max_clone_samples <= MAX_CLONE_SAMPLES:
+            raise VoiceProviderConfigError(f"max_clone_samples must be between 1 and {MAX_CLONE_SAMPLES}")
+        self.max_clone_samples = max_clone_samples
         self._api_key = key
         self.base_url = base_url.rstrip("/")
         self.model_id = model_id
@@ -277,6 +287,7 @@ class ElevenLabsProvider(VoiceProvider):
             output_format=el.output_format,
             timeout_seconds=el.timeout_seconds,
             max_retries=el.max_retries,
+            max_clone_samples=el.max_clone_samples,
         )
         kwargs.update(overrides)
         return cls(secret if secret is not None else "", **kwargs)

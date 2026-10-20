@@ -468,3 +468,88 @@ async def test_old_schema_setup_cache_is_ignored(storage):
     no_llm, _, _ = docker_engineer(storage)
     result = await no_llm.build(SLUG, LESSON, force=True)
     assert result.shotlist.setup_source == "none" and result.review_required
+
+
+# ------------------------------------------- narrate-over-demo: several screen_capture sections
+
+
+def demo_heavy_script():
+    doc = script()
+    seg1 = section("shot_03", "demo", "screen_capture", 20, 35, "We type echo one.", [terminal("echo one")],
+                   demo="screen_capture")
+    seg2 = section("shot_04", "demo", "screen_capture", 35, 50, "Now two commands.", [terminal("echo two", "ls")],
+                   demo="screen_capture")
+    seg1["attrs"] |= {"demo_id": "demo_01", "concept": "Print text"}
+    seg2["attrs"] |= {"demo_id": "demo_02", "concept": "List files"}
+    doc["sections"] = [doc["sections"][0], doc["sections"][1], seg1, seg2,
+                       section("shot_05", "summary", "slide", 50, 60, "Done.")]
+    return doc
+
+
+def _data(text):
+    return [e[2] for e in parse_cast(text)[1]]
+
+
+async def test_every_screen_capture_section_recorded_in_one_session(storage):
+    storage.save(script_keys(SLUG, LESSON)[1], json.dumps(demo_heavy_script()).encode())
+    eng, backend = engineer(storage)
+    replies = {"echo one": "one\n", "echo two": "two\n", "ls": "README.md\n"}
+    backend.exec_reply = lambda cmd: ExecResult(
+        next((out for c, out in replies.items() if f"\n{c}\n" in cmd[-1]), ""), "", 0, 0.1
+    )
+
+    result = await eng.build(SLUG, LESSON)
+
+    sl = result.shotlist
+    assert not sl.review_required, sl.review_reasons
+    assert len({e["id"] for e in backend.execs}) == 1  # one sandbox for the whole lesson
+    assert backend.containers == {}  # torn down
+    assert [s.label for s in sl.shots] == ["echo one", "echo two", "ls"]
+    assert [s.section_id for s in sl.shots] == ["shot_03", "shot_04", "shot_04"]
+    assert [s.source for s in sl.shots] == ["shot_03.cast", "shot_04.cast", "shot_04.cast"]
+    assert [(r.section_id, r.demo_id, r.cast, r.commands) for r in sl.sections] == [
+        ("shot_03", "demo_01", "shot_03.cast", ["echo one"]),
+        ("shot_04", "demo_02", "shot_04.cast", ["echo two", "ls"]),
+    ]
+    assert sl.section_ids == ["shot_03", "shot_04"] and sl.terminal == "terminal.cast"
+    assert set(storage.list(PREFIX)) == {
+        f"{PREFIX}/{name}" for name in ("terminal.cast", "shot_03.cast", "shot_04.cast", "shotlist.json")
+    }
+
+    # The section casts hold exactly the session's events (real output), cut per section.
+    whole = _data(storage.read_bytes(f"{PREFIX}/terminal.cast").decode())
+    first = _data(storage.read_bytes(f"{PREFIX}/shot_03.cast").decode())
+    second = _data(storage.read_bytes(f"{PREFIX}/shot_04.cast").decode())
+    assert first[0] == second[0] == "$ "
+    assert first + second[1:] == whole
+    assert "one\r\n" in first and "two\r\n" in second and "README.md\r\n" in second and "two\r\n" not in first
+    for shot in sl.shots:
+        events = parse_cast(storage.read_bytes(f"{PREFIX}/{shot.source}").decode())[1]
+        assert 0 <= shot.media_start_seconds < shot.media_end_seconds <= events[-1][0] + 1e-6
+
+    # Resume: same commands and sections -> reused; a different section split -> recorded again.
+    assert (await eng.build(SLUG, LESSON)).reused
+    moved = demo_heavy_script()
+    moved["sections"][3]["id"] = "shot_09"
+    assert not (await eng.build(SLUG, LESSON, moved)).reused
+
+
+async def test_failure_in_one_section_skips_the_rest_and_flags(storage):
+    eng, backend = engineer(storage)
+    backend.exec_reply = lambda cmd: (
+        ExecResult("", "sh: echo: broken\n", 1, 0.1) if "\necho one\n" in cmd[-1] else ExecResult("ok\n", "", 0, 0.1)
+    )
+    sl = (await eng.build(SLUG, LESSON, demo_heavy_script())).shotlist
+    assert sl.review_required
+    assert [(s.label, s.status) for s in sl.shots] == [("echo one", "failed"), ("echo two", "skipped"), ("ls", "skipped")]
+    assert _data(storage.read_bytes(f"{PREFIX}/shot_04.cast").decode()) == ["$ "]  # nothing faked
+
+
+def test_screen_capture_section_merges_samples_for_qa():
+    from ddi_ai.agents.demo_engineer import screen_capture_section, screen_capture_sections
+
+    doc = demo_heavy_script()
+    assert [s["id"] for s in screen_capture_sections(doc)] == ["shot_03", "shot_04"]
+    merged = screen_capture_section(doc)
+    assert merged["id"] == "shot_03" and demo_commands(merged) == ["echo one", "echo two", "ls"]
+    assert screen_capture_sections(doc | {"technical": False}) == []

@@ -182,6 +182,8 @@ async def run_lesson_job(payload: JobPayload, *, llm_factory: LLMFactory | None 
             words_per_minute=payload.get("words_per_minute"),
             min_section_seconds=payload.get("min_section_seconds"),
             retrieval_k=payload.get("retrieval_k"),
+            # Set by ScriptHandler (run param demo_emphasis / video.demo_ratio_target); None -> config.
+            demo_ratio_target=payload.get("demo_ratio_target"),
         )
         script = await writer.write(course, lesson_id, topic_map)
     except BudgetExceededError as exc:

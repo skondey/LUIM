@@ -20,7 +20,10 @@ starts with a machine-readable marker on its own line, for the scriptwriter
     <!-- section: demo | shot: screen_capture | demo: screen_capture -->
 
 The demo section adapts to the lesson's :data:`DemoKind` and the exercise to
-its :data:`PracticeModality`, so templates work for any subject. Code and
+its :data:`PracticeModality`, so templates work for any subject. Demo-heavy
+technical lessons pass :class:`DemoSegment` items (``demo_segments``): the
+demo then renders as one ``screen_capture`` section per segment, each marker
+carrying ``demo_id: demo_NN`` and ``concept`` (and ``keyword``). Code and
 terminal blocks appear only when samples are given. Physical-skill lessons
 never use screen capture (there is no real footage to record), carry an
 "illustration only" note on demos and a supervised-practice note on the
@@ -188,6 +191,32 @@ class ConceptPoint(DomainModel):
     code: CodeSample | None = None
 
 
+_MARKER_UNSAFE = re.compile(r"\||-->|<!--|[\r\n]")
+MAX_DEMO_SEGMENTS = 8
+
+
+class DemoSegment(DomainModel):
+    """One narrate-over-demo shot of a screen_capture demo (demo-heavy technical lessons).
+
+    ``heading`` is the concept / tool / feature this shot introduces; ``samples``
+    are the terminal commands typed on camera while the narration explains them.
+    """
+
+    heading: NonEmptyStr
+    keyword: str | None = None  # short side-panel keyword (e.g. "docker run")
+    steps: list[NonEmptyStr] = Field(default_factory=list)
+    samples: list[CodeSample] = Field(default_factory=list)
+
+    @property
+    def marker_concept(self) -> str:
+        """``heading`` safe inside a section marker (no ``|``, ``-->`` or newlines)."""
+        return " ".join(_MARKER_UNSAFE.sub(" ", self.heading).split())[:120]
+
+    @property
+    def marker_keyword(self) -> str:
+        return " ".join(_MARKER_UNSAFE.sub(" ", self.keyword or "").split())[:60]
+
+
 class LessonScriptContext(DomainModel):
     """Everything a lesson script template can substitute."""
 
@@ -203,6 +232,8 @@ class LessonScriptContext(DomainModel):
     concepts: list[ConceptPoint] = Field(min_length=1)
     demo: DemoPlan = Field(default_factory=DemoPlan)
     demo_samples: list[CodeSample] = Field(default_factory=list)
+    # Demo-heavy technical lessons: one screen_capture section per segment (demo_01, demo_02, ...).
+    demo_segments: list[DemoSegment] = Field(default_factory=list, max_length=MAX_DEMO_SEGMENTS)
     practice: PracticePlan | None = None
     exercise_samples: list[CodeSample] = Field(default_factory=list)
     takeaways: list[NonEmptyStr] = Field(default_factory=list)
@@ -218,6 +249,8 @@ class LessonScriptContext(DomainModel):
                 "physical-skill lessons cannot use a screen_capture demo: there is no real "
                 "footage of the technique to record"
             )
+        if self.demo_segments and self.demo.kind != "screen_capture":
+            raise ValueError("demo_segments are screen_capture shots: the lesson demo must be screen_capture")
         return self
 
     # -- derived values used by the templates --------------------------------
@@ -467,6 +500,8 @@ __all__ = [
     "DEMO_GUIDANCE",
     "DEMO_HEADINGS",
     "DEMO_SHOT",
+    "MAX_DEMO_SEGMENTS",
+    "DemoSegment",
     "FAMILY_TEMPLATES",
     "ILLUSTRATION_NOTE",
     "LESSON_TYPE_FAMILY",

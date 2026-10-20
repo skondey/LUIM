@@ -39,7 +39,7 @@ import json
 import logging
 import re
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -407,17 +407,80 @@ class DemoExecutor:
         capture.timed_out = bool(run.timed_out)
 
 
+def dump_cast(header: Mapping[str, Any], events: Sequence[tuple[float, str, str]]) -> str:
+    """A v2 cast from an (already redacted) header and events."""
+    lines = [json.dumps(dict(header), ensure_ascii=False)]
+    lines += [json.dumps([round(t, 6), kind, data], ensure_ascii=False) for t, kind, data in events]
+    return "\n".join(lines) + "\n"
+
+
+def split_recording(
+    recording: TerminalRecording, counts: Sequence[int]
+) -> list[tuple[str | None, list[CommandCapture]]]:
+    """Cut one recorded session into consecutive per-section casts.
+
+    ``counts`` is the number of commands of each section, in recording order
+    (they must add up to the recorded commands). Each section cast starts with
+    the prompt at 0 s and holds exactly the events of its own commands (the
+    typed command, its real output and the next prompt) shifted to start there;
+    no event data is changed, added or dropped. Captures are returned with
+    cast times rebased to their section cast. A section without commands gets
+    ``None``; a section whose commands were all skipped gets a prompt-only cast.
+    """
+    if any(n < 0 for n in counts) or sum(counts) != len(recording.commands):
+        raise ValueError(f"section command counts {list(counts)} do not add up to {len(recording.commands)}")
+    header, events = parse_cast(recording.cast)
+    out: list[tuple[str | None, list[CommandCapture]]] = []
+    pos = 0
+    offset = 0.0  # cast_end of the last command that ran before this section (its prompt event)
+    for n in counts:
+        caps = recording.commands[pos : pos + n]
+        pos += n
+        if n == 0:
+            out.append((None, []))
+            continue
+        ran = [c for c in caps if not c.skipped]
+        if not ran:
+            rebased = [replace(c, cast_start=0.0, cast_typed=0.0, cast_output=0.0, cast_end=0.0) for c in caps]
+            out.append((dump_cast(header, [(0.0, "o", PROMPT)]), rebased))
+            continue
+        end = ran[-1].cast_end
+        body = [(t - offset, kind, data) for t, kind, data in events if offset < t <= end]
+        cast = dump_cast(header, [(0.0, "o", PROMPT), *body])
+        last = round(end - offset, 6)
+        rebased = []
+        for c in caps:
+            if c.skipped:
+                rebased.append(replace(c, cast_start=last, cast_typed=last, cast_output=last, cast_end=last))
+            else:
+                rebased.append(
+                    replace(
+                        c,
+                        cast_start=round(c.cast_start - offset, 6),
+                        cast_typed=round(c.cast_typed - offset, 6),
+                        cast_output=round(c.cast_output - offset, 6),
+                        cast_end=round(c.cast_end - offset, 6),
+                    )
+                )
+        out.append((cast, rebased))
+        offset = end
+    return out
+
+
 __all__ = [
     "CAST_VERSION",
     "CastWriter",
     "CommandCapture",
     "DemoExecutionError",
     "DemoExecutor",
+    "PROMPT",
     "REDACTED",
     "TerminalRecording",
     "clean_commands",
+    "dump_cast",
     "parse_cast",
     "redact",
     "redact_env",
+    "split_recording",
     "wrap_command",
 ]

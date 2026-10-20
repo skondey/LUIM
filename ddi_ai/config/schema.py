@@ -167,6 +167,8 @@ class ElevenLabsSection(StrictModel):
     output_format: str = Field(default="mp3_44100_128", pattern=r"^[a-z0-9]+_\d+(?:_\d+)?$")
     timeout_seconds: float = Field(default=60.0, gt=0)
     max_retries: int = Field(default=3, ge=0, le=10)
+    # ElevenLabs instant cloning accepts at most 25 files per request; more clips are merged.
+    max_clone_samples: int = Field(default=25, ge=1, le=25)
 
     @field_validator("base_url")
     @classmethod
@@ -355,6 +357,29 @@ class VideoBackgrounds(StrictModel):
     vary_per_slide: bool = True  # False: one background per lesson
 
 
+class VideoDemo(StrictModel):
+    """Presentation of recorded demos (``ddi_ai.video_pipeline.demo_render``).
+
+    Render-time only: the recorded commands and output never change, only their
+    pacing, framing, zoom and styling. Changing these re-renders videos but never
+    re-records demos.
+    """
+
+    typing_cps: float = Field(default=14.0, gt=0, le=200)  # typed characters per second
+    pause_before_command_s: float = Field(default=0.5, ge=0, le=10)  # prompt shown, before typing
+    pause_after_command_s: float = Field(default=0.8, ge=0, le=10)  # Enter pressed, before output
+    pause_after_output_s: float = Field(default=1.5, ge=0, le=30)  # output shown, before next prompt
+    pause_per_output_line_s: float = Field(default=0.04, ge=0, le=1)  # extra reading time per output line
+    max_pause_after_output_s: float = Field(default=4.0, ge=0, le=60)
+    # Pacing may be compressed / stretched to fit the narration of the shot (never cut narration).
+    min_pace_scale: float = Field(default=0.5, gt=0, le=1)  # fastest: 2x the configured pace
+    max_pace_stretch: float = Field(default=1.5, ge=1, le=4)  # slowest; the rest is a held last frame
+    min_font_px: int = Field(default=30, ge=12, le=72)  # terminal text height at 1080p (zoom / crop)
+    layout: Literal["split", "full"] = "split"  # split: terminal 70% + concept side panel
+    prompt: str = Field(default="user@sandbox:~/workspace$ ", min_length=1, max_length=80)
+    zoom: bool = True  # browser demos: zoom to the element interacted with, with a callout box
+
+
 class VideoSection(StrictModel):
     resolution: str = "1920x1080"
     fps: int = Field(default=30, gt=0, le=120)
@@ -371,6 +396,10 @@ class VideoSection(StrictModel):
     music_path: str | None = None
     music_volume: float = Field(default=0.25, ge=0.0, le=1.0)
     backgrounds: VideoBackgrounds = Field(default_factory=VideoBackgrounds)
+    # Technical lessons: share of the lesson duration that must be screen_capture demo shots
+    # (narrate-over-demo). Run param demo_emphasis (demo_heavy 0.6 / balanced 0.35 / off 0) overrides it.
+    demo_ratio_target: float = Field(default=0.6, ge=0.0, le=0.95)
+    demo: VideoDemo = Field(default_factory=VideoDemo)
 
     @field_validator("resolution")
     @classmethod
@@ -463,6 +492,10 @@ class ScriptsSection(StrictModel):
     words_per_minute: float = Field(default=150, ge=60, le=300)  # narration pace for timestamps
     min_section_seconds: float = Field(default=3.0, ge=0.5, le=120)
     retrieval_k: int = Field(default=8, gt=0, le=50)  # research snippets per lesson
+    # Rewrite technical scripts that were not written under the current demo policy
+    # (video.demo_ratio_target) even when their lesson fingerprint matches. Same as the
+    # run param force_scripts. Scripts already written under the policy are kept.
+    force_scripts: bool = False
 
 
 # -------------------------------------------------------------------- secrets

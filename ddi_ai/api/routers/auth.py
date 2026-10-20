@@ -8,6 +8,8 @@
   attempts per ``api.auth.login_rate_window_seconds``), 429 with Retry-After.
 * ``POST /api/auth/refresh`` - refresh token -> new token pair.
 * ``GET /api/auth/me`` - the caller.
+* ``POST /api/auth/change-password`` - current + new password (min
+  ``MIN_PASSWORD_LENGTH``) -> 204; wrong current password is a 400.
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ import asyncio
 import logging
 import math
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
@@ -201,3 +203,45 @@ async def refresh(
 @router.get("/me", response_model=UserResponse)
 async def me(user: AuthUser = Depends(get_current_user)) -> UserResponse:
     return _user(user)
+
+
+class ChangePasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
+    new_password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+async def change_password(
+    body: ChangePasswordRequest,
+    user: AuthUser = Depends(get_current_user),
+    users: UserStore = Depends(get_user_store),
+    limiter: SlidingWindowRateLimiter = Depends(get_login_limiter),
+    hasher: PasswordHasher = Depends(get_password_hasher),
+) -> Response:
+    """Change the caller's password (the current one is required).
+
+    Wrong current password -> 400 (not 401, so clients do not treat it as an
+    expired session). Attempts share the login rate limit, keyed per user.
+    Issued tokens stay valid until they expire (tokens are stateless).
+    """
+    retry_after = limiter.hit(f"change-password:{user.id}")
+    if retry_after is not None:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "too many attempts; try again later",
+            headers={"Retry-After": str(max(1, math.ceil(retry_after)))},
+        )
+    record = await users.get(user.id)
+    if record is None or not record.is_active:
+        # e.g. the dev-only api.auth.disabled admin, which has no stored account
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "this account has no password to change")
+    if not await run_in_threadpool(hasher.verify, record.password_hash, body.current_password):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "current password is incorrect")
+    if body.new_password == body.current_password:
+        raise HTTPException(HTTP_422, "the new password must differ from the current one")
+    password_hash = await run_in_threadpool(hasher.hash, body.new_password)
+    if not await users.update_password(record.id, password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "this account has no password to change")
+    logger.info("user %s changed their password", record.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

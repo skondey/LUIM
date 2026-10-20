@@ -30,6 +30,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from PIL import Image, ImageDraw
 
@@ -41,6 +42,8 @@ from ddi_ai.video_pipeline.ffmpeg import (
     concat_list,
     media_segment,
     still_segment,
+    zoom_crop,
+    zoom_filter,
 )
 from ddi_ai.video_pipeline.slides import HEIGHT, WIDTH, SlideStyle, _line_height, _rgb, _text_width, ensure_contrast
 
@@ -404,11 +407,40 @@ class Compositor:
         self.segments.append(out)
         return out
 
-    def terminal(self, cast: Path, *, media_start: float, frames: int, freeze_frames: int, title: str = "") -> Path:
-        """Segment of ``frames + freeze_frames`` frames from ``media_start`` of a cast."""
+    def terminal(
+        self,
+        cast: Path,
+        *,
+        media_start: float,
+        frames: int,
+        freeze_frames: int,
+        title: str = "",
+        demo: Any | None = None,
+        panel: Any | None = None,
+    ) -> Path:
+        """Segment of ``frames + freeze_frames`` frames from ``media_start`` of a cast.
+
+        ``demo`` (:class:`~ddi_ai.video_pipeline.demo_render.DemoClipOptions`): paced,
+        framed and zoomed rendering; ``media_start`` is then in the paced timeline.
+        Without it the cast is drawn as recorded (or with ``agg``).
+        """
         fps = self.settings.fps
         out = self._next()
         total = frames + freeze_frames
+        if demo is not None:
+            from ddi_ai.video_pipeline.demo_render import prepare_clip, write_clip_frames
+
+            clip = prepare_clip(cast.read_text(encoding="utf-8"), self.style, demo, fps=fps)
+            entries = write_clip_frames(
+                clip, out.parent, out.stem, media_start=media_start, frames=frames,
+                freeze_frames=freeze_frames, fps=fps, panel=panel,
+            )  # fmt: skip
+            list_file = out.with_suffix(".txt")
+            list_file.write_text(concat_list(list(entries)), encoding="utf-8")
+            bg = clip.painter.theme.background
+            self.runner.run(concat_images_segment(self.runner.ffmpeg, list_file, out, max(1, total), self.settings, bg))
+            self.segments.append(out)
+            return out
         if self.agg:
             gif = out.with_suffix(".gif")
             self.runner.run(agg_command(self.agg, cast, gif))
@@ -443,15 +475,30 @@ class Compositor:
         self.segments.append(out)
         return out
 
-    def media(self, source: Path, *, media_start: float, frames: int, freeze_frames: int) -> Path:
+    def media(
+        self,
+        source: Path,
+        *,
+        media_start: float,
+        frames: int,
+        freeze_frames: int,
+        zoom_box: Sequence[float] | None = None,
+        source_size: tuple[int, int] = (WIDTH, HEIGHT),
+    ) -> Path:
+        """A recorded clip; ``zoom_box`` (x, y, w, h in source pixels) zooms to that element with a
+        callout box in the brand accent (presentation only: the real frames are cropped, not edited)."""
         fps = self.settings.fps
         out = self._next()
+        pre = None
+        if zoom_box is not None:
+            crop, callout = zoom_crop(zoom_box, source_size, (self.settings.width, self.settings.height))
+            pre = zoom_filter(crop, callout, (self.settings.width, self.settings.height), self.style.accent)
         self.runner.run(
             media_segment(
                 self.runner.ffmpeg, source, out,
                 media_start=media_start, media_duration=max(frames, 1) / fps, frames=frames + freeze_frames,
                 freeze_seconds=(freeze_frames + 1) / fps if freeze_frames else 0.0, s=self.settings,
-                pad_color=self.style.background,
+                pad_color=self.style.background, pre_filter=pre,
             )
         )  # fmt: skip
         self.segments.append(out)

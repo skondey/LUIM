@@ -324,8 +324,11 @@ def media_segment(
     freeze_seconds: float,
     s: EncodeSettings,
     pad_color: str = "#000000",
+    pre_filter: str | None = None,
 ) -> list[str]:
     vf = fit_filter(s, pad_color)
+    if pre_filter:
+        vf = f"{pre_filter},{vf}"
     if freeze_seconds > 0:
         vf += f",tpad=stop_mode=clone:stop_duration={freeze_seconds:.3f}"
     return [
@@ -336,6 +339,60 @@ def media_segment(
         "-vf", vf,
         *_video_out(s, frames, out),
     ]  # fmt: skip
+
+
+MAX_ZOOM = 2.5
+ZOOM_PAD = 0.6  # margin around the element, as a share of its size
+
+
+def _even(value: float) -> int:
+    return max(2, int(round(value / 2)) * 2)
+
+
+def zoom_crop(
+    box: Sequence[float],
+    source: tuple[int, int],
+    out: tuple[int, int],
+    *,
+    max_zoom: float = MAX_ZOOM,
+    pad: float = ZOOM_PAD,
+) -> tuple[tuple[int, int, int, int], tuple[int, int, int, int]]:
+    """Crop ``(x, y, w, h)`` of the source around ``box`` (element x, y, w, h) with the output's
+    aspect ratio, zoomed at most ``max_zoom``x, kept inside the source; plus the element's callout
+    box in output pixels after scaling the crop to ``out``."""
+    sw, sh = source
+    ow, oh = out
+    aspect = ow / oh
+    bx, by, bw, bh = (float(v) for v in box)
+    w = max(bw * (1 + 2 * pad), bh * (1 + 2 * pad) * aspect, sw / max_zoom)
+    w = min(float(sw), w)
+    h = w / aspect
+    if h > sh:
+        h = float(sh)
+        w = h * aspect
+    cx, cy = bx + bw / 2, by + bh / 2
+    x = min(max(0.0, cx - w / 2), sw - w)
+    y = min(max(0.0, cy - h / 2), sh - h)
+    crop = (_even(w), _even(h), int(x) // 2 * 2, int(y) // 2 * 2)
+    crop = (min(crop[0], sw - crop[2]), min(crop[1], sh - crop[3]), crop[2], crop[3])
+    k = ow / crop[0]
+    callout = (
+        max(0, int((bx - crop[2]) * k)), max(0, int((by - crop[3]) * k)),
+        max(2, int(bw * k)), max(2, int(bh * k)),
+    )  # fmt: skip
+    return crop, callout
+
+
+def zoom_filter(
+    crop: tuple[int, int, int, int], callout: tuple[int, int, int, int], out: tuple[int, int], accent: str
+) -> str:
+    """``crop`` -> scale to the output size -> callout rectangle around the element (brand accent)."""
+    w, h, x, y = crop
+    cx, cy, cw, ch = callout
+    return (
+        f"crop={w}:{h}:{x}:{y},scale={out[0]}:{out[1]},"
+        f"drawbox=x={cx - 8}:y={cy - 8}:w={cw + 16}:h={ch + 16}:color={ffmpeg_color(accent)}@0.95:t=6"
+    )
 
 
 def agg_command(agg: str, cast: str | Path, out_gif: str | Path, *, font_size: int = 20, fps_cap: int = 30) -> list[str]:
@@ -484,4 +541,6 @@ __all__ = [
     "fit_filter",
     "media_segment",
     "still_segment",
+    "zoom_crop",
+    "zoom_filter",
 ]

@@ -3,9 +3,16 @@
 Records the real screen demo of one lesson for the video pipeline:
 
 1. **Scope.** Reads ``courses/<slug>/scripts/<lesson_id>.json`` (task 9.2).
-   Only a technical, non-physical-skill lesson whose ``demo`` section is a
-   ``screen_capture`` gets a capture; everything else returns ``None``
-   (slides, animations and worked examples are made elsewhere).
+   Only a technical, non-physical-skill lesson with ``screen_capture`` demo
+   sections gets a capture; everything else returns ``None`` (slides,
+   animations and worked examples are made elsewhere). Demo-heavy scripts have
+   several screen_capture sections (``demo_01``, ``demo_02``, ...): all of them
+   are recorded in ONE sandbox session (setup once, then each section's
+   commands in script order). The session is stored whole as ``terminal.cast``
+   and cut into ``<section_id>.cast`` per section (same events, rebased; see
+   :func:`~ddi_ai.demo.executor.split_recording`); shots reference the section
+   casts. A lesson with one section keeps the single ``terminal.cast`` and its
+   original fingerprint, so earlier clean recordings are still reused.
 2. **Extract.** Terminal commands come from the demo section's terminal
    samples (``samples[].commands``). Browser steps come from an explicit
    ``browser_steps`` list on the demo section, or else from the http(s) URLs
@@ -95,7 +102,7 @@ from ddi_ai.demo.browser import (
     PlaywrightBrowserRunner,
     check_url,
 )
-from ddi_ai.demo.executor import DemoExecutionError, DemoExecutor, TerminalRecording, redact
+from ddi_ai.demo.executor import DemoExecutionError, DemoExecutor, TerminalRecording, redact, split_recording
 from ddi_ai.llm.client import LLMClient
 from ddi_ai.llm.errors import LLMError
 from ddi_ai.models.base import DomainModel, utc_now
@@ -159,6 +166,8 @@ class DemoShot(DomainModel):
     exit_code: int | None = None
     error: str | None = None
     screenshot: str | None = None  # screenshots/<file>.png
+    # Browser shots: element interacted with, (x, y, w, h) in video pixels (zoom / callout only).
+    bbox: list[float] | None = None
 
     @model_validator(mode="after")
     def _order(self) -> DemoShot:
@@ -208,6 +217,19 @@ class DemoSetupCache(DomainModel):
     generated_at: str = Field(default_factory=lambda: utc_now().isoformat())
 
 
+class DemoSectionRecord(DomainModel):
+    """One screen_capture section of the lesson and the media recorded for it."""
+
+    section_id: str
+    demo_id: str | None = None  # demo_01, demo_02, ... (demo-heavy scripts)
+    concept: str = ""
+    start_seconds: float = Field(default=0.0, ge=0)
+    end_seconds: float = Field(default=0.0, ge=0)
+    commands: list[str] = Field(default_factory=list)  # as recorded (after substitutions)
+    cast: str | None = None  # <section_id>.cast (terminal.cast when the lesson has one section)
+    browser_video: str | None = None
+
+
 class ShotList(DomainModel):
     """``courses/<slug>/demos/<lesson_id>/shotlist.json``."""
 
@@ -240,6 +262,13 @@ class ShotList(DomainModel):
     attempts: list[DemoAttempt] = Field(default_factory=list)
     fingerprint: str = ""  # commands + browser steps + sandbox spec; a clean match is reused on resume
     generated_at: str = Field(default_factory=lambda: utc_now().isoformat())
+    # Every screen_capture section, in script order (recorded in one sandbox session).
+    # Shot lists written before multi-section demos have none (one section: section_id).
+    sections: list[DemoSectionRecord] = Field(default_factory=list)
+
+    @property
+    def section_ids(self) -> list[str]:
+        return [s.section_id for s in self.sections] or [self.section_id]
 
     @model_validator(mode="after")
     def _monotonic(self) -> ShotList:
@@ -303,16 +332,40 @@ def demo_section(script: Mapping[str, Any]) -> Mapping[str, Any] | None:
     return None
 
 
-def screen_capture_section(script: Mapping[str, Any]) -> Mapping[str, Any] | None:
-    """The demo section when this lesson gets a real screen capture, else None."""
-    if script.get("physical_skill") or not script.get("technical", False):
-        return None
-    section = demo_section(script)
-    if section is None:
-        return None
+def _is_screen_capture(section: Mapping[str, Any]) -> bool:
     attrs = section.get("attrs") or {}
-    kind = attrs.get("demo") or section.get("shot")
-    return section if kind == "screen_capture" else None
+    return (attrs.get("demo") or section.get("shot")) == "screen_capture"
+
+
+def screen_capture_sections(script: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Every demo section of a technical lesson that gets a real screen capture, in script order.
+
+    Demo-heavy scripts have several (``demo_01``, ``demo_02``, ...); older scripts one.
+    Physical-skill and non-technical lessons have none.
+    """
+    if script.get("physical_skill") or not script.get("technical", False):
+        return []
+    return [
+        s for s in script.get("sections") or []
+        if isinstance(s, Mapping) and s.get("section") == "demo" and _is_screen_capture(s)
+    ]  # fmt: skip
+
+
+def screen_capture_section(script: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The first screen_capture demo section, else None.
+
+    With several screen_capture sections the returned mapping carries the
+    samples of all of them, so callers that check "every demo command was
+    recorded" (QA accuracy) see every command.
+    """
+    sections = screen_capture_sections(script)
+    if not sections:
+        return None
+    if len(sections) == 1:
+        return sections[0]
+    merged = dict(sections[0])
+    merged["samples"] = [sample for s in sections for sample in s.get("samples") or []]
+    return merged
 
 
 def demo_commands(section: Mapping[str, Any]) -> list[str]:
@@ -555,21 +608,26 @@ class DemoEngineer:
         ``force``; a flagged one is always recorded again.
         """
         raw = self.load_script(slug, lesson_id, script)
-        section = screen_capture_section(raw)
-        if section is None:
+        sections = screen_capture_sections(raw)
+        if not sections:
             logger.info("%s/%s: no screen_capture demo, nothing to record", slug, lesson_id)
             return None
 
         warnings: list[str] = []
         reasons: list[str] = []
         title = str(raw.get("lesson_title") or lesson_id)
+        section = sections[0]
         section_id = str(section.get("id") or "demo")
-        commands = demo_commands(section)
-        browser_demo = (
-            browser_demo_for(section, commands, allow_domains=self.allow_domains, warnings=warnings)
+        section_ids = [str(s.get("id") or f"demo_{i:02d}") for i, s in enumerate(sections, 1)]
+        multi = len(sections) > 1
+        per_section = [demo_commands(s) for s in sections]
+        commands = [c for cmds in per_section for c in cmds]
+        browser_demos: list[BrowserDemo | None] = [
+            browser_demo_for(s, cmds, allow_domains=self.allow_domains, warnings=warnings)
             if self.enable_browser
             else None
-        )
+            for s, cmds in zip(sections, per_section, strict=True)
+        ]
         prefix = demo_prefix(slug, lesson_id)
         spec: SandboxSpec | None = None
         spec_source: SpecSource = "none"
@@ -577,7 +635,8 @@ class DemoEngineer:
             spec, spec_source = self.load_spec(slug, lesson_id, title, commands, warnings)
 
         if not force:
-            previous = self._reusable(prefix, self._fingerprint(commands, browser_demo, spec))
+            fp = self._lesson_fingerprint(section_ids, per_section, browser_demos, spec)
+            previous = self._reusable(prefix, fp, section_ids)
             if previous is not None:
                 logger.info("%s/%s: clean demo recording already exists; reused", slug, lesson_id)
                 return DemoResult(shotlist=previous, reused=True)
@@ -586,36 +645,91 @@ class DemoEngineer:
         keys: list[str] = []
         cost_before = self._llm_cost()
 
+        # One sandbox session for the whole lesson: setup once, then every section's
+        # commands in script order (later sections may use what earlier ones created).
         terminal: TerminalRecording | None = None
         outcome = _TerminalOutcome(recorded=list(commands))
         script_updated = False
+        final_per_section = [list(c) for c in per_section]
+        section_casts: list[str | None] = [None] * len(sections)
+        section_captures: list[list[Any]] = [[] for _ in sections]
         if commands and spec is not None:
             outcome = await self._terminal_demo(slug, lesson_id, title, commands, spec, warnings)
             terminal = outcome.terminal
             reasons += outcome.reasons
             if terminal is not None:
                 keys.append(self.storage.save(f"{prefix}/{TERMINAL_FILE}", terminal.cast.encode("utf-8")))
+                if multi:
+                    for i, (cast, caps) in enumerate(split_recording(terminal, [len(c) for c in per_section])):
+                        section_captures[i] = caps
+                        if cast is not None:
+                            name = f"{section_ids[i]}.cast"
+                            keys.append(self.storage.save(f"{prefix}/{name}", cast.encode("utf-8")))
+                            section_casts[i] = name
+                else:
+                    section_captures[0] = list(terminal.commands)
+                    section_casts[0] = TERMINAL_FILE
                 if outcome.recorded != commands:
-                    script_updated, notes = self._update_script(
-                        slug, lesson_id, section_id, dict(zip(commands, outcome.recorded)),
-                        outcome.plan.substitutions if outcome.plan else {}, warnings,
-                    )
-                    reasons += notes
-        final_commands = outcome.recorded if script_updated else commands
+                    subs = outcome.plan.substitutions if outcome.plan else {}
+                    pos = 0
+                    for i, cmds in enumerate(per_section):
+                        recorded = outcome.recorded[pos : pos + len(cmds)]
+                        pos += len(cmds)
+                        updated, notes = self._update_script(
+                            slug, lesson_id, section_ids[i], dict(zip(cmds, recorded)), subs, warnings
+                        )
+                        reasons += notes
+                        if updated:
+                            final_per_section[i] = list(recorded)
+                            script_updated = True
 
-        browser: BrowserRecording | None = None
-        if browser_demo is not None:
-            browser, browser_keys, error = await self._record_browser(browser_demo, prefix)
+        browsers: list[tuple[BrowserRecording | None, str, str]] = []  # (recording, video name, screenshot prefix)
+        n_browser = sum(1 for b in browser_demos if b is not None)
+        for i, browser_demo in enumerate(browser_demos):
+            if browser_demo is None:
+                browsers.append((None, "", ""))
+                continue
+            video_name = VIDEO_FILE if n_browser == 1 else f"{section_ids[i]}.webm"
+            shot_prefix = "" if n_browser == 1 else f"{section_ids[i]}-"
+            browser, browser_keys, error = await self._record_browser(
+                browser_demo, prefix, video_name=video_name, screenshot_prefix=shot_prefix
+            )
             keys += browser_keys
             if browser is not None:
                 reasons += browser.review_reasons
                 warnings += browser.warnings
             else:
-                reasons.append(f"browser demo not recorded: {error}")
+                where = f" ({section_ids[i]})" if multi else ""
+                reasons.append(f"browser demo{where} not recorded: {error}")
+            browsers.append((browser, video_name, shot_prefix))
 
-        if not commands and browser_demo is None:
+        if not commands and n_browser == 0:
             reasons.append("screen_capture demo, but the script has no terminal commands or usable URLs; nothing recorded")
+        for i, cmds in enumerate(per_section):
+            if multi and not cmds and browser_demos[i] is None:
+                reasons.append(f"{section_ids[i]}: screen_capture section without terminal commands or usable URLs")
 
+        recorded_per_section: list[list[str]] = []
+        pos = 0
+        for cmds in per_section:
+            recorded_per_section.append([redact(c) for c in outcome.recorded[pos : pos + len(cmds)]])
+            pos += len(cmds)
+        records = [
+            DemoSectionRecord(
+                section_id=section_ids[i],
+                demo_id=(sec.get("attrs") or {}).get("demo_id"),
+                concept=str((sec.get("attrs") or {}).get("concept") or ""),
+                start_seconds=float(sec.get("start_seconds") or 0.0),
+                end_seconds=float(sec.get("end_seconds") or 0.0),
+                commands=recorded_per_section[i],
+                cast=section_casts[i] if terminal is not None else None,
+                browser_video=(
+                    browsers[i][1] if browsers[i][0] is not None and browsers[i][0].video is not None else None
+                ),
+            )
+            for i, sec in enumerate(sections)
+        ]
+        first_browser = next((b for b in browsers if b[0] is not None and b[0].video is not None), None)
         plan = outcome.plan
         shotlist = ShotList(
             course_slug=slug,
@@ -627,9 +741,18 @@ class DemoEngineer:
             environment=spec.environment if spec is not None else None,
             sandbox_spec=spec_source,
             terminal=TERMINAL_FILE if terminal is not None else None,
-            browser_video=VIDEO_FILE if browser is not None and browser.video is not None else None,
-            screenshots=[f"{SCREENSHOT_DIR}/{p.name}" for p in (browser.screenshots if browser else [])],
-            shots=self.shots(section_id, terminal, browser),
+            browser_video=first_browser[1] if first_browser is not None else None,
+            screenshots=[
+                f"{SCREENSHOT_DIR}/{shot_prefix}{p.name}"
+                for b, _, shot_prefix in browsers if b is not None for p in b.screenshots
+            ],
+            shots=self.section_shots(
+                [
+                    (section_ids[i], section_casts[i] if terminal is not None else None, section_captures[i],
+                     browsers[i][0], browsers[i][1], browsers[i][2])
+                    for i in range(len(sections))
+                ]
+            ),
             review_required=bool(reasons),
             review_reasons=list(dict.fromkeys(reasons)),
             warnings=list(dict.fromkeys(warnings)),
@@ -643,13 +766,15 @@ class DemoEngineer:
             setup_files=sorted(plan.starter_files) if plan else [],
             needs_network=outcome.needs_network,
             attempts=outcome.attempts,
-            fingerprint=self._fingerprint(final_commands, browser_demo, spec),
+            fingerprint=self._lesson_fingerprint(section_ids, final_per_section, browser_demos, spec),
+            sections=records,
         )
         keys.append(self.storage.save(f"{prefix}/{SHOTLIST_FILE}", (shotlist.to_json() + "\n").encode("utf-8")))
         if reasons:
             logger.warning("%s/%s demo flagged for review: %s", slug, lesson_id, "; ".join(reasons))
         return DemoResult(
-            shotlist=shotlist, keys=keys, terminal=terminal, browser=browser,
+            shotlist=shotlist, keys=keys, terminal=terminal,
+            browser=next((b for b, _, _ in browsers if b is not None), None),
             llm_cost_usd=self._llm_cost() - cost_before,
         )
 
@@ -824,8 +949,8 @@ class DemoEngineer:
         updated = cache.model_copy(update={"last_ok": ok})
         self.storage.save(key, (updated.to_json() + "\n").encode("utf-8"))
 
-    def _reusable(self, prefix: str, fingerprint: str) -> ShotList | None:
-        """The stored shot list when it is clean and was made for the same input."""
+    def _reusable(self, prefix: str, fingerprint: str, section_ids: Sequence[str] = ()) -> ShotList | None:
+        """The stored shot list when it is clean and was made for the same input (and sections)."""
         key = f"{prefix}/{SHOTLIST_FILE}"
         if not self.storage.exists(key):
             return None
@@ -835,7 +960,11 @@ class DemoEngineer:
             return None
         if previous.review_required or not previous.fingerprint or previous.fingerprint != fingerprint:
             return None
-        for name in (previous.terminal, previous.browser_video, *previous.screenshots):
+        if section_ids and previous.section_ids != list(section_ids):
+            return None  # same commands, but the shots now belong to other script sections
+        media = [previous.terminal, previous.browser_video, *previous.screenshots]
+        media += [n for s in previous.sections for n in (s.cast, s.browser_video)]
+        for name in media:
             if name and not self.storage.exists(f"{prefix}/{name}"):
                 return None
         return previous
@@ -845,6 +974,28 @@ class DemoEngineer:
         payload = {
             "commands": list(commands),
             "browser": browser.model_dump(mode="json") if browser is not None else None,
+            "spec": _spec_key(spec) if spec is not None else None,
+        }
+        return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+    @classmethod
+    def _lesson_fingerprint(
+        cls,
+        section_ids: Sequence[str],
+        per_section: Sequence[Sequence[str]],
+        browsers: Sequence[BrowserDemo | None],
+        spec: SandboxSpec | None,
+    ) -> str:
+        """Recording inputs of every screen_capture section (one section: the original fingerprint,
+        so recordings made before multi-section demos stay reusable). Pacing / zoom / styling are
+        render-time and never part of it."""
+        if len(section_ids) == 1:
+            return cls._fingerprint(per_section[0], browsers[0], spec)
+        payload = {
+            "sections": [
+                {"id": sid, "commands": list(cmds), "browser": b.model_dump(mode="json") if b is not None else None}
+                for sid, cmds, b in zip(section_ids, per_section, browsers, strict=True)
+            ],
             "spec": _spec_key(spec) if spec is not None else None,
         }
         return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:16]
@@ -1020,7 +1171,7 @@ class DemoEngineer:
                 manager.teardown_sandbox(handle)
 
     async def _record_browser(
-        self, demo: BrowserDemo, prefix: str
+        self, demo: BrowserDemo, prefix: str, *, video_name: str = VIDEO_FILE, screenshot_prefix: str = ""
     ) -> tuple[BrowserRecording | None, list[str], str | None]:
         runner = self.browser_runner or PlaywrightBrowserRunner()
         keys: list[str] = []
@@ -1030,11 +1181,12 @@ class DemoEngineer:
             except BrowserDemoError as exc:
                 return None, keys, str(exc)[:500]
             if recording.video is not None and recording.video.is_file():
-                keys.append(self.storage.save(f"{prefix}/{VIDEO_FILE}", recording.video.read_bytes()))
+                keys.append(self.storage.save(f"{prefix}/{video_name}", recording.video.read_bytes()))
             else:
                 recording.video = None
             for path in recording.screenshots:
-                keys.append(self.storage.save(f"{prefix}/{SCREENSHOT_DIR}/{path.name}", path.read_bytes()))
+                name = f"{screenshot_prefix}{path.name}"
+                keys.append(self.storage.save(f"{prefix}/{SCREENSHOT_DIR}/{name}", path.read_bytes()))
         return recording, keys, None
 
     def _clear(self, prefix: str) -> None:
@@ -1047,44 +1199,61 @@ class DemoEngineer:
     def shots(
         section_id: str, terminal: TerminalRecording | None, browser: BrowserRecording | None
     ) -> list[DemoShot]:
+        """Shots of a single-section lesson (``terminal.cast`` / ``browser.webm``)."""
+        return DemoEngineer.section_shots(
+            [(section_id, TERMINAL_FILE, list(terminal.commands) if terminal else [], browser, VIDEO_FILE, "")]
+        )
+
+    @staticmethod
+    def section_shots(
+        groups: Sequence[tuple[str, str | None, Sequence[Any], BrowserRecording | None, str, str]],
+    ) -> list[DemoShot]:
+        """Shots in playback order: per section its terminal commands, then its browser steps.
+
+        ``groups``: ``(section_id, cast file, command captures (cast times in that file),
+        browser recording, browser video name, screenshot name prefix)``.
+        """
         shots: list[DemoShot] = []
-        if terminal is not None:
-            for c in terminal.commands:
-                shots.append(
-                    DemoShot(
-                        id=f"demo_{len(shots) + 1:02d}",
-                        order=len(shots) + 1,
-                        kind="terminal",
-                        source=TERMINAL_FILE,
-                        section_id=section_id,
-                        label=c.command,
-                        media_start_seconds=c.cast_start,
-                        media_end_seconds=c.cast_end,
-                        status=c.status,
-                        failed=c.failed or c.skipped,
-                        exit_code=c.exit_code,
-                        error=c.error,
+        for section_id, cast, captures, browser, video_name, shot_prefix in groups:
+            if cast is not None:
+                for c in captures:
+                    shots.append(
+                        DemoShot(
+                            id=f"demo_{len(shots) + 1:02d}",
+                            order=len(shots) + 1,
+                            kind="terminal",
+                            source=cast,
+                            section_id=section_id,
+                            label=c.command,
+                            media_start_seconds=c.cast_start,
+                            media_end_seconds=c.cast_end,
+                            status=c.status,
+                            failed=c.failed or c.skipped,
+                            exit_code=c.exit_code,
+                            error=c.error,
+                        )
                     )
-                )
-        if browser is not None:
-            source = VIDEO_FILE if browser.video is not None else None
-            for s in browser.steps:
-                shots.append(
-                    DemoShot(
-                        id=f"demo_{len(shots) + 1:02d}",
-                        order=len(shots) + 1,
-                        kind="browser",
-                        source=source,
-                        section_id=section_id,
-                        label=s.label,
-                        media_start_seconds=s.start_seconds,
-                        media_end_seconds=max(s.start_seconds, s.end_seconds),
-                        status="ok" if s.ok else "failed",
-                        failed=not s.ok,
-                        error=s.error,
-                        screenshot=f"{SCREENSHOT_DIR}/{s.screenshot}" if s.screenshot else None,
+            if browser is not None:
+                source = video_name if browser.video is not None else None
+                for s in browser.steps:
+                    bbox = getattr(s, "bbox", None)
+                    shots.append(
+                        DemoShot(
+                            id=f"demo_{len(shots) + 1:02d}",
+                            order=len(shots) + 1,
+                            kind="browser",
+                            source=source,
+                            section_id=section_id,
+                            label=s.label,
+                            media_start_seconds=s.start_seconds,
+                            media_end_seconds=max(s.start_seconds, s.end_seconds),
+                            status="ok" if s.ok else "failed",
+                            failed=not s.ok,
+                            error=s.error,
+                            screenshot=f"{SCREENSHOT_DIR}/{shot_prefix}{s.screenshot}" if s.screenshot else None,
+                            bbox=[float(v) for v in bbox] if bbox else None,
+                        )
                     )
-                )
         return shots
 
 
@@ -1150,6 +1319,7 @@ __all__ = [
     "DemoEngineer",
     "DemoEngineerError",
     "DemoResult",
+    "DemoSectionRecord",
     "DemoSetupCache",
     "DemoShot",
     "SetupStep",
@@ -1162,4 +1332,5 @@ __all__ = [
     "infer_demo_environment",
     "minimal_spec",
     "screen_capture_section",
+    "screen_capture_sections",
 ]

@@ -11,6 +11,14 @@
   assets under ``courses/<slug>/``.
 * ``GET /api/courses/{slug}/status`` - whether the course exists and the
   caller's newest run for it.
+* ``GET /api/courses/{slug}/meta`` / ``PATCH /api/courses/{slug}`` (admin/lecturer)
+  - editable metadata: ``title``/``level``/``language`` are written into
+  ``course.json`` in place (other keys untouched, result re-validated);
+  ``subtitle``/``description`` go to ``spec/course_meta.json`` because the
+  strict ``Course`` schema has no field for them.
+* Generate also accepts program options (audience, goals, prerequisites,
+  focus/exclude topics, include_quizzes/labs, demo_emphasis, visual_style);
+  they are stored in ``run.params`` (:data:`PROGRAM_OPTION_KEYS`) for the agents.
 * ``GET /api/courses/{slug}/files/{path}`` (task 29.2) - one stored asset
   (video, captions, quiz/widget JSON, ...). Strict path validation; answer
   keys / QA artefacts are admin-only. Local storage supports Range requests.
@@ -22,13 +30,24 @@ are always ``courses/<slug>/...``.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
-from typing import Any, Literal
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import FileResponse, Response
 
@@ -78,6 +97,32 @@ def course_key(slug: str) -> str:
 # =============================================================== generate
 
 
+MAX_GOALS = 10
+MAX_TOPICS = 20
+GoalText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+TopicText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+DemoEmphasis = Literal["balanced", "demo_heavy"]
+VisualStyle = Literal["brand_gradient", "photo", "solid"]
+
+# Program options stored verbatim in ``run.params`` (JSON-safe) for the downstream agents.
+PROGRAM_OPTION_KEYS: tuple[str, ...] = (
+    "audience", "goals", "prerequisites", "focus_topics", "exclude_topics",
+    "include_quizzes", "include_labs", "demo_emphasis", "visual_style",
+)
+
+
+def _dedupe(items: list[str]) -> list[str]:
+    """Drop case-insensitive duplicates, keeping the first spelling and the order."""
+    seen: set[str] = set()
+    out: list[str] = []
+    for item in items:
+        key = item.casefold()
+        if key not in seen:
+            seen.add(key)
+            out.append(item)
+    return out
+
+
 class GenerateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -88,6 +133,51 @@ class GenerateRequest(BaseModel):
     mode: Literal["plan", "plan-only", "auto", "review"] = "review"
     voice_profile_id: UUID | None = None
     cost_cap: float | None = Field(default=None, gt=0)
+    # -- program options (all optional; read by the researcher/architect from run.params)
+    audience: str | None = Field(default=None, max_length=200)
+    goals: list[GoalText] = Field(default_factory=list, max_length=MAX_GOALS)
+    prerequisites: str | None = Field(default=None, max_length=500)
+    focus_topics: list[TopicText] = Field(default_factory=list, max_length=MAX_TOPICS)
+    exclude_topics: list[TopicText] = Field(default_factory=list, max_length=MAX_TOPICS)
+    include_quizzes: bool = True
+    include_labs: bool = True
+    demo_emphasis: DemoEmphasis = "demo_heavy"
+    visual_style: VisualStyle = "brand_gradient"
+
+    @field_validator("audience", "prerequisites")
+    @classmethod
+    def _blank_to_none(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped or None
+
+    @field_validator("goals", "focus_topics", "exclude_topics")
+    @classmethod
+    def _unique(cls, value: list[str]) -> list[str]:
+        return _dedupe(value)
+
+    @model_validator(mode="after")
+    def _no_topic_conflict(self) -> GenerateRequest:
+        both = {t.casefold() for t in self.focus_topics} & {t.casefold() for t in self.exclude_topics}
+        if both:
+            raise ValueError(f"topics cannot be both focused and excluded: {sorted(both)}")
+        return self
+
+    def program_options(self) -> dict[str, Any]:
+        """JSON-safe options for ``run.params``."""
+        return {key: getattr(self, key) for key in PROGRAM_OPTION_KEYS}
+
+
+@dataclass(frozen=True)
+class ProgramRunRequest(RunRequest):
+    """:class:`RunRequest` that also records the program options in ``run.params``."""
+
+    options: Mapping[str, Any] = field(default_factory=dict)
+
+    def extra_params(self) -> dict[str, Any]:
+        # Options never override the launcher's own keys (owner_id, hours, cost cap).
+        return {**dict(self.options), **super().extra_params()}
 
 
 @router.post("/generate", status_code=status.HTTP_202_ACCEPTED)
@@ -122,9 +212,10 @@ async def generate_course(
         voice_profile_id = config.voice.default_profile_id
         logger.info("using default voice profile %s", voice_profile_id)
 
-    request = RunRequest(
+    request = ProgramRunRequest(
         run_id=uuid4(), program=program, owner_id=user.id, level=body.level, language=body.language,
         mode=mode, voice_profile_id=voice_profile_id, hours=body.hours, cost_cap_usd=body.cost_cap,
+        options=body.program_options(),
     )
     now = utc_now()
     queued = GenerationRun(
@@ -248,6 +339,156 @@ async def course_status(
     }
 
 
+# ================================================================ edit metadata
+
+LanguageCode = Annotated[str, StringConstraints(pattern=r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$", max_length=16)]
+MAX_TITLE = 500
+MAX_SUBTITLE = 300
+MAX_DESCRIPTION = 5000
+
+
+def meta_key(slug: str) -> str:
+    """Sidecar for display metadata that ``course.json`` (strict schema) has no field for."""
+    return f"{COURSES_PREFIX}/{safe_slug(slug)}/spec/course_meta.json"
+
+
+class CourseUpdateRequest(BaseModel):
+    """``PATCH /api/courses/{slug}``: only the fields sent are changed.
+
+    ``title``/``level``/``language`` live in ``course.json``; ``subtitle`` and
+    ``description`` in ``spec/course_meta.json`` (``null`` or ``""`` clears them).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, max_length=MAX_TITLE)
+    subtitle: str | None = Field(default=None, max_length=MAX_SUBTITLE)
+    description: str | None = Field(default=None, max_length=MAX_DESCRIPTION)
+    level: Literal["beginner", "intermediate", "advanced"] | None = None
+    language: LanguageCode | None = None
+
+    @field_validator("title", "subtitle", "description")
+    @classmethod
+    def _strip(cls, value: str | None) -> str | None:
+        return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def _required_fields(self) -> CourseUpdateRequest:
+        sent = self.model_fields_set
+        if not sent:
+            raise ValueError("send at least one field to update")
+        if "title" in sent and not self.title:
+            raise ValueError("title must not be empty")
+        for name in ("level", "language"):
+            if name in sent and getattr(self, name) is None:
+                raise ValueError(f"{name} cannot be cleared")
+        return self
+
+
+def _read_meta(storage: FileStorage, slug: str) -> dict[str, Any]:
+    key = meta_key(slug)
+    if not storage.exists(key):
+        return {}
+    try:
+        data = json.loads(storage.read_bytes(key))
+    except (ValueError, UnicodeDecodeError):
+        logger.warning("ignoring unreadable %s", key)
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _editable(course: dict[str, Any], meta: Mapping[str, Any], slug: str) -> dict[str, Any]:
+    return {
+        "slug": slug,
+        "title": course.get("title"),
+        "subtitle": meta.get("subtitle"),
+        "description": meta.get("description"),
+        "level": course.get("level"),
+        "language": course.get("language"),
+        "program_name": course.get("program_name"),
+        "updated_at": course.get("updated_at"),
+    }
+
+
+def _load_raw_course(storage: FileStorage, slug: str) -> dict[str, Any] | None:
+    key = course_key(slug)
+    if not storage.exists(key):
+        return None
+    raw = json.loads(storage.read_bytes(key))
+    if not isinstance(raw, dict):
+        raise ValueError("course.json is not an object")
+    return raw
+
+
+def _update_course(storage: FileStorage, slug: str, body: CourseUpdateRequest) -> dict[str, Any] | None:
+    raw = _load_raw_course(storage, slug)
+    if raw is None:
+        return None
+    changes = body.model_dump(exclude_unset=True)
+    course_changes = {k: v for k, v in changes.items() if k in ("title", "level", "language")}
+    meta_changes = {k: (v or None) for k, v in changes.items() if k in ("subtitle", "description")}
+
+    meta = _read_meta(storage, slug)
+    if course_changes:
+        # Edit the stored document in place so every other key (and its exact value) is kept.
+        updated = {**raw, **course_changes, "updated_at": utc_now().isoformat()}
+        Course.model_validate(updated)  # never write a course.json the pipeline cannot read
+        storage.save(course_key(slug), json.dumps(updated, indent=2, ensure_ascii=False).encode("utf-8"))
+        raw = updated
+    if meta_changes:
+        meta = {**meta, **meta_changes}
+        storage.save(meta_key(slug), json.dumps(meta, indent=2, ensure_ascii=False).encode("utf-8"))
+    return _editable(raw, meta, slug)
+
+
+def _get_editable(storage: FileStorage, slug: str) -> dict[str, Any] | None:
+    raw = _load_raw_course(storage, slug)
+    return None if raw is None else _editable(raw, _read_meta(storage, slug), slug)
+
+
+@router.get("/{slug}/meta")
+async def get_course_meta(
+    slug: str,
+    user: AuthUser = Depends(get_current_user),
+    storage: FileStorage = Depends(get_storage),
+) -> dict[str, Any]:
+    """The editable metadata (what ``PATCH /api/courses/{slug}`` changes)."""
+    slug = safe_slug(slug)
+    try:
+        data = await run_in_threadpool(_get_editable, storage, slug)
+    except StorageError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "course storage unavailable") from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, "stored course.json is unreadable") from exc
+    if data is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "course not found")
+    return data
+
+
+@router.patch("/{slug}")
+async def update_course(
+    slug: str,
+    body: CourseUpdateRequest,
+    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    storage: FileStorage = Depends(get_storage),
+) -> dict[str, Any]:
+    """Edit title / subtitle / description / level / language; everything else is kept."""
+    slug = safe_slug(slug)
+    try:
+        data = await run_in_threadpool(_update_course, storage, slug, body)
+    except StorageError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "course storage unavailable") from exc
+    except ValidationError as exc:
+        # The edit is valid on its own but the resulting course.json would not be.
+        raise HTTPException(HTTP_422, "the update would make course.json invalid") from exc
+    except ValueError as exc:  # json.JSONDecodeError is a ValueError
+        raise HTTPException(status.HTTP_409_CONFLICT, "stored course.json is unreadable") from exc
+    if data is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "course not found")
+    logger.info("course %s metadata updated by %s: %s", slug, user.id, sorted(body.model_fields_set))
+    return data
+
+
 # ================================================================== files (task 29.2)
 
 _FILE_PATH = re.compile(r"^[A-Za-z0-9._/-]{1,512}$")
@@ -278,6 +519,50 @@ def is_restricted_asset(path: str) -> bool:
     return "solution" in lowered or lowered.startswith("qa/") or lowered.startswith("assessments/solutions")
 
 
+_SANDBOX_SPEC_PATH = re.compile(r"^sandboxes/[^/]+\.json$")
+# Success messages of `check <name> true "<message>"` calls (same regex as the frontend's
+# validatorChecks); failure messages are skipped, they often spell out the answer.
+_VALIDATOR_CHECK = re.compile(r"\bcheck\s+[\w.-]+\s+true\s+\"([^\"\n]+)\"")
+_PUBLIC_VALIDATOR_KEYS = ("id", "filename", "timeout_seconds")
+
+
+def is_sandbox_spec(path: str) -> bool:
+    """``sandboxes/<lesson>.json``: lab specs that embed the answer key and validator scripts."""
+    return bool(_SANDBOX_SPEC_PATH.fullmatch(path))
+
+
+def validator_checks(validator: Mapping[str, Any]) -> list[str]:
+    """Human-readable checks of a validator: explicit description/checks, else the script's passing messages."""
+    description = validator.get("description")
+    explicit = [description] if isinstance(description, str) and description.strip() else []
+    checks = validator.get("checks")
+    if isinstance(checks, list):
+        explicit += [c for c in checks if isinstance(c, str) and c.strip()]
+    if explicit:
+        return explicit
+    script = validator.get("content")
+    if not isinstance(script, str):
+        script = validator.get("script") if isinstance(validator.get("script"), str) else ""
+    out: list[str] = []
+    for match in _VALIDATOR_CHECK.finditer(script):
+        msg = match.group(1).strip()
+        if msg and msg not in out:
+            out.append(msg)
+    return out
+
+
+def redact_sandbox_spec(spec: Mapping[str, Any]) -> dict[str, Any]:
+    """Learner view of a sandbox spec: no reference solution, validators reduced to metadata + checks."""
+    public = {k: v for k, v in spec.items() if k not in ("reference_solution", "validators")}
+    validators = spec.get("validators")
+    if isinstance(validators, list):
+        public["validators"] = [
+            {**{k: v[k] for k in _PUBLIC_VALIDATOR_KEYS if k in v}, "checks": validator_checks(v)}
+            for v in validators if isinstance(v, Mapping)
+        ]
+    return public
+
+
 def media_type_for(path: str) -> str:
     ext = path.rsplit(".", 1)[-1].lower() if "." in path.rsplit("/", 1)[-1] else ""
     return MEDIA_TYPES.get(ext, DEFAULT_MEDIA_TYPE)
@@ -300,10 +585,11 @@ async def get_course_file(
     headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300"}
     if media_type == DEFAULT_MEDIA_TYPE:
         headers["Content-Disposition"] = "attachment"
+    redact = is_sandbox_spec(path) and not user.is_admin
     try:
         if not await run_in_threadpool(storage.exists, key):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "file not found")
-        if isinstance(storage, LocalFileStorage):
+        if isinstance(storage, LocalFileStorage) and not redact:
             # FileResponse handles HTTP Range requests (video seeking).
             local = storage._path_for(key)  # noqa: SLF001 - validated, root-confined path
             return FileResponse(local, media_type=media_type, headers=headers)
@@ -312,4 +598,14 @@ async def get_course_file(
         raise HTTPException(HTTP_422, "invalid file path") from exc
     except FileNotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "file not found") from exc
+    if redact:
+        # Non-admins never get the stored spec verbatim: it holds the answer key
+        # (reference_solution) and the validator scripts.
+        try:
+            spec = json.loads(data)
+        except ValueError as exc:  # json.JSONDecodeError / UnicodeDecodeError
+            raise HTTPException(status.HTTP_409_CONFLICT, "stored sandbox spec is unreadable") from exc
+        if not isinstance(spec, dict):
+            raise HTTPException(status.HTTP_409_CONFLICT, "stored sandbox spec is unreadable")
+        data = json.dumps(redact_sandbox_spec(spec), ensure_ascii=False).encode("utf-8")
     return Response(content=data, media_type=media_type, headers=headers)

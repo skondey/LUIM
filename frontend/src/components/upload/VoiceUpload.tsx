@@ -44,6 +44,9 @@ export interface VoiceUploadProps {
   onApproved?: (result: ApproveResult) => void;
 }
 
+/** Recommended amount of approved speech for cloning: 3–5 minutes. */
+const RECOMMENDED_MIN_SECONDS = 3 * 60;
+
 const CONSENT_NOT_FOUND = "This consent ID wasn't found for your account. Pick one from the list or sign a new consent.";
 
 /** Drop zone + keyboard file input, upload progress, clip review and approval (task 31.2). */
@@ -281,9 +284,18 @@ export default function VoiceUpload({ consentId, profileName, onApproved }: Voic
               I listened to the flagged clips and only my voice is heard.
             </label>
           )}
-          <p className="text-sm" aria-live="polite">
-            {selected.size} clip(s) selected, {selectedSeconds.toFixed(1)} s of audio.
-          </p>
+          <div className="space-y-1">
+            <p className="text-sm font-medium" aria-live="polite">
+              Selected {selected.size} {selected.size === 1 ? 'clip' : 'clips'} ({(selectedSeconds / 60).toFixed(1)} min)
+              {selected.size > 0 && selectedSeconds < RECOMMENDED_MIN_SECONDS
+                ? ' · a little more audio usually gives a closer match'
+                : ''}
+            </p>
+            <p className="text-sm text-slate-700">
+              We recommend 3–5 minutes of clear speech. Selecting more is fine: clips are combined into larger files for
+              cloning, so none of your audio is dropped.
+            </p>
+          </div>
           <div className="space-y-1">
             <label className="flex items-start gap-2 text-sm">
               <input

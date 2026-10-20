@@ -1,14 +1,22 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
-import { formatQuality, getVoice, type VoiceConsentSummary, type VoiceProfileDetail } from '../api/voice';
+import {
+  formatQuality,
+  getVoice,
+  type DeleteVoiceResult,
+  type VoiceConsentSummary,
+  type VoiceProfileDetail,
+} from '../api/voice';
+import DeleteVoiceButton from '../components/DeleteVoiceButton';
+import type { ProfilesNotice } from './ProfilesPage';
 
 type LoadState =
   | { state: 'loading' }
   | { state: 'error'; message: string }
   | { state: 'ready'; voice: VoiceProfileDetail };
 
-// The backend has no revoke/delete voice routes yet (only POST consent/enroll and GET voices).
+// The backend has no standalone consent-revoke route yet (DELETE /api/voices/{id} revokes as part of deletion).
 const PENDING = 'backend endpoint pending';
 
 const formatDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString() : '—');
@@ -58,6 +66,11 @@ export default function ProfileDetailPage() {
 }
 
 function ProfileDetail({ voice }: { voice: VoiceProfileDetail }) {
+  const navigate = useNavigate();
+  const onDeleted = (result: DeleteVoiceResult) => {
+    const notice: ProfilesNotice = { deletedName: voice.name, warnings: result.warnings };
+    navigate('/profiles', { state: { notice } });
+  };
   const history = voice.consent_history?.length ? voice.consent_history : voice.consent ? [voice.consent] : [];
   const pending = voice.status === 'pending_verification' || voice.verification_required === true;
   const verification = voice.consent?.verification;
@@ -150,18 +163,18 @@ function ProfileDetail({ voice }: { voice: VoiceProfileDetail }) {
         <h2 id="actions-h" className="text-xl">
           Manage
         </h2>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-start gap-3">
           {/* Disabled buttons cannot receive hover/focus, so the tooltip sits on a focusable wrapper. */}
-          {['Revoke consent', 'Delete profile'].map((label) => (
-            <span key={label} title={PENDING} tabIndex={0} aria-describedby="actions-pending" className="inline-block rounded-md">
-              <button type="button" className={label.startsWith('Delete') ? 'btn-danger' : 'btn-secondary'} disabled>
-                {label}
-              </button>
-            </span>
-          ))}
+          <span title={PENDING} tabIndex={0} aria-describedby="actions-pending" className="inline-block rounded-md">
+            <button type="button" className="btn-secondary" disabled>
+              Revoke consent
+            </button>
+          </span>
+          <DeleteVoiceButton id={voice.id} name={voice.name} onDeleted={onDeleted} />
         </div>
         <p id="actions-pending" className="field-hint">
-          Revoking consent and deleting a profile are not available yet ({PENDING}).
+          Revoking consent on its own is not available yet ({PENDING}). Deleting the profile also revokes its consent,
+          removes your recordings and deletes the cloned voice at the provider.
         </p>
       </section>
     </>

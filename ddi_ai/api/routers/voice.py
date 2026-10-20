@@ -37,6 +37,11 @@ owner's profiles with ``?owner_id=``.
 * ``GET /api/voices/{id}``: one profile plus ``consent`` (status, dates, the
   live-verification result: passed, similarity, verified_at, and the speaker's
   ``attestation``: attested_at), ``verification_required`` and ``verification_mode``.
+* ``DELETE /api/voices/{id}`` (admin / lecturer; owner or admin, else 403; 404 unknown):
+  deletes the cloned voice at the provider (best effort, failures become
+  ``warnings``), purges samples, verification clips and challenges, revokes the
+  linked consent and deletes the profile row. Returns ``{deleted,
+  provider_voice_deleted, warnings}``.
 
 Live verification itself is in :mod:`ddi_ai.api.routers.voice_verification`;
 every clone goes through :func:`clone_verified_voice`.
@@ -59,7 +64,15 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from ddi_ai.api.auth import AuthUser, require_role
-from ddi_ai.api.deps import VoiceRepos, get_config, get_current_user, get_provider, get_repos, get_storage
+from ddi_ai.api.deps import (
+    VoiceRepos,
+    get_config,
+    get_current_user,
+    get_optional_provider,
+    get_provider,
+    get_repos,
+    get_storage,
+)
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.models.base import utc_now
 from ddi_ai.models.voice import (
@@ -71,12 +84,13 @@ from ddi_ai.models.voice import (
     VoiceProfile,
     VoiceProviderName,
 )
-from ddi_ai.storage.errors import ConflictError
+from ddi_ai.storage.errors import ConflictError, NotFoundError
 from ddi_ai.storage.files import FileStorage
-from ddi_ai.storage.voice_stores import FileConsentStore
+from ddi_ai.storage.voice_stores import FileConsentStore, revoke_voice_profile
 from ddi_ai.voice_engine.errors import (
     ConsentRequiredError,
     MissingDependencyError,
+    VoiceNotFoundError,
     VoiceProviderConfigError,
     VoiceProviderError,
 )
@@ -712,3 +726,90 @@ async def get_voice(
     if profile is None or (profile.owner_id != user.id and not user.is_admin):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "voice profile not found")
     return _detail(profile, config.voice.verification.mode)
+
+
+# ================================================================ deletion
+
+
+class DeleteVoiceResponse(BaseModel):
+    deleted: bool
+    provider_voice_deleted: bool
+    warnings: list[str]
+
+
+async def _delete_provider_voice(
+    provider: VoiceProvider | None, profile: VoiceProfile, voice_id: str
+) -> tuple[bool, str | None]:
+    """Best-effort delete of the cloned voice. Returns ``(deleted, warning)``; never raises."""
+    manual = f"delete voice {voice_id!r} at {profile.provider} manually"
+    if provider is None:
+        return False, f"voice provider unavailable; {manual}"
+    if _provider_label(provider.name) != profile.provider:
+        return False, (
+            f"the profile was cloned with {profile.provider!r} but the configured provider is "
+            f"{provider.name!r}; {manual}"
+        )
+    try:
+        await provider.delete_voice(voice_id)
+    except VoiceNotFoundError:
+        return True, None  # already gone at the provider
+    except Exception as exc:  # noqa: BLE001 - deletion of local data must still go ahead
+        logger.warning("could not delete provider voice %s of profile %s: %s", voice_id, profile.id, exc)
+        return False, f"could not delete the cloned voice at {profile.provider} ({exc}); {manual}"
+    return True, None
+
+
+@router.delete("/voices/{profile_id}", response_model=DeleteVoiceResponse)
+async def delete_voice(
+    profile_id: uuid.UUID,
+    repos: VoiceRepos = Depends(get_repos),
+    storage: FileStorage = Depends(get_storage),
+    provider: VoiceProvider | None = Depends(get_optional_provider),
+    user: AuthUser = Depends(require_role("admin", "lecturer")),
+) -> DeleteVoiceResponse:
+    """Delete a voice profile in any status (owner or admin).
+
+    Order: cloned voice at the provider (best effort, a warning when it fails),
+    then the biometric data via :func:`revoke_voice_profile` (enrollment samples,
+    verification clips, challenges, embedding), the linked consent is revoked
+    and finally the profile row is deleted (courses keep running without it).
+    """
+    profile = await repos.profiles.get(profile_id)
+    if profile is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "voice profile not found")
+    if profile.owner_id != user.id and not user.is_admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "only the owner or an admin can delete this voice profile")
+
+    warnings: list[str] = []
+    provider_voice_deleted = False
+    voice_id = profile.provider_voice_id  # read before revocation clears it
+    if voice_id:
+        provider_voice_deleted, warning = await _delete_provider_voice(provider, profile, voice_id)
+        if warning:
+            warnings.append(warning)
+
+    try:
+        await revoke_voice_profile(repos.profiles, repos.challenges, storage, profile_id)
+    except NotFoundError as exc:  # deleted concurrently
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "voice profile not found") from exc
+
+    consent_id = None if profile.consent is None else profile.consent.id
+    if consent_id is not None:
+        try:
+            repos.consents.revoke(consent_id, by=user.id, reason="revoked_profile_deleted")
+        except Exception as exc:  # noqa: BLE001 - the embedded consent is already revoked by the store
+            logger.warning("could not revoke consent file %s of deleted profile %s: %s", consent_id, profile_id, exc)
+            warnings.append(f"could not mark consent {consent_id} as revoked; revoke it manually")
+
+    try:
+        await repos.profiles.delete(profile_id)
+    except NotFoundError:
+        pass  # deleted concurrently; the data is gone either way
+
+    logger.info(
+        "AUDIT voice profile deleted: user_id=%s profile_id=%s owner_id=%s name=%r status=%s provider=%s "
+        "provider_voice_id=%s provider_voice_deleted=%s consent_id=%s",
+        user.id, profile_id, profile.owner_id, profile.name, profile.status, profile.provider,
+        voice_id, provider_voice_deleted, consent_id,
+    )
+    return DeleteVoiceResponse(deleted=True, provider_voice_deleted=provider_voice_deleted, warnings=warnings)

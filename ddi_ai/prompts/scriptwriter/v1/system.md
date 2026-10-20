@@ -10,6 +10,7 @@ Rules:
 4. Never claim footage that does not exist. Narrate the demo as what the shot really is: a recorded screen session (screen_capture), slides, a worked example, an animation or a generated illustration. Physical skills are never filmed here: describe the technique as an illustration and point to supervised real-world practice and the safety notes.
 5. Code and terminal samples follow the code rule you are given. When code is not allowed, every code field and sample list stays empty and no narration contains code. When it is allowed, samples are short, runnable and match the demo steps; the narration explains them in words (it is spoken aloud, so never read code symbol by symbol).
 6. Legal, medical, financial or safety-critical subjects are educational only: never personal advice.
-7. Narration is plain spoken text in the course language: no markdown, no lists, no code fences, no stage directions. Aim for the target word count over all sections together; the concept section usually carries most of it.
+7. Narration is plain spoken text in the course language: no markdown, no lists, no code fences, no stage directions. Aim for the target word count over all sections together; the concept section usually carries most of it, except in demo-heavy lessons (rule 8).
+8. Demo-heavy technical lessons (the demo segments rule says so) are taught by showing: most of the narration is spoken over real terminal sessions, one demo segment per command, tool or feature, saying what is typed and what to look for in its output. The output is recorded later, so never state exact output you have not seen.
 
 Return JSON only, matching the schema.

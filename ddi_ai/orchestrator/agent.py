@@ -37,7 +37,7 @@ CLI::
     python -m ddi_ai.orchestrator.agent --program "Hello World" [--mode auto|review|plan-only]
         [--profile dev|test|prod] [--json] [--state redis|memory]
         [--research live|placeholder] [--max-pages N] [--hours H] [--cost-cap USD]
-    python -m ddi_ai.orchestrator.agent --resume RUN_ID [--resume-from PHASE]
+    python -m ddi_ai.orchestrator.agent --resume RUN_ID [--resume-from PHASE] [--force-scripts]
 
 The user-facing ``ddi`` CLI (:mod:`ddi_ai.cli.main`, task 27) wraps :func:`main`
 and passes ``approval`` (review gates after SPEC and VERIFY) and ``progress``
@@ -381,6 +381,7 @@ class OrchestratorAgent:
         lesson_ids: Sequence[str] | None = None,
         voice_profile_id: str | None = None,
         cost_cap_usd: Decimal | float | None = None,
+        force_scripts: bool = False,
     ) -> CourseGenerationResult:
         """Continue a checkpointed run.
 
@@ -404,6 +405,10 @@ class OrchestratorAgent:
         ``cost_cap_usd`` replaces ``run.cost_cap_usd`` (rounded to 4 decimals, must be > 0);
         None keeps the cap the run was created with. The budget trackers read the run's
         cap, so this is how a run blocked by its cap continues with a higher ceiling.
+
+        ``force_scripts=True`` sets ``run.params["force_scripts"]`` so SCRIPTS rewrites technical
+        scripts not yet written under the current demo policy. It stays set afterwards; scripts
+        already rewritten under the policy are skipped, so later resumes don't pay twice.
         """
         new_cap: Decimal | None = None
         if cost_cap_usd is not None:
@@ -433,6 +438,10 @@ class OrchestratorAgent:
                 f"voice profile set to {voice}" if voice else "voice profile cleared (stock voice)",
                 voice_profile_id=voice,
             )
+        if force_scripts:
+            run.params = {**(run.params or {}), "force_scripts": True}
+            run.log("scripts will be regenerated (force_scripts)", force_scripts=True)
+            logger.info("%s scripts will be regenerated (force_scripts)", self._tag(run))
         if new_cap is not None:
             old_cap = run.cost_cap_usd
             run.cost_cap_usd = new_cap
@@ -717,6 +726,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="partial run: only these lessons, comma-separated (e.g. s01e01,s01e02); "
         "QA checks only them and never allows publishing. With --resume, 'all' clears the filter",
     )
+    parser.add_argument(
+        "--force-scripts", action="store_true",
+        help="with --resume: rewrite technical scripts not yet written under the current demo "
+        "policy, even when their fingerprint matches (sets run param force_scripts)",
+    )
     return parser
 
 
@@ -840,6 +854,7 @@ def main(
             result = agent.resume(
                 run_id, resume_from=args.resume_from, lesson_ids=[] if clear_filter else lesson_ids,
                 voice_profile_id=args.voice_profile, cost_cap_usd=args.cost_cap,
+                force_scripts=args.force_scripts,
             )
         else:
             print(

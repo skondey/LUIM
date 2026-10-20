@@ -35,7 +35,7 @@ import time
 import uuid
 from collections import deque
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, Protocol, get_args, runtime_checkable
 
@@ -115,6 +115,10 @@ class UserStore(Protocol):
 
     async def create(self, email: str, password_hash: str, role: Role) -> UserRecord: ...
 
+    async def update_password(self, user_id: str, password_hash: str) -> bool:
+        """Replace the stored hash; False when the user does not exist."""
+        ...
+
 
 class InMemoryUserStore:
     """Dict-backed :class:`UserStore` (tests, DB-less development)."""
@@ -139,6 +143,14 @@ class InMemoryUserStore:
             record = UserRecord(id=str(uuid.uuid4()), email=email, password_hash=password_hash, role=role)
             self.users[record.id] = record
             return record
+
+    async def update_password(self, user_id: str, password_hash: str) -> bool:
+        with self._lock:
+            record = self.users.get(user_id)
+            if record is None:
+                return False
+            self.users[user_id] = replace(record, password_hash=password_hash)
+            return True
 
 
 class SqlUserStore:
@@ -205,6 +217,21 @@ class SqlUserStore:
                 await session.rollback()
                 raise ConflictError(f"a user with email {email!r} already exists") from exc
             return self._record(row)
+
+    async def update_password(self, user_id: str, password_hash: str) -> bool:
+        from ddi_ai.db.tables import User
+
+        try:
+            uid = uuid.UUID(str(user_id))
+        except ValueError:
+            return False
+        async with self._maker()() as session:
+            row = await session.get(User, uid)
+            if row is None:
+                return False
+            row.password_hash = password_hash
+            await session.commit()
+            return True
 
 
 # ================================================================= passwords

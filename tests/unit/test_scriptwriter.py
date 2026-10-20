@@ -66,6 +66,8 @@ async def _no_sleep(_delay: float) -> None:
 def make_writer(reply, **kwargs) -> tuple[Scriptwriter, FakeLLM]:
     fake = FakeLLM(reply)
     llm = LLMClient(load_config("test", env=KEYS_ENV), fake, sleep=_no_sleep)
+    # Tests here pin one LLM call per lesson; narrate-over-demo is covered in test_scriptwriter_demo.py.
+    kwargs.setdefault("demo_ratio_target", 0.0)
     return Scriptwriter(llm, **kwargs), fake
 
 

@@ -510,8 +510,22 @@ class ScriptHandler:
         topic_map = TopicMap.from_dict(understand["topic_map"])
         selected = self.lesson_ids if self.lesson_ids is not None else run_lesson_filter(ctx)
         lessons = [x.id for x in course.lessons if selected is None or x.id in selected]
-        reused = [lid for lid in lessons if self.skip_existing and _script_is_current(storage, course, topic_map, lid)]
+        # Narrate-over-demo target: run param demo_emphasis, else video.demo_ratio_target.
+        from ddi_ai.agents.scriptwriter import demo_ratio_for
+
+        params = run.params if isinstance(run.params, dict) else {}
+        demo_target = demo_ratio_for(params.get("demo_emphasis"), ctx.config.video.demo_ratio_target)
+        # force_scripts: rewrite technical scripts not yet written under this demo policy
+        # (even when the fingerprint matches); ones already rewritten are kept (no double spend).
+        force_scripts = bool(params.get("force_scripts")) or bool(ctx.config.scripts.force_scripts)
+        reused = [
+            lid for lid in lessons
+            if self.skip_existing and _script_is_current(storage, course, topic_map, lid)
+            and not (force_scripts and _demo_policy_stale(storage, slug, lid, demo_target))
+        ]  # fmt: skip
         todo = [lid for lid in lessons if lid not in reused]
+        if force_scripts:
+            run.log(f"force_scripts: {len(todo)} script(s) to (re)write for demo target {demo_target:.0%}")
 
         remaining: Decimal | None = None
         if run.cost_cap_usd is not None:
@@ -557,6 +571,8 @@ class ScriptHandler:
         payloads = build_payloads(
             course, topic_map, lesson_ids=todo, profile=ctx.config.profile, settings=ctx.config.scripts
         )
+        for payload in payloads:
+            payload["demo_ratio_target"] = demo_target
         if payloads:
             dispatcher = ScriptDispatcher(
                 executor,
@@ -645,6 +661,21 @@ def _script_is_current(storage: FileStorage, course: Course, topic_map: TopicMap
         return False
     version = str(doc.get("prompt_version") or "v1")
     return doc.get("lesson_fingerprint") == lesson_fingerprint(course, lesson, topic_map, version)
+
+
+def _demo_policy_stale(storage: FileStorage, slug: str, lesson_id: str, target: float) -> bool:
+    """A saved technical script written under another narrate-over-demo policy (force_scripts)."""
+    import json
+
+    from ddi_ai.agents.scriptwriter import demo_policy
+
+    try:
+        doc = json.loads(storage.read_bytes(_script_keys(slug, lesson_id)[1]))
+    except (OSError, ValueError):
+        return True
+    if not isinstance(doc, dict) or not doc.get("technical") or doc.get("physical_skill"):
+        return False  # non-technical lessons keep slides / illustrations: nothing to rewrite
+    return str(doc.get("demo_policy") or "") != demo_policy(target)
 
 
 def live_script_executor_factory(config: AppConfig) -> ExecutorFactory:

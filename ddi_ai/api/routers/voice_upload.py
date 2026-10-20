@@ -17,7 +17,10 @@ Endpoints:
   (attestation mode, caller = speaker; else 409 / 403) records the attestation and
   clones right away, so the profile is ``active``; without it the profile is
   ``pending_verification``. Flagged clips (possible other speaker) need
-  ``include_flagged: true``. All upload clips are deleted afterwards.
+  ``include_flagged: true``. All upload clips are deleted after a successful
+  approval; when cloning fails nothing is kept (no profile, consent unlinked,
+  upload clips untouched), so the same approval can be retried. More clips than
+  the provider accepts per clone (ElevenLabs: 25) are merged, not dropped.
 
 Uploads are visible to the speaker, the uploader and admins only; anyone else
 gets 404 (no enumeration).
@@ -70,6 +73,36 @@ CLIP_ID_PATTERN = r"^c[0-9]{3}$"
 _CLIP_ID = re.compile(CLIP_ID_PATTERN)
 
 UploadId = Annotated[str, Path(pattern=UPLOAD_ID_PATTERN)]
+
+
+RETRY_HINT = "Your clips and consent were kept; you can approve again"
+
+
+async def _delete_provider_voice(provider: VoiceProvider, voice_id: str | None) -> None:
+    """Undo a clone whose profile could not be stored (best effort)."""
+    if not voice_id:
+        return
+    try:
+        await provider.delete_voice(voice_id)
+    except Exception:  # noqa: BLE001 - log for manual cleanup
+        logger.warning("could not delete provider voice %s after a failed approval", voice_id)
+
+
+async def _rollback_profile(
+    repos: VoiceRepos,
+    storage: FileStorage,
+    provider: VoiceProvider,
+    profile_id: uuid.UUID,
+    voice_id: str | None,
+    keys: list[str],
+) -> None:
+    """Remove a just-created profile (row, copied samples, cloned voice) so nothing half-created stays."""
+    try:
+        await repos.profiles.delete(profile_id)
+    except Exception:  # noqa: BLE001 - best effort
+        logger.warning("could not delete voice profile %s after a failed approval", profile_id)
+    _discard(storage, keys)
+    await _delete_provider_voice(provider, voice_id)
 
 
 def _prefix(upload_id: str) -> str:
@@ -306,13 +339,20 @@ async def approve_upload_clips(
     consent = ConsentRecord.model_validate({**stored.record.model_dump(), "voice_profile_id": profile_id})
     if body.attest_own_voice and not consent.verified:
         consent = with_self_attestation(consent, user_id=user.id, at=now)
+    # Nothing durable happens before the clone succeeds: no profile row, the consent stays
+    # unlinked and the upload clips stay in place, so a failed approval can simply be retried.
     provider_voice_id: str | None = None
     profile_status = "pending_verification"
     if consent.verified:
-        provider_voice_id = await clone_verified_voice(
-            provider, datas=datas, keys=keys, name=name, consent=consent, now=now,
-            description=f"DDI-Ai voice profile {profile_id} (upload)", on_error=lambda: _discard(storage, keys),
-        )
+        try:
+            provider_voice_id = await clone_verified_voice(
+                provider, datas=datas, keys=keys, name=name, consent=consent, now=now,
+                description=f"DDI-Ai voice profile {profile_id} (upload)", on_error=lambda: _discard(storage, keys),
+            )
+        except HTTPException as exc:
+            if exc.status_code in (status.HTTP_502_BAD_GATEWAY, status.HTTP_503_SERVICE_UNAVAILABLE):
+                raise HTTPException(exc.status_code, f"{exc.detail}. {RETRY_HINT}") from exc
+            raise
         profile_status = "active"
     else:
         warnings.append(pending_warning(config))
@@ -327,10 +367,12 @@ async def approve_upload_clips(
         )
     except ConflictError as exc:
         _discard(storage, keys)
+        await _delete_provider_voice(provider, provider_voice_id)
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     try:
         repos.consents.link_profile(stored.id, profile_id)
-    except ConflictError as exc:
+    except ConflictError as exc:  # another approval / enrollment won the race for this consent
+        await _rollback_profile(repos, storage, provider, profile_id, provider_voice_id, keys)
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     if consent.attestation is not None and stored.record.attestation is None:
         record_self_attestation(repos.consents, consent, profile_id=profile_id)

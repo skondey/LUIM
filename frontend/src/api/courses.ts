@@ -11,6 +11,21 @@ export { listVoices, type VoiceProfileSummary as VoiceSummary } from './voice';
 export type RunMode = 'plan' | 'plan-only' | 'auto' | 'review';
 export type CourseLevel = 'beginner' | 'intermediate' | 'advanced';
 
+export type DemoEmphasis = 'balanced' | 'demo_heavy';
+export type VisualStyle = 'brand_gradient' | 'photo' | 'solid';
+
+/** Server-side limits of the program options (ddi_ai/api/routers/courses.py). */
+export const PROGRAM_LIMITS = {
+  program: 200,
+  audience: 200,
+  prerequisites: 500,
+  goals: 10,
+  goalLength: 200,
+  topics: 20,
+  topicLength: 120,
+  hours: 500,
+} as const;
+
 /** Mirrors `GenerateRequest` (extra fields are rejected with 422). */
 export interface GenerateCourseRequest {
   program: string;
@@ -22,6 +37,20 @@ export interface GenerateCourseRequest {
   voice_profile_id?: string;
   /** USD; may only lower the configured per-run ceiling. */
   cost_cap?: number;
+  // Program options, stored in run.params for the researcher/architect.
+  audience?: string;
+  goals?: string[];
+  prerequisites?: string;
+  focus_topics?: string[];
+  exclude_topics?: string[];
+  /** Server default: true. */
+  include_quizzes?: boolean;
+  /** Server default: true. */
+  include_labs?: boolean;
+  /** Server default: 'demo_heavy'. */
+  demo_emphasis?: DemoEmphasis;
+  /** Server default: 'brand_gradient'. */
+  visual_style?: VisualStyle;
 }
 
 export interface GenerateCourseResponse {
@@ -117,6 +146,61 @@ export function listCourses(signal?: AbortSignal): Promise<CourseSummary[]> {
 
 export function getCourse(slug: string, signal?: AbortSignal): Promise<CourseDetail> {
   return apiFetch<CourseDetail>(`/api/courses/${encodeURIComponent(slug)}`, { signal });
+}
+
+// ------------------------------------------------------------ course metadata edit
+
+/** Editable metadata (GET /api/courses/{slug}/meta, PATCH /api/courses/{slug} response). */
+export interface CourseMeta {
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  description: string | null;
+  level: CourseLevel | null;
+  language: string;
+  program_name?: string;
+  updated_at?: string;
+}
+
+/** Only the fields present are changed; `null`/'' clears subtitle/description. */
+export interface CourseUpdateRequest {
+  title?: string;
+  subtitle?: string | null;
+  description?: string | null;
+  level?: CourseLevel;
+  language?: string;
+}
+
+export const COURSE_META_LIMITS = { title: 500, subtitle: 300, description: 5000 } as const;
+
+export function getCourseMeta(slug: string, signal?: AbortSignal): Promise<CourseMeta> {
+  return apiFetch<CourseMeta>(`/api/courses/${encodeURIComponent(slug)}/meta`, { signal });
+}
+
+/** PATCH /api/courses/{slug} (admin/lecturer). */
+export function updateCourse(slug: string, body: CourseUpdateRequest): Promise<CourseMeta> {
+  return apiFetch<CourseMeta>(`/api/courses/${encodeURIComponent(slug)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Only the fields that differ from `original` (trimmed); empty object = nothing to save. */
+export function diffCourseMeta(
+  original: Pick<CourseMeta, 'title' | 'subtitle' | 'description' | 'level' | 'language'>,
+  edited: { title: string; subtitle: string; description: string; level: string; language: string },
+): CourseUpdateRequest {
+  const out: CourseUpdateRequest = {};
+  const title = edited.title.trim();
+  if (title !== (original.title ?? '')) out.title = title;
+  const subtitle = edited.subtitle.trim();
+  if (subtitle !== (original.subtitle ?? '')) out.subtitle = subtitle || null;
+  const description = edited.description.trim();
+  if (description !== (original.description ?? '')) out.description = description || null;
+  if (edited.level && edited.level !== (original.level ?? '')) out.level = edited.level as CourseLevel;
+  const language = edited.language.trim();
+  if (language && language !== (original.language ?? '')) out.language = language;
+  return out;
 }
 
 /** URL of a stored course file; `path` segments are encoded individually. */

@@ -246,6 +246,9 @@ class StepResult:
     error: str | None = None
     screenshot: str | None = None  # file name under screenshots/
     url: str | None = None  # page URL after the step
+    # Element the step interacted with: (x, y, width, height) in video pixels (viewport = video size).
+    # Used only to zoom / add a callout in the rendered video (presentation, not content).
+    bbox: tuple[float, float, float, float] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -336,6 +339,33 @@ class _RequestGuard:
             await route.abort("blockedbyclient")
 
 
+BBOX_TIMEOUT_MS = 2000
+
+
+async def element_box(page: Any, selector: str | None) -> tuple[float, float, float, float] | None:
+    """``(x, y, width, height)`` of the first element matching ``selector`` in the viewport, else None.
+
+    Best effort: a missing or hidden element only means no zoom / callout.
+    """
+    if not selector:
+        return None
+    try:
+        box = await page.locator(selector).first.bounding_box(timeout=BBOX_TIMEOUT_MS)
+    except Exception:  # Playwright TimeoutError / Error
+        return None
+    if not box:
+        return None
+    x, y, w, h = (float(box.get(k, 0.0)) for k in ("x", "y", "width", "height"))
+    if w <= 0 or h <= 0:
+        return None
+    # Clip to the recorded viewport (the video has the viewport size).
+    x0, y0 = max(0.0, x), max(0.0, y)
+    x1, y1 = min(float(VIEWPORT_WIDTH), x + w), min(float(VIEWPORT_HEIGHT), y + h)
+    if x1 <= x0 or y1 <= y0:
+        return None
+    return (round(x0, 1), round(y0, 1), round(x1 - x0, 1), round(y1 - y0, 1))
+
+
 class PlaywrightBrowserRunner:
     """Plays a :class:`BrowserDemo` in headless Chromium and records it."""
 
@@ -386,7 +416,11 @@ class PlaywrightBrowserRunner:
                 for index, step in enumerate(demo.steps):
                     result = StepResult(index, step.action, describe(step), round(time.monotonic() - t0, 3), 0.0)
                     try:
+                        if isinstance(step, (ClickStep, FillStep)) or (isinstance(step, PressStep) and step.selector):
+                            result.bbox = await element_box(page, step.selector)  # before it may navigate away
                         await self._step(page, step, guard)
+                        if isinstance(step, WaitForStep) and step.selector and step.state in ("attached", "visible"):
+                            result.bbox = await element_box(page, step.selector)
                         if step.screenshot or isinstance(step, ScreenshotStep):
                             name = step.name if isinstance(step, ScreenshotStep) else step.action
                             path = shots_dir / f"{index + 1:02d}-{name}.png"

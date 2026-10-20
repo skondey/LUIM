@@ -4,6 +4,8 @@ orchestrator entry point is replaced by a recording fake."""
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -19,6 +21,7 @@ from ddi_ai.orchestrator.agent import OrchestratorAgent  # noqa: E402
 from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
 
 RUN_ID = UUID("12345678-1234-5678-1234-567812345678")
+VOICE_ID = "0b6f3c1e-8a5d-4c2e-9f1a-2d3c4b5a6e7f"  # a UUID: passed through without a DB lookup
 SPEC_STATE = {
     "spec": {
         "outline": {"seasons": [{"number": 1, "title": "Basics", "lessons": ["s01e01", "s01e02"]}]},
@@ -71,10 +74,10 @@ def test_make_plan_mode_calls_orchestrator_with_plan_only(fake: FakeOrchestrator
 
 def test_make_defaults_to_auto_and_generate_alias(fake: FakeOrchestrator) -> None:
     assert runner.invoke(cli.app, ["make", "Docker"]).exit_code == 0
-    assert runner.invoke(cli.app, ["generate", "--program", "Git", "--voice-profile", "v1"]).exit_code == 0
+    assert runner.invoke(cli.app, ["generate", "--program", "Git", "--voice-profile", VOICE_ID]).exit_code == 0
     assert _opt(fake.calls[0], "--mode") == "auto"
     assert _opt(fake.calls[1], "--program") == "Git"
-    assert _opt(fake.calls[1], "--voice-profile") == "v1"
+    assert _opt(fake.calls[1], "--voice-profile") == VOICE_ID
 
 
 def test_review_mode_abort_on_n_exits_3(fake: FakeOrchestrator) -> None:
@@ -111,10 +114,10 @@ def test_resume_passes_run_id_and_phase(fake: FakeOrchestrator) -> None:
 
 def test_resume_passes_voice_profile(fake: FakeOrchestrator) -> None:
     args = ["resume", str(RUN_ID), "--from", "execute", "--yes"]
-    assert runner.invoke(cli.app, [*args, "--voice-profile", "v1"]).exit_code == 0
+    assert runner.invoke(cli.app, [*args, "--voice-profile", VOICE_ID]).exit_code == 0
     assert runner.invoke(cli.app, [*args, "--voice-profile", "stock"]).exit_code == 0
     assert runner.invoke(cli.app, args).exit_code == 0
-    assert _opt(fake.calls[0], "--voice-profile") == "v1"
+    assert _opt(fake.calls[0], "--voice-profile") == VOICE_ID
     assert _opt(fake.calls[1], "--voice-profile") == "stock"
     assert "--voice-profile" not in fake.calls[2]
 
@@ -125,6 +128,21 @@ def test_resume_passes_cost_cap(fake: FakeOrchestrator) -> None:
     assert runner.invoke(cli.app, args).exit_code == 0
     assert float(_opt(fake.calls[0], "--cost-cap")) == 25.0
     assert "--cost-cap" not in fake.calls[1]
+
+
+def test_resume_passes_force_scripts(fake: FakeOrchestrator) -> None:
+    args = ["resume", str(RUN_ID), "--from", "execute", "--yes"]
+    assert runner.invoke(cli.app, [*args, "--force-scripts"]).exit_code == 0
+    assert runner.invoke(cli.app, args).exit_code == 0
+    assert "--force-scripts" in fake.calls[0]
+    assert "--force-scripts" not in fake.calls[1]
+
+
+def test_build_resume_argv_force_scripts() -> None:
+    assert cli.build_resume_argv("r", from_phase="execute", force_scripts=True) == [
+        "--resume", "r", "--resume-from", "execute", "--force-scripts",
+    ]
+    assert "--force-scripts" not in cli.build_resume_argv("r")
 
 
 def test_list_voices_shows_id_status_and_verified_at(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -201,6 +219,125 @@ def test_list_voices_db_unreachable_is_graceful(monkeypatch: pytest.MonkeyPatch)
     assert result.exit_code == 1
     assert "database unreachable (OSError)" in result.output
     assert "secret" not in result.output
+
+
+# -- ddi voice-apply: run selection from the store and the resume argv it builds
+
+
+class FakeRunStore:
+    """The StateManager surface voice-apply uses: list_run_ids / load / close."""
+
+    def __init__(self, entries: list[tuple[GenerationRun, dict[str, Any]]]) -> None:
+        self.entries = {str(run.id): (run, state) for run, state in entries}
+
+    def list_run_ids(self) -> list[UUID]:
+        return sorted(UUID(k) for k in self.entries)
+
+    def load(self, run_id: Any) -> Any:
+        return self.entries.get(str(run_id))
+
+    def close(self) -> None:
+        pass
+
+
+def _stored_run(
+    n: int, program: str, *, day: int, completed: tuple[str, ...] = ("understand", "spec"),
+    slug: str | None = None, placeholder: bool = False, **state: Any,
+) -> tuple[GenerationRun, dict[str, Any]]:
+    from ddi_ai.models.run import Checkpoint
+
+    rid = UUID(int=n)
+    at = datetime(2025, 1, day, tzinfo=timezone.utc)
+    run = GenerationRun(
+        id=rid, program_name=program, status="completed", phase="deliver", started_at=at,
+        finished_at=at, created_at=at, updated_at=at, cost_usd=Decimal("0.25"),
+        checkpoint=Checkpoint(run_id=rid, phase="deliver", completed_task_ids=list(completed)),
+    )
+    spec: dict[str, Any] = {"placeholder": placeholder}
+    if slug:
+        spec["course_slug"] = slug
+    return run, {"spec": spec, **state}
+
+
+DOCKER_STATE = {
+    "execute": {
+        "narration": {"skipped": False, "lessons": {"s01e01": {}, "s01e02": {}}, "failed": {"s01e03": "x"}},
+        "stages": {"videos": {"status": "ok", "items": {"s01e01": {"rendered": True}, "s01e02": {"rendered": True},
+                                                        "s01e03": {"rendered": False}}}},
+    },
+    "verify": {"publish_allowed": False},
+}
+
+
+@pytest.fixture
+def stored_runs() -> dict[str, tuple[GenerationRun, dict[str, Any]]]:
+    return {
+        "docker_old": _stored_run(1, "Docker", day=1, slug="docker"),
+        "docker_new": _stored_run(2, "Docker", day=3, slug="docker", **DOCKER_STATE),
+        "docker_no_spec": _stored_run(3, "Docker", day=5, completed=("understand",)),
+        "devops": _stored_run(4, "DevOps Fundamentals", day=2, slug="devops"),
+        "devops_placeholder": _stored_run(5, "devops", day=6, placeholder=True),
+    }
+
+
+def test_select_course_run_picks_latest_with_completed_spec(stored_runs: dict[str, Any]) -> None:
+    loaded = list(stored_runs.values())
+    assert cli.select_course_run(loaded, "docker") is stored_runs["docker_new"][0]
+    assert cli.select_course_run(loaded, "Docker") is stored_runs["docker_new"][0]
+    # matched by spec.course_slug (program name slugifies to devops-fundamentals)
+    assert cli.select_course_run(loaded, "devops") is stored_runs["devops"][0]
+    assert cli.select_course_run(loaded, "DevOps Fundamentals") is stored_runs["devops"][0]
+    assert cli.select_course_run(loaded, "kubernetes") is None
+
+
+def test_course_run_summary(stored_runs: dict[str, Any]) -> None:
+    summary = cli.course_run_summary(*stored_runs["docker_new"])
+    assert (summary["narration_done"], summary["narration_total"], summary["videos_rendered"]) == (2, 3, 2)
+    assert summary["publish_allowed"] is False and summary["cost_usd"] == Decimal("0.25")
+    empty = cli.course_run_summary(*stored_runs["docker_old"])
+    assert (empty["narration_done"], empty["videos_rendered"], empty["publish_allowed"]) == (0, 0, None)
+
+
+def test_voice_apply_resumes_each_course_from_execute(
+    fake: FakeOrchestrator, stored_runs: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    store = FakeRunStore(list(stored_runs.values()))
+    monkeypatch.setattr(cli, "_open_store", lambda state, profile: store)
+
+    async def voices(include_all: bool = False) -> list[Any]:
+        return [SimpleNamespace(id=UUID(VOICE_ID), name="Authos Voice01", status="active", version=1)]
+
+    monkeypatch.setattr(cli, "_fetch_voices", voices)
+    result = runner.invoke(cli.app, [
+        "voice-apply", "--voice", "authos voice01", "--course", "docker", "--course", "devops",
+        "--course", "Docker", "--lessons", "s01e01", "--cost-cap", "3", "--yes",
+    ])
+    assert result.exit_code == 0, result.output
+    assert f"using voice profile 'Authos Voice01' ({VOICE_ID})" in result.output
+    docker_id, devops_id = str(stored_runs["docker_new"][0].id), str(stored_runs["devops"][0].id)
+    tail = ["--resume-from", "execute", "--cost-cap", "3.0", "--lessons", "s01e01", "--voice-profile", VOICE_ID]
+    assert fake.calls == [["--resume", docker_id, *tail], ["--resume", devops_id, *tail]]  # deduped, in order
+
+    fake.calls.clear()
+    forced = runner.invoke(cli.app, [
+        "voice-apply", "--voice", VOICE_ID, "--course", "docker", "--force-scripts", "--yes",
+    ])
+    assert forced.exit_code == 0, forced.output
+    assert fake.calls == [["--resume", docker_id, "--resume-from", "execute", "--voice-profile", VOICE_ID,
+                           "--force-scripts"]]
+
+
+def test_voice_apply_without_eligible_run_runs_nothing(
+    fake: FakeOrchestrator, stored_runs: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = FakeRunStore(list(stored_runs.values()))
+    monkeypatch.setattr(cli, "_open_store", lambda state, profile: store)
+    result = runner.invoke(cli.app, ["voice-apply", "--voice", VOICE_ID, "--course", "docker", "--course", "k8s"])
+    assert result.exit_code == cli.EXIT_FAILURE
+    assert "k8s" in result.output
+    assert fake.calls == []
 
 
 # -- orchestrator hooks used by the CLI (agent.py: progress callback, VERIFY gate)

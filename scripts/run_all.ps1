@@ -8,12 +8,15 @@
 .EXAMPLE
   .\scripts\run_all.ps1 -RunId 22f60d39-749f-4200-8f0a-b23196292da4 -VoiceProfile <profile-id>
   (re-narrates the run in that voice and re-renders the videos; "stock" = stock voice)
+.EXAMPLE
+  .\scripts\run_all.ps1 -RunId 22f60d39-749f-4200-8f0a-b23196292da4 -VoiceProfile "Authos Voice01"
+  (a profile name works too: the CLI resolves it to the single active profile with that name)
 #>
 param(
     [string]$RunId,
     [string]$Program = "Docker",
     [string]$Lessons,
-    [string]$VoiceProfile,   # voice profile id (or "stock"); passed as --voice-profile to make/resume
+    [string]$VoiceProfile,   # voice profile id, name or "stock"; passed as --voice-profile to make/resume
     [double]$CostCap = 0,
     [switch]$SkipTests,
     [ValidateSet("auto", "review")][string]$Mode = "auto"

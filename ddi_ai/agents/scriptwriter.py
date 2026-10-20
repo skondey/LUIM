@@ -23,7 +23,18 @@ Turns one curriculum lesson into a narrated lesson script, for any subject.
    * the script names no brand, company or presenter facts (the templates'
      brand fields stay empty; the brand kit fills them later);
    * an unusable draft falls back to a script built only from the research
-     concept summaries (``draft_applied: false``).
+     concept summaries (``draft_applied: false``);
+   * **narrate-over-demo** (technical lessons, ``video.demo_ratio_target`` /
+     run param ``demo_emphasis``): a planned slides / worked-example / no demo
+     becomes a recorded ``screen_capture`` demo, and the draft's
+     ``demo_segments`` become one screen_capture shot each (``demo_01``,
+     ``demo_02``, ...; marker attrs ``demo_id`` / ``concept`` / ``keyword``)
+     with their own commands and narration over the typing. When the demo
+     share of the timeline is below the target, or a concept command is never
+     demonstrated, one rebalance request is made (:meth:`Scriptwriter._rebalance`,
+     budget-checked like :meth:`Scriptwriter.revise`). When nothing recordable
+     was drafted the planned demo is kept (footage is never faked).
+     Non-technical and physical-skill lessons are unchanged.
 3. **Render.** The validated :class:`LessonScriptContext` goes through the
    task 9.1 templates. The section markers of the rendered markdown are the
    shot boundaries.
@@ -74,8 +85,10 @@ from ddi_ai.models.base import DomainModel, utc_now
 from ddi_ai.models.course import MAX_DEMO_STEPS, Course, DemoPlan, Lesson, PracticePlan
 from ddi_ai.storage.files import FileStorage
 from ddi_ai.templates.lesson_scripts import (
+    MAX_DEMO_SEGMENTS,
     CodeSample,
     ConceptPoint,
+    DemoSegment,
     LessonScriptContext,
     LessonTemplateError,
     parse_section_markers,
@@ -108,6 +121,31 @@ TERMINAL_LANGUAGES = frozenset(
 )
 SECTION_NAMES = ("title_card", "concept", "demo", "exercise", "summary")
 NARRATION_SECTIONS = frozenset(SECTION_NAMES)
+
+# Narrate-over-demo (demo-heavy technical lessons).
+DEFAULT_DEMO_RATIO_TARGET = 0.6
+DEMO_EMPHASIS: dict[str, float] = {"demo_heavy": 0.6, "balanced": 0.35, "off": 0.0}
+# Planned demo kinds a technical lesson shows as a recorded screen_capture when demo-heavy
+# (animations and generated clips were chosen on purpose and are kept).
+UPGRADABLE_DEMO_KINDS = frozenset({"none", "slides", "worked_example"})
+DEMO_POLICY_VERSION = "narrate-over-demo/v1"
+# Sections whose terminal samples must be demonstrated on camera (exercise samples are the learner's).
+DEMONSTRATED_SECTIONS = frozenset({"concept"})
+
+
+def demo_ratio_for(emphasis: Any, default: float = DEFAULT_DEMO_RATIO_TARGET) -> float:
+    """Demo share target from the run param ``demo_emphasis`` (``demo_heavy`` / ``balanced`` / ``off``
+    or a number in [0, 0.95]); anything else gives ``default`` (``video.demo_ratio_target``)."""
+    if isinstance(emphasis, str) and emphasis.strip().lower() in DEMO_EMPHASIS:
+        return DEMO_EMPHASIS[emphasis.strip().lower()]
+    if isinstance(emphasis, (int, float)) and not isinstance(emphasis, bool) and 0 <= emphasis <= 0.95:
+        return float(emphasis)
+    return float(default)
+
+
+def demo_policy(target: float) -> str:
+    """Stamp written into technical scripts: which demo rules they were written under."""
+    return f"{DEMO_POLICY_VERSION}@{target:.2f}" if target > 0 else ""
 
 SampleKind = Literal["code", "terminal"]
 
@@ -335,6 +373,17 @@ class NarrationDraft(BaseModel):
     citations: list[str] = Field(default_factory=list)
 
 
+class DemoSegmentDraft(BaseModel):
+    """One narrate-over-demo shot: the concept it introduces, the commands typed, the narration over them."""
+
+    concept: str = ""
+    keyword: str | None = None
+    steps: list[str] = Field(default_factory=list)
+    samples: list[SampleDraft] = Field(default_factory=list)
+    narration: str = ""
+    citations: list[str] = Field(default_factory=list)
+
+
 class ScriptDraft(BaseModel):
     """What the model returns for one lesson."""
 
@@ -342,6 +391,7 @@ class ScriptDraft(BaseModel):
     concepts: list[ConceptPointDraft] = Field(default_factory=list)
     demo_steps: list[str] = Field(default_factory=list)
     demo_samples: list[SampleDraft] = Field(default_factory=list)
+    demo_segments: list[DemoSegmentDraft] = Field(default_factory=list)
     exercise_samples: list[SampleDraft] = Field(default_factory=list)
     takeaways: list[str] = Field(default_factory=list)
     narration: list[NarrationDraft] = Field(default_factory=list)
@@ -409,6 +459,52 @@ class LessonScriptDocument(DomainModel):
     # Incremented by Scriptwriter.revise() each time flagged shots are rewritten
     # (documents written before revisions existed load as 0).
     revision: int = Field(default=0, ge=0)
+    # Narrate-over-demo: share of the estimated duration in screen_capture shots, the target
+    # it was written for (None: not a demo-heavy lesson) and the policy stamp (force_scripts).
+    demo_ratio: float = Field(default=0.0, ge=0, le=1)
+    demo_ratio_target: float | None = None
+    demo_policy: str = ""
+    demo_revised: bool = False  # one extra LLM call rebalanced talk toward demo
+
+
+def demo_ratio(sections: Sequence[ScriptSection]) -> float:
+    """Share of the timeline spent in ``screen_capture`` shots (0 when there is no timeline)."""
+    total = sum(max(0.0, s.end_seconds - s.start_seconds) for s in sections)
+    if total <= 0:
+        return 0.0
+    demo = sum(max(0.0, s.end_seconds - s.start_seconds) for s in sections if s.shot == "screen_capture")
+    return round(min(1.0, demo / total), 4)
+
+
+def demo_issues(document: LessonScriptDocument, target: float, *, expect_demo: bool = False) -> list[str]:
+    """Why a technical lesson is not demo-heavy enough (empty: fine or not applicable).
+
+    * the screen_capture share is below ``target``;
+    * a command introduced by a concept shot is never typed in a screen_capture shot
+      (every command / tool / feature is demonstrated while it is talked about);
+    * ``expect_demo`` and there is no screen_capture shot with commands at all.
+    """
+    if target <= 0 or not document.technical or document.physical_skill:
+        return []
+    demos = [s for s in document.sections if s.shot == "screen_capture"]
+    demonstrated = {c for s in demos for sample in s.samples for c in sample.commands}
+    if not demonstrated:
+        return ["the lesson has no recorded demo commands; add demo_segments with real commands"] if expect_demo else []
+    issues: list[str] = []
+    ratio = demo_ratio(document.sections)
+    if ratio + 1e-9 < target:
+        issues.append(f"demo shots are {ratio:.0%} of the lesson; at least {target:.0%} is required")
+    for s in document.sections:
+        if s.section not in DEMONSTRATED_SECTIONS:
+            continue
+        for sample in s.samples:
+            for command in sample.commands:
+                if command not in demonstrated:
+                    issues.append(
+                        f"command `{command}` is introduced in the {s.section} shot but never demonstrated "
+                        "in a screen_capture shot"
+                    )
+    return list(dict.fromkeys(issues))
 
 
 @dataclass
@@ -773,6 +869,8 @@ class _Prepared:
     demo: DemoPlan
     sections: list[str]
     warnings: list[str]
+    demo_heavy: bool = False  # narrate-over-demo segments are required
+    planned_demo: DemoPlan | None = None  # the curriculum's demo when it was upgraded to screen_capture
 
 
 class Scriptwriter(SubAgent):
@@ -788,9 +886,19 @@ class Scriptwriter(SubAgent):
         words_per_minute: float | None = None,
         min_section_seconds: float | None = None,
         retrieval_k: int | None = None,
+        demo_ratio_target: float | None = None,
     ) -> None:
         super().__init__(llm, prompt_version=prompt_version)
         self.retriever = retriever
+        video = getattr(getattr(llm, "_config", None), "video", None)
+        if demo_ratio_target is None:
+            configured = getattr(video, "demo_ratio_target", None)
+            demo_ratio_target = configured if isinstance(configured, (int, float)) else None
+        self.demo_ratio_target = float(
+            DEFAULT_DEMO_RATIO_TARGET if demo_ratio_target is None else demo_ratio_target
+        )
+        if not 0 <= self.demo_ratio_target <= 0.95:
+            raise ValueError("demo_ratio_target must be between 0 and 0.95")
         scripts = getattr(getattr(llm, "_config", None), "scripts", None)
         self.words_per_minute = float(
             words_per_minute or getattr(scripts, "words_per_minute", None) or DEFAULT_WORDS_PER_MINUTE
@@ -826,7 +934,14 @@ class Scriptwriter(SubAgent):
             prepared.warnings.append(f"script draft unusable, script built from research summaries only: {exc}")
             draft, draft_applied = ScriptDraft(), False
 
+        base_warnings = list(prepared.warnings)
         markdown, document = self.assemble(course, topic_map, prepared, draft, draft_applied=draft_applied)
+        if draft_applied and prepared.demo_heavy:
+            issues = demo_issues(document, self.demo_ratio_target, expect_demo=True)
+            if issues:
+                markdown, document = await self._rebalance(
+                    course, topic_map, prepared, draft, markdown, document, issues, base_warnings
+                )
         return LessonScript(
             markdown=markdown,
             document=document,
@@ -854,14 +969,32 @@ class Scriptwriter(SubAgent):
         if not snippets and not concept_ids:
             warnings.append(f"{lesson.id}: no research matched this lesson; the script stays general")
         demo = safe_demo(lesson, topic_map, warnings)
+        technical = is_technical(topic_map, lesson)
+        target = self.demo_ratio_target
+        planned: DemoPlan | None = None
+        if technical and target > 0 and demo.kind in UPGRADABLE_DEMO_KINDS:
+            # Demo-heavy: what the lesson talks about is shown in a real recorded session.
+            planned = demo
+            demo = DemoPlan(
+                kind="screen_capture",
+                rationale=f"demo-heavy technical lesson (at least {target:.0%} narrate-over-demo)",
+                steps=list(demo.steps),
+                requires_sandbox_execution=True,
+            )
+            warnings.append(
+                f"{lesson.id}: planned {planned.kind} demo shown as recorded screen_capture shots "
+                f"(demo-heavy, target {target:.0%})"
+            )
         return _Prepared(
             lesson=lesson,
             concept_ids=concept_ids,
             snippets=list(snippets),
-            technical=is_technical(topic_map, lesson),
+            technical=technical,
             demo=demo,
             sections=expected_sections(demo, lesson.practice, topic_map.physical_skill),
             warnings=warnings,
+            demo_heavy=technical and target > 0 and demo.kind == "screen_capture",
+            planned_demo=planned,
         )
 
     def build_messages(self, course: Course, topic_map: TopicMap, prepared: _Prepared) -> list[dict[str, Any]]:
@@ -906,6 +1039,28 @@ class Scriptwriter(SubAgent):
                 "NOT ALLOWED. This is not a technical subject: leave every code field and sample list empty "
                 "and never write code, commands or code fences."
             )
+        target_words = int(lesson.duration_minutes * self.words_per_minute)
+        sections = list(prepared.sections)
+        if prepared.demo_heavy:
+            demo_words = math.ceil(self.demo_ratio_target * target_words)
+            sections = [("demo segments (demo_01, demo_02, ...)" if s == "demo" else s) for s in sections]
+            demo_rule = (
+                f"NARRATE-OVER-DEMO. This is a demo-heavy technical lesson: at least "
+                f"{self.demo_ratio_target:.0%} of the spoken words (about {demo_words} of {target_words}) go into "
+                '"demo_segments", spoken WHILE the commands run on screen in a real recorded terminal. Every command, '
+                "tool or feature the lesson introduces gets its own segment, in teaching order (2-"
+                f"{MAX_DEMO_SEGMENTS} segments). Each segment: "
+                '{"concept": the idea / feature it introduces, "keyword": 1-3 words shown beside the terminal, '
+                '"steps": what the viewer sees, "samples": [{"code": "$ <command>", "language": "bash"}] '
+                '(1-4 commands), "narration": spoken text that says what is typed and why, then what to look for in '
+                'the output, "citations"}. All segments run in order in ONE fresh sandbox, so later segments may use '
+                "what earlier ones created. The output is recorded later: describe what to look for, never quote "
+                'exact output, IDs or numbers you have not seen. Keep the "concept" narration a short overview with '
+                'no command walkthroughs, leave "demo_samples" empty and write no narration for the section "demo" '
+                "(each segment carries its own)."
+            )
+        else:
+            demo_rule = 'None for this lesson: leave "demo_segments" empty.'
         messages = self.new_conversation()
         messages.append(
             {
@@ -918,10 +1073,11 @@ class Scriptwriter(SubAgent):
                     flags=_minify(flags),
                     safety_notes=_minify(list(topic_map.safety_notes)),
                     lesson=_minify(lesson_info),
-                    sections=", ".join(prepared.sections),
-                    target_words=int(lesson.duration_minutes * self.words_per_minute),
+                    sections=", ".join(sections),
+                    target_words=target_words,
                     words_per_minute=int(self.words_per_minute),
                     code_rule=code_rule,
+                    demo_rule=demo_rule,
                     research=_minify(research),
                     sources=_minify(sources),
                 ),
@@ -945,13 +1101,14 @@ class Scriptwriter(SubAgent):
         cited: dict[str, list[str]] = {name: [] for name in SECTION_NAMES}
 
         def cite(section: str, ids: Iterable[str]) -> None:
+            bucket = cited.setdefault(section, [])
             for raw in ids:
                 sid = str(raw).strip().strip("[]").upper()
                 if not _SOURCE_ID.match(sid) or sid not in known_sources:
                     warnings.append(f"unknown citation {raw!r} in {section} dropped")
                     continue
-                if sid not in cited[section]:
-                    cited[section].append(sid)
+                if sid not in bucket:
+                    bucket.append(sid)
 
         # Prose never carries code fences (prose() strips them); for a non-technical
         # lesson the model was told not to write code at all, so say it was removed.
@@ -992,6 +1149,44 @@ class Scriptwriter(SubAgent):
         demo_samples = (
             _samples(draft.demo_samples, prepared.technical, warnings, "demo") if demo.kind != "none" else []
         )
+
+        # -- narrate-over-demo segments (one screen_capture shot each)
+        segments: list[DemoSegment] = []
+        segment_narration: list[str] = []
+        if prepared.demo_heavy and demo.kind == "screen_capture":
+            for n, seg in enumerate(draft.demo_segments, 1):
+                where = f"demo segment {n}"
+                if len(segments) >= MAX_DEMO_SEGMENTS:
+                    warnings.append(f"only the first {MAX_DEMO_SEGMENTS} demo segments kept")
+                    break
+                seg_samples = _samples(seg.samples, True, warnings, where)
+                heading = prose(seg.concept, MAX_SHORT_CHARS) or prose(seg.keyword, MAX_SHORT_CHARS)
+                if not heading or not any(script_sample(s).commands for s in seg_samples):
+                    warnings.append(f"{where} dropped: it needs a concept and at least one terminal command")
+                    continue
+                seg_steps = [s for s in (prose(x, MAX_SHORT_CHARS) for x in seg.steps) if s][:MAX_DEMO_STEPS]
+                segments.append(
+                    DemoSegment(
+                        heading=heading, keyword=prose(seg.keyword, 60), steps=seg_steps, samples=seg_samples
+                    )
+                )
+                segment_narration.append(prose(seg.narration, MAX_NARRATION_CHARS) or "")
+                cite(f"demo_{len(segments):02d}", seg.citations)
+            if segments and demo_samples:
+                shown = {c for s in segments for sample in s.samples for c in script_sample(sample).commands}
+                lost = [c for s in demo_samples for c in script_sample(s).commands if c not in shown]
+                if lost:
+                    warnings.append(f"demo_samples ignored (demo segments carry the commands): {lost}")
+                demo_samples = []
+        if (
+            prepared.planned_demo is not None
+            and not segments
+            and not any(script_sample(s).commands for s in demo_samples)
+        ):
+            # Nothing recordable was drafted: keep the curriculum's planned demo (never fake footage).
+            demo = prepared.planned_demo.model_copy(update={"steps": list(demo.steps)})
+            demo_samples = demo_samples if demo.kind != "none" else []
+            warnings.append(f"no demo commands drafted; kept the planned {demo.kind} demo")
         exercise_samples = _samples(draft.exercise_samples, prepared.technical, warnings, "exercise")
         takeaways = [t for t in (prose(x, MAX_SHORT_CHARS) for x in draft.takeaways) if t][:MAX_TAKEAWAYS]
         hook = prose(draft.hook)
@@ -1010,6 +1205,7 @@ class Scriptwriter(SubAgent):
                 hook=hook,
                 demo=demo,
                 demo_samples=demo_samples,
+                demo_segments=segments,
                 exercise_samples=exercise_samples,
                 takeaways=takeaways,
                 prerequisites=[f"{titles.get(p, p)} ({p})" if p in titles else p for p in lesson.prerequisites],
@@ -1036,8 +1232,28 @@ class Scriptwriter(SubAgent):
         for section in drafted:
             if section not in rendered:
                 warnings.append(f"narration for section {section!r} ignored: the lesson has no such section")
+        if segments and drafted.get("demo"):
+            warnings.append("narration for section 'demo' ignored: each demo segment has its own narration")
+
+        def segment_index(marker: Any) -> int | None:
+            demo_id = str(marker.attrs.get("demo_id") or "")
+            if not segments or not demo_id.startswith("demo_") or not demo_id[5:].isdigit():
+                return None
+            pos = int(demo_id[5:]) - 1
+            return pos if 0 <= pos < len(segments) else None
+
         narrations: list[str] = []
         for marker in markers:
+            seg_i = segment_index(marker)
+            if seg_i is not None:
+                text = segment_narration[seg_i]
+                if not text:
+                    seg = segments[seg_i]
+                    text = prose(" ".join([f"{seg.heading}.", *seg.steps]), MAX_NARRATION_CHARS) or seg.heading
+                    if draft_applied:
+                        warnings.append(f"no narration for demo segment {seg_i + 1}; built from its steps")
+                narrations.append(text)
+                continue
             text = " ".join(drafted.get(marker.section, []))
             if not text:
                 text = self._fallback_narration(marker.section, ctx)
@@ -1054,6 +1270,18 @@ class Scriptwriter(SubAgent):
 
         timeline = build_timeline(narrations, self.words_per_minute, self.min_section_seconds)
         samples_by_section = {"concept": concept_samples, "demo": demo_samples, "exercise": exercise_samples}
+
+        def marker_samples(marker: Any) -> list[CodeSample]:
+            seg_i = segment_index(marker)
+            if seg_i is not None:
+                return list(segments[seg_i].samples)
+            return samples_by_section.get(marker.section, [])
+
+        def marker_citations(marker: Any) -> list[str]:
+            seg_i = segment_index(marker)
+            key = f"demo_{seg_i + 1:02d}" if seg_i is not None else marker.section
+            return list(cited.get(key, []))
+
         sections = [
             ScriptSection(
                 id=f"shot_{i:02d}",
@@ -1064,8 +1292,8 @@ class Scriptwriter(SubAgent):
                 end_seconds=end,
                 narration=text,
                 word_count=word_count(text),
-                samples=[script_sample(s) for s in samples_by_section.get(marker.section, [])],
-                citations=list(cited.get(marker.section, [])),
+                samples=[script_sample(s) for s in marker_samples(marker)],
+                citations=marker_citations(marker),
             )
             for i, (marker, text, (start, end)) in enumerate(zip(markers, narrations, timeline), 1)
         ]
@@ -1109,8 +1337,71 @@ class Scriptwriter(SubAgent):
             draft_applied=draft_applied,
             prompt_version=self.prompt_version,
             lesson_fingerprint=lesson_fingerprint(course, lesson, topic_map, self.prompt_version),
+            demo_ratio=demo_ratio(sections),
+            demo_ratio_target=self.demo_ratio_target if prepared.demo_heavy else None,
+            demo_policy=demo_policy(self.demo_ratio_target) if prepared.technical else "",
         )
         return markdown, document
+
+    async def _rebalance(
+        self,
+        course: Course,
+        topic_map: TopicMap,
+        prepared: _Prepared,
+        draft: ScriptDraft,
+        markdown: str,
+        document: LessonScriptDocument,
+        issues: Sequence[str],
+        base_warnings: Sequence[str],
+    ) -> tuple[str, LessonScriptDocument]:
+        """One revision request when a demo-heavy lesson talks more than it demonstrates.
+
+        Same pattern as :meth:`revise`: the call is skipped when its worst-case
+        estimate exceeds what the budget has left, an unusable reply keeps the
+        first script, and the rewrite is only kept when it is closer to the target.
+        Never more than one extra call per lesson.
+        """
+        target = self.demo_ratio_target
+
+        def with_notes(doc: LessonScriptDocument, notes: Sequence[str], **update: Any) -> LessonScriptDocument:
+            return doc.model_copy(update={"warnings": list(dict.fromkeys([*doc.warnings, *notes])), **update})
+
+        messages = self.build_messages(course, topic_map, prepared)
+        messages.append({"role": "assistant", "content": draft.model_dump_json(exclude_defaults=True)})
+        target_words = int(prepared.lesson.duration_minutes * self.words_per_minute)
+        messages.append(
+            {
+                "role": "user",
+                "content": self.prompt(
+                    "rebalance",
+                    issues="\n".join(f"- {i}" for i in issues),
+                    ratio=f"{document.demo_ratio:.0%}",
+                    target=f"{target:.0%}",
+                    demo_words=math.ceil(target * target_words),
+                    target_words=target_words,
+                ),
+            }
+        )
+        estimate = self.estimate_call_cost(messages, ScriptDraft)
+        remaining = self.llm.usage.remaining_usd
+        if remaining is not None and estimate > Decimal(str(remaining)):
+            logger.info("%s: demo rebalance skipped, estimated $%.5f over budget", document.lesson_id, estimate)
+            return markdown, with_notes(document, [f"{i} (revision skipped: budget)" for i in issues])
+        try:
+            new_draft, _ = await self.llm.complete_json(messages, ScriptDraft, role=self.role)
+        except LLMStructuredOutputError as exc:
+            logger.warning("%s: demo rebalance reply unusable, first script kept: %s", document.lesson_id, exc)
+            return markdown, with_notes(document, [f"{i} (revision reply unusable)" for i in issues])
+
+        prepared.warnings[:] = list(base_warnings)
+        new_markdown, new_document = self.assemble(course, topic_map, prepared, new_draft)
+        left = demo_issues(new_document, target, expect_demo=True)
+        if new_document.demo_ratio + 1e-9 < document.demo_ratio and len(left) >= len(issues):
+            return markdown, with_notes(
+                document, [f"{i} (one revision tried; it was not closer to the target)" for i in issues],
+                demo_revised=True,
+            )
+        return new_markdown, with_notes(new_document, [f"{i} (after one revision)" for i in left], demo_revised=True)
 
     # ---------------------------------------------------------- fallbacks
 
@@ -1430,6 +1721,8 @@ def _render(script: LessonScript, course_source: str, research_key: str, saved: 
         f"research: {research_key}",
         f"estimated {clock(doc.estimated_seconds)} at {doc.words_per_minute:g} wpm "
         f"(planned {doc.planned_seconds // 60} min)",
+        f"demo share {doc.demo_ratio:.0%}"
+        + (f" (target {doc.demo_ratio_target:.0%})" if doc.demo_ratio_target is not None else ""),
         "",
     ]
     for s in doc.sections:
@@ -1502,8 +1795,15 @@ if __name__ == "__main__":  # pragma: no cover
 
 
 __all__ = [
+    "DEFAULT_DEMO_RATIO_TARGET",
     "DEFAULT_WORDS_PER_MINUTE",
+    "DEMO_EMPHASIS",
     "ConceptPointDraft",
+    "DemoSegmentDraft",
+    "demo_issues",
+    "demo_policy",
+    "demo_ratio",
+    "demo_ratio_for",
     "LessonScript",
     "LessonScriptDocument",
     "LexicalResearchRetriever",

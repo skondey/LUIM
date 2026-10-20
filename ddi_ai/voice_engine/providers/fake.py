@@ -78,6 +78,9 @@ class FakeVoiceProvider(VoiceProvider):
     """In-memory provider. ``calls`` records every hook call for assertions."""
 
     name = "fake"
+    # Same clone limits as ElevenLabs, so tests exercise the clip merging.
+    max_clone_samples: int | None = 25
+    max_clone_sample_bytes: int | None = 10 * 1000 * 1000
 
     def __init__(
         self,

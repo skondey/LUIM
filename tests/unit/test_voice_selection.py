@@ -1,9 +1,13 @@
-"""Choosing the narration voice: ``resume --voice-profile`` and ``voice.default_profile_id``.
+"""Choosing the narration voice: ``resume --voice-profile``, ``voice.default_profile_id``
+and the ``ddi`` CLI's profile-name lookup.
 
-In-memory store, placeholder phases: no Redis, database, LLM or voice provider.
+In-memory store, placeholder phases, fake profile fetch: no Redis, database, LLM or voice provider.
 """
 
 from __future__ import annotations
+
+from types import SimpleNamespace
+from uuid import UUID
 
 import pytest
 
@@ -98,3 +102,121 @@ def test_api_generate_uses_default_profile(tmp_path):
     assert request.voice_profile_id == PID
     run = env.client.get(f"/api/runs/{r.json()['run_id']}", headers=env.auth(user)).json()
     assert run["params"]["voice_profile_id"] == PID
+
+
+# ------------------------------------------------------------------ CLI: profile names
+
+ACTIVE_ID = UUID("11111111-2222-4333-8444-555555555555")
+OTHER_ID = UUID("66666666-7777-4888-9999-aaaaaaaaaaaa")
+
+
+def _profile(name: str, status: str = "active", pid: UUID = ACTIVE_ID, version: int = 1):
+    return SimpleNamespace(id=pid, name=name, status=status, version=version)
+
+
+@pytest.fixture
+def cli_with_voices(monkeypatch):
+    """The ddi CLI with a fake profile fetch and a recording orchestrator."""
+    pytest.importorskip("typer")
+    from typer.testing import CliRunner
+
+    from ddi_ai.cli import main as cli
+
+    profiles: list = []
+    fetches: list[bool] = []
+    calls: list[list[str]] = []
+
+    async def fetch(include_all: bool = False):
+        fetches.append(include_all)
+        return list(profiles)
+
+    def orchestrator(argv, *, approval=None, progress=None):
+        calls.append(list(argv))
+        return 0
+
+    monkeypatch.setattr(cli, "_fetch_voices", fetch)
+    monkeypatch.setattr(cli, "_orchestrator_main", orchestrator)
+    return SimpleNamespace(cli=cli, runner=CliRunner(), profiles=profiles, fetches=fetches, calls=calls)
+
+
+def test_match_voice_profile_by_name_is_case_insensitive_and_trimmed():
+    from ddi_ai.cli.main import match_voice_profile
+
+    chosen = _profile("Authos Voice01")
+    profiles = [_profile("Jane", pid=OTHER_ID), chosen]
+    assert match_voice_profile(profiles, "  authos voice01 ") is chosen
+    # An inactive older version with the same name does not make it ambiguous.
+    assert match_voice_profile([_profile("Authos Voice01", "revoked", OTHER_ID), chosen], "AUTHOS VOICE01") is chosen
+
+
+def test_match_voice_profile_errors():
+    from ddi_ai.cli.main import VoiceSelectionError, match_voice_profile
+
+    profiles = [_profile("Jane"), _profile("Bob", "pending_verification", OTHER_ID)]
+    with pytest.raises(VoiceSelectionError, match=r"available: 'Jane' \(active\), 'Bob' \(pending_verification\)"):
+        match_voice_profile(profiles, "Nobody")
+    with pytest.raises(VoiceSelectionError, match="there are no voice profiles"):
+        match_voice_profile([], "Nobody")
+    with pytest.raises(VoiceSelectionError, match="voice profile 'Bob' is pending_verification; activate it in the dashboard"):
+        match_voice_profile(profiles, "bob")
+    twins = [_profile("Jane", version=1), _profile("Jane", pid=OTHER_ID, version=2)]
+    with pytest.raises(VoiceSelectionError, match="pass the profile id") as info:
+        match_voice_profile(twins, "jane")
+    assert str(ACTIVE_ID) in str(info.value) and str(OTHER_ID) in str(info.value)
+
+
+def test_make_and_resume_resolve_voice_name_to_id(cli_with_voices):
+    env = cli_with_voices
+    env.profiles.append(_profile("Authos Voice01"))
+    result = env.runner.invoke(env.cli.app, ["make", "Docker", "--voice-profile", "Authos Voice01"])
+    assert result.exit_code == 0, result.output
+    assert f"using voice profile 'Authos Voice01' ({ACTIVE_ID})" in result.output
+    argv = env.calls[0]
+    assert argv[argv.index("--voice-profile") + 1] == str(ACTIVE_ID)
+    assert env.fetches == [True]  # all statuses, so inactive matches can be reported
+
+    run_id = "12345678-1234-5678-1234-567812345678"
+    result = env.runner.invoke(
+        env.cli.app, ["resume", run_id, "--from", "execute", "--voice-profile", "authos voice01", "--yes"])
+    assert result.exit_code == 0, result.output
+    argv = env.calls[1]
+    assert argv[argv.index("--voice-profile") + 1] == str(ACTIVE_ID)
+
+
+def test_ids_and_stock_skip_the_lookup(cli_with_voices):
+    env = cli_with_voices
+    assert env.runner.invoke(env.cli.app, ["make", "Docker", "--voice-profile", PID]).exit_code == 0
+    assert env.runner.invoke(env.cli.app, ["make", "Docker", "--voice-profile", "Stock"]).exit_code == 0
+    assert env.fetches == []
+    assert env.calls[0][env.calls[0].index("--voice-profile") + 1] == PID
+    assert env.calls[1][env.calls[1].index("--voice-profile") + 1] == "Stock"
+
+
+@pytest.mark.parametrize(
+    ("profiles", "expected"),
+    [
+        ([_profile("Jane")], "available: 'Jane' (active)"),
+        ([_profile("Authos Voice01", "revoked")], "voice profile 'Authos Voice01' is revoked; activate it"),
+        ([_profile("Authos Voice01"), _profile("authos voice01", pid=OTHER_ID, version=2)], "pass the profile id"),
+    ],
+)
+def test_unresolvable_voice_name_is_a_usage_error(cli_with_voices, profiles, expected):
+    env = cli_with_voices
+    env.profiles.extend(profiles)
+    result = env.runner.invoke(env.cli.app, ["make", "Docker", "--voice-profile", "Authos Voice01"])
+    assert result.exit_code == env.cli.EXIT_USAGE, result.output
+    assert expected in " ".join(result.output.split())
+    assert env.calls == []
+
+
+def test_voice_name_lookup_db_down_hides_the_message(cli_with_voices, monkeypatch):
+    env = cli_with_voices
+
+    async def boom(include_all: bool = False):
+        raise OSError("postgresql://user:secret@host/db")
+
+    monkeypatch.setattr(env.cli, "_fetch_voices", boom)
+    result = env.runner.invoke(env.cli.app, ["make", "Docker", "--voice-profile", "Authos Voice01"])
+    assert result.exit_code == env.cli.EXIT_FAILURE
+    assert "database unreachable (OSError)" in result.output and "secret" not in result.output
+    assert env.calls == []

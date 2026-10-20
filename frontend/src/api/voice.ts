@@ -148,6 +148,26 @@ export function getVoice(id: string, signal?: AbortSignal): Promise<VoiceProfile
   return apiFetch<VoiceProfileDetail>(`/api/voices/${encodeURIComponent(id)}`, { signal });
 }
 
+export interface DeleteVoiceResult {
+  deleted: boolean;
+  /** False when there was no cloned voice or the provider delete failed (see warnings). */
+  provider_voice_deleted: boolean;
+  warnings: string[];
+}
+
+/**
+ * DELETE /api/voices/{id}: deletes the cloned voice at the provider (best effort), the recordings,
+ * revokes the linked consent and removes the profile. Owner or admin only.
+ */
+export function deleteVoice(id: string): Promise<DeleteVoiceResult> {
+  return apiFetch<DeleteVoiceResult>(`/api/voices/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** Confirmation text shown before deleting a voice profile. */
+export function deleteVoiceConfirmText(name: string): string {
+  return `Delete '${name}'? This removes your recordings and the cloned voice at ElevenLabs. This can't be undone.`;
+}
+
 export interface MicrophoneEnrollmentItem {
   promptId: string;
   wav: Blob;

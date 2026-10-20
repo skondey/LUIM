@@ -4,6 +4,8 @@ import { setAuthTokenGetter } from './client';
 import {
   attestOwnVoice,
   createVerificationChallenge,
+  deleteVoice,
+  deleteVoiceConfirmText,
   formatCountdown,
   listConsents,
   remainingMs,
@@ -117,6 +119,30 @@ describe('live verification API calls', () => {
 
     expect(((fetchMock.mock.calls[0][1] as RequestInit).body as FormData).get('attest_own_voice')).toBe('true');
     expect(((fetchMock.mock.calls[1][1] as RequestInit).body as FormData).has('attest_own_voice')).toBe(false);
+  });
+
+  it('deleteVoice sends DELETE /api/voices/{id} without a body', async () => {
+    const reply = { deleted: true, provider_voice_deleted: true, warnings: [] };
+    fetchMock.mockResolvedValueOnce(res(200, reply));
+
+    await expect(deleteVoice('p/1')).resolves.toEqual(reply);
+
+    const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe('/api/voices/p%2F1');
+    expect(init.method).toBe('DELETE');
+    expect(init.body).toBeUndefined();
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer tok');
+  });
+
+  it('deleteVoice surfaces 403 for another owner', async () => {
+    fetchMock.mockResolvedValueOnce(res(403, { detail: 'only the owner or an admin can delete this voice profile' }));
+    await expect(deleteVoice('p1')).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('deleteVoiceConfirmText names the profile and the consequences', () => {
+    expect(deleteVoiceConfirmText('Jane')).toBe(
+      "Delete 'Jane'? This removes your recordings and the cloned voice at ElevenLabs. This can't be undone.",
+    );
   });
 
   it('surfaces the backend detail on errors (e.g. 410 expired)', async () => {

@@ -103,6 +103,24 @@ async def get_provider(config: AppConfig = Depends(get_config)) -> AsyncIterator
         await provider.aclose()
 
 
+async def get_optional_provider(config: AppConfig = Depends(get_config)) -> AsyncIterator[VoiceProvider | None]:
+    """Like :func:`get_provider`, but ``None`` instead of 503 when the provider is misconfigured.
+
+    For clean-up routes (profile deletion) that must work even without an API key.
+    """
+    from ddi_ai.voice_engine.providers.registry import provider_from_config
+
+    try:
+        provider = provider_from_config(config)
+    except (VoiceProviderConfigError, ProviderNotFoundError):
+        yield None
+        return
+    try:
+        yield provider
+    finally:
+        await provider.aclose()
+
+
 # ======================================================================= auth
 
 

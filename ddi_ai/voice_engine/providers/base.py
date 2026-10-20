@@ -23,6 +23,8 @@ that the id is a premade voice (a cloned id is refused).
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import mimetypes
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Sequence
@@ -33,7 +35,9 @@ from typing import ClassVar
 
 from ddi_ai.models.base import utc_now
 from ddi_ai.models.voice import ConsentRecord, ConsentUse
-from ddi_ai.voice_engine.errors import ConsentRequiredError
+from ddi_ai.voice_engine.errors import ConsentRequiredError, MissingDependencyError, VoiceProviderRequestError
+
+logger = logging.getLogger(__name__)
 
 AUDIO_MIME_TYPES: dict[str, str] = {
     "wav": "audio/wav",
@@ -231,6 +235,11 @@ class VoiceProvider(ABC):
     """
 
     name: ClassVar[str] = "base"
+    #: Most audio files one clone request may carry (None: no limit). Extra clips
+    #: are concatenated by :meth:`clone_voice` (see :mod:`ddi_ai.voice_engine.sample_merge`).
+    max_clone_samples: int | None = None
+    #: Largest file the provider accepts per clone sample (None: no limit); merged files stay under it.
+    max_clone_sample_bytes: int | None = None
 
     # -- public API (consent enforced) ----------------------------------------
 
@@ -246,7 +255,26 @@ class VoiceProvider(ABC):
         require_consent(consent)
         if not name or not name.strip():
             raise ValueError("voice name must not be empty")
-        return await self._clone_voice(to_samples(samples), name.strip(), description=description)
+        items = await self._fit_clone_limits(to_samples(samples))
+        return await self._clone_voice(items, name.strip(), description=description)
+
+    async def _fit_clone_limits(self, samples: list[AudioSample]) -> list[AudioSample]:
+        """Merge consecutive clips when there are more than :attr:`max_clone_samples` (no audio is dropped)."""
+        limit = self.max_clone_samples
+        if limit is None or len(samples) <= limit:
+            return samples
+        from ddi_ai.voice_engine.sample_merge import merge_samples  # lazy: it imports this module
+
+        try:
+            merged = await asyncio.to_thread(
+                merge_samples, samples, max_samples=limit, max_bytes=self.max_clone_sample_bytes, provider=self.name
+            )
+        except MissingDependencyError as exc:
+            raise VoiceProviderRequestError(
+                f"{len(samples)} audio samples exceed the {self.name} limit of {limit} and cannot be merged: {exc}"
+            ) from exc
+        logger.info("merged %d clips into %d samples for %s", len(samples), len(merged), self.name)
+        return merged
 
     async def synthesize(
         self,

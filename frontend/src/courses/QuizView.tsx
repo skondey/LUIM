@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import {
+  hasPassed,
   initialOrder,
-  isMultiSelect,
   moveItem,
-  questionText,
+  rubricMatches,
   scoreQuiz,
   type Quiz,
   type QuizQuestion,
@@ -15,19 +15,33 @@ interface Props {
   quiz: Quiz;
 }
 
+const DIFFICULTY_STYLE: Record<string, string> = {
+  easy: 'bg-green-100 text-green-900',
+  medium: 'bg-brand-gold/30 text-brand-ink',
+  hard: 'bg-red-100 text-red-900',
+};
+
+function initialResponses(quiz: Quiz): Record<string, QuizResponse | undefined> {
+  const init: Record<string, QuizResponse | undefined> = {};
+  for (const q of quiz.questions) if (q.kind === 'ordering') init[q.id] = initialOrder(q);
+  return init;
+}
+
 /** Practice quiz: answers are scored locally and never submitted. */
 export default function QuizView({ quiz }: Props) {
-  const [responses, setResponses] = useState<Record<string, QuizResponse | undefined>>(() => {
-    const init: Record<string, QuizResponse | undefined> = {};
-    for (const q of quiz.questions) if (q.type === 'ordering') init[q.id] = initialOrder(q);
-    return init;
-  });
+  const [responses, setResponses] = useState(() => initialResponses(quiz));
   const [score, setScore] = useState<QuizScore | null>(null);
 
-  const set = (id: string, value: QuizResponse) => {
-    setResponses((r) => ({ ...r, [id]: value }));
+  if (quiz.questions.length === 0) {
+    return <p className="text-sm text-slate-600">This quiz has no questions yet.</p>;
+  }
+
+  const set = (id: string, value: QuizResponse) => setResponses((r) => ({ ...r, [id]: value }));
+  const retry = () => {
+    setResponses(initialResponses(quiz));
     setScore(null);
   };
+  const passMark = quiz.passThreshold ?? 0.8;
 
   return (
     <form
@@ -40,28 +54,82 @@ export default function QuizView({ quiz }: Props) {
       {quiz.title && <h3 className="text-lg font-semibold">{quiz.title}</h3>}
       <ol className="space-y-6">
         {quiz.questions.map((q, i) => (
-          <li key={q.id}>
-            <QuestionField index={i} q={q} value={responses[q.id]} onChange={(v) => set(q.id, v)} />
-            {score && (
-              <div
-                className={`mt-2 rounded-md p-3 text-sm ${score.results[q.id] ? 'bg-green-50 text-green-900' : 'bg-red-50 text-red-900'}`}
-              >
-                <strong>{score.results[q.id] ? 'Correct.' : 'Not quite.'}</strong>
-                {q.explanation && <span> {q.explanation}</span>}
-              </div>
-            )}
+          <li key={q.id} className="space-y-2">
+            <QuestionField
+              index={i}
+              q={q}
+              value={responses[q.id]}
+              locked={score !== null}
+              onChange={(v) => set(q.id, v)}
+            />
+            {score && <Feedback q={q} correct={score.results[q.id] ?? false} response={responses[q.id]} />}
           </li>
         ))}
       </ol>
       <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" className="btn-primary">
-          Check answers
-        </button>
+        {score ? (
+          <button type="button" className="btn-secondary" onClick={retry}>
+            Try again
+          </button>
+        ) : (
+          <button type="submit" className="btn-primary">
+            Check answers
+          </button>
+        )}
         <p aria-live="polite" className="text-sm font-medium">
-          {score && `Practice score: ${score.correct} / ${score.total} (${score.percent}%)`}
+          {score &&
+            `Practice score: ${score.correct} / ${score.total} (${score.percent}%). ${
+              hasPassed(score, passMark) ? 'Passed' : 'Not passed yet'
+            } (pass mark ${Math.round(passMark * 100)}%).`}
         </p>
       </div>
     </form>
+  );
+}
+
+function DifficultyBadge({ difficulty }: { difficulty?: string }) {
+  if (!difficulty) return null;
+  const style = DIFFICULTY_STYLE[difficulty.toLowerCase()] ?? 'bg-slate-100 text-slate-800';
+  return <span className={`ml-2 rounded px-2 py-0.5 text-xs font-semibold capitalize ${style}`}>{difficulty}</span>;
+}
+
+function Feedback({ q, correct, response }: { q: QuizQuestion; correct: boolean; response: QuizResponse | undefined }) {
+  const typed = typeof response === 'string' ? response : '';
+  const matches = q.kind === 'text' ? rubricMatches(q, typed) : [];
+  return (
+    <div className={`rounded-md p-3 text-sm ${correct ? 'bg-green-50 text-green-900' : 'bg-red-50 text-red-900'}`}>
+      <p>
+        <strong>{correct ? 'Correct.' : 'Not quite.'}</strong>
+        {q.explanation && <span> {q.explanation}</span>}
+      </p>
+      {q.kind === 'ordering' && !correct && q.correctOrder.length > 0 && (
+        <p className="mt-2">
+          Correct order:{' '}
+          {q.correctOrder.map((id) => q.options.find((o) => o.id === id)?.text ?? id).join(' → ')}
+        </p>
+      )}
+      {q.kind === 'text' && q.referenceAnswer && (
+        <p className="mt-2">
+          <strong>Reference answer:</strong> {q.referenceAnswer}
+        </p>
+      )}
+      {q.kind === 'text' && q.rubric.length > 0 && (
+        <div className="mt-2">
+          <p className="font-semibold">A good answer covers:</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {q.rubric.map((r, i) => (
+              <li key={i}>
+                {r.criterion}
+                {r.points !== undefined && <span className="opacity-75"> ({r.points} pt)</span>}
+                {r.keywords.length > 0 && (
+                  <span className="opacity-75"> {matches[i] ? '· covered in your answer' : '· not found in your answer'}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -69,35 +137,37 @@ function QuestionField({
   index,
   q,
   value,
+  locked,
   onChange,
 }: {
   index: number;
   q: QuizQuestion;
   value: QuizResponse | undefined;
+  locked: boolean;
   onChange: (v: QuizResponse) => void;
 }) {
-  const legend = (
-    <legend className="font-medium">
-      {index + 1}. {questionText(q)}
-    </legend>
+  const heading = (
+    <>
+      {index + 1}. {q.text}
+      <DifficultyBadge difficulty={q.difficulty} />
+    </>
   );
   const code = q.code ? (
     <pre className="my-2 overflow-x-auto rounded bg-slate-900 p-3 text-sm text-slate-100">
-      <code>{q.code}</code>
+      <code className={q.code.language ? `language-${q.code.language}` : undefined}>{q.code.code}</code>
     </pre>
   ) : null;
-  const options = q.options ?? [];
 
-  if (q.type === 'multiple_choice' || q.type === 'true_false') {
-    const multi = isMultiSelect(q);
+  if (q.kind === 'single' || q.kind === 'multiple') {
+    const multi = q.kind === 'multiple';
     const selected = Array.isArray(value) ? value : [];
     return (
-      <fieldset>
-        {legend}
+      <fieldset disabled={locked}>
+        <legend className="font-medium">{heading}</legend>
         {code}
-        {multi && <p className="field-hint">Select all that apply.</p>}
+        <p className="field-hint">{multi ? 'Select all that apply.' : 'Choose one answer.'}</p>
         <div className="mt-2 space-y-1">
-          {options.map((o) => (
+          {q.options.map((o) => (
             <label key={o.id} className="flex items-center gap-2">
               <input
                 type={multi ? 'checkbox' : 'radio'}
@@ -121,12 +191,13 @@ function QuestionField({
     );
   }
 
-  if (q.type === 'ordering') {
+  if (q.kind === 'ordering') {
     const order = Array.isArray(value) ? value : initialOrder(q);
-    const byId = new Map(options.map((o) => [o.id, o.text]));
+    const byId = new Map(q.options.map((o) => [o.id, o.text]));
     return (
-      <fieldset>
-        {legend}
+      <fieldset disabled={locked}>
+        <legend className="font-medium">{heading}</legend>
+        {code}
         <p className="field-hint">Use the Move up / Move down buttons to put the items in order.</p>
         <ol className="mt-2 space-y-1">
           {order.map((id, i) => (
@@ -160,22 +231,28 @@ function QuestionField({
   }
 
   const inputId = `q-${q.id}-answer`;
+  const long = q.type === 'short_answer';
+  const common = {
+    id: inputId,
+    'aria-labelledby': `${inputId}-label`,
+    disabled: locked,
+    className: `field-input mt-2 ${q.type === 'code_output' ? 'font-mono' : ''}`,
+    value: typeof value === 'string' ? value : '',
+  };
   return (
     <div>
       <p className="font-medium" id={`${inputId}-label`}>
-        {index + 1}. {questionText(q)}
+        {heading}
       </p>
       {code}
       <label htmlFor={inputId} className="sr-only">
         Your answer
       </label>
-      <input
-        id={inputId}
-        aria-labelledby={`${inputId}-label`}
-        className={`field-input mt-2 ${q.type === 'code_output' ? 'font-mono' : ''}`}
-        value={typeof value === 'string' ? value : ''}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      {long ? (
+        <textarea rows={3} {...common} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <input {...common} onChange={(e) => onChange(e.target.value)} />
+      )}
     </div>
   );
 }

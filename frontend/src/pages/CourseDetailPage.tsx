@@ -9,12 +9,17 @@ import {
   type Lesson,
   type Season,
 } from '../api/courses';
+import AssessmentView from '../courses/AssessmentView';
+import LabView, { DemoStatusView } from '../courses/LabView';
 import QuizView from '../courses/QuizView';
 import WidgetView from '../courses/WidgetView';
-import { quizPathForSeason, type Quiz } from '../courses/quiz';
+import { CAPSTONE_PATH, seasonProjectPath } from '../courses/assessment';
+import { assetPathSet } from '../courses/assets';
+import { getAssessment, getDemoStatus, getLab, getQuiz } from '../courses/labApi';
+import { quizPathForSeason } from '../courses/quiz';
+import { sandboxPathForLesson, shotlistPathForLesson } from '../courses/sandbox';
+import { useLoad, type Load } from '../courses/useLoad';
 import type { Widget } from '../courses/widgets';
-
-type Load<T> = { state: 'idle' } | { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; value: T };
 
 const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
 
@@ -45,30 +50,22 @@ function useBlobUrl(slug: string, path: string | null): Load<string> {
   return load;
 }
 
-function useJson<T>(slug: string, path: string | null): Load<T> {
-  const [load, setLoad] = useState<Load<T>>({ state: 'idle' });
-  useEffect(() => {
-    if (!path) {
-      setLoad({ state: 'idle' });
-      return;
-    }
-    const controller = new AbortController();
-    setLoad({ state: 'loading' });
-    getCourseJson<T>(slug, path, controller.signal)
-      .then((value) => setLoad({ state: 'ready', value }))
-      .catch((err: unknown) => {
-        if (!controller.signal.aborted) setLoad({ state: 'error', message: errorText(err, 'File could not be loaded.') });
-      });
-    return () => controller.abort();
-  }, [slug, path]);
-  return load;
-}
-
 /** Prefer the conventional location, else any asset ending in `<lessonId>.<ext>`. */
 function findAsset(paths: Set<string>, preferred: string, lessonId: string, ext: string): string | null {
   if (paths.has(preferred)) return preferred;
   const suffix = `${lessonId}.${ext}`;
   for (const p of paths) if (p.endsWith(`/${suffix}`) || p === suffix) return p;
+  return null;
+}
+
+function LoadStatus({ load, what }: { load: Load<unknown>; what: string }) {
+  if (load.state === 'loading') return <p className="text-sm" aria-live="polite">Loading {what}…</p>;
+  if (load.state === 'error')
+    return (
+      <p role="alert" className="text-sm text-red-800">
+        {load.message}
+      </p>
+    );
   return null;
 }
 
@@ -106,30 +103,23 @@ export default function CourseDetailPage() {
     );
 
   const { course, assets } = detail.value;
-  return (
-    <CourseView
-      slug={slug}
-      course={course}
-      assetPaths={new Set(assets.map((a) => a.path))}
-      selected={selected}
-      onSelect={setSelected}
-    />
-  );
+  return <CourseView slug={slug} course={course} assets={assets ?? []} selected={selected} onSelect={setSelected} />;
 }
 
 function CourseView({
   slug,
   course,
-  assetPaths,
+  assets,
   selected,
   onSelect,
 }: {
   slug: string;
   course: CourseDetail['course'];
-  assetPaths: Set<string>;
+  assets: CourseDetail['assets'];
   selected: { season: Season; lesson: Lesson } | null;
   onSelect: (s: { season: Season; lesson: Lesson }) => void;
 }) {
+  const assetPaths = useMemo(() => assetPathSet(assets, slug), [assets, slug]);
   const widgetPaths = useMemo(
     () => [...assetPaths].filter((p) => p.startsWith('widgets/') && p.endsWith('.json')).sort(),
     [assetPaths],
@@ -155,6 +145,7 @@ function CourseView({
               <ol className="mt-1 space-y-1">
                 {s.lessons.map((l) => {
                   const active = selected?.lesson.id === l.id;
+                  const hasLab = assetPaths.has(sandboxPathForLesson(l.id));
                   return (
                     <li key={l.id}>
                       <button
@@ -165,6 +156,7 @@ function CourseView({
                       >
                         {l.title}
                         {l.duration_minutes ? <span className="opacity-75"> · {l.duration_minutes} min</span> : null}
+                        {hasLab && <span className="opacity-75"> · lab</span>}
                       </button>
                     </li>
                   );
@@ -183,11 +175,17 @@ function CourseView({
 
         <div className="space-y-6">
           {selected ? (
-            <LessonPanel key={selected.lesson.id} slug={slug} lesson={selected.lesson} assetPaths={assetPaths} />
+            <>
+              <LessonPanel key={selected.lesson.id} slug={slug} lesson={selected.lesson} assetPaths={assetPaths} />
+              <PracticeLab key={`lab-${selected.lesson.id}`} slug={slug} lesson={selected.lesson} assetPaths={assetPaths} />
+            </>
           ) : (
             <p className="card text-sm">This course has no lessons yet.</p>
           )}
           {selected && <SeasonQuiz key={selected.season.number} slug={slug} season={selected.season} assetPaths={assetPaths} />}
+          {selected && (
+            <SeasonProject key={`project-${selected.season.number}`} slug={slug} season={selected.season} assetPaths={assetPaths} />
+          )}
           {widgetPaths.length > 0 && (
             <section className="card space-y-3" aria-labelledby="widgets-h">
               <h2 id="widgets-h" className="text-xl">
@@ -212,6 +210,7 @@ function CourseView({
               {widgetPath && <WidgetLoader key={widgetPath} slug={slug} path={widgetPath} />}
             </section>
           )}
+          {assetPaths.has(CAPSTONE_PATH) && <Capstone slug={slug} />}
         </div>
       </div>
     </div>
@@ -223,6 +222,8 @@ function LessonPanel({ slug, lesson, assetPaths }: { slug: string; lesson: Lesso
   const vttPath = findAsset(assetPaths, `videos/${lesson.id}.vtt`, lesson.id, 'vtt');
   const video = useBlobUrl(slug, videoPath);
   const captions = useBlobUrl(slug, vttPath);
+  const hasDemo = assetPaths.has(shotlistPathForLesson(lesson.id));
+  const demo = useLoad(hasDemo ? `${slug}/${lesson.id}` : null, (signal) => getDemoStatus(slug, lesson.id, signal));
 
   return (
     <section className="card space-y-3" aria-labelledby="lesson-h">
@@ -245,6 +246,33 @@ function LessonPanel({ slug, lesson, assetPaths }: { slug: string; lesson: Lesso
       {video.state === 'ready' && vttPath && captions.state !== 'ready' && (
         <p className="text-sm text-slate-600">{captions.state === 'error' ? 'Captions could not be loaded.' : 'Loading captions…'}</p>
       )}
+      {hasDemo && (
+        <div className="border-t border-slate-200 pt-3">
+          <h3 className="mb-1 font-semibold">Terminal demo</h3>
+          <LoadStatus load={demo} what="demo status" />
+          {demo.state === 'ready' && <DemoStatusView demo={demo.value} />}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PracticeLab({ slug, lesson, assetPaths }: { slug: string; lesson: Lesson; assetPaths: Set<string> }) {
+  const hasLab = assetPaths.has(sandboxPathForLesson(lesson.id));
+  const lab = useLoad(hasLab ? `${slug}/${lesson.id}` : null, (signal) => getLab(slug, lesson.id, signal), 'The practice lab could not be loaded.');
+  return (
+    <section className="card space-y-3" aria-labelledby="lab-h">
+      <h2 id="lab-h" className="text-xl">
+        Practice lab
+      </h2>
+      {!hasLab && (
+        <p className="text-sm text-slate-600">
+          There is no hands-on lab for this lesson. Pick a lesson marked “lab” in the curriculum, or try the season quiz
+          below.
+        </p>
+      )}
+      <LoadStatus load={lab} what="practice lab" />
+      {lab.state === 'ready' && <LabView lab={lab.value} />}
     </section>
   );
 }
@@ -252,7 +280,7 @@ function LessonPanel({ slug, lesson, assetPaths }: { slug: string; lesson: Lesso
 function SeasonQuiz({ slug, season, assetPaths }: { slug: string; season: Season; assetPaths: Set<string> }) {
   const path = quizPathForSeason(season.number);
   const [open, setOpen] = useState(false);
-  const quiz = useJson<Quiz>(slug, open ? path : null);
+  const quiz = useLoad(open ? path : null, (signal) => getQuiz(slug, path, signal), 'The quiz could not be loaded.');
   if (!assetPaths.has(path)) return null;
   return (
     <section className="card space-y-3" aria-labelledby="quiz-h">
@@ -264,19 +292,43 @@ function SeasonQuiz({ slug, season, assetPaths }: { slug: string; season: Season
           Start quiz
         </button>
       )}
-      {quiz.state === 'loading' && <p className="text-sm">Loading quiz…</p>}
-      {quiz.state === 'error' && (
-        <p role="alert" className="text-sm text-red-800">
-          {quiz.message}
-        </p>
-      )}
-      {quiz.state === 'ready' && <QuizView quiz={{ ...quiz.value, questions: quiz.value.questions ?? [] }} />}
+      <LoadStatus load={quiz} what="quiz" />
+      {quiz.state === 'ready' && <QuizView quiz={quiz.value} />}
+    </section>
+  );
+}
+
+function SeasonProject({ slug, season, assetPaths }: { slug: string; season: Season; assetPaths: Set<string> }) {
+  const path = seasonProjectPath(season.number);
+  const exists = assetPaths.has(path);
+  const project = useLoad(exists ? path : null, (signal) => getAssessment(slug, path, signal), 'The project brief could not be loaded.');
+  if (!exists) return null;
+  return (
+    <section className="card space-y-3" aria-labelledby="project-h">
+      <h2 id="project-h" className="text-xl">
+        Season {season.number} project
+      </h2>
+      <LoadStatus load={project} what="project brief" />
+      {project.state === 'ready' && <AssessmentView assessment={project.value} />}
+    </section>
+  );
+}
+
+function Capstone({ slug }: { slug: string }) {
+  const capstone = useLoad(CAPSTONE_PATH, (signal) => getAssessment(slug, CAPSTONE_PATH, signal), 'The capstone brief could not be loaded.');
+  return (
+    <section className="card space-y-3" aria-labelledby="capstone-h">
+      <h2 id="capstone-h" className="text-xl">
+        Capstone
+      </h2>
+      <LoadStatus load={capstone} what="capstone brief" />
+      {capstone.state === 'ready' && <AssessmentView assessment={capstone.value} />}
     </section>
   );
 }
 
 function WidgetLoader({ slug, path }: { slug: string; path: string }) {
-  const widget = useJson<Widget>(slug, path);
+  const widget = useLoad(path, (signal) => getCourseJson<Widget>(slug, path, signal));
   if (widget.state === 'loading' || widget.state === 'idle') return <p className="text-sm">Loading exercise…</p>;
   if (widget.state === 'error')
     return (

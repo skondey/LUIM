@@ -23,9 +23,14 @@ Steps:
      terminal samples, else concept bullets from the narration sentences);
    * ``animation`` shots - the bullet slide with a progressive reveal;
    * ``screen_capture`` shots - the recorded terminal / browser clips of the
-     section from the demo shot list, frozen on the last frame or trimmed at
-     the end to fit the narration. Without recorded media the section falls
-     back to a slide (warning); footage is never faked;
+     section from the demo shot list (each demo-heavy section has its own
+     ``<section_id>.cast``). Terminal casts are paced with ``video.demo``
+     (:mod:`ddi_ai.video_pipeline.demo_render`: typing speed, pauses, window
+     chrome, zoom to >= ``min_font_px``, split layout with the narrated concept,
+     tool icon) and scaled so the demo covers the narration, then the last
+     frame is held; narration is never cut. Browser clips keep their timing and
+     zoom to the element of each step with a callout. Without recorded media
+     the section falls back to a slide (warning); footage is never faked;
    * ``generated_video`` shots - slides, unless ``video.generative_enabled``;
      no generative provider is integrated yet, so even then slides are used
      with a warning (Req 13.6);
@@ -73,6 +78,16 @@ from ddi_ai.storage.files import FileStorage
 from ddi_ai.templates.lesson_scripts import DEMO_HEADINGS
 from ddi_ai.video_pipeline.captions import spans_from_timing, split_sentences, webvtt_for
 from ddi_ai.video_pipeline.compositor import CastError, Compositor, fit_clips
+from ddi_ai.video_pipeline.demo_render import (
+    DEFAULT_MIN_FONT_PX,
+    DEFAULT_PROMPT,
+    DemoClipOptions,
+    DemoPacing,
+    RetimedCast,
+    panel_for,
+    retime_cast,
+)
+from ddi_ai.video_pipeline.icons import detect_tool, tool_icon
 from ddi_ai.video_pipeline.ffmpeg import (
     EncodeSettings,
     FFmpegError,
@@ -86,6 +101,7 @@ from ddi_ai.video_pipeline.slides import (
     SlideRender,
     SlideStyle,
     background_inventory,
+    ensure_contrast,
     render_code,
     render_concept,
     render_outro,
@@ -133,6 +149,10 @@ class EDLClip(DomainModel):
     sample_index: int | None = None  # code slides: script sample shown
     label: str = ""
     failed: bool = False  # the recorded command / step failed (shown as it happened)
+    # Paced terminal clip (video.demo): media times are in the paced timeline at this scale
+    # of the configured pacing. None: drawn with the recorded timing.
+    pace_scale: float | None = None
+    zoom_box: list[float] | None = None  # browser clips: element zoomed to, with a callout
 
     @property
     def total_frames(self) -> int:
@@ -153,6 +173,12 @@ class EDLEntry(DomainModel):
     bullets: list[str] = Field(default_factory=list)
     clips: list[EDLClip] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    # Demo shots: side-panel keyword (script marker concept / keyword) and the tool shown
+    # with its icon; the icon's source file and licence are recorded at render time.
+    demo_keyword: str = ""
+    tool: str | None = None
+    icon_source: str | None = None
+    icon_licence: str | None = None
 
     @property
     def duration_seconds(self) -> float:
@@ -234,6 +260,114 @@ def _demo_shots(shotlist: Mapping[str, Any] | None, section_id: str, prefix: str
     return sorted(shots, key=lambda s: s.get("order", 0))
 
 
+def _media_frames(shot: Mapping[str, Any], fps: int) -> int:
+    return max(
+        0, int(round(float(shot["media_end_seconds"]) * fps)) - int(round(float(shot["media_start_seconds"]) * fps))
+    )
+
+
+def _clip_for(shot: Mapping[str, Any], frames: int, freeze: int, zoom: bool = False) -> EDLClip:
+    bbox = shot.get("bbox") if zoom and shot.get("kind") == "browser" else None
+    return EDLClip(
+        kind=shot["kind"],
+        source=shot["key"],
+        media_start_seconds=float(shot["media_start_seconds"]),
+        media_end_seconds=float(shot["media_end_seconds"]),
+        frames=frames,
+        freeze_frames=freeze,
+        label=str(shot.get("label") or shot.get("id") or ""),
+        failed=bool(shot.get("failed")),
+        zoom_box=[float(v) for v in bbox] if bbox and len(bbox) == 4 else None,
+    )
+
+
+def _recorded_clips(shots: Sequence[Mapping[str, Any]], frames: int, fps: int, warnings: list[str]) -> list[EDLClip]:
+    """Clips with their recorded timing: last frame frozen when short, end trimmed when long."""
+    media = [_media_frames(s, fps) for s in shots]
+    fits = fit_clips(media, frames)
+    trimmed = sum(media) - sum(f.used_frames for f in fits)
+    if trimmed > 0:
+        warnings.append(f"recording is {trimmed / fps:.1f}s longer than the narration; end trimmed")
+    return [
+        _clip_for(shot, fit.used_frames, fit.freeze_frames)
+        for shot, fit in zip(shots, fits, strict=True)
+        if fit.used_frames or fit.freeze_frames
+    ]
+
+
+def _paced_clips(
+    shots: Sequence[Mapping[str, Any]],
+    frames: int,
+    fps: int,
+    casts: Mapping[str, RetimedCast],
+    pacing: DemoPacing,
+    zoom: bool,
+    warnings: list[str],
+) -> list[EDLClip]:
+    """Narrate-over-demo timing for one shot.
+
+    Consecutive terminal shots of one cast become one clip in the cast's paced
+    timeline (:class:`DemoPacing`). All paced clips share one scale chosen so the
+    demo covers the narration: ``frames`` (what is left after browser clips,
+    which keep their real timing) / paced length, clamped to
+    ``[min_pace_scale, max_pace_stretch]``. Shorter: the last frame is held;
+    longer even at the fastest pace: the end is trimmed with a warning. The
+    narration is never cut and the recorded output is never changed.
+    """
+    groups: list[list[Mapping[str, Any]]] = []
+    for shot in shots:
+        if groups and shot["kind"] == "terminal" and groups[-1][0]["kind"] == "terminal" and groups[-1][0]["key"] == shot["key"]:
+            groups[-1].append(shot)
+        else:
+            groups.append([shot])
+    items: list[tuple[list[Mapping[str, Any]], RetimedCast | None, float, float]] = []
+    for group in groups:
+        rc = casts.get(group[0]["key"]) if group[0]["kind"] == "terminal" else None
+        if rc is not None and rc.paced:
+            a, b = rc.span(float(group[0]["media_start_seconds"]), float(group[-1]["media_end_seconds"]))
+            items.append((group, rc, a, b))
+        else:
+            items += [([s], None, float(s["media_start_seconds"]), float(s["media_end_seconds"])) for s in group]
+    flexible = sum((b - a) * fps for _, rc, a, b in items if rc is not None)
+    fixed = sum(_media_frames(g[0], fps) for g, rc, _, _ in items if rc is None)
+    scale = 1.0
+    if flexible > 0:
+        room = frames - fixed
+        scale = pacing.clamp_scale(room / flexible if room > 0 else 0.0)
+    media = [
+        max(1, int(round((b - a) * scale * fps))) if rc is not None else _media_frames(g[0], fps)
+        for g, rc, a, b in items
+    ]
+    fits = fit_clips(media, frames)
+    trimmed = sum(media) - sum(f.used_frames for f in fits)
+    if trimmed > 0:
+        warnings.append(
+            f"demo is {trimmed / fps:.1f}s longer than the narration even at the fastest pacing; end trimmed"
+        )
+    clips: list[EDLClip] = []
+    for (group, rc, a, b), fit in zip(items, fits, strict=True):
+        if fit.used_frames == 0 and fit.freeze_frames == 0:
+            continue
+        if rc is None:
+            clips.append(_clip_for(group[0], fit.used_frames, fit.freeze_frames, zoom))
+            continue
+        labels = [str(s.get("label") or "") for s in group]
+        clips.append(
+            EDLClip(
+                kind="terminal",
+                source=group[0]["key"],
+                media_start_seconds=round(a * scale, 6),
+                media_end_seconds=round(b * scale, 6),
+                frames=fit.used_frames,
+                freeze_frames=fit.freeze_frames,
+                label=labels[0] + (f" (+{len(labels) - 1} more)" if len(labels) > 1 else ""),
+                failed=any(bool(s.get("failed")) for s in group),
+                pace_scale=round(scale, 6),
+            )
+        )
+    return clips
+
+
 def _slide_clips(
     script: LessonScriptDocument, section: ScriptSection, frames: int, bullets: list[str], animate: bool
 ) -> list[EDLClip]:
@@ -267,8 +401,17 @@ def build_edl(
     generative_enabled: bool = False,
     outro_seconds: float = DEFAULT_OUTRO_SECONDS,
     available: set[str] | None = None,
+    casts: Mapping[str, RetimedCast] | None = None,
+    pacing: DemoPacing | None = None,
+    zoom: bool = False,
 ) -> EditDecisionList:
-    """Shot list with frame-exact spans. ``available``: storage keys of recorded media that exist (None = trust)."""
+    """Shot list with frame-exact spans. ``available``: storage keys of recorded media that exist (None = trust).
+
+    ``casts`` (storage key -> :func:`~ddi_ai.video_pipeline.demo_render.retime_cast` of that
+    cast) with ``pacing``: terminal shots are paced and scaled to cover the narration
+    (:func:`_paced_clips`); without them clips keep their recorded timing. ``zoom``:
+    browser clips zoom to the element of the step (shot ``bbox``).
+    """
     warnings: list[str] = []
     spans, source = _spans(script, timing, fps, warnings)
     demo_prefix = f"courses/{script.course_slug}/demos/{script.lesson_id}"
@@ -295,29 +438,10 @@ def build_edl(
             ]
             if shots:
                 render = "screen_capture"
-                media = [
-                    max(0, int(round(float(s["media_end_seconds"]) * fps)) - int(round(float(s["media_start_seconds"]) * fps)))
-                    for s in shots
-                ]
-                fits = fit_clips(media, frames)
-                trimmed = sum(media) - sum(f.used_frames for f in fits)
-                if trimmed > 0:
-                    entry_warnings.append(f"recording is {trimmed / fps:.1f}s longer than the narration; end trimmed")
-                for shot, fit in zip(shots, fits, strict=True):
-                    if fit.used_frames == 0 and fit.freeze_frames == 0:
-                        continue
-                    clips.append(
-                        EDLClip(
-                            kind=shot["kind"],
-                            source=shot["key"],
-                            media_start_seconds=float(shot["media_start_seconds"]),
-                            media_end_seconds=float(shot["media_end_seconds"]),
-                            frames=fit.used_frames,
-                            freeze_frames=fit.freeze_frames,
-                            label=str(shot.get("label") or shot.get("id") or ""),
-                            failed=bool(shot.get("failed")),
-                        )
-                    )
+                if casts is not None and pacing is not None:
+                    clips = _paced_clips(shots, frames, fps, casts, pacing, zoom, entry_warnings)
+                else:
+                    clips = _recorded_clips(shots, frames, fps, entry_warnings)
             else:
                 fallback = "no recorded screen capture for this section; slide shown (footage is never faked)"
         elif section.shot == "animation":
@@ -336,8 +460,15 @@ def build_edl(
             clips = _slide_clips(script, section, frames, bullets, animate=render == "animation")
         if fallback:
             entry_warnings.append(fallback)
+        demo_keyword, tool = "", None
+        if section.section == "demo" or render == "screen_capture":
+            demo_keyword = str(section.attrs.get("keyword") or section.attrs.get("concept") or "")
+            commands = [c for sample in section.samples for c in sample.commands]
+            tool = detect_tool(commands, " ".join([demo_keyword, section.attrs.get("concept", "")]))
         entries.append(
             EDLEntry(
+                demo_keyword=demo_keyword,
+                tool=tool,
                 id=section.id,
                 section=section.section,
                 shot=section.shot,
@@ -418,7 +549,9 @@ class VideoResult:
 REUSE_STAGE = "videos"
 # Bump when the rendering code changes in a way that should invalidate stored videos.
 # 2: image / gradient slide backgrounds with effective-background contrast.
-RENDER_VERSION = 2
+# 3: narrate-over-demo: paced / framed / zoomed terminal demos, split layout, tool icons,
+#    browser zoom + callouts (recordings are reused: pacing is render-time only).
+RENDER_VERSION = 3
 
 
 class VideoProducer:
@@ -449,6 +582,14 @@ class VideoProducer:
         self.captions_enabled = bool(getattr(captions, "enabled", True))
         self.burn_captions = burn_captions if burn_captions is not None else bool(getattr(captions, "burn_in", False))
         self.generative_enabled = bool(getattr(video_config, "generative_enabled", False))
+        # Demo presentation (video.demo): render-time only, recordings are never changed.
+        demo = getattr(video_config, "demo", None)
+        self.pacing = DemoPacing.from_config(demo)
+        layout = getattr(demo, "layout", "split")
+        self.demo_layout = layout if layout in ("split", "full") else "split"
+        self.min_font_px = int(getattr(demo, "min_font_px", DEFAULT_MIN_FONT_PX) or DEFAULT_MIN_FONT_PX)
+        self.prompt = str(getattr(demo, "prompt", DEFAULT_PROMPT) or DEFAULT_PROMPT)
+        self.zoom = bool(getattr(demo, "zoom", True))
 
     # -------------------------------------------------------------- inputs
 
@@ -481,6 +622,7 @@ class VideoProducer:
         shotlist = self._json(f"courses/{slug}/demos/{lesson_id}/shotlist.json")
         prefix = f"courses/{slug}/demos/{lesson_id}"
         available = set(self.storage.list(prefix)) if shotlist else set()
+        casts = self._retimed_casts(shotlist, prefix, available, warnings) if not self.agg else None
         edl = build_edl(
             script,
             timing,
@@ -491,9 +633,40 @@ class VideoProducer:
             generative_enabled=self.generative_enabled,
             outro_seconds=self.outro_seconds,
             available=available,
+            casts=casts,
+            pacing=self.pacing if casts is not None else None,
+            zoom=self.zoom,
         )
         edl.warnings[:0] = warnings
         return script, edl, timing, warnings
+
+    def _retimed_casts(
+        self, shotlist: Mapping[str, Any] | None, prefix: str, available: set[str], warnings: list[str]
+    ) -> dict[str, RetimedCast]:
+        """Paced timeline of every recorded terminal cast the shot list uses (read-only)."""
+        out: dict[str, RetimedCast] = {}
+        for shot in (shotlist or {}).get("shots") or []:
+            if shot.get("kind") != "terminal" or not shot.get("source"):
+                continue
+            key = f"{prefix}/{shot['source']}"
+            if key in out or key not in available:
+                continue
+            try:
+                out[key] = retime_cast(self.storage.read_bytes(key).decode("utf-8"), self.pacing)
+            except (CastError, OSError, UnicodeDecodeError) as exc:
+                warnings.append(f"{shot['source']}: cannot pace the recording ({exc}); recorded timing kept")
+        return out
+
+    def _demo_options(self, script: LessonScriptDocument, entry: EDLEntry, clip: EDLClip) -> DemoClipOptions:
+        return DemoClipOptions(
+            pacing=self.pacing,
+            scale=float(clip.pace_scale or 1.0),
+            layout=self.demo_layout,  # type: ignore[arg-type]
+            min_font=self.min_font_px,
+            prompt=self.prompt,
+            title=f"bash — {script.lesson_title}",
+            tool=entry.tool,
+        )
 
     # -------------------------------------------------------------- rendering
 
@@ -639,9 +812,16 @@ class VideoProducer:
             comp = Compositor(self.runner, s, style, work, agg=self.agg)
             cache: dict[str, Path] = {}
             slide_cache: dict[tuple, Path] = {}
+            theme_text, _ = ensure_contrast(style.code_panel or style.background, style.accent)
             for index, entry in enumerate(edl.entries):
                 section = sections.get(entry.id)
+                if entry.tool and entry.render == "screen_capture":
+                    icon = tool_icon(entry.tool, 88, fill=style.accent, text_color=theme_text)
+                    if icon is not None:
+                        entry.icon_source, entry.icon_licence = icon.source, icon.licence
+                offset = 0  # frames of this entry before the current clip (side panel timing)
                 for clip in entry.clips:
+                    clip_offset, offset = offset, offset + clip.total_frames
                     if clip.kind == "slide":
                         ident = (entry.id, clip.template, clip.reveal, clip.sample_index)
                         if ident not in slide_cache:
@@ -654,12 +834,20 @@ class VideoProducer:
                         continue
                     local = self._local(clip.source or "", work, cache)
                     try:
-                        if clip.kind == "terminal":
+                        if clip.kind == "terminal" and clip.pace_scale is not None:
+                            panel = panel_for(
+                                entry.demo_keyword or entry.heading, entry.bullets,
+                                entry_frames=entry.frames, offset_frames=clip_offset,
+                            )  # fmt: skip
+                            comp.terminal(local, media_start=clip.media_start_seconds, frames=clip.frames,
+                                          freeze_frames=clip.freeze_frames, title=clip.label,
+                                          demo=self._demo_options(script, entry, clip), panel=panel)  # fmt: skip
+                        elif clip.kind == "terminal":
                             comp.terminal(local, media_start=clip.media_start_seconds, frames=clip.frames,
                                           freeze_frames=clip.freeze_frames, title=clip.label)  # fmt: skip
                         else:
                             comp.media(local, media_start=clip.media_start_seconds, frames=clip.frames,
-                                       freeze_frames=clip.freeze_frames)  # fmt: skip
+                                       freeze_frames=clip.freeze_frames, zoom_box=clip.zoom_box)  # fmt: skip
                     except (CastError, OSError, UnicodeDecodeError) as exc:
                         raise VideoProducerError(f"{entry.id}: cannot use recording {clip.source}: {exc}") from exc
 

@@ -2,13 +2,20 @@
 
 Usage::
 
-    ddi make "Docker" [--mode auto|review|plan] [--voice-profile ID] [--hours H]
+    ddi make "Docker" [--mode auto|review|plan] [--voice-profile ID|NAME] [--hours H]
         [--level beginner|intermediate|advanced] [--language en] [--cost-cap USD]
         [--profile dev|test|prod] [--yes]
     ddi generate --program "Docker" ...          # alias of ``make``
-    ddi resume RUN_ID [--from PHASE] [--voice-profile ID|stock] [--cost-cap USD] [--yes]
+    ddi resume RUN_ID [--from PHASE] [--voice-profile ID|NAME|stock] [--cost-cap USD]
+        [--force-scripts] [--yes]
+    ddi voice-apply --voice "My Voice" --course docker --course devops [--lessons ...]
+        [--cost-cap USD] [--force-scripts] [--yes]
     ddi status RUN_ID
     ddi list courses|voices|runs
+
+``--voice-profile`` / ``--voice`` take a profile id, ``stock``, or a profile
+*name* (case-insensitive): a name is looked up in the database (the same query
+as ``ddi list voices --all``) and must match exactly one active profile.
 
 The phase loop is not reimplemented here: ``make``/``generate``/``resume``
 build an argv for :func:`ddi_ai.orchestrator.agent.main` and pass it a Rich
@@ -30,7 +37,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from enum import Enum
 from typing import Annotated, Any, NoReturn, Optional
 from uuid import UUID
@@ -49,7 +56,7 @@ from rich.markup import escape
 from rich.table import Table
 
 from ddi_ai.models.run import GenerationRun, RunPhase
-from ddi_ai.orchestrator.agent import PHASE_ORDER
+from ddi_ai.orchestrator.agent import PHASE_ORDER, is_stock_voice, slugify
 from ddi_ai.utils.proactor import use_selector_event_loop_on_windows
 
 EXIT_OK = 0
@@ -143,13 +150,14 @@ def _open_store(state: Store | None, profile: Profile | None) -> Any:
     return _open_state_manager((state or Store.redis).value, config)
 
 
-async def _fetch_voices() -> list[Any]:
+async def _fetch_voices(include_all: bool = False) -> list[Any]:
     from ddi_ai.db.session import get_async_engine, get_async_sessionmaker
     from ddi_ai.storage.voice_repository import VoiceRepository
 
     try:
         async with get_async_sessionmaker()() as session:
-            return list(await VoiceRepository(session).list_active())
+            repo = VoiceRepository(session)
+            return list(await (repo.list_all() if include_all else repo.list_active()))
     finally:
         await get_async_engine().dispose()
 
@@ -253,7 +261,8 @@ class RunTracker:
             self.progress.start()
 
 
-def _execute(argv: list[str], *, yes: bool) -> NoReturn:
+def _run_orchestrator(argv: list[str], *, yes: bool) -> tuple[int, RunTracker]:
+    """Run the orchestrator with progress/approval callbacks; returns (CLI exit code, tracker)."""
     tracker = RunTracker(err, yes=yes)
     with tracker:
         try:
@@ -261,6 +270,16 @@ def _execute(argv: list[str], *, yes: bool) -> NoReturn:
         except KeyboardInterrupt:
             rc = 130
     code = exit_code_for(rc)
+    _report_outcome(code, tracker)
+    return code, tracker
+
+
+def _execute(argv: list[str], *, yes: bool) -> NoReturn:
+    code, _ = _run_orchestrator(argv, yes=yes)
+    raise typer.Exit(code)
+
+
+def _report_outcome(code: int, tracker: RunTracker) -> None:
     if code == EXIT_ABORTED:
         hint = f"ddi resume {tracker.run_id}" if tracker.run_id else "ddi resume RUN_ID"
         err.print("aborted by user; the run is paused and resumable with:")
@@ -269,7 +288,6 @@ def _execute(argv: list[str], *, yes: bool) -> NoReturn:
         err.print("done")
     elif code == EXIT_FAILURE and tracker.run is not None:
         print_account_error(err, tracker.run)
-    raise typer.Exit(code)
 
 
 ACCOUNT_ERROR_PREFIX = "LLMAccountError: "
@@ -294,6 +312,82 @@ def print_account_error(console: Console, run: GenerationRun) -> bool:
     console.print("[bold]After fixing it, continue the run with:[/bold]")
     console.print(f"  ddi resume {run.id}", soft_wrap=True, markup=False)
     return True
+
+
+# ----------------------------------------------------- voice selection
+
+
+class VoiceSelectionError(ValueError):
+    """A voice profile name did not resolve to exactly one active profile."""
+
+
+def _is_uuid(value: str) -> bool:
+    try:
+        UUID(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _profile_status(profile: Any) -> str:
+    return str(getattr(profile, "status", "?"))
+
+
+def match_voice_profile(profiles: Sequence[Any], name: str) -> Any:
+    """The single *active* profile named ``name`` (case-insensitive, trimmed).
+
+    Raises :class:`VoiceSelectionError` when nothing matches (listing the
+    available names and statuses), when several active profiles share the name
+    (asking for the id), or when the matches are not active.
+    """
+    wanted = name.strip().casefold()
+    shown = name.strip()
+    matches = [p for p in profiles if str(p.name).strip().casefold() == wanted]
+    if not matches:
+        if not profiles:
+            raise VoiceSelectionError(
+                f"no voice profile named '{shown}'; there are no voice profiles (enroll one in the dashboard)"
+            )
+        available = ", ".join(dict.fromkeys(f"'{p.name}' ({_profile_status(p)})" for p in profiles))
+        raise VoiceSelectionError(f"no voice profile named '{shown}'; available: {available}")
+    active = [p for p in matches if _profile_status(p) == "active"]
+    if len(active) == 1:
+        return active[0]
+    if active:
+        ids = ", ".join(f"{p.id} (version {p.version})" for p in active)
+        raise VoiceSelectionError(
+            f"several active voice profiles are named '{shown}': {ids}; pass the profile id instead"
+        )
+    statuses = " / ".join(dict.fromkeys(_profile_status(p) for p in matches))
+    raise VoiceSelectionError(f"voice profile '{matches[0].name}' is {statuses}; activate it in the dashboard")
+
+
+def resolve_voice_profile(value: str | None) -> str | None:
+    """``--voice-profile`` value -> what the orchestrator gets.
+
+    None, ``stock`` and UUIDs pass through unchanged; anything else is a
+    profile name looked up with :func:`_fetch_voices` (all statuses). Runs
+    inside a Typer command, so the ``_setup`` callback has already installed
+    the selector event loop policy psycopg needs on Windows.
+    """
+    if value is None or is_stock_voice(value) or _is_uuid(value.strip()):
+        return value
+    try:
+        profiles = asyncio.run(_fetch_voices(include_all=True))
+    except Exception as exc:  # noqa: BLE001 - messages may embed the DB URL; print the type only
+        err.print(
+            f"database unreachable ({type(exc).__name__}); cannot look up voice profile names. "
+            "Start Postgres or pass the profile id",
+            markup=False, soft_wrap=True,
+        )
+        raise typer.Exit(EXIT_FAILURE) from None
+    try:
+        chosen = match_voice_profile(profiles, value)
+    except VoiceSelectionError as exc:
+        err.print(f"error: {exc}", markup=False, soft_wrap=True, highlight=False)
+        raise typer.Exit(EXIT_USAGE) from None
+    err.print(f"using voice profile '{chosen.name}' ({chosen.id})", markup=False, soft_wrap=True, highlight=False)
+    return str(chosen.id)
 
 
 def build_generate_argv(
@@ -334,7 +428,7 @@ def build_generate_argv(
 # Shared option declarations for ``make`` and ``generate``.
 VoiceOpt = Annotated[Optional[str], typer.Option(
     "--voice-profile",
-    help="voice profile id for narration ('stock' = stock voice; default: voice.default_profile_id)")]
+    help="voice profile id or name for narration ('stock' = stock voice; default: voice.default_profile_id)")]
 ModeOpt = Annotated[Mode, typer.Option("--mode", help="auto: no approval; review: approve after SPEC/VERIFY; plan: stop after SPEC")]
 HoursOpt = Annotated[Optional[float], typer.Option("--hours", help="target total course length in hours")]
 LevelOpt = Annotated[Level, typer.Option("--level")]
@@ -342,6 +436,8 @@ LanguageOpt = Annotated[str, typer.Option("--language")]
 CostCapOpt = Annotated[Optional[float], typer.Option("--cost-cap", help="per-run cost ceiling in USD")]
 ProfileOpt = Annotated[Optional[Profile], typer.Option("--profile", help="config profile")]
 YesOpt = Annotated[bool, typer.Option("--yes", "-y", help="approve review gates without prompting")]
+ForceScriptsOpt = Annotated[bool, typer.Option(
+    "--force-scripts", help="rewrite technical scripts not written under the current demo policy")]
 StoreOpt = Annotated[Optional[Store], typer.Option("--state", help="checkpoint store (default: redis)")]
 ResearchOpt = Annotated[Optional[Research], typer.Option("--research", help="UNDERSTAND phase research (default: live)")]
 JsonOpt = Annotated[bool, typer.Option("--json", help="print the final run and state as JSON")]
@@ -367,7 +463,7 @@ def make(
 ) -> None:
     """Generate a full course for PROGRAM."""
     argv = build_generate_argv(
-        program, mode=mode, voice_profile=voice_profile, hours=hours, level=level,
+        program, mode=mode, voice_profile=resolve_voice_profile(voice_profile), hours=hours, level=level,
         language=language, cost_cap=cost_cap, profile=profile, state=state,
         research=research, json_output=json_output, lessons=lessons,
     )
@@ -416,16 +512,40 @@ def resume(
     lessons: LessonsOpt = None,
     voice_profile: VoiceOpt = None,
     cost_cap: CostCapOpt = None,
+    force_scripts: ForceScriptsOpt = False,
 ) -> None:
     """Continue a paused, failed or crashed run.
 
-    ``--voice-profile ID`` switches the run's narration voice (``stock`` = stock voice);
+    ``--voice-profile ID|NAME`` switches the run's narration voice (``stock`` = stock voice);
     for a finished run add ``--from execute`` to re-narrate and re-render.
     ``--cost-cap USD`` replaces the run's stored cost cap (e.g. after it blocked a phase).
+    ``--force-scripts`` rewrites technical scripts not yet written under the current demo policy.
     """
-    argv = ["--resume", _require_uuid(run_id)]
+    key = _require_uuid(run_id)
+    argv = build_resume_argv(
+        key, from_phase=from_phase.value if from_phase is not None else None,
+        voice_profile=resolve_voice_profile(voice_profile), lessons=lessons, cost_cap=cost_cap,
+        profile=profile, state=state, research=research, force_scripts=force_scripts,
+    )
+    _execute(argv, yes=yes)
+
+
+def build_resume_argv(
+    run_id: str,
+    *,
+    from_phase: str | None = None,
+    voice_profile: str | None = None,
+    lessons: str | None = None,
+    cost_cap: float | None = None,
+    profile: Profile | None = None,
+    state: Store | None = None,
+    research: Research | None = None,
+    force_scripts: bool = False,
+) -> list[str]:
+    """Orchestrator argv for ``ddi resume`` (also used by ``ddi voice-apply``)."""
+    argv = ["--resume", run_id]
     if from_phase is not None:
-        argv += ["--resume-from", from_phase.value]
+        argv += ["--resume-from", from_phase]
     if cost_cap is not None:
         argv += ["--cost-cap", str(cost_cap)]
     if lessons:
@@ -438,7 +558,169 @@ def resume(
         argv += ["--state", state.value]
     if research is not None:
         argv += ["--research", research.value]
-    _execute(argv, yes=yes)
+    if force_scripts:
+        argv.append("--force-scripts")
+    return argv
+
+
+# --------------------------------------------------------- voice-apply
+
+
+def _spec_completed(run: GenerationRun, state: Mapping[str, Any]) -> bool:
+    """SPEC is checkpointed as completed and planned a real course (not the placeholder)."""
+    completed = run.checkpoint.completed_task_ids if run.checkpoint else []
+    spec = state.get("spec")
+    return "spec" in completed and isinstance(spec, Mapping) and spec.get("placeholder") is not True
+
+
+def _run_slugs(run: GenerationRun, state: Mapping[str, Any]) -> set[str]:
+    """Slugs a run answers to: its planned ``course_slug`` and the slugified program name."""
+    slugs = {slugify(run.program_name)}
+    for phase in ("spec", "execute"):
+        section = state.get(phase)
+        if isinstance(section, Mapping) and section.get("course_slug"):
+            slugs.add(str(section["course_slug"]))
+    return slugs
+
+
+def select_course_run(
+    loaded: Iterable[tuple[GenerationRun, Mapping[str, Any]]], course: str
+) -> GenerationRun | None:
+    """The most recently updated run for ``course`` (a slug or program name) whose SPEC completed."""
+    slug = slugify(course)
+    candidates = [run for run, state in loaded if _spec_completed(run, state) and slug in _run_slugs(run, state)]
+    return max(candidates, key=lambda r: r.updated_at, default=None)
+
+
+def course_run_summary(run: GenerationRun, state: Mapping[str, Any]) -> dict[str, Any]:
+    """Narration lessons done/total, videos rendered, publish_allowed and cost of a run."""
+    def section(parent: Mapping[str, Any], key: str) -> Mapping[str, Any]:
+        value = parent.get(key)
+        return value if isinstance(value, Mapping) else {}
+
+    execute = section(state, "execute")
+    narration = section(execute, "narration")
+    done = len(section(narration, "lessons"))
+    total = done + len(section(narration, "failed"))
+    items = section(section(section(execute, "stages"), "videos"), "items")
+    rendered = sum(1 for r in items.values() if isinstance(r, Mapping) and r.get("rendered"))
+    verify = section(state, "verify")
+    return {
+        "run_id": str(run.id),
+        "status": run.status,
+        "narration_skipped": bool(narration.get("skipped")),
+        "narration_done": done,
+        "narration_total": total,
+        "videos_rendered": rendered,
+        "publish_allowed": verify.get("publish_allowed"),
+        "cost_usd": run.cost_usd,
+    }
+
+
+def _load_all_runs(state: Store | None, profile: Profile | None) -> list[tuple[GenerationRun, Mapping[str, Any]]]:
+    from ddi_ai.orchestrator.state_manager import STATE_STORE_HINT, StateStoreError
+
+    store = _store_or_exit(state, profile)
+    try:
+        return [loaded for rid in store.list_run_ids() if (loaded := store.load(rid)) is not None]
+    except StateStoreError as exc:
+        err.print(f"run store unavailable: {exc}. {STATE_STORE_HINT}", markup=False)
+        raise typer.Exit(EXIT_FAILURE) from None
+    finally:
+        _close(store)
+
+
+def _load_run(run_id: str, state: Store | None, profile: Profile | None) -> tuple[GenerationRun, Mapping[str, Any]] | None:
+    """Best effort: the run after it finished (None when the store cannot be read)."""
+    try:
+        store = _open_store(state, profile)
+    except Exception:  # noqa: BLE001 - only the summary is lost
+        return None
+    try:
+        return store.load(run_id)
+    except Exception:  # noqa: BLE001
+        return None
+    finally:
+        _close(store)
+
+
+def _print_voice_apply_summary(rows: list[tuple[str, int, dict[str, Any] | None]]) -> None:
+    table = Table(title="voice-apply")
+    for column in ("course", "run", "status", "narration", "videos", "publish_allowed", "cost"):
+        table.add_column(column)
+    for course, code, summary in rows:
+        if summary is None:
+            table.add_row(escape(course), "-", f"exit {code}", "-", "-", "-", "-")
+            continue
+        narration = (
+            "skipped" if summary["narration_skipped"]
+            else f"{summary['narration_done']}/{summary['narration_total']}"
+        )
+        allowed = summary["publish_allowed"]
+        table.add_row(
+            escape(course), summary["run_id"], summary["status"], narration,
+            str(summary["videos_rendered"]), "-" if allowed is None else str(bool(allowed)).lower(),
+            f"${summary['cost_usd']:.4f}",
+        )
+    out.print(table)
+
+
+@app.command("voice-apply")
+def voice_apply(
+    voice: Annotated[str, typer.Option("--voice", help="voice profile name or id ('stock' = stock voice)")],
+    course: Annotated[list[str], typer.Option(
+        "--course", help="course slug or program name; repeat for several courses")],
+    lessons: LessonsOpt = None,
+    cost_cap: CostCapOpt = None,
+    yes: YesOpt = False,
+    profile: ProfileOpt = None,
+    state: StoreOpt = None,
+    research: ResearchOpt = None,
+    force_scripts: ForceScriptsOpt = False,
+) -> None:
+    """Re-narrate and re-render existing courses in a voice.
+
+    For each ``--course``, picks the most recent run whose SPEC completed and runs
+    ``ddi resume RUN --from execute --voice-profile ID``, one course at a time.
+    """
+    voice_id = resolve_voice_profile(voice)
+    courses = list(dict.fromkeys(slugify(c) for c in course))
+    loaded = _load_all_runs(state, profile)
+    selected: list[tuple[str, GenerationRun]] = []
+    missing: list[str] = []
+    for slug in courses:
+        chosen = select_course_run(loaded, slug)
+        if chosen is None:
+            missing.append(slug)
+        else:
+            selected.append((slug, chosen))
+    if missing:
+        err.print(
+            f"error: no run with a completed SPEC phase for: {', '.join(missing)} "
+            "(see ddi list runs; start one with ddi make PROGRAM)",
+            markup=False, soft_wrap=True,
+        )
+        raise typer.Exit(EXIT_FAILURE)
+
+    rows: list[tuple[str, int, dict[str, Any] | None]] = []
+    worst = EXIT_OK
+    for slug, chosen in selected:
+        err.print(f"{slug}: resuming run {chosen.id} from execute", markup=False, soft_wrap=True)
+        argv = build_resume_argv(
+            str(chosen.id), from_phase="execute", voice_profile=voice_id, lessons=lessons,
+            cost_cap=cost_cap, profile=profile, state=state, research=research,
+            force_scripts=force_scripts,
+        )
+        code, _ = _run_orchestrator(argv, yes=yes)
+        after = _load_run(str(chosen.id), state, profile)
+        rows.append((slug, code, course_run_summary(*after) if after is not None else None))
+        if code != EXIT_OK and worst == EXIT_OK:
+            worst = code
+        if code == EXIT_ABORTED:
+            err.print("stopping: remaining courses not processed", markup=False)
+            break
+    _print_voice_apply_summary(rows)
+    raise typer.Exit(worst)
 
 
 def _store_or_exit(state: Store | None, profile: Profile | None) -> Any:
@@ -541,19 +823,22 @@ def _list_courses() -> None:
     out.print(table)
 
 
-def _list_voices() -> None:
+def _list_voices(include_all: bool = False) -> None:
     try:
-        profiles = asyncio.run(_fetch_voices())
+        profiles = asyncio.run(_fetch_voices(include_all=True) if include_all else _fetch_voices())
     except Exception as exc:  # noqa: BLE001 - messages may embed the DB URL; print the type only
         err.print(f"database unreachable ({type(exc).__name__}); start Postgres and run migrations")
         raise typer.Exit(EXIT_FAILURE) from None
     if not profiles:
-        out.print("no active voice profiles")
+        if include_all:
+            out.print("no voice profiles")
+        else:
+            out.print("no active voice profiles (ddi list voices --all shows every status)")
         return
     # One block per profile instead of a wide table: rich shrinks/ellipsizes table columns on
     # narrow terminals, and users need to copy the full id. soft_wrap=True disables wrapping
     # and cropping, so every line is printed verbatim at any width.
-    out.print("Active voice profiles", soft_wrap=True)
+    out.print("Voice profiles (all statuses)" if include_all else "Active voice profiles", soft_wrap=True)
     for p in profiles:
         out.print(f"- {p.id}", soft_wrap=True, highlight=False)
         out.print(
@@ -563,7 +848,13 @@ def _list_voices() -> None:
             soft_wrap=True,
             highlight=False,
         )
-    out.print("use one with: ddi make PROGRAM --voice-profile ID, or set voice.default_profile_id")
+    out.print(
+        "use one with: ddi make PROGRAM --voice-profile ID|NAME, "
+        "ddi voice-apply --voice NAME --course SLUG, or set voice.default_profile_id",
+        soft_wrap=True,
+    )
+    if include_all:
+        out.print("delete one in the web UI (Profiles) or with DELETE /api/voices/ID", soft_wrap=True)
 
 
 def _verified_at(profile: Any) -> str:
@@ -604,12 +895,15 @@ def list_(
     kind: Annotated[ListKind, typer.Argument(help="courses | voices | runs")],
     profile: ProfileOpt = None,
     state: StoreOpt = None,
+    all_: Annotated[
+        bool, typer.Option("--all", help="voices: include pending_verification and revoked profiles")
+    ] = False,
 ) -> None:
-    """List courses (file storage), active voice profiles (database) or runs (checkpoint store)."""
+    """List courses (file storage), voice profiles (database; active only unless --all) or runs."""
     if kind is ListKind.courses:
         _list_courses()
     elif kind is ListKind.voices:
-        _list_voices()
+        _list_voices(include_all=all_)
     else:
         _list_runs(state, profile)
 

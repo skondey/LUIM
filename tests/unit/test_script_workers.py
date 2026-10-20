@@ -66,7 +66,9 @@ async def _no_sleep(_delay: float) -> None:
 
 
 def make_config(**overrides):
-    return load_config("test", env=KEYS_ENV, overrides=overrides or None)
+    # These tests count LLM calls per lesson: keep the demo-heavy rebalance call out
+    # (covered in test_scriptwriter_demo.py) unless a test asks for it.
+    return load_config("test", env=KEYS_ENV, overrides={"video": {"demo_ratio_target": 0.0}, **overrides})
 
 
 def llm_factory(config, fake: FakeLLM):
