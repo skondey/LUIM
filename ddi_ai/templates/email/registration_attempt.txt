@@ -1,0 +1,14 @@
+Subject: Sign-up attempt with your email address on $app_name
+
+Hello,
+
+Someone tried to create a new $app_name account with this email address.
+An account with this address already exists, so no new account was created
+and nothing about your existing account was changed.
+
+If this was you, sign in here: $sign_in_url
+If you have forgotten your password, you can reset it here: $reset_url
+
+If this was not you, you can ignore this email.
+
+$app_name

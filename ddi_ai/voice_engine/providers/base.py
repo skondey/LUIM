@@ -95,17 +95,29 @@ def to_samples(samples: Sequence[SampleInput]) -> list[AudioSample]:
 
 
 @dataclass(frozen=True)
+class WordTiming:
+    """One spoken word inside a clip: seconds from the start of that clip (Req 29.7)."""
+
+    text: str
+    start: float
+    end: float
+
+
+@dataclass(frozen=True)
 class AudioResult:
     """Synthesized audio.
 
     ``duration_seconds`` is exact for WAV/PCM and an estimate from the bitrate
     for compressed formats (MP3/Opus); ``None`` when it cannot be estimated.
+    ``word_timings`` is set only by providers that return alignment
+    (ElevenLabs ``/with-timestamps``); ``None`` means "no word timings".
     """
 
     audio: bytes
     format: str  # wav | mp3 | pcm | ulaw | opus
     sample_rate: int
     duration_seconds: float | None
+    word_timings: tuple[WordTiming, ...] | None = None
 
     @property
     def mime_type(self) -> str:
@@ -130,6 +142,11 @@ class SynthesisOptions:
     seed: int | None = None
     course: str | None = None
     use: ConsentUse = "narration"
+    # Pacing (Req 1.3, 1.4). Piper only: per-call length_scale / sentence_silence.
+    length_scale: float | None = None
+    sentence_silence: float | None = None
+    # ElevenLabs only: call ``/with-timestamps`` and return word timings (Req 29.7).
+    with_timestamps: bool = False
 
     def __post_init__(self) -> None:
         for name in ("stability", "similarity_boost", "style"):
@@ -138,6 +155,10 @@ class SynthesisOptions:
                 raise ValueError(f"{name} must be between 0 and 1, got {value}")
         if self.speed is not None and not 0.0 < self.speed <= 4.0:
             raise ValueError(f"speed must be in (0, 4], got {self.speed}")
+        if self.length_scale is not None and not self.length_scale > 0:
+            raise ValueError(f"length_scale must be positive, got {self.length_scale}")
+        if self.sentence_silence is not None and not self.sentence_silence >= 0:
+            raise ValueError(f"sentence_silence must not be negative, got {self.sentence_silence}")
 
 
 STOCK_VOICE_CATEGORIES: frozenset[str] = frozenset({"premade"})

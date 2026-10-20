@@ -3,20 +3,25 @@
 * Accounts live in the ``users`` table (migration 0003): :class:`SqlUserStore`;
   :class:`InMemoryUserStore` is for tests and DB-less development.
 * Passwords: argon2id via ``argon2-cffi`` (:class:`PasswordHasher`).
-* Tokens: JWT HS256 via ``PyJWT`` (:class:`TokenService`). Access tokens live
-  ``api.auth.access_token_minutes`` (15), refresh tokens
-  ``api.auth.refresh_token_days`` (7). The key is ``JWT_SECRET`` (secrets only):
-  :func:`resolve_jwt_secret` refuses to start the prod profile without it and
-  generates an ephemeral key with a warning elsewhere (tokens then die with the
-  process).
+* Tokens: HS256 JWTs signed by the keyring :class:`ddi_ai.accounts.jwt_keys.JwtKeyring`
+  (``kid`` header, rotation with a 7-day verify-only grace), wrapped by
+  :class:`TokenService`. New access tokens (:meth:`TokenService.issue_access`) carry
+  ``sid`` and ``ep`` and live ``api.auth.access_token_minutes`` capped at 15;
+  :meth:`TokenService.verify_access` implements the Gate's ``TokenVerifier``.
+  ``JWT_SECRET`` (secrets only) seeds kid ``env-1``: :func:`resolve_jwt_secret`
+  refuses to start the prod profile without it and generates an ephemeral key with
+  a warning elsewhere (tokens then die with the process).
 * Roles: ``admin`` | ``lecturer`` | ``student``; :func:`require_role` builds a
-  FastAPI dependency. The first registered user becomes admin; afterwards only
-  admins can register users (``ddi_ai.api.routers.auth``).
+  FastAPI dependency. Self sign-up always creates a ``student`` (Learner); the
+  first Admin comes from the bootstrap command, never from sign-up (Req 5.3).
 * :class:`SlidingWindowRateLimiter`: in-memory per-key (client IP) limiter for
   login. Per process only; put a shared limiter in front for multi-worker deploys.
 
-Refresh tokens are stateless: there is no revocation list yet, so a leaked
-refresh token stays valid until it expires (deactivating the user stops it).
+Legacy (until tasks 7.16/7.17): :meth:`TokenService.issue` / :meth:`TokenService.decode`
+still serve the current ``/api/auth`` routes, including stateless refresh JWTs
+(``api.auth.refresh_token_days``). They are replaced by opaque server-side
+refresh tokens (``ddi_ai.accounts.sessions``); legacy access tokens have no
+``sid``/``ep`` and are rejected by the Access_Gate.
 
 ``argon2`` and ``jwt`` are imported lazily so the rest of the API (and its
 tests) work without them; using auth without them raises
@@ -39,6 +44,8 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, Protocol, get_args, runtime_checkable
 
+from ddi_ai.access.gate import AccessClaims, TokenInvalid
+from ddi_ai.accounts.jwt_keys import JwtKeyring, JwtUnavailableError
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.storage.errors import ConflictError
 
@@ -48,8 +55,6 @@ Role = Literal["admin", "lecturer", "student"]
 ROLES: tuple[str, ...] = get_args(Role)
 TokenKind = Literal["access", "refresh"]
 
-JWT_ALGORITHM = "HS256"
-JWT_ISSUER = "ddi-ai"
 MIN_JWT_SECRET_LENGTH = 32
 MIN_PASSWORD_LENGTH = 10
 MAX_PASSWORD_LENGTH = 256
@@ -292,69 +297,94 @@ class TokenClaims:
 
 
 class TokenService:
-    """Issue and validate HS256 JWTs (``sub`` = user id, ``type`` = access|refresh)."""
+    """Access tokens over the JWT keyring (:class:`ddi_ai.accounts.jwt_keys.JwtKeyring`).
+
+    New API (paid-access task 7.5): :meth:`issue_access` (``sub``, ``sid``, ``ep``,
+    ``kid`` header, lifetime <= 15 min) and :meth:`verify_access`, which implements
+    :class:`ddi_ai.access.gate.TokenVerifier`.
+
+    ``TokenService(secret)`` keeps working: it builds an in-memory keyring whose
+    only key is ``env-1`` = ``secret``. Pass ``keyring=`` for the store-backed,
+    rotating keyring (``JwtKeyring.load``).
+
+    Legacy API (task 28.2, used by the current ``/api/auth`` routes and
+    ``get_current_user`` until tasks 7.16/7.17 replace them): :meth:`issue` and
+    :meth:`decode`. Legacy access tokens carry no ``sid``/``ep`` and are rejected
+    by :meth:`verify_access`; legacy refresh tokens are stateless JWTs and go
+    away with the server-side Sessions of task 7.7/7.16.
+    """
 
     def __init__(
         self,
-        secret: str,
+        secret: str | None = None,
         *,
+        keyring: JwtKeyring | None = None,
         access_ttl: timedelta = timedelta(minutes=15),
         refresh_ttl: timedelta = timedelta(days=7),
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
-        if len(secret) < MIN_JWT_SECRET_LENGTH:
-            raise AuthConfigError(f"JWT secret must be at least {MIN_JWT_SECRET_LENGTH} characters")
-        self._secret = secret
-        self.access_ttl = access_ttl
+        if keyring is None:
+            if secret is None or len(secret) < MIN_JWT_SECRET_LENGTH:
+                raise AuthConfigError(f"JWT secret must be at least {MIN_JWT_SECRET_LENGTH} characters")
+            keyring = JwtKeyring.from_secret(secret, access_ttl=access_ttl, clock=clock)
+        self.keyring = keyring
         self.refresh_ttl = refresh_ttl
-        self.clock = clock
 
     def __repr__(self) -> str:  # never show the key
         return f"TokenService(access_ttl={self.access_ttl}, refresh_ttl={self.refresh_ttl})"
 
-    @staticmethod
-    def _jwt() -> Any:
+    @property
+    def access_ttl(self) -> timedelta:
+        """Access-token lifetime (clamped to at most 15 minutes by the keyring)."""
+        return self.keyring.access_ttl
+
+    @property
+    def clock(self) -> Callable[[], datetime]:
+        return self.keyring.clock
+
+    # ---------------------------------------------------------------- new API
+
+    def issue_access(self, user_id: str, session_id: str, epoch: int) -> str:
+        """Access token for a server-side Session (``sid``) at security epoch ``ep``."""
         try:
-            import jwt
-        except ImportError as exc:  # pragma: no cover - depends on the environment
-            raise AuthUnavailableError("PyJWT is not installed (see requirements.txt)") from exc
-        return jwt
+            return self.keyring.issue_access(user_id, session_id, epoch)
+        except JwtUnavailableError as exc:
+            raise AuthUnavailableError(str(exc)) from exc
+
+    async def verify_access(self, token: str) -> AccessClaims:
+        """:class:`~ddi_ai.access.gate.TokenVerifier`: claims or :class:`~ddi_ai.access.gate.TokenInvalid`."""
+        return await self.keyring.verify_access(token)
+
+    # ---------------------------------------------------------------- legacy API
 
     def issue(self, user_id: str, role: str, kind: TokenKind) -> str:
-        now = self.clock()
+        """Legacy token without ``sid``/``ep`` (signed by the keyring, with ``kid``)."""
+        now = self.keyring._now()
         ttl = self.access_ttl if kind == "access" else self.refresh_ttl
         payload = {
             "sub": user_id,
             "role": role,
             "type": kind,
-            "iss": JWT_ISSUER,
+            "iss": self.keyring.issuer,
             "iat": int(now.timestamp()),
             "exp": int((now + ttl).timestamp()),
             "jti": uuid.uuid4().hex,
         }
-        return str(self._jwt().encode(payload, self._secret, algorithm=JWT_ALGORITHM))
+        try:
+            return self.keyring.sign(payload)
+        except JwtUnavailableError as exc:
+            raise AuthUnavailableError(str(exc)) from exc
 
     def decode(self, token: str, kind: TokenKind) -> TokenClaims:
-        jwt = self._jwt()
+        """Legacy validation (signature by ``kid``, issuer, expiry, type). Raises :class:`AuthError`."""
         try:
-            data = jwt.decode(
-                token,
-                self._secret,
-                algorithms=[JWT_ALGORITHM],  # pinned: no "none", no algorithm confusion
-                issuer=JWT_ISSUER,
-                options={"require": ["exp", "iat", "sub", "type", "iss"]},
-            )
-        except jwt.ExpiredSignatureError as exc:
-            raise AuthError("token has expired") from exc
-        except jwt.InvalidTokenError as exc:
-            raise AuthError("invalid token") from exc
-        if data.get("type") != kind:
-            raise AuthError(f"expected an {kind} token")
-        subject = data.get("sub")
-        if not isinstance(subject, str) or not subject:
-            raise AuthError("invalid token")
+            data = self.keyring.decode(token, kind)
+        except TokenInvalid as exc:
+            raise AuthError(str(exc) or "invalid token") from exc
+        except JwtUnavailableError as exc:
+            raise AuthUnavailableError(str(exc)) from exc
         return TokenClaims(
-            subject=subject,
+            subject=data["sub"],
             role=str(data.get("role", "")),
             kind=kind,
             expires_at=datetime.fromtimestamp(int(data["exp"]), UTC),

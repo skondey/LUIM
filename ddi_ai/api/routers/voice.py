@@ -396,7 +396,10 @@ async def clone_verified_voice(
     """
     try:
         require_consent(consent, at=now)
-        samples = [AudioSample(data=d, filename=k.rsplit("/", 1)[-1]) for d, k in zip(datas, keys, strict=True)]
+        # ``datas`` are decrypted WAV bytes; name them after the logical key (no ``.enc``).
+        samples = [
+            AudioSample(data=d, filename=plain_key(k).rsplit("/", 1)[-1]) for d, k in zip(datas, keys, strict=True)
+        ]
         return await provider.clone_voice(samples, name, consent, description=description)
     except ConsentRequiredError as exc:
         if on_error is not None:
@@ -481,8 +484,10 @@ async def enroll_microphone(
     repos: VoiceRepos = Depends(get_repos),
     storage: FileStorage = Depends(get_storage),
     provider: VoiceProvider = Depends(get_provider),
+    vault: VoiceVault = Depends(get_voice_vault),
     user: AuthUser = Depends(require_role("admin", "lecturer")),
 ) -> EnrollmentResponse:
+    vault.bind(user.id)
     limits = config.voice.enrollment
     name = " ".join(profile_name.split())
     if not name:

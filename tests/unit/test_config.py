@@ -23,9 +23,30 @@ from ddi_ai.config.loader import (
 from ddi_ai.config.settings import Settings
 
 REPO_CONFIG = Path(__file__).resolve().parents[2] / "config"
+FIXTURE_KB = Path(__file__).resolve().parents[1] / "fixtures" / "knowledge_base"
 STRONG_KEY = "k" * 40
 PROD_DB = "postgresql://ddi_ai:Str0ng-prod-pw@db.internal:5432/ddi_ai"
-PROD_ENV = {"SECRET_KEY": STRONG_KEY, "DATABASE_URL": PROD_DB}
+# OPERATOR settings have no defaults; the prod profile refuses to start without them.
+PROD_OPERATOR_ENV = {
+    "DDI__APP__PUBLIC_BASE_URL": "https://learn.example.com",
+    "DDI__EMAIL__SMTP_HOST": "smtp.example.com",
+    "DDI__EMAIL__SMTP_PORT": "587",
+    "DDI__EMAIL__FROM_ADDRESS": "no-reply@example.com",
+    "DDI__BILLING__USD_PER_CREDIT": "0.01",
+    "DDI__BILLING__MONTHLY_CAPS_USD__PER_USER": "25.00",
+    "DDI__BILLING__MONTHLY_CAPS_USD__PLATFORM": "500.00",
+    "DDI__BILLING__PLANS": "[{id: monthly, type: subscription, name: Monthly, price: '19.00', currency: USD, period_months: 1}]",
+    "DDI__LEGAL__DOCUMENTS": (
+        "[{type: terms, version: '1', effective_date: 2026-01-01, path: legal/terms.md},"
+        " {type: privacy, version: '1', effective_date: 2026-01-01, path: legal/privacy.md},"
+        " {type: cookies, version: '1', effective_date: 2026-01-01, path: legal/cookies.md}]"
+    ),
+    "DDI__SECURITY__CORS_ORIGINS": "[https://learn.example.com]",
+    "DDI__ASSISTANT__SUPPORT__EMAIL": "support@example.com",
+    "DDI__ASSISTANT__KNOWLEDGE_BASE_DIR": str(FIXTURE_KB),
+    "DDI__RETENTION__FINANCIAL_RECORDS": "61320",
+}
+PROD_ENV = {"SECRET_KEY": STRONG_KEY, "DATABASE_URL": PROD_DB, **PROD_OPERATOR_ENV}
 
 
 def _write_config(tmp_path: Path, base: dict, profile: dict | None = None) -> Path:
@@ -269,3 +290,163 @@ def test_settings_view_matches_config():
     assert s.storage_path == Path("./elsewhere")
     assert s.environment == "development"
     assert s.config is cfg
+
+
+# ------------------------------------------------- pacing / visuals / demo
+
+
+def test_pacing_visuals_and_demo_defaults():
+    for cfg in (load_config("dev", env={}), load_config("test", env={})):
+        assert cfg.pacing.profile == "slow"
+        assert cfg.pacing.overrides.speaking_rate_wpm is None
+        assert cfg.pacing.overrides.demo.typing_cps is None
+        v = cfg.visuals
+        assert (v.max_sentences_per_beat, v.max_static_interval_s, v.caption_safe_area_pct) == (3, 6, 15)
+        assert v.reduced_motion is False and v.max_revise_attempts == 2
+        assert (cfg.video.demo_ratio_target, cfg.video.demo_step_timeout_s) == (0.7, 60)
+
+
+def test_schema_defaults_match_base_yaml(tmp_path):
+    # Sections omitted from YAML fall back to the same schema defaults (Req 1.1: slow).
+    base = yaml.safe_load((REPO_CONFIG / "base.yaml").read_text("utf-8"))
+    for key in ("pacing", "visuals"):
+        base.pop(key)
+    base["video"].pop("demo_ratio_target")
+    base["video"].pop("demo_step_timeout_s")
+    root = tmp_path / "config"
+    (root / "profiles").mkdir(parents=True)
+    (root / "base.yaml").write_text(yaml.safe_dump(base), "utf-8")
+    for name in PROFILES:
+        (root / "profiles" / f"{name}.yaml").write_text("{}", "utf-8")
+    bare = load_config("dev", env={}, config_dir=root)
+    full = load_config("dev", env={})
+    assert bare.pacing == full.pacing and bare.visuals == full.visuals
+    assert (bare.video.demo_ratio_target, bare.video.demo_step_timeout_s) == (0.7, 60)
+
+
+def test_null_profile_means_slow():
+    assert load_config("dev", env={}, overrides={"pacing": {"profile": None}}).pacing.profile == "slow"
+
+
+def test_pacing_overrides_from_yaml_and_env():
+    cfg = load_config(
+        "dev",
+        env={"DDI__PACING__OVERRIDES__SPEAKING_RATE_WPM": "125", "DDI__PACING__PROFILE": "standard"},
+        overrides={"pacing": {"overrides": {"sentence_pause_s": 0.5, "demo": {"typing_cps": 9}}}},
+    )
+    o = cfg.pacing.overrides
+    assert cfg.pacing.profile == "standard"
+    assert o.speaking_rate_wpm == 125 and isinstance(o.speaking_rate_wpm, int)
+    assert o.sentence_pause_s == 0.5 and o.demo.typing_cps == 9
+    assert o.section_pause_s is None  # unset keys stay with the preset
+
+
+@pytest.mark.parametrize(
+    "overrides, expected",
+    [
+        ({"pacing": {"profile": "fast"}}, "pacing.profile must be one of: standard, slow"),
+        (
+            {"pacing": {"overrides": {"speaking_rate_wpm": 200}}},
+            "pacing.overrides.speaking_rate_wpm must be a whole number from 90 wpm to 180 wpm inclusive",
+        ),
+        (
+            {"pacing": {"overrides": {"speaking_rate_wpm": 125.5}}},
+            "pacing.overrides.speaking_rate_wpm must be a whole number from 90 wpm to 180 wpm inclusive",
+        ),
+        (
+            {"pacing": {"overrides": {"elevenlabs_speed": 0.5}}},
+            "pacing.overrides.elevenlabs_speed must be a number from 0.7 to 1.2 inclusive",
+        ),
+        (
+            {"pacing": {"overrides": {"sentence_pause_s": "slow"}}},
+            "pacing.overrides.sentence_pause_s must be a number from 0 s to 2 s inclusive",
+        ),
+        (
+            {"pacing": {"overrides": {"min_slide_dwell_s": 0.5}}},
+            "pacing.overrides.min_slide_dwell_s must be a number from 1 s to 15 s inclusive",
+        ),
+        (
+            {"pacing": {"overrides": {"rate_tolerance_pct": 31}}},
+            "pacing.overrides.rate_tolerance_pct must be a number from 1% to 30% inclusive",
+        ),
+        (
+            {"pacing": {"overrides": {"demo": {"typing_cps": 0}}}},
+            "pacing.overrides.demo.typing_cps must be a number greater than 0 and at most 200",
+        ),
+        (
+            {"visuals": {"max_sentences_per_beat": 6}},
+            "visuals.max_sentences_per_beat must be a whole number from 1 to 5 inclusive",
+        ),
+        (
+            {"visuals": {"max_static_interval_s": 1.5}},
+            "visuals.max_static_interval_s must be a number from 2 s to 20 s inclusive",
+        ),
+        (
+            {"visuals": {"caption_safe_area_pct": 30}},
+            "visuals.caption_safe_area_pct must be a number from 10% to 25% inclusive",
+        ),
+        (
+            {"visuals": {"max_revise_attempts": 1.5}},
+            "visuals.max_revise_attempts must be a whole number from 0 to 5 inclusive",
+        ),
+        (
+            {"visuals": {"max_revise_attempts": True}},
+            "visuals.max_revise_attempts must be a whole number from 0 to 5 inclusive",
+        ),
+        (
+            {"video": {"demo_ratio_target": 0.96}},
+            "video.demo_ratio_target must be a number from 0 to 0.95 inclusive",
+        ),
+        (
+            {"video": {"demo_step_timeout_s": 4}},
+            "video.demo_step_timeout_s must be a number from 5 s to 600 s inclusive",
+        ),
+        (
+            {"video": {"demo_step_timeout_s": float("nan")}},
+            "video.demo_step_timeout_s must be a number from 5 s to 600 s inclusive",
+        ),
+    ],
+)
+def test_pacing_and_visual_range_errors_name_setting_and_range(overrides, expected):
+    with pytest.raises(ConfigError) as info:
+        load_config("dev", env={}, overrides=overrides)
+    assert expected in str(info.value)
+
+
+def test_range_bounds_are_inclusive():
+    cfg = load_config(
+        "dev",
+        env={},
+        overrides={
+            "pacing": {"overrides": {"speaking_rate_wpm": 90, "elevenlabs_speed": 1.2, "section_pause_s": 5}},
+            "visuals": {"max_sentences_per_beat": 5, "max_revise_attempts": 0, "caption_safe_area_pct": 10},
+            "video": {"demo_ratio_target": 0.95, "demo_step_timeout_s": 600},
+        },
+    )
+    assert cfg.pacing.overrides.speaking_rate_wpm == 90 and cfg.visuals.max_revise_attempts == 0
+    assert cfg.video.demo_ratio_target == 0.95
+
+
+def test_demo_hold_longer_than_static_interval_rejected():
+    with pytest.raises(ConfigError) as info:
+        load_config("dev", env={}, overrides={"video": {"demo": {"pause_after_output_s": 8}}})
+    assert (
+        "video.demo.pause_after_output_s must be a number from 0 s to 6 s inclusive "
+        "(a demo hold may not exceed visuals.max_static_interval_s)"
+    ) in str(info.value)
+
+    # Default max_pause_after_output_s (4 s) exceeds a 3 s static interval.
+    with pytest.raises(ConfigError, match=r"video\.demo\.max_pause_after_output_s must be a number from 0 s to 3 s"):
+        load_config("dev", env={}, overrides={"visuals": {"max_static_interval_s": 3}})
+
+    with pytest.raises(ConfigError, match=r"pacing\.overrides\.demo\.pause_before_command_s .* 0 s to 6 s"):
+        load_config("dev", env={}, overrides={"pacing": {"overrides": {"demo": {"pause_before_command_s": 7}}}})
+
+
+def test_demo_hold_equal_to_static_interval_allowed():
+    cfg = load_config(
+        "dev",
+        env={},
+        overrides={"visuals": {"max_static_interval_s": 4}, "video": {"demo": {"pause_after_output_s": 4}}},
+    )
+    assert cfg.video.demo.pause_after_output_s == 4 == cfg.visuals.max_static_interval_s

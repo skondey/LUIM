@@ -1,0 +1,12 @@
+Subject: Sign-in to your $app_name account is temporarily locked
+
+Hello,
+
+There were too many unsuccessful sign-in attempts on your $app_name account,
+so sign-in is locked for $lock_minutes minutes. You can try again after that.
+
+If these attempts were not yours, someone may be guessing your password.
+Once the lock ends, consider resetting your password:
+$reset_url
+
+$app_name

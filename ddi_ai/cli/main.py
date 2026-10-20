@@ -12,6 +12,7 @@ Usage::
         [--cost-cap USD] [--force-scripts] [--yes]
     ddi status RUN_ID
     ddi list courses|voices|runs
+    ddi admin bootstrap --email ADDRESS [--profile ...]   # first Admin; hidden password prompt
 
 ``--voice-profile`` / ``--voice`` take a profile id, ``stock``, or a profile
 *name* (case-insensitive): a name is looked up in the database (the same query
@@ -906,6 +907,67 @@ def list_(
         _list_voices(include_all=all_)
     else:
         _list_runs(state, profile)
+
+
+# --------------------------------------------------------------- admin
+
+admin_app = typer.Typer(help="Account administration.", no_args_is_help=True)
+app.add_typer(admin_app, name="admin")
+
+
+def _prompt_password() -> str:
+    """Hidden password prompt with confirmation (monkeypatched in tests)."""
+    return str(typer.prompt("Admin password", hide_input=True, confirmation_prompt=True, err=True))
+
+
+async def _bootstrap_admin(email: str, password: str, config: Any) -> Any:
+    from ddi_ai.accounts.bootstrap import SqlBootstrapStore, bootstrap_admin, load_bootstrap_envelope
+    from ddi_ai.accounts.breach import BreachChecker
+    from ddi_ai.accounts.mfa import Argon2Hasher
+    from ddi_ai.db.session import get_async_engine
+
+    secret = config.secrets.ddi_index_key
+    try:
+        store = SqlBootstrapStore()
+        return await bootstrap_admin(
+            email, password, store=store, hasher=Argon2Hasher(),
+            envelope=await load_bootstrap_envelope(store),
+            index_key=secret.get_secret_value() if secret is not None else None,
+            breach=BreachChecker.from_config(config), source="cli",
+        )
+    finally:
+        await get_async_engine().dispose()
+
+
+@admin_app.command("bootstrap")
+def admin_bootstrap(
+    email: Annotated[str, typer.Option("--email", help="email address of the first Admin")],
+    profile: ProfileOpt = None,
+) -> None:
+    """Create the first Admin (only when no active Admin exists); prompts for the password."""
+    from ddi_ai.accounts import password_policy
+    from ddi_ai.accounts.bootstrap import BootstrapRefused
+    from ddi_ai.config.loader import ConfigError, load_config
+
+    try:
+        config = load_config(profile.value if profile else None)
+    except ConfigError as exc:
+        err.print(f"error: {exc}")
+        raise typer.Exit(EXIT_USAGE) from None
+    password = _prompt_password()
+    problem = password_policy.check(password)
+    if problem is not None:  # before any database work
+        err.print(f"refused: {problem.message}", markup=False)
+        raise typer.Exit(EXIT_USAGE)
+    try:
+        result = asyncio.run(_bootstrap_admin(email, password, config))
+    except BootstrapRefused as exc:
+        err.print(f"refused: {exc}", markup=False)
+        raise typer.Exit(EXIT_USAGE if exc.code in ("email_invalid", "password_policy") else EXIT_FAILURE) from None
+    except Exception as exc:  # noqa: BLE001 - messages may embed the DB URL or keys; print the type only
+        err.print(f"bootstrap failed ({type(exc).__name__}); check the database, migrations and DDI_* keys")
+        raise typer.Exit(EXIT_FAILURE) from None
+    out.print(f"Admin created: {result.user_id}. Enrol MFA at first sign-in.", highlight=False)
 
 
 def run(argv: Sequence[str] | None = None) -> None:

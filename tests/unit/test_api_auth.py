@@ -38,11 +38,12 @@ def login(client, email, password=PASSWORD):
 # ---------------------------------------------------------- register / login
 
 
-def test_first_user_is_admin_then_login_refresh_me(env):
+def test_first_user_is_a_learner_then_login_refresh_me(env):
+    """Self sign-up never creates an Admin, even for the very first account (Req 5.2, 5.3)."""
     c = env.client
-    r = register(c, "Admin@Example.com", role="student")
+    r = register(c, "Admin@Example.com", role="admin")
     assert r.status_code == 201, r.text
-    assert r.json()["role"] == "admin"  # bootstrap ignores the requested role
+    assert r.json()["role"] == "student"  # the requested role is ignored
     assert r.json()["email"] == "admin@example.com"
 
     r = login(c, "admin@example.com")
@@ -50,7 +51,7 @@ def test_first_user_is_admin_then_login_refresh_me(env):
     tokens = r.json()
     assert tokens["token_type"] == "bearer" and tokens["expires_in"] == 15 * 60
     me = c.get("/api/auth/me", headers={"Authorization": f"Bearer {tokens['access_token']}"})
-    assert me.status_code == 200 and me.json()["role"] == "admin"
+    assert me.status_code == 200 and me.json()["role"] == "student"
 
     r = c.post("/api/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
     assert r.status_code == 200, r.text
@@ -63,21 +64,18 @@ def test_first_user_is_admin_then_login_refresh_me(env):
     assert login(c, "nobody@example.com").status_code == 401
 
 
-def test_registration_after_the_first_user_is_admin_only(env):
+def test_registration_is_public_and_always_assigns_the_learner_role(env):
     c = env.client
-    assert register(c, "admin@example.com").status_code == 201
-    assert register(c, "x@example.com").status_code == 401  # no token
-    admin = login(c, "admin@example.com").json()["access_token"]
-    admin_h = {"Authorization": f"Bearer {admin}"}
-
-    r = register(c, "lect@example.com", headers=admin_h, role="lecturer")
-    assert r.status_code == 201 and r.json()["role"] == "lecturer"
-    assert register(c, "lect@example.com", headers=admin_h).status_code == 409
-    assert register(c, "short@example.com", password="short", headers=admin_h).status_code == 422
-
-    lect = login(c, "lect@example.com").json()["access_token"]
-    r = register(c, "y@example.com", headers={"Authorization": f"Bearer {lect}"})
-    assert r.status_code == 403
+    assert register(c, "first@example.com").status_code == 201
+    # No token needed after the first account either, and no caller can pick a role.
+    r = register(c, "x@example.com")
+    assert r.status_code == 201 and r.json()["role"] == "student"
+    admin = env.add_user("admin@example.com", "admin")
+    r = register(c, "lect@example.com", headers=env.auth(admin, "admin"), role="lecturer")
+    assert r.status_code == 201 and r.json()["role"] == "student"
+    assert register(c, "short@example.com", password="short").status_code == 422
+    stored = [u.role for u in env.users.users.values() if u.email != "admin@example.com"]
+    assert stored == ["student", "student", "student"]
 
 
 def test_expired_tampered_and_foreign_tokens_rejected(env):

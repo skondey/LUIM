@@ -26,6 +26,8 @@ include = ["ddi_ai*"]
 [tool.setuptools.package-data]
 # Lesson script templates (task 9.1) are read from the package directory at runtime.
 "ddi_ai.templates.lesson_scripts" = ["*.md", "sections/*.md"]
+# Auth_Service email templates (paid-access task 7.13).
+"ddi_ai.templates" = ["email/*.txt"]
 # Global pronunciation dictionary (task 13.2).
 "ddi_ai.voice_engine" = ["data/*.json"]
 # Sandbox starter files and validator scripts (task 16.2), copied into containers at runtime.

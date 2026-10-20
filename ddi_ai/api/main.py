@@ -45,6 +45,7 @@ from ddi_ai.api import deps
 from ddi_ai.api.auth import SlidingWindowRateLimiter, TokenService, check_auth_config, resolve_jwt_secret
 from ddi_ai.api.routers import auth as auth_router
 from ddi_ai.api.routers import courses, runs, voice, voice_upload, voice_verification
+from ddi_ai.api.voice_data import install_voice_data_handler
 from ddi_ai.config.schema import AppConfig
 
 logger = logging.getLogger(__name__)
@@ -168,6 +169,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.include_router(voice.router)
     app.include_router(voice_upload.router)  # task 31.2
     app.include_router(voice_verification.router)  # live verification, Req 11.2
+    install_voice_data_handler(app)  # 503 voice_data_unavailable + Audit_Log entry (Req 16.9)
 
     @app.get("/api/health", tags=["meta"])
     def health() -> dict[str, str]:

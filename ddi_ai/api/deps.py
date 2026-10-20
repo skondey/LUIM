@@ -3,7 +3,10 @@
 * :func:`get_config` - the process config (``ddi_ai.config.loader.get_config``).
 * :func:`get_storage` - file storage from the config's ``storage`` section.
 * :func:`get_repos` - consent store (file storage) + voice profile store and
-  live-verification challenges (Postgres).
+  live-verification challenges (Postgres). The profile store encrypts
+  embeddings with the ``voice`` key from :func:`voice_envelope` (Req 16.3).
+* :func:`get_voice_vault` - voice recordings encrypted as ``*.enc`` in file
+  storage (:class:`~ddi_ai.voice_engine.encryption.VoiceVault`).
 * :func:`get_provider` - the voice provider named by ``voice.engine_provider`` /
   ``voice.default_provider``; closed after the request.
 * :func:`get_user_store` - accounts (``users`` table); :func:`get_token_service`
@@ -13,10 +16,18 @@
   :data:`DEV_ADMIN`. :func:`get_owner_id` is the caller's id.
 * :func:`get_state_manager` - run checkpoints (Redis at ``redis.url``);
   :func:`get_run_launcher` - background orchestrator runs (task 28.1).
+* :func:`require` - Access_Gate dependency (``ddi_ai.access.gate``): declares
+  and enforces a route :class:`Policy` and resolves to the caller's
+  :class:`Subject` (role read from the DB row, Session revocation checked).
+  :func:`get_gate` returns ``app.state.access_gate``; :func:`current_subject`
+  the Subject stored by ``require`` for this request. The older
+  :func:`get_current_user` / ``require_role`` path stays until routers move to
+  ``require`` (task 7.17).
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -25,6 +36,8 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.requests import HTTPConnection
 
+from ddi_ai.access.gate import AccessDenied, Gate, current_subject, get_gate, require
+from ddi_ai.access.model import ANONYMOUS, Policy, Subject
 from ddi_ai.api.auth import (
     AuthError,
     AuthUnavailableError,
@@ -37,6 +50,7 @@ from ddi_ai.api.auth import (
 from ddi_ai.api.launcher import RunLauncher
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.orchestrator.state_manager import RedisStateManager, StateManager
+from ddi_ai.security.crypto import Envelope
 from ddi_ai.storage.files import FileStorage
 from ddi_ai.storage.voice_stores import (
     FileConsentStore,
@@ -46,8 +60,11 @@ from ddi_ai.storage.voice_stores import (
     VerificationChallengeStore,
     VoiceProfileStore,
 )
+from ddi_ai.voice_engine.encryption import VoiceVault
 from ddi_ai.voice_engine.errors import ProviderNotFoundError, VoiceProviderConfigError
 from ddi_ai.voice_engine.providers.base import VoiceProvider
+
+logger = logging.getLogger(__name__)
 
 # Owner id used when api.auth.disabled is true (development only).
 ANONYMOUS_OWNER = "local-user"
@@ -86,8 +103,68 @@ def _sql_challenges() -> SqlVerificationChallengeStore:
     return SqlVerificationChallengeStore()
 
 
-def get_repos(storage: FileStorage = Depends(get_storage)) -> VoiceRepos:
-    return VoiceRepos(consents=FileConsentStore(storage), profiles=_sql_profiles(), challenges=_sql_challenges())
+# ================================================================ voice key
+
+VOICE_ENVELOPE_STATE_ATTR = "voice_envelope"
+
+
+async def voice_envelope(conn: HTTPConnection, config: AppConfig = Depends(get_config)) -> Envelope | None:
+    """The Envelope holding the ``voice`` data key (Req 16.3), or None when it cannot be had.
+
+    ``app.state.voice_envelope`` wins when set (tests set it, ``None`` simulates a
+    missing key). Otherwise it is loaded once from ``secrets.ddi_data_kek`` and
+    ``encryption_keys`` (the ``voice`` DEK is created on first use) and cached.
+    No KEK configured -> None (cached). A database or unwrap failure -> None
+    for this request only, logged without details. None makes every voice-data
+    operation fail closed with ``voice_data_unavailable`` (Req 16.9).
+    """
+    state = conn.app.state
+    if hasattr(state, VOICE_ENVELOPE_STATE_ATTR):
+        return getattr(state, VOICE_ENVELOPE_STATE_ATTR)  # type: ignore[no-any-return]
+    from ddi_ai.voice_engine.encryption import kek_configured, load_voice_envelope
+
+    kek = getattr(getattr(config, "secrets", None), "ddi_data_kek", None)
+    if not kek_configured(kek):
+        setattr(state, VOICE_ENVELOPE_STATE_ATTR, None)
+        return None
+    from ddi_ai.db.session import get_async_sessionmaker
+
+    # Concurrent first requests may both load: harmless (the DEK insert is ON CONFLICT DO NOTHING).
+    try:
+        envelope = await load_voice_envelope(get_async_sessionmaker(), kek)
+    except Exception as exc:  # noqa: BLE001 - fail closed; never log key material
+        logger.warning("voice data key unavailable (%s); voice data operations are refused", type(exc).__name__)
+        return None
+    setattr(state, VOICE_ENVELOPE_STATE_ATTR, envelope)
+    return envelope
+
+
+async def get_voice_vault(
+    conn: HTTPConnection,
+    storage: FileStorage = Depends(get_storage),
+    envelope: Envelope | None = Depends(voice_envelope),
+) -> VoiceVault:
+    """Encrypted voice recordings (``*.enc``) in file storage.
+
+    Stored on ``request.state.voice_vault`` so the ``voice_data_unavailable``
+    handler can name the caller bound with :meth:`VoiceVault.bind`.
+    """
+    vault = VoiceVault(storage, envelope)
+    conn.state.voice_vault = vault
+    return vault
+
+
+async def get_repos(
+    storage: FileStorage = Depends(get_storage),
+    envelope: Envelope | None = Depends(voice_envelope),
+) -> VoiceRepos:
+    from ddi_ai.voice_engine.encryption import VoiceCipher
+
+    return VoiceRepos(
+        consents=FileConsentStore(storage),
+        profiles=_sql_profiles().with_cipher(VoiceCipher(envelope)),
+        challenges=_sql_challenges(),
+    )
 
 
 async def get_provider(config: AppConfig = Depends(get_config)) -> AsyncIterator[VoiceProvider]:
@@ -201,3 +278,34 @@ def get_run_launcher(
 
     # The test profile never makes paid research calls.
     return ThreadRunLauncher(config, state_manager, live=config.profile != "test")
+
+
+# Access_Gate re-exports (task 6.5): routers import these from here.
+__all__ = [
+    "ANONYMOUS",
+    "ANONYMOUS_OWNER",
+    "DEV_ADMIN",
+    "AccessDenied",
+    "Gate",
+    "Policy",
+    "Subject",
+    "VoiceRepos",
+    "authenticate_access_token",
+    "current_subject",
+    "get_config",
+    "get_current_user",
+    "get_gate",
+    "get_login_limiter",
+    "get_optional_provider",
+    "get_owner_id",
+    "get_provider",
+    "get_repos",
+    "get_run_launcher",
+    "get_state_manager",
+    "get_storage",
+    "get_token_service",
+    "get_user_store",
+    "get_voice_vault",
+    "require",
+    "voice_envelope",
+]

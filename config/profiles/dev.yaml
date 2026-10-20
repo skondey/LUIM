@@ -3,6 +3,7 @@ app:
   environment: development
   log_level: DEBUG
   debug: true
+  public_base_url: http://localhost:5173   # dev stub for the OPERATOR setting
 
 voice:
   engine_provider: fake   # cloning stays offline in dev; set elevenlabs (needs ELEVENLABS_API_KEY) to clone for real
@@ -20,3 +21,39 @@ sandbox:
 
 budget:
   per_run_ceiling_usd: 10.0
+
+# ---- Paid access platform: development stubs for the OPERATOR settings ----
+# Never copy these into prod. Production values go in your prod overlay or DDI__ env vars.
+# (app.public_base_url is set in the app section at the top.)
+email:                     # local mail catcher (e.g. Mailpit / MailHog: SMTP 1025, web UI 8025)
+  smtp_host: 127.0.0.1
+  smtp_port: 1025
+  from_address: no-reply@ddi-ai.localhost
+
+billing:
+  provider: fake           # offline Stripe stand-in: no keys, no real payments (refused in prod)
+  usd_per_credit: 0.01
+  monthly_caps_usd:
+    per_user: 20.00
+    platform: 200.00
+  plans:
+    # Prices are quoted so they stay exact text ("49.00") for ddi_ai.billing.plans.
+    - {id: dev-docker, type: course, name: "Docker course (dev)", price: "49.00", currency: USD, course_slug: docker}
+    - {id: dev-monthly, type: subscription, name: "Monthly (dev)", price: "19.00", currency: USD, period_months: 1, credits: 500}
+    - {id: dev-credits-1000, type: credit_pack, name: "1000 Credits (dev)", price: "10.00", currency: USD, credits: 1000}
+
+assistant:
+  support:
+    email: support@ddi-ai.localhost
+
+retention:
+  financial_records: 61320  # 7 years (dev stub; set your legal period in prod)
+
+legal:
+  documents:
+    - {type: terms, version: dev-1, effective_date: 2026-01-01, path: legal/terms.md}
+    - {type: privacy, version: dev-1, effective_date: 2026-01-01, path: legal/privacy.md}
+    - {type: cookies, version: dev-1, effective_date: 2026-01-01, path: legal/cookies.md}
+
+security:
+  cors_origins: [http://localhost:5173]

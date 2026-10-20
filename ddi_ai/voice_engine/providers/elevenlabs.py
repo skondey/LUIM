@@ -6,7 +6,14 @@ Endpoints (``xi-api-key`` header auth):
   ``max_clone_samples`` = 25 of <= 10 MB; :meth:`VoiceProvider.clone_voice` merges extra clips)
 * ``POST   /v1/text-to-speech/{voice_id}``        JSON body, ``?output_format=``; returns audio bytes
 * ``POST   /v1/text-to-speech/{voice_id}/stream`` same, chunked audio
+* ``POST   /v1/text-to-speech/{voice_id}/with-timestamps`` (``SynthesisOptions.with_timestamps``):
+  JSON ``{audio_base64, alignment: {characters, character_start_times_seconds, ...}}``;
+  word start times are derived from the character alignment (Req 29.7)
 * ``DELETE /v1/voices/{voice_id}``
+
+Pacing (Req 1.3): :func:`apply_pace` copies the Pace_Profile's ``elevenlabs_speed``
+and ``elevenlabs_stability`` into ``SynthesisOptions``; the payload sends them as
+``voice_settings.speed`` / ``voice_settings.stability``.
 
 Errors and retries:
 
@@ -27,6 +34,9 @@ into its alias, and strips other known SSML tags while keeping their text.
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
+import dataclasses
 import email.utils
 import json
 import logging
@@ -50,7 +60,13 @@ from ddi_ai.voice_engine.errors import (
     VoiceProviderRateLimitError,
     VoiceProviderRequestError,
 )
-from ddi_ai.voice_engine.providers.base import AudioResult, AudioSample, SynthesisOptions, VoiceProvider
+from ddi_ai.voice_engine.providers.base import (
+    AudioResult,
+    AudioSample,
+    SynthesisOptions,
+    VoiceProvider,
+    WordTiming,
+)
 
 if TYPE_CHECKING:
     from ddi_ai.config.schema import AppConfig
@@ -172,6 +188,75 @@ def estimate_duration(size: int, codec: str, sample_rate: int, kbps: int | None)
     if kbps:
         return size * 8 / (kbps * 1000)
     return None
+
+
+# ------------------------------------------------------- pacing and timings
+
+
+def apply_pace(options: SynthesisOptions | None, pace: Any, *, with_timestamps: bool = True) -> SynthesisOptions:
+    """``options`` with the Pace_Profile's ElevenLabs speed and stability (Req 1.3).
+
+    ``pace`` is a :class:`ddi_ai.pacing.profile.ResolvedPace` (or anything with
+    ``elevenlabs_speed`` / ``elevenlabs_stability``). Every request built from
+    the returned options sends ``voice_settings.speed`` and ``voice_settings.stability``.
+    """
+    return dataclasses.replace(
+        options or SynthesisOptions(),
+        speed=float(pace.elevenlabs_speed),
+        stability=float(pace.elevenlabs_stability),
+        with_timestamps=with_timestamps,
+    )
+
+
+def words_from_alignment(alignment: Mapping[str, Any] | None) -> tuple[WordTiming, ...] | None:
+    """Word timings from ElevenLabs character alignment; ``None`` when unusable.
+
+    A word is a run of non-whitespace characters; its start is the first
+    character's start time and its end the last character's end time.
+    Characters inside ``<...>`` (a ``<break/>`` tag echoed back) are skipped.
+    """
+    if not isinstance(alignment, Mapping):
+        return None
+    chars = alignment.get("characters")
+    starts = alignment.get("character_start_times_seconds")
+    ends = alignment.get("character_end_times_seconds")
+    if not isinstance(chars, list) or not isinstance(starts, list) or not chars:
+        return None
+    if not isinstance(ends, list) or len(ends) != len(chars):
+        ends = starts
+    if len(starts) != len(chars):
+        return None
+    words: list[WordTiming] = []
+    buf: list[str] = []
+    w_start = w_end = 0.0
+    in_tag = False
+
+    def flush() -> None:
+        if buf:
+            words.append(WordTiming("".join(buf), w_start, max(w_start, w_end)))
+            buf.clear()
+
+    try:
+        for ch, s, e in zip(chars, starts, ends):
+            ch = str(ch)
+            if in_tag:
+                in_tag = ch != ">"
+                continue
+            if ch == "<":
+                flush()
+                in_tag = True
+                continue
+            if not ch.strip():
+                flush()
+                continue
+            if not buf:
+                w_start = float(s)
+            buf.append(ch)
+            w_end = float(e)
+        flush()
+    except (TypeError, ValueError):
+        return None
+    return tuple(words)
 
 
 # -------------------------------------------------------------------- helpers
@@ -417,6 +502,8 @@ class ElevenLabsProvider(VoiceProvider):
 
     async def _synthesize(self, text: str, voice_id: str, options: SynthesisOptions) -> AudioResult:
         body, params = self._tts_payload(text, options)
+        if options.with_timestamps:
+            return await self._synthesize_with_timestamps(voice_id, body, params)
         response = await self._request(
             "POST", f"/v1/text-to-speech/{_quote(voice_id)}", "text-to-speech", json=body, params=params
         )
@@ -424,6 +511,34 @@ class ElevenLabsProvider(VoiceProvider):
         audio = response.content
         return AudioResult(
             audio=audio, format=codec, sample_rate=rate, duration_seconds=estimate_duration(len(audio), codec, rate, kbps)
+        )
+
+    async def _synthesize_with_timestamps(
+        self, voice_id: str, body: dict[str, Any], params: dict[str, str]
+    ) -> AudioResult:
+        """``/with-timestamps``: base64 audio plus character alignment -> word timings."""
+        what = "text-to-speech with timestamps"
+        response = await self._request(
+            "POST", f"/v1/text-to-speech/{_quote(voice_id)}/with-timestamps", what, json=body, params=params
+        )
+        try:
+            payload = response.json()
+            audio = base64.b64decode(payload["audio_base64"], validate=True)
+        except (ValueError, KeyError, TypeError, binascii.Error) as exc:
+            raise VoiceProviderError(f"ElevenLabs {what} returned no decodable audio_base64") from exc
+        if not audio:
+            raise VoiceProviderError(f"ElevenLabs {what} returned empty audio")
+        # ``alignment`` follows the text we sent; ``normalized_alignment`` the provider's normalised text.
+        words = words_from_alignment(payload.get("alignment"))
+        if words is None:
+            words = words_from_alignment(payload.get("normalized_alignment"))
+        codec, rate, kbps = parse_output_format(params["output_format"])
+        return AudioResult(
+            audio=audio,
+            format=codec,
+            sample_rate=rate,
+            duration_seconds=estimate_duration(len(audio), codec, rate, kbps),
+            word_timings=words,
         )
 
     async def _synthesize_streaming(

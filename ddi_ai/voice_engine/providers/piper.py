@@ -10,11 +10,16 @@ downloaded from the rhasspy/piper-voices Hugging Face repo on first use.
 Output: 16-bit mono WAV at the model's sample rate (``audio.sample_rate`` in the
 ``.onnx.json``). Supports piper-tts 1.2.x (``voice.synthesize(text, wav_file, ...)``)
 and 1.3.x (``voice.synthesize_wav(text, wav_file, syn_config=...)``).
+
+Pacing (Req 1.4): ``SynthesisOptions.length_scale`` / ``sentence_silence`` (set by
+:func:`apply_pace` from the resolved Pace_Profile) override the constructor
+defaults for that call.
 """
 
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import io
 import json
 import os
@@ -53,6 +58,20 @@ def model_urls(voice: str) -> tuple[str, str]:
     lang, lang_region, speaker, quality = parse_voice_name(voice)
     base = f"{PIPER_VOICES_BASE_URL}/{lang}/{lang_region}/{speaker}/{quality}/{voice}.onnx"
     return base, base + ".json"
+
+
+def apply_pace(options: SynthesisOptions | None, pace: Any) -> SynthesisOptions:
+    """``options`` with the Pace_Profile's Piper ``length_scale`` and ``sentence_silence`` (Req 1.4).
+
+    ``pace`` is a :class:`ddi_ai.pacing.profile.ResolvedPace` (or anything with
+    ``piper_length_scale`` / ``piper_sentence_silence``); every synthesis call
+    made with the returned options passes both values to Piper.
+    """
+    return dataclasses.replace(
+        options or SynthesisOptions(),
+        length_scale=float(pace.piper_length_scale),
+        sentence_silence=float(pace.piper_sentence_silence),
+    )
 
 
 def _default_loader(model_path: Path, config_path: Path) -> Any:
@@ -161,7 +180,34 @@ class PiperVoiceProvider(VoiceProvider):
 
     # -- synthesis -----------------------------------------------------------
 
-    def _synth_blocking(self, piper_voice: Any, text: str, length_scale: float, sample_rate: int) -> bytes:
+    @staticmethod
+    def _chunks_with_silence(piper_voice: Any, text: str, syn_config: Any, silence: float) -> list[bytes] | None:
+        """piper-tts 1.3.x: per-sentence PCM chunks with ``silence`` seconds between them.
+
+        1.3.x ``synthesize_wav`` has no ``sentence_silence``; its ``synthesize``
+        yields one ``AudioChunk`` per sentence. ``None`` when that API is not
+        available, so the caller falls back to ``synthesize_wav``.
+        """
+        try:
+            chunks = list(piper_voice.synthesize(text, syn_config=syn_config))
+            pieces: list[bytes] = []
+            for i, chunk in enumerate(chunks):
+                if i:
+                    pieces.append(bytes(2 * round(silence * int(chunk.sample_rate))))
+                pieces.append(bytes(chunk.audio_int16_bytes))
+        except (AttributeError, TypeError):
+            return None
+        return pieces
+
+    def _synth_blocking(
+        self,
+        piper_voice: Any,
+        text: str,
+        length_scale: float,
+        sample_rate: int,
+        sentence_silence: float | None = None,
+    ) -> bytes:
+        silence = self.sentence_silence if sentence_silence is None else float(sentence_silence)
         buf = io.BytesIO()
         with wave.open(buf, "wb") as wav_file:
             # Piper sets these itself; set them first so the header is always valid.
@@ -176,14 +222,19 @@ class PiperVoiceProvider(VoiceProvider):
                     syn_config = SynthesisConfig(length_scale=length_scale)
                 except (ImportError, TypeError):
                     pass
-                if syn_config is not None:
+                pieces = (
+                    self._chunks_with_silence(piper_voice, text, syn_config, silence)
+                    if syn_config is not None and silence > 0
+                    else None
+                )
+                if pieces is not None:
+                    wav_file.writeframes(b"".join(pieces))
+                elif syn_config is not None:
                     piper_voice.synthesize_wav(text, wav_file, syn_config=syn_config)
                 else:
                     piper_voice.synthesize_wav(text, wav_file)
             elif hasattr(piper_voice, "synthesize"):  # piper-tts 1.2.x
-                piper_voice.synthesize(
-                    text, wav_file, length_scale=length_scale, sentence_silence=self.sentence_silence
-                )
+                piper_voice.synthesize(text, wav_file, length_scale=length_scale, sentence_silence=silence)
             else:
                 raise VoiceEngineError("unsupported Piper version: voice has no synthesize/synthesize_wav")
         return buf.getvalue()
@@ -195,9 +246,14 @@ class PiperVoiceProvider(VoiceProvider):
     async def _render(self, text: str, voice_id: str, options: SynthesisOptions) -> AudioResult:
         self._check_voice(voice_id)
         piper_voice = await self._get_voice()
-        length_scale = self.length_scale / options.speed if options.speed else self.length_scale
+        # Per-call Pace_Profile values (Req 1.4) win over the constructor defaults.
+        base_scale = self.length_scale if options.length_scale is None else float(options.length_scale)
+        length_scale = base_scale / options.speed if options.speed else base_scale
+        silence = self.sentence_silence if options.sentence_silence is None else float(options.sentence_silence)
         sample_rate = self._sample_rate or DEFAULT_SAMPLE_RATE
-        audio = await asyncio.to_thread(self._synth_blocking, piper_voice, text, length_scale, sample_rate)
+        audio = await asyncio.to_thread(
+            self._synth_blocking, piper_voice, text, length_scale, sample_rate, silence
+        )
         with wave.open(io.BytesIO(audio), "rb") as r:
             rate = r.getframerate()
             frames = r.getnframes()

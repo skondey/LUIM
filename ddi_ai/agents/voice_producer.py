@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ddi_ai.agents.scriptwriter import LessonScriptDocument
+from ddi_ai.cache.reuse import pace_fingerprint, pace_inputs, paced_narration_fingerprint
 from ddi_ai.models.base import utc_now
 from ddi_ai.models.voice import ConsentRecord, VoiceProfile
 from ddi_ai.storage.files import FileStorage
@@ -419,6 +420,16 @@ def check_voice_ready(
     return consent
 
 
+def _config_pace(config: Any) -> Any | None:
+    """``resolve_pace(config)`` when ``config`` has a real ``pacing`` section, else None."""
+    from ddi_ai.config.schema import PacingSection
+    from ddi_ai.pacing.profile import resolve_pace
+
+    if not isinstance(getattr(config, "pacing", None), PacingSection):
+        return None
+    return resolve_pace(config)
+
+
 class VoiceProducer:
     """Synthesize, stitch and save lesson narration."""
 
@@ -434,6 +445,7 @@ class VoiceProducer:
         output_format: str | None = None,
         crossfade: bool | None = None,
         language: str | None = None,
+        pace: Any | None = None,
     ) -> None:
         if concurrency < 1:
             raise ValueError("concurrency must be at least 1")
@@ -446,6 +458,9 @@ class VoiceProducer:
         self.output_format = output_format
         self.crossfade = crossfade
         self.language = language
+        # ResolvedPace (Req 1.7): its fingerprint for this engine is part of the narration
+        # fingerprint. None keeps the pre-pacing fingerprint.
+        self.pace = pace
         self._verified_stock: set[str] = set()
 
     @classmethod
@@ -457,6 +472,7 @@ class VoiceProducer:
             "crossfade_ms": n.crossfade_ms,
             "gap_ms": n.gap_ms,
             "output_format": n.output_format,
+            "pace": _config_pace(config),
         }
         values.update(overrides)
         return cls(provider, storage, **values)
@@ -473,13 +489,20 @@ class VoiceProducer:
         return PronunciationDictionary.for_course(self.storage, course_slug)
 
     def fingerprint(self, document: LessonScriptDocument, voice: NarrationVoice) -> str:
-        return narration_fingerprint(
+        return self._fingerprint(document, voice, self.dictionary(document.course_slug))
+
+    def _fingerprint(
+        self, document: LessonScriptDocument, voice: NarrationVoice, dictionary: PronunciationDictionary
+    ) -> str:
+        """Text / voice / provider / pronunciation / chunking, plus the engine's pacing inputs (Req 1.7)."""
+        base = narration_fingerprint(
             document,
             profile_id=voice_identity(voice),
             provider=self.provider.name,
-            dictionary=self.dictionary(document.course_slug),
+            dictionary=dictionary,
             max_chunk_chars=self.max_chunk_chars,
         )
+        return paced_narration_fingerprint(base, self.pace, self.provider.name)
 
     async def verify_stock(self, voice: StockVoice) -> None:
         """Confirm with the provider that ``voice`` is premade (once per voice id)."""
@@ -593,6 +616,8 @@ class VoiceProducer:
         def sec(n: int) -> float:
             return round(n / rate, 3)
 
+        engine = self.provider.name
+        pace_fp = pace_fingerprint(self.pace, engine)
         sections: list[dict[str, Any]] = []
         for s_index, section in enumerate(document.sections):
             spans = [stitched.spans[i] for i, s in enumerate(piece_section) if s == s_index]
@@ -609,6 +634,8 @@ class VoiceProducer:
                     "duration_seconds": sec(end - start),
                     "chunks": sum(1 for i, s in enumerate(piece_section) if s == s_index and piece_chunk[i] is not None),
                     "silent": all(piece_chunk[i] is None for i, s in enumerate(piece_section) if s == s_index),
+                    # Pacing inputs this section was synthesised with (selective re-synthesis, Req 1.7).
+                    "pace_fingerprint": pace_fp,
                 }
             )
         chunk_rows = []
@@ -638,13 +665,9 @@ class VoiceProducer:
             "join": stitched.method,
             "crossfade_ms": self.crossfade_ms if stitched.method == "crossfade" else 0,
             "gap_ms": self.gap_ms if stitched.method == "gap" else 0,
-            "script_fingerprint": narration_fingerprint(
-                document,
-                profile_id=voice_identity(profile),
-                provider=self.provider.name,
-                dictionary=dictionary,
-                max_chunk_chars=self.max_chunk_chars,
-            ),
+            "script_fingerprint": self._fingerprint(document, profile, dictionary),
+            "pace": pace_inputs(self.pace, engine),
+            "pace_fingerprint": pace_fp,
             "lesson_fingerprint": document.lesson_fingerprint,
             "sections": sections,
             "chunks": chunk_rows,

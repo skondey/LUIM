@@ -232,4 +232,4 @@ def test_render_version_and_demo_config_defaults():
     demo = VideoSection().demo
     assert RENDER_VERSION >= 3
     assert (demo.typing_cps, demo.pause_after_command_s, demo.pause_after_output_s, demo.min_font_px) == (14.0, 0.8, 1.5, 30)
-    assert VideoSection().demo_ratio_target == 0.6
+    assert VideoSection().demo_ratio_target == 0.7

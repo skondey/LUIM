@@ -8,6 +8,8 @@ and the run launcher is the offline fake from ``tests/unit/api_helpers.py``
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
@@ -34,10 +36,14 @@ EMAIL = "admin@example.com"
 
 
 @pytest.fixture
-def client(tmp_path):
+def users() -> InMemoryUserStore:
+    return InMemoryUserStore()
+
+
+@pytest.fixture
+def client(tmp_path, users: InMemoryUserStore):
     config = make_config()
     state = InMemoryStateManager()
-    users = InMemoryUserStore()
     hasher = fast_hasher()
     launcher = FakeLauncher(config, state)
     storage = LocalFileStorage(tmp_path / "storage")
@@ -54,10 +60,13 @@ def client(tmp_path):
         yield c
 
 
-def test_register_login_generate_plan_and_read_run(client: TestClient) -> None:
+def test_register_login_generate_plan_and_read_run(client: TestClient, users: InMemoryUserStore) -> None:
     r = client.post("/api/auth/register", json={"email": EMAIL, "password": PASSWORD})
     assert r.status_code == 201, r.text
-    assert r.json()["role"] == "admin"  # the first account becomes admin
+    assert r.json()["role"] == "student"  # self sign-up is always a Learner, even the first account
+    # Course generation needs an Author or Admin: promote directly in the store, as an operator would.
+    user_id = r.json()["id"]
+    users.users[user_id] = replace(users.users[user_id], role="admin")
 
     r = client.post("/api/auth/login", json={"email": EMAIL, "password": PASSWORD})
     assert r.status_code == 200, r.text

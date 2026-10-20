@@ -10,6 +10,7 @@ app:
   environment: development
   log_level: INFO
   debug: false
+  public_base_url: null   # OPERATOR (prod): e.g. https://learn.example.com; checkout return URLs derive from it
 
 # Non-secret local default; DATABASE_URL in env/.env overrides it.
 database:
@@ -200,8 +201,10 @@ video:
     blur_radius: 6        # Gaussian blur of photos (px)
     vary_per_slide: true  # false: one background per lesson
   # Technical lessons: at least this share of the lesson is screen_capture demo
-  # (narrate-over-demo). Run param demo_emphasis: demo_heavy (0.6) | balanced (0.35) | off (0).
-  demo_ratio_target: 0.6
+  # (narrate-over-demo). 0.0..0.95. Run param demo_emphasis: demo_heavy | balanced (0.35) | off (0).
+  demo_ratio_target: 0.7
+  demo_step_timeout_s: 60   # 5..600; a demo step running longer falls back to a diagram
+  # Hold durations (pause_* / max_pause_after_output_s) must not exceed visuals.max_static_interval_s.
   demo:                   # render-time only: never re-records, never changes real output
     typing_cps: 14              # typed characters per second
     pause_before_command_s: 0.5
@@ -215,6 +218,26 @@ video:
     layout: split               # split: terminal 70% + concept side panel | full
     prompt: "user@sandbox:~/workspace$ "
     zoom: true                  # browser demos: zoom to the element interacted with + callout
+
+# Lecture pacing (Req 1-3). profile: slow (default) | standard.
+# overrides: any key set here replaces the preset value for that key only. Keys (range):
+#   speaking_rate_wpm (90..180 whole), elevenlabs_speed (0.70..1.20), elevenlabs_stability (0..1),
+#   piper_length_scale (0.50..2.00), piper_sentence_silence (0..3 s), sentence_pause_s (0..2 s),
+#   section_pause_s (0..5 s), min_slide_dwell_s (1..15 s), reading_s_per_word (0..1 s),
+#   rate_tolerance_pct (1..30), demo: {typing_cps, pause_before_command_s, pause_after_command_s,
+#   pause_after_output_s, pause_per_output_line_s, max_pause_after_output_s} (video.demo ranges).
+# e.g. overrides: {speaking_rate_wpm: 125}
+pacing:
+  profile: slow
+  overrides: {}
+
+# Visual-rich lectures (Req 29-32).
+visuals:
+  max_sentences_per_beat: 3   # 1..5 narrated sentences per explanation beat
+  max_static_interval_s: 6    # 2..20; longest span with no on-screen change (video.demo holds must fit)
+  caption_safe_area_pct: 15   # 10..25 % of frame height at the bottom kept free for captions
+  reduced_motion: false       # true: cuts / <=300 ms cross-fades instead of slide-in, zoom, pan
+  max_revise_attempts: 2      # 0..5 visual-gate re-plan + re-render attempts per lesson
 
 sandbox:
   cpu_limit: 1.0          # cores
@@ -329,3 +352,89 @@ publish:
   webhook_url: null
   webhook_timeout_seconds: 10
   auto_draft: false            # orchestrator DELIVER: draft instead of refusing when QA blocks
+
+# ======================================================================
+# Paid access platform (spec: paid-access-security-and-assistant).
+# Values marked OPERATOR have no default. The prod profile refuses to start
+# until each one is set and names the missing setting (`python -m
+# ddi_ai.config.loader --validate --profile prod --strict` lists them).
+# Development stubs live in config/profiles/dev.yaml.
+# Secrets (env / .env only): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
+# SMTP_USERNAME, SMTP_PASSWORD, DDI_DATA_KEK, DDI_INDEX_KEY,
+# BOOTSTRAP_ADMIN_PASSWORD (optional), ASSISTANT_EVAL_API_KEY (CI, optional).
+# ======================================================================
+
+auth:
+  bootstrap_admin_email: null      # optional OPERATOR; with BOOTSTRAP_ADMIN_PASSWORD creates the first Admin
+  verification_ttl_hours: 24       # 1..168
+  reset_ttl_minutes: 60            # 5..1440
+  mail_rate_limit_per_hour: 5      # 1..20 resend / reset mails per address and per IP, rolling 60 min
+  endpoint_rate_limit_per_minute: 10   # 1..1000 per IP per endpoint (sign-in, sign-up, MFA, reset)
+  lockout_threshold: 5             # 3..20 failed sign-ins in 15 min -> 15 min lock
+  breach_check:
+    enabled: true                  # k-anonymity range query; fails open after timeout_s
+    timeout_s: 3                   # 0.5..30
+  session:
+    access_minutes: 15             # 1..60
+    absolute_days: 7               # 1..7
+    idle_hours: 24                 # 1..168
+
+access:
+  signed_url_ttl_minutes: 10       # 1..60
+
+email:
+  smtp_host: null                  # OPERATOR
+  smtp_port: null                  # OPERATOR, 1..65535
+  from_address: null               # OPERATOR, e.g. no-reply@example.com
+
+billing:
+  provider: stripe                 # stripe | fake (development only; refused in prod)
+  usd_per_credit: null             # OPERATOR: USD per Credit (> 0); Credits = ceil(usd / usd_per_credit)
+  monthly_caps_usd:                # OPERATOR: 0.00..100000.00 per UTC month; unset refuses runs
+    per_user: null
+    platform: null
+  webhook_tolerance_s: 300         # 60..600
+  checkout_timeout_s: 10           # 1..60
+  run_approval_window_hours: 24    # 1..168
+  # OPERATOR: list of {id, type, name, price, currency, period_months?, credits?, course_slug?}.
+  # Invalid entries are left off the pricing page (Req 8.1). [] = no plans on offer.
+  plans: null
+
+assistant:
+  enabled: true
+  max_message_chars: 2000          # 100..10000
+  max_actions: 3                   # 1..10 per reply
+  actions: [open_pricing, open_catalogue, start_new_program, open_my_courses,
+            open_voice_studio, open_privacy_settings, contact_support]
+  rate_limits: {user_per_min: 10, user_per_day: 200, anon_per_min: 5, anon_per_day: 50}
+  caps_usd: {user_day: 0.50, anon_ip_day: 0.10, platform_month: 100.00}   # 0.00..100000.00; 0 disables
+  knowledge_base_dir: knowledge_base   # relative to the repo root; *.md content is OPERATOR-supplied
+  support:
+    email: null                    # OPERATOR
+    form_enabled: true
+
+retention:                         # whole hours, 1..87600
+  unverified_accounts: 168         # 7 days from creation while unverified
+  assistant_conversations: 720     # 30 days from the last message
+  ratelimit_ip: 24
+  audit_log: 8760                  # 1 year
+  financial_records: null          # OPERATOR: legal retention period
+  raw_voice_uploads: after_model_built   # parent Req 11.15 (or whole hours)
+
+legal:
+  # OPERATOR: [{type: terms|privacy|cookies, version, effective_date: YYYY-MM-DD, path, requires_reacceptance}]
+  documents: null
+
+analytics:
+  enabled: false                   # true adds the consent banner; nothing non-essential before opt-in
+
+alerts:                            # an alert fires when the count exceeds the value
+  failed_signins_platform_5m: 50
+  failed_signins_account_5m: 10
+  exports_platform_1h: 5
+  webhook_sig_failures_15m: 10
+
+security:
+  cors_origins: null               # OPERATOR (prod): exact scheme://host[:port] list, never '*'
+  max_body_mb: 1
+  voice_upload_max_mb: 200

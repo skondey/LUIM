@@ -80,6 +80,15 @@ FLAT_ENV_MAP: dict[str, tuple[str, ...]] = {
     "DDI_WEBHOOK_SECRET": ("secrets", "ddi_webhook_secret"),
     "SLACK_WEBHOOK_URL": ("secrets", "slack_webhook_url"),
     "JWT_SECRET": ("secrets", "jwt_secret"),  # API auth (task 28.2)
+    # Paid access platform secrets (paid-access-security-and-assistant task 1.2).
+    "STRIPE_SECRET_KEY": ("secrets", "stripe_secret_key"),
+    "STRIPE_WEBHOOK_SECRET": ("secrets", "stripe_webhook_secret"),
+    "SMTP_USERNAME": ("secrets", "smtp_username"),
+    "SMTP_PASSWORD": ("secrets", "smtp_password"),
+    "DDI_DATA_KEK": ("secrets", "ddi_data_kek"),
+    "DDI_INDEX_KEY": ("secrets", "ddi_index_key"),
+    "BOOTSTRAP_ADMIN_PASSWORD": ("secrets", "bootstrap_admin_password"),
+    "ASSISTANT_EVAL_API_KEY": ("secrets", "assistant_eval_api_key"),
 }
 
 

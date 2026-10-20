@@ -18,7 +18,7 @@ Every response carries `X-Request-ID` and security headers. Global rate limit pe
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/auth/register` | First account becomes `admin` with no token; afterwards admin-only, admin picks the role |
+| POST | `/api/auth/register` | Public self sign-up; every account is a `student` (Learner), a `role` key is ignored. The first Admin comes from `ddi-ai admin bootstrap` |
 | POST | `/api/auth/login` | Email + password -> access (15 min) + refresh (7 days) tokens. Rate limited per IP, 429 with `Retry-After` |
 | POST | `/api/auth/refresh` | Refresh token -> new token pair |
 | GET | `/api/auth/me` | The caller |

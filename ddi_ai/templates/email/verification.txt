@@ -1,0 +1,14 @@
+Subject: Confirm your email address for $app_name
+
+Hello,
+
+An account on $app_name was created with this email address.
+To confirm the address, open this link within $ttl:
+
+$link
+
+The link works once. If you request a new link, this one stops working.
+
+If you did not sign up, you can ignore this email.
+
+$app_name

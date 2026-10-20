@@ -65,6 +65,18 @@ anthropic==1.12.1
 PyJWT==2.10.1
 argon2-cffi==23.1.0
 
+# TOTP MFA (RFC 6238) for ddi_ai.accounts.mfa (task 7.9). Pure Python.
+# NOTE: added without installing it here; version unverified.
+pyotp==2.9.0
+
+# Field-level envelope encryption (AES-256-GCM) and HKDF (ddi_ai.security.crypto, task 3.1).
+# NOTE: added without installing it here; version unverified in this environment.
+cryptography==46.0.3
+
+# Content-type sniffing of uploads from magic bytes (ddi_ai.security.uploads, task 4.9). Pure Python.
+# NOTE: added without installing it here; version unverified.
+filetype==1.2.0
+
 # Metrics endpoint (/metrics in ddi_ai.api.app, task 33.2). Optional at runtime.
 # NOTE: added without installing it here; version unverified.
 prometheus-client==0.21.1
@@ -72,3 +84,7 @@ prometheus-client==0.21.1
 # CPU/memory sampling in run logs (ddi_ai.cache.resources, task 31.6). Optional at runtime.
 # NOTE: added without installing it here; version unverified.
 psutil==6.1.1
+
+# Payment_Provider client (ddi_ai.billing.stripe_client, task 9.7). Imported lazily.
+# NOTE: added without installing it here; version unverified (run pip-compile).
+stripe==13.0.1

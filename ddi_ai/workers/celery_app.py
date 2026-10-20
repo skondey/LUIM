@@ -1,4 +1,7 @@
-"""Celery app and the per-lesson script task (task 9.3; Req 2.8, 5.14).
+"""Celery app, the per-lesson script task (task 9.3; Req 2.8, 5.14) and the auth mail tasks.
+
+The ``auth.*_mail`` tasks (:mod:`ddi_ai.workers.auth_mail`, paid-access task 7.13)
+are registered on every app built here, next to the script task.
 
 Broker and result backend are ``redis.url`` from the config (default
 ``redis://127.0.0.1:6380/0``). The module-level :data:`app` loads the config
@@ -75,7 +78,10 @@ def _settings_from_config() -> dict[str, Any]:
 
 
 def register_tasks(app: Celery) -> Any:
-    """Define ``generate_lesson_script`` on ``app`` and return it."""
+    """Define ``generate_lesson_script`` and the ``auth.*_mail`` tasks on ``app``; return the script task."""
+    from ddi_ai.workers.auth_mail import register_auth_mail_tasks
+
+    register_auth_mail_tasks(app)  # Auth_Service mail jobs (paid-access task 7.13)
 
     @app.task(name=TASK_NAME, bind=True)
     def generate_lesson_script(self: Any, payload: dict[str, Any]) -> dict[str, Any]:
