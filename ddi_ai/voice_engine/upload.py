@@ -15,6 +15,11 @@ them unless the user explicitly includes them.
 
 numpy is required (requirements-voice.txt); soundfile, noisereduce, webrtcvad,
 pyannote.audio and ffmpeg are optional and degrade with a warning.
+
+This module never writes to storage: ``UploadAnalysis.clip_wavs`` are plaintext
+WAV bytes in memory. Callers persist them only through
+:class:`ddi_ai.voice_engine.encryption.VoiceVault` (``<key>.enc``, Req 16.3).
+The ffmpeg path uses a short-lived temp file of the upload, deleted in ``finally``.
 """
 
 from __future__ import annotations

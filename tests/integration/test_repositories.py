@@ -22,11 +22,15 @@ from ddi_ai.storage.course_repository import CourseRepository
 from ddi_ai.storage.errors import BudgetExceededError, ConflictError, NotFoundError
 from ddi_ai.storage.run_repository import RunRepository
 from ddi_ai.storage.voice_repository import VoiceRepository
+from ddi_ai.voice_engine.encryption import VoiceCipher, VoiceDataUnavailable
+from tests.unit.voice_helpers import voice_envelope
 
 pytestmark = pytest.mark.integration
 
-# Exactly representable in float32, so it survives pgvector unchanged.
+# Exactly representable in float32 (the legacy pgvector column); stored as embedding_ct now.
 EMBEDDING = [i / 256 for i in range(256)]
+# Embeddings are written only as ciphertext under the voice key (Req 16.3).
+CIPHER = VoiceCipher(voice_envelope())
 
 
 # ----------------------------------------------------------------- builders
@@ -158,7 +162,7 @@ async def test_invalid_status_rejected_by_domain_model(db_session):
 
 
 async def test_courses_by_owner_and_voice_profile(db_session):
-    voices = VoiceRepository(db_session)
+    voices = VoiceRepository(db_session, CIPHER)
     courses = CourseRepository(db_session)
     alice = await voices.create(make_voice("alice"))
     bob = await voices.create(make_voice("bob"))
@@ -176,11 +180,19 @@ async def test_courses_by_owner_and_voice_profile(db_session):
 
 
 async def test_voice_crud_and_activation(db_session):
-    repo = VoiceRepository(db_session)
+    repo = VoiceRepository(db_session, CIPHER)
     created = await repo.create(make_voice())
     assert created.status == "pending_consent"
     assert await repo.get(created.id) == created
     assert (await repo.get(created.id)).embedding == EMBEDDING
+    assert await repo.similarity(created.id, EMBEDDING) == pytest.approx(1.0)  # in-app, after decryption
+
+    row = (
+        await db_session.execute(
+            text("SELECT embedding IS NULL, embedding_ct FROM voice_profiles WHERE id = :id"), {"id": created.id}
+        )
+    ).one()
+    assert row[0] is True and row[1] is not None  # ciphertext only, plaintext column NULL
 
     active = await repo.set_status(created.id, "active")
     assert active.status == "active" and active.is_usable()
@@ -197,8 +209,15 @@ async def test_voice_crud_and_activation(db_session):
         await repo.set_status(created.id, "active")
 
 
+async def test_voice_embedding_write_without_key_refused(db_session):
+    with pytest.raises(VoiceDataUnavailable):
+        await VoiceRepository(db_session).create(make_voice())  # no cipher: never stored in plaintext
+    count = await db_session.scalar(text("SELECT count(*) FROM voice_profiles"))
+    assert count == 0
+
+
 async def test_activation_without_consent_rejected(db_session):
-    repo = VoiceRepository(db_session)
+    repo = VoiceRepository(db_session, CIPHER)
     created = await repo.create(make_voice(consent=None))
     with pytest.raises(ValidationError):
         await repo.set_status(created.id, "active")
@@ -206,7 +225,7 @@ async def test_activation_without_consent_rejected(db_session):
 
 
 async def test_list_active(db_session):
-    repo = VoiceRepository(db_session)
+    repo = VoiceRepository(db_session, CIPHER)
     a = await repo.create(make_voice("alice", "A"))
     b = await repo.create(make_voice("bob", "B"))
     await repo.create(make_voice("alice", "Pending"))
@@ -219,7 +238,7 @@ async def test_list_active(db_session):
 
 
 async def test_revoke_purges_biometric_data(db_session):
-    repo = VoiceRepository(db_session)
+    repo = VoiceRepository(db_session, CIPHER)
     created = await repo.create(make_voice())
     await repo.set_status(created.id, "active")
 
@@ -234,13 +253,13 @@ async def test_revoke_purges_biometric_data(db_session):
     row = (
         await db_session.execute(
             text(
-                "SELECT status, embedding IS NULL, provider_voice_id IS NULL "
+                "SELECT status, embedding IS NULL, embedding_ct IS NULL, provider_voice_id IS NULL "
                 "FROM voice_profiles WHERE id = :id"
             ),
             {"id": created.id},
         )
     ).one()
-    assert tuple(row) == ("revoked", True, True)
+    assert tuple(row) == ("revoked", True, True, True)
     assert await repo.list_active() == []
 
     with pytest.raises(ValueError, match="revoked"):
@@ -248,7 +267,7 @@ async def test_revoke_purges_biometric_data(db_session):
 
 
 async def test_delete_voice_nulls_course_reference(db_session):
-    voices = VoiceRepository(db_session)
+    voices = VoiceRepository(db_session, CIPHER)
     courses = CourseRepository(db_session)
     voice = await voices.create(make_voice())
     course = await courses.create(make_course(voice_profile_id=voice.id))

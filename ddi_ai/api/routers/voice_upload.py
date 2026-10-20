@@ -6,8 +6,11 @@ Endpoints:
   consent check first, magic-byte format sniffing (WAV/MP3/M4A/FLAC/OGG/MP4),
   size cap (``voice.enrollment.max_total_mb``), then
   :func:`ddi_ai.voice_engine.upload.process_upload` cuts 5-15 s scored clips.
-  Clips go to ``voice/uploads/<id>/clips/<clip_id>.wav``, metadata to
-  ``voice/uploads/<id>/upload.json``. The original upload is not stored.
+  Clips go to ``voice/uploads/<id>/clips/<clip_id>.wav.enc`` (encrypted with the
+  voice key, :class:`~ddi_ai.voice_engine.encryption.VoiceVault`, Req 16.3),
+  metadata to ``voice/uploads/<id>/upload.json``. The original upload is not stored.
+  Without the voice key every endpoint that stores or reads clips answers 503
+  ``voice_data_unavailable`` (audited) and changes nothing (Req 16.9).
 * ``GET /api/voice/uploads/{id}/clips``: clip list with scores and flags.
 * ``GET /api/voice/uploads/{id}/clips/{clip_id}/audio``: one clip (WAV) for review.
 * ``POST /api/voice/uploads/{id}/approve`` ``{clip_ids, include_flagged, attest_own_voice}``:
@@ -39,7 +42,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from ddi_ai.api.auth import AuthUser, require_role
-from ddi_ai.api.deps import VoiceRepos, get_config, get_provider, get_repos, get_storage
+from ddi_ai.api.deps import VoiceRepos, get_config, get_provider, get_repos, get_storage, get_voice_vault
 from ddi_ai.api.routers.voice import (
     HTTP_413,
     HTTP_422,
@@ -61,6 +64,7 @@ from ddi_ai.models.voice import ConsentRecord, VoiceProfile
 from ddi_ai.storage.errors import ConflictError
 from ddi_ai.storage.files import FileStorage
 from ddi_ai.voice_engine import upload as upload_engine
+from ddi_ai.voice_engine.encryption import VoiceVault
 from ddi_ai.voice_engine.errors import MissingDependencyError
 from ddi_ai.voice_engine.providers.base import VoiceProvider
 
@@ -114,7 +118,17 @@ def _meta_key(upload_id: str) -> str:
 
 
 def _clip_key(upload_id: str, clip_id: str) -> str:
+    """Logical clip key; :class:`VoiceVault` stores it as ``<key>.enc``."""
     return f"{_prefix(upload_id)}/clips/{clip_id}.wav"
+
+
+def _discard_clips(vault: VoiceVault, upload_id: str, clip_ids: Any) -> None:
+    """Delete upload clips (encrypted and any legacy plaintext copy); best effort."""
+    for clip_id in clip_ids:
+        try:
+            vault.delete(_clip_key(upload_id, clip_id))
+        except Exception:  # noqa: BLE001 - best effort cleanup
+            logger.warning("could not delete upload clip %s/%s", upload_id, clip_id)
 
 
 class UploadClipOut(BaseModel):
@@ -202,13 +216,17 @@ async def enroll_upload(
     config: AppConfig = Depends(get_config),
     repos: VoiceRepos = Depends(get_repos),
     storage: FileStorage = Depends(get_storage),
+    vault: VoiceVault = Depends(get_voice_vault),
     user: AuthUser = Depends(require_role("admin", "lecturer")),
 ) -> UploadResponse:
+    vault.bind(user.id)
     name = " ".join(profile_name.split())
     if not name:
         raise HTTPException(HTTP_422, "profile_name must not be empty")
     # Consent first: nothing is processed or stored without it (Req 11.1).
     stored = _consent_for(repos, consent_id, user)
+    # Clips are stored encrypted only: without the voice key refuse before processing (Req 16.9).
+    vault.require_key("store_recording")
 
     data = await _read_capped(file, int(config.voice.enrollment.max_total_mb * MB))
     fmt = upload_engine.sniff_format(data)
@@ -231,7 +249,7 @@ async def enroll_upload(
 
     upload_id = uuid.uuid4().hex
     for clip_id, wav in analysis.clip_wavs.items():
-        storage.save(_clip_key(upload_id, clip_id), wav)
+        vault.save(_clip_key(upload_id, clip_id), wav)  # -> <key>.enc
     meta = {
         "upload_id": upload_id,
         "owner_id": stored.record.speaker_id or user.id,
@@ -269,13 +287,16 @@ async def get_upload_clip_audio(
     upload_id: UploadId,
     clip_id: Annotated[str, Path(pattern=CLIP_ID_PATTERN)],
     storage: FileStorage = Depends(get_storage),
+    vault: VoiceVault = Depends(get_voice_vault),
     user: AuthUser = Depends(require_role("admin", "lecturer")),
 ) -> Response:
+    vault.bind(user.id)
     _load_meta(storage, upload_id, user)
     key = _clip_key(upload_id, clip_id)
-    if not storage.exists(key):
+    if not vault.exists(key):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "clip not found")
-    return Response(storage.read_bytes(key), media_type="audio/wav", headers={"Cache-Control": "private, no-store"})
+    # Decrypted in memory; VoiceDataUnavailable (no key / tampered file) -> 503, audited.
+    return Response(vault.read(key), media_type="audio/wav", headers={"Cache-Control": "private, no-store"})
 
 
 @router.post(
@@ -288,8 +309,10 @@ async def approve_upload_clips(
     repos: VoiceRepos = Depends(get_repos),
     storage: FileStorage = Depends(get_storage),
     provider: VoiceProvider = Depends(get_provider),
+    vault: VoiceVault = Depends(get_voice_vault),
     user: AuthUser = Depends(require_role("admin", "lecturer")),
 ) -> EnrollmentResponse:
+    vault.bind(user.id)
     meta = _load_meta(storage, upload_id, user)
     if meta["status"] != "pending_review":
         raise HTTPException(status.HTTP_409_CONFLICT, f"upload is already {meta['status']}")
@@ -320,15 +343,17 @@ async def approve_upload_clips(
     owner_id = stored.record.speaker_id or meta["owner_id"]
     if body.attest_own_voice:  # 409 in live mode, 403 for someone else's voice; before anything is stored
         require_self_attestation(config, user=user, owner_id=owner_id, consent=stored.record)
+    vault.require_key("read_recording")  # 503 before anything is read or stored (Req 16.9)
     now = utc_now()
 
-    datas = [storage.read_bytes(_clip_key(upload_id, c)) for c in selected]
+    # Decrypt every selected clip before writing anything: a failure leaves storage unchanged.
+    datas = [vault.read(_clip_key(upload_id, c)) for c in selected]
     name = meta["profile_name"]
     profile_id = uuid.uuid4()
     existing = await repos.profiles.list_by_owner(owner_id)
     version = 1 + max((p.version for p in existing if p.name == name), default=0)
-    keys = [
-        storage.save(f"voice/profiles/{profile_id}/enrollment/{i:02d}-upload-{c}.wav", d)
+    keys = [  # stored keys (``.wav.enc``), re-encrypted under the profile's own AAD
+        vault.save(f"voice/profiles/{profile_id}/enrollment/{i:02d}-upload-{c}.wav", d)
         for i, (c, d) in enumerate(zip(selected, datas), start=1)
     ]
     quality = round(sum(float(clips[c]["quality_score"]) for c in selected) / len(selected), 4)
@@ -378,7 +403,7 @@ async def approve_upload_clips(
         record_self_attestation(repos.consents, consent, profile_id=profile_id)
 
     # Data minimization: upload clips are not kept once the profile has its copy.
-    _discard(storage, [_clip_key(upload_id, c) for c in clips])
+    _discard_clips(vault, upload_id, clips)
     meta.update(status="approved", profile_id=str(profile.id), approved_clip_ids=selected)
     _save_meta(storage, meta)
     return EnrollmentResponse(

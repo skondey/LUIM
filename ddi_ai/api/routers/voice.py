@@ -18,7 +18,10 @@ owner's profiles with ``?owner_id=``.
   ``consent_id``, repeated ``files`` / ``prompt_ids`` / ``durations``):
   validates the consent, caps file count and size, accepts 16-bit PCM WAV only,
   runs the preprocessing pipeline when its optional dependencies are installed
-  (else stores the raw audio with a warning), then
+  (else stores the raw audio with a warning). Samples are stored encrypted as
+  ``voice/profiles/<id>/enrollment/<nn>-<prompt>.wav.enc`` (Req 16.3); without
+  the voice key the request is refused with 503 ``voice_data_unavailable``
+  before anything is stored (Req 16.9). Then
 
   - consent with passed live verification -> ``provider.clone_voice`` and an
     ``active`` profile;
@@ -72,6 +75,7 @@ from ddi_ai.api.deps import (
     get_provider,
     get_repos,
     get_storage,
+    get_voice_vault,
 )
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.models.base import utc_now
@@ -87,6 +91,7 @@ from ddi_ai.models.voice import (
 from ddi_ai.storage.errors import ConflictError, NotFoundError
 from ddi_ai.storage.files import FileStorage
 from ddi_ai.storage.voice_stores import FileConsentStore, revoke_voice_profile
+from ddi_ai.voice_engine.encryption import VoiceVault, plain_key
 from ddi_ai.voice_engine.errors import (
     ConsentRequiredError,
     MissingDependencyError,
@@ -516,6 +521,8 @@ async def enroll_microphone(
         )
     if attest_own_voice:  # 409 in live mode, 403 for someone else's voice; before anything is stored
         require_self_attestation(config, user=user, owner_id=owner_id, consent=stored.record)
+    # Recordings are stored encrypted only: without the voice key refuse now (503, audited, Req 16.9).
+    vault.require_key("store_recording")
 
     # -- read uploads with per-file and total caps; WAV (16-bit PCM) only
     max_file = int(limits.max_file_mb * MB)
@@ -558,7 +565,8 @@ async def enroll_microphone(
     keys: list[str] = []
     for i, (data, prompt_id) in enumerate(zip(processed, prompt_ids), start=1):
         safe = _SAFE.sub("_", prompt_id)[:40] or "prompt"
-        keys.append(storage.save(f"voice/profiles/{profile_id}/enrollment/{i:02d}-{safe}.wav", data))
+        # Stored as ``<key>.enc`` (AES-256-GCM, voice key); the returned key has the suffix.
+        keys.append(vault.save(f"voice/profiles/{profile_id}/enrollment/{i:02d}-{safe}.wav", data))
     # TODO(Req 11.15): delete raw/processed enrollment audio after the model is built unless the lecturer opts in.
 
     consent = ConsentRecord.model_validate({**stored.record.model_dump(), "voice_profile_id": profile_id})

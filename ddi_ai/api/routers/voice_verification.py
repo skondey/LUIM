@@ -19,7 +19,7 @@ not cloned. The speaker activates it by reading a random phrase live:
   up, the consent gets ``verification = {phrase, passed, similarity, verified_at}``,
   the voice is cloned through :func:`ddi_ai.api.routers.voice.clone_verified_voice`
   (the same path enrollment uses) and the profile becomes ``active``. The clip
-  is kept at ``voice/profiles/<id>/verification/<challenge_id>.wav`` with the
+  is kept encrypted at ``voice/profiles/<id>/verification/<challenge_id>.wav.enc`` with the
   enrollment samples (purged on revoke, see
   :func:`ddi_ai.storage.voice_stores.revoke_voice_profile`). On fail the
   attempt counts and nothing is stored.
@@ -62,7 +62,7 @@ from pydantic import BaseModel, ConfigDict
 from starlette.concurrency import run_in_threadpool
 
 from ddi_ai.api.auth import AuthUser, require_role
-from ddi_ai.api.deps import VoiceRepos, get_config, get_provider, get_repos, get_storage
+from ddi_ai.api.deps import VoiceRepos, get_config, get_provider, get_repos, get_storage, get_voice_vault
 from ddi_ai.api.routers.voice import (
     ATTESTATION_DISABLED,
     HTTP_422,
@@ -88,6 +88,7 @@ from ddi_ai.storage.errors import NotFoundError
 from ddi_ai.storage.files import FileStorage
 from ddi_ai.storage.voice_stores import profile_audio_prefix
 from ddi_ai.voice_engine import verification as live
+from ddi_ai.voice_engine.encryption import VoiceVault
 from ddi_ai.voice_engine.errors import MissingDependencyError
 from ddi_ai.voice_engine.preprocessing import AudioBuffer
 from ddi_ai.voice_engine.providers.base import VoiceProvider
@@ -172,8 +173,9 @@ def _require_dependencies() -> None:
         )
 
 
-def _enrollment_keys(storage: FileStorage, profile_id: uuid.UUID) -> list[str]:
-    keys = [k for k in storage.list(enrollment_prefix(profile_id)) if k.endswith(".wav")]
+def _enrollment_keys(vault: VoiceVault, profile_id: uuid.UUID) -> list[str]:
+    """Stored enrollment sample keys (``*.wav.enc``; legacy plaintext ``*.wav`` too)."""
+    keys = vault.list(enrollment_prefix(profile_id), suffix=".wav")
     if not keys:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "voice profile has no enrollment samples to verify against; enroll again"
@@ -212,11 +214,12 @@ async def _activate(
         raise HTTPException(status.HTTP_409_CONFLICT, f"voice profile could not be activated: {exc}") from exc
 
 
-def _load_references(storage: FileStorage, keys: list[str]) -> list[AudioBuffer]:
+def _load_references(vault: VoiceVault, keys: list[str]) -> list[AudioBuffer]:
+    """Decrypted enrollment samples; VoiceDataUnavailable propagates (503, audited)."""
     refs = []
     for key in keys[: live.MAX_REFERENCE_SAMPLES]:
         try:
-            refs.append(live.load_sample(storage.read_bytes(key)))
+            refs.append(live.load_sample(vault.read(key)))
         except UploadDecodeError:
             logger.warning("enrollment sample %s could not be decoded; skipped for verification", key)
     return refs
@@ -234,14 +237,16 @@ async def create_verification_challenge(
     profile_id: uuid.UUID,
     config: AppConfig = Depends(get_config),
     repos: VoiceRepos = Depends(get_repos),
-    storage: FileStorage = Depends(get_storage),
+    vault: VoiceVault = Depends(get_voice_vault),
     user: AuthUser = Depends(require_role("admin", "lecturer")),
 ) -> ChallengeResponse:
+    vault.bind(user.id)
     profile = await _owned_profile(repos, profile_id, user)
     now = utc_now()
     _check_verifiable(profile, now)
     _require_dependencies()  # no phrase that could never be verified
-    _enrollment_keys(storage, profile_id)
+    _enrollment_keys(vault, profile_id)
+    vault.require_key("read_recording")  # samples cannot be compared without the voice key
     if await repos.challenges.count_since(profile_id, now - timedelta(hours=1)) >= CHALLENGES_PER_HOUR:
         raise HTTPException(
             HTTP_429, f"at most {CHALLENGES_PER_HOUR} verification phrases per hour; try again later"
@@ -279,13 +284,16 @@ async def verify_profile(
     repos: VoiceRepos = Depends(get_repos),
     storage: FileStorage = Depends(get_storage),
     provider: VoiceProvider = Depends(get_provider),
+    vault: VoiceVault = Depends(get_voice_vault),
     user: AuthUser = Depends(require_role("admin", "lecturer")),
 ) -> VerificationResponse:
+    vault.bind(user.id)
     cfg = config.voice.verification
     profile = await _owned_profile(repos, profile_id, user)
     now = utc_now()
     signed = _check_verifiable(profile, now)
     _require_dependencies()
+    vault.require_key("read_recording")  # 503 before an attempt is counted or anything stored
 
     # -- audio first: a bad upload never costs an attempt
     data = await _read_capped(audio, MAX_CLIP_BYTES)
@@ -315,8 +323,8 @@ async def verify_profile(
     if challenge.attempts >= cfg.max_attempts:
         raise HTTPException(HTTP_429, "no attempts left for this challenge; request a new phrase")
 
-    keys = _enrollment_keys(storage, profile_id)
-    references = await run_in_threadpool(_load_references, storage, keys)
+    keys = _enrollment_keys(vault, profile_id)
+    references = await run_in_threadpool(_load_references, vault, keys)
     if not references:
         raise HTTPException(status.HTTP_409_CONFLICT, "enrollment samples could not be read; enroll again")
 
@@ -350,13 +358,14 @@ async def verify_profile(
         raise HTTPException(status.HTTP_409_CONFLICT, "verification challenge was already used")
     from ddi_ai.voice_engine.preprocessing import encode_wav  # numpy: present, the clip was decoded
 
-    clip_key = storage.save(verification_clip_key(profile_id, challenge_id), encode_wav(clip.samples, clip.sample_rate))
+    # Decrypt the samples for cloning first, then store the clip encrypted (``.wav.enc``).
+    datas = [vault.read(k) for k in keys]
+    clip_key = vault.save(verification_clip_key(profile_id, challenge_id), encode_wav(clip.samples, clip.sample_rate))
     verified_at = utc_now()
     verification = LiveVerification(
         phrase=claimed.phrase, passed=True, similarity=round(result.similarity, 4), verified_at=verified_at
     )
     consent = ConsentRecord.model_validate({**signed.model_dump(), "verification": verification})
-    datas = [storage.read_bytes(k) for k in keys]
     provider_voice_id = await clone_verified_voice(
         provider, datas=datas, keys=keys, name=profile.name, consent=consent, now=verified_at,
         description=f"DDI-Ai voice profile {profile_id}", on_error=lambda: _discard(storage, [clip_key]),
@@ -385,8 +394,10 @@ async def attest_own_voice(
     repos: VoiceRepos = Depends(get_repos),
     storage: FileStorage = Depends(get_storage),
     provider: VoiceProvider = Depends(get_provider),
+    vault: VoiceVault = Depends(get_voice_vault),
     user: AuthUser = Depends(require_role("admin", "lecturer")),
 ) -> AttestResponse:
+    vault.bind(user.id)
     """Activate a self-enrolled voice by the speaker's own attestation (bugfix Req 2.1-2.4).
 
     Needs ``voice.verification.mode = attestation`` (409 otherwise), a
@@ -404,12 +415,12 @@ async def attest_own_voice(
     require_self_attestation(config, user=user, owner_id=profile.owner_id, consent=signed)
     if not body.confirm:
         raise HTTPException(HTTP_422, f"confirm must be true: tick '{ATTESTATION_TEXT}' to activate your voice")
-    keys = _enrollment_keys(storage, profile_id)
+    keys = _enrollment_keys(vault, profile_id)
 
     consent = with_self_attestation(signed, user_id=user.id, at=now)
     attestation = consent.attestation
     assert attestation is not None  # just set
-    datas = [storage.read_bytes(k) for k in keys]
+    datas = [vault.read(k) for k in keys]  # decrypted; 503 (audited) without the key, nothing recorded
     provider_voice_id = await clone_verified_voice(
         provider, datas=datas, keys=keys, name=profile.name, consent=consent, now=now,
         description=f"DDI-Ai voice profile {profile_id}",

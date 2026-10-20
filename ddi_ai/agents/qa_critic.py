@@ -13,9 +13,15 @@ Runs every quality gate over ``courses/<slug>/`` and writes
   no narration was produced, a minor note (gate passes) when every lesson was
   narrated with a premade stock voice (nothing to compare against), a major
   finding otherwise.
+* **pacing** / **duration** (:mod:`ddi_ai.qa.pacing`): Speaking_Rate and
+  not-measurable warnings, slide dwell failures and the pace-adjusted duration
+  gate from each lesson's ``qa/<id>.pacing.json``. Only reported once some
+  lesson has pacing QA data. A target above the maximum lesson length adds a
+  ``pacing_overrun:<id>`` review item.
 * **review**: items that need a human sign-off: the research topic map's
   ``review_required`` / ``physical_skill`` flags, demo shot lists with
-  ``review_required`` and lessons whose narration ``needs_review``. An item is
+  ``review_required``, lessons whose narration ``needs_review`` and pacing
+  overruns. An item is
   cleared by an entry in ``courses/<slug>/qa/approvals.json``::
 
       {"approved": [{"item": "demo:s01e02", "by": "jane", "at": "2025-01-01T00:00:00Z"}]}
@@ -50,7 +56,10 @@ from ddi_ai.storage.files import FileStorage
 
 logger = logging.getLogger("ddi_ai.agents.qa_critic")
 
-GATE_ORDER: tuple[str, ...] = ("coverage", "accuracy", "accessibility", "voice_fidelity", "review")
+# "pacing" / "duration" appear only when the course has pacing QA data (ddi_ai.qa.pacing).
+GATE_ORDER: tuple[str, ...] = (
+    "coverage", "accuracy", "accessibility", "voice_fidelity", "pacing", "duration", "review"
+)
 VOICE_GATE = "voice_fidelity"
 REVIEW_GATE = "review"
 
@@ -88,6 +97,9 @@ class QAReport(BaseModel):
     auto_revise: dict[str, Any] | None = None
     # "partial run: N of M lessons" when only some lessons were made (``--lessons``); never publishable.
     partial_run: str | None = None
+    # Per-lesson pacing rows (ddi_ai.qa.pacing.LessonPacing.to_dict): profile, target, measured,
+    # deviation, duration gate result, mm:ss (Req 3.5). Recomputed on every run / re-render (Req 3.7).
+    pacing: list[dict[str, Any]] = Field(default_factory=list)
 
     def gate(self, name: str) -> GateResult | None:
         return next((g for g in self.gates if g.gate == name), None)
@@ -302,8 +314,15 @@ class QACritic:
         narration_expected: bool | None = None,
         force_review: bool = False,
         lesson_ids: Collection[str] | None = None,
+        max_lesson_minutes: float | None = None,
     ) -> None:
+        from ddi_ai.qa.pacing import DEFAULT_MAX_LESSON_MINUTES, validate_max_lesson_minutes
+
         self.storage = storage
+        # Maximum lesson length for the pacing overrun review flag (Req 3.4; 5..60 min).
+        self.max_lesson_minutes = validate_max_lesson_minutes(
+            DEFAULT_MAX_LESSON_MINUTES if max_lesson_minutes is None else max_lesson_minutes
+        )
         # Partial run (``--lessons``): coverage checks only these lessons; the report never publishes.
         self.lesson_ids = list(lesson_ids) if lesson_ids is not None else None
         self.llm = llm
@@ -366,15 +385,29 @@ class QACritic:
         except Exception as exc:  # noqa: BLE001
             voice = _crashed(VOICE_GATE, exc)
         gates.append(voice)
+        pacing_rows: list[dict[str, Any]] = []
+        pacing_items: list[ReviewItem] = []
+        try:
+            from ddi_ai.qa.pacing import check_pacing
+
+            pacing = check_pacing(s, slug, lesson_ids=self.lesson_ids, max_length_min=self.max_lesson_minutes)
+            if pacing.present:  # no pacing QA data at all: gates not reported
+                gates.extend(pacing.gates())
+                pacing_rows = pacing.rows()
+                pacing_items = [ReviewItem(item=lp.review_item, reason=lp.review_reason) for lp in pacing.overruns()]
+        except Exception as exc:  # noqa: BLE001 - recorded as a failed gate; other gates keep running
+            logger.error("QA gate pacing crashed: %s", exc)
+            gates.append(_crashed("pacing", exc))
         try:
             flagged, notes = collect_review_items(s, slug)
-            items = apply_approvals([*flagged, *voice_items], load_approvals(s, slug))
+            items = apply_approvals([*flagged, *voice_items, *pacing_items], load_approvals(s, slug))
             gates.append(review_gate(items, notes))
         except Exception as exc:  # noqa: BLE001
             items = []
             gates.append(_crashed(REVIEW_GATE, exc))
 
-        report = QAReport(slug=slug, llm_review=self.llm is not None, gates=gates, review_items=items)
+        report = QAReport(slug=slug, llm_review=self.llm is not None, gates=gates, review_items=items,
+                          pacing=pacing_rows)
         report.blocking_reasons = blocking_reasons(report)
         report.publish_allowed = not report.blocking_reasons
         if self.lesson_ids is not None:
@@ -455,6 +488,22 @@ def render_markdown(report: QAReport) -> str:
             f"{len(g.by_severity('major'))} | {len(g.by_severity('minor'))} |"
         )
     lines.append("")
+    if report.pacing:
+        lines += [
+            "## Lesson pacing",
+            "",
+            "| Lesson | Pace_Profile | Target | Measured | Deviation | Duration gate | Human review |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for row in report.pacing:
+            dev = row.get("deviation_pct")
+            overrun = row.get("overrun_min")
+            lines.append(
+                f"| {row.get('lesson_id')} | {row.get('profile') or '-'} | {row.get('target') or '-'} | "
+                f"{row.get('measured') or '-'} | {f'{dev:+.1f}%' if isinstance(dev, (int, float)) else '-'} | "
+                f"{row.get('result')} | {f'overrun {overrun:.1f} min' if isinstance(overrun, (int, float)) else '-'} |"
+            )
+        lines.append("")
     if report.review_items:
         lines += ["## Human review", ""]
         for it in report.review_items:

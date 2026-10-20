@@ -43,8 +43,8 @@ from __future__ import annotations
 import bisect
 import math
 import re
-from collections.abc import Sequence
-from dataclasses import dataclass, field
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -111,14 +111,30 @@ class DemoPacing:
 
     @classmethod
     def from_config(cls, demo: Any | None) -> DemoPacing:
+        """From ``video.demo`` (model / object / mapping) or ``ResolvedPace.demo``; missing keys keep defaults."""
         if demo is None:
             return cls()
         values = {}
         for name in cls.__dataclass_fields__:
-            value = getattr(demo, name, None)
+            value = demo.get(name) if isinstance(demo, Mapping) else getattr(demo, name, None)
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 values[name] = float(value)
         return cls(**values)
+
+    @classmethod
+    def from_pace(cls, pace: Any) -> DemoPacing:
+        """Typing and hold values of the active Pace_Profile (``ResolvedPace.demo``, Req 2.5).
+
+        ``pace`` is a ``ResolvedPace``, its JSON snapshot (``ResolvedPace.to_dict()``),
+        or the demo part alone (``VideoDemoPacing`` or its mapping).
+        """
+        if pace is None:
+            raise ValueError("no Pace_Profile given for demo pacing")
+        if isinstance(pace, Mapping):
+            demo = pace.get("demo", pace)
+        else:
+            demo = getattr(pace, "demo", pace)
+        return cls.from_config(demo)
 
     @property
     def char_seconds(self) -> float:
@@ -215,8 +231,14 @@ class RetimedCast:
         return dump_cast(self.header, self.events(scale))
 
 
-def retime_cast(text: str, pacing: DemoPacing | None = None) -> RetimedCast:
-    """Presentation timing for a recorded cast (see module docstring). Raises :class:`CastError`."""
+def retime_cast(text: str, pacing: DemoPacing | None = None, *, pace: Any | None = None) -> RetimedCast:
+    """Presentation timing for a recorded cast (see module docstring). Raises :class:`CastError`.
+
+    ``pace`` (a ``ResolvedPace`` or its snapshot) takes the demo values of the
+    active Pace_Profile (``ResolvedPace.demo``) and replaces ``pacing``.
+    """
+    if pace is not None:
+        pacing = DemoPacing.from_pace(pace)
     pacing = pacing or DemoPacing()
     header, events = parse_cast_text(text)
     steps = classify_cast(sorted(events, key=lambda e: e[0]))
@@ -784,8 +806,16 @@ class PacedClip:
         return self.painter.frame(self.states[key.state], key.top_px, key.cursor_on, key.bullet)
 
 
-def prepare_clip(cast_text: str, style: SlideStyle, options: DemoClipOptions, *, fps: int = 30) -> PacedClip:
-    """Retime, lay out and emulate one recorded cast for rendering."""
+def prepare_clip(
+    cast_text: str, style: SlideStyle, options: DemoClipOptions, *, fps: int = 30, pace: Any | None = None
+) -> PacedClip:
+    """Retime, lay out and emulate one recorded cast for rendering.
+
+    ``pace`` (a ``ResolvedPace`` or its snapshot) replaces ``options.pacing`` with
+    the active Pace_Profile's demo values (``ResolvedPace.demo``, Req 2.5).
+    """
+    if pace is not None:
+        options = replace(options, pacing=DemoPacing.from_pace(pace))
     retimed = retime_cast(cast_text, options.pacing)
     scale = options.scale if retimed.paced else 1.0
     cols = int(retimed.header.get("width") or 100)

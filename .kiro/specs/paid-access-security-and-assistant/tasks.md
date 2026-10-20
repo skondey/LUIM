@@ -71,7 +71,7 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - Add `voice_profiles.embedding_ct BYTEA` in `ddi_ai/db/tables.py`; `migrations/versions/20261201_0010_voice_encryption.py` adds the column and drops `embedding` only when all rows have `embedding_ct` (data filled by 3.9)
     - _Requirements: 16.3_
 
-  - [-] 2.7 Drop plaintext email (migration 0011)
+  - [x] 2.7 Drop plaintext email (migration 0011)
     - `migrations/versions/20261201_0011_drop_plain_email.py`: refuses to run while any `users` row has `email_ct IS NULL`, then drops `users.email`
     - Note in the file docstring: the user must run `ddi-ai security migrate-pii` (task 3.9) and verify before `alembic upgrade` past 0010
     - _Requirements: 16.2, 16.3_
@@ -125,7 +125,7 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - User runs the command after migrations 0005–0010, then verifies before applying 0011
     - _Requirements: 16.2, 16.3_
 
-  - [-] 3.10 Encrypt voice recordings and embeddings in the Voice_Engine
+  - [x] 3.10 Encrypt voice recordings and embeddings in the Voice_Engine
     - Update `ddi_ai/voice_engine/upload.py`, `ddi_ai/api/routers/voice.py` and the voice-profile persistence code to write `*.enc` files and `embedding_ct`, compute similarity in-app after decryption, and on missing key or decrypt failure refuse with `voice_data_unavailable`, leave stored data unchanged and write an audit entry
     - _Requirements: 16.3, 16.9_
 
@@ -298,11 +298,11 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - **Validates: Requirements 5.2, 5.5, 5.8**
     - File: `tests/accounts/test_signup_nondisclosure_property.py`
 
-  - [-] 7.15 Bootstrap admin
+  - [x] 7.15 Bootstrap admin
     - `ddi_ai/accounts/bootstrap.py` + `ddi-ai admin bootstrap --email` in `ddi_ai/cli/main.py` (interactive password prompt; creates an Admin only if no active Admin exists); `run_startup_bootstrap()` for `auth.bootstrap_admin_email` + `BOOTSTRAP_ADMIN_PASSWORD` (called from startup in 7.17)
     - _Requirements: 5.3_
 
-  - [-] 7.16 Auth, MFA and Session API routes
+  - [x] 7.16 Auth, MFA and Session API routes
     - Rewrite `ddi_ai/api/routers/auth.py`: register, verify, resend, reset request/complete, sign-in, MFA challenge/enrol/disable/recovery regenerate, refresh, sign-out; `__Host-ddi_rt` cookie (HttpOnly, Secure, SameSite=Strict, Path=/), cleared on refresh failure; per-IP limits via `RedisRateLimiter` with `Retry-After`; per-address mail limits return 202
     - Create `ddi_ai/api/routers/me.py` with `GET /api/me/sessions` and `DELETE /api/me/sessions/{id}` (own Sessions only)
     - Every route declares an explicit `Policy`; request models use `StrictModel` with role key stripped by a pre-validator
@@ -356,7 +356,7 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - `ddi_ai/billing/stripe_client.py`: `create_checkout`, `create_portal`, `cancel_subscription` with a 10 s timeout; `FakeStripe` for dev/tests; pin the `stripe` package (user runs `pip-compile`)
     - _Requirements: 8.3, 8.9, 9.8, 21.2_
 
-  - [-] 9.8 Checkout service
+  - [x] 9.8 Checkout service
     - `ddi_ai/billing/checkout.py`: `start_checkout(subject, plan_id)` validates the plan, verified email and duplicate access (active course Entitlement or active subscription), creates a `pending` purchase, builds `price_data` from config with `client_reference_id`/metadata, maps provider errors/timeouts to `checkout_unavailable` and `failed`
     - _Requirements: 8.3, 8.4, 8.5, 8.8, 8.9, 8.10_
 
@@ -530,7 +530,7 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - **Validates: Requirements 25.9, 25.10**
     - File: `tests/assistant/test_response_roundtrip_property.py`
 
-  - [~] 14.4 Assistant context builder
+  - [x] 14.4 Assistant context builder
     - `ddi_ai/assistant/context.py`: `build_context(subject, message)` returns top-k KB passages plus, only for a valid Session, the caller's `AccountSummary` (role, active Entitlements, Credit balance, owned course titles) fetched per message; on retrieval failure returns KB-only with an "account unavailable" flag
     - _Requirements: 25.1, 25.12, 26.1, 26.7_
 
@@ -624,12 +624,12 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - **Validates: Requirements 1.7**
     - File: `tests/pacing/test_selective_resynthesis_property.py`
 
-  - [~] 16.13 Dwell and demo pacing in the video pipeline
+  - [x] 16.13 Dwell and demo pacing in the video pipeline
     - `ddi_ai/pacing/preflight.py`: `assert_render_inputs()` re-checks ranges before narration/render and refuses without touching outputs
     - `ddi_ai/video_pipeline/slides.py` and `compositor.py`: slide durations from `required_dwell`, per-slide QA records `{slide_id, words, required_dwell_s, measured_s}`; `ddi_ai/video_pipeline/demo_render.py` takes `ResolvedPace.demo`; renders write to a temp dir and move atomically
     - _Requirements: 2.4, 2.5, 2.6, 2.7_
 
-  - [~] 16.14 Pacing QA
+  - [x] 16.14 Pacing QA
     - `ddi_ai/qa/pacing.py`: rate warnings, not-measurable warnings, dwell failures, pace-adjusted target from the stored `ResolvedPace` snapshot, duration gate, overrun human-review flag, QA report fields (profile, target, measured, deviation, result, mm:ss), recomputation on re-render; register with the QA_Critic gates
     - _Requirements: 1.6, 1.10, 2.8, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
 

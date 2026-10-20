@@ -1,4 +1,7 @@
-"""E2E: register -> login -> generate (plan) -> read run, through the production app (task 32.3).
+"""E2E: authenticated Admin -> generate (plan) -> read run, through the production app (task 32.3).
+
+Sign-up / sign-in over the new Auth_Service routes are tested in
+``tests/api/test_auth_routes.py`` until task 7.17 wires them into ``build_app``.
 
 Uses :func:`ddi_ai.api.app.build_app` (edge middleware included) with the test
 config and FastAPI's TestClient, so no uvicorn is needed. Stores are in-memory
@@ -8,6 +11,7 @@ and the run launcher is the offline fake from ``tests/unit/api_helpers.py``
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 
 import pytest
@@ -61,16 +65,14 @@ def client(tmp_path, users: InMemoryUserStore):
 
 
 def test_register_login_generate_plan_and_read_run(client: TestClient, users: InMemoryUserStore) -> None:
-    r = client.post("/api/auth/register", json={"email": EMAIL, "password": PASSWORD})
-    assert r.status_code == 201, r.text
-    assert r.json()["role"] == "student"  # self sign-up is always a Learner, even the first account
+    # Sign-up and sign-in moved to the Auth_Service routes (task 7.16: 202 sign-up, cookie refresh,
+    # covered by tests/api/test_auth_routes.py); build_app wires that service in task 7.17. Until then
+    # the course routes authenticate legacy Bearer tokens, so an operator-created Admin is used here.
+    record = asyncio.run(users.create(EMAIL, fast_hasher().hash(PASSWORD), "student"))
     # Course generation needs an Author or Admin: promote directly in the store, as an operator would.
-    user_id = r.json()["id"]
-    users.users[user_id] = replace(users.users[user_id], role="admin")
-
-    r = client.post("/api/auth/login", json={"email": EMAIL, "password": PASSWORD})
-    assert r.status_code == 200, r.text
-    headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    users.users[record.id] = replace(users.users[record.id], role="admin")
+    token = client.app.state.tokens.issue(record.id, "admin", "access")
+    headers = {"Authorization": f"Bearer {token}"}
 
     r = client.post("/api/courses/generate", json={"program": "Git", "mode": "plan"}, headers=headers)
     assert r.status_code == 202, r.text

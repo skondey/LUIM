@@ -17,10 +17,11 @@ from ddi_ai.api.auth import AuthUser  # noqa: E402
 from ddi_ai.api.deps import VoiceRepos, get_current_user, get_provider, get_repos, get_storage  # noqa: E402
 from ddi_ai.api.main import create_app  # noqa: E402
 from ddi_ai.config.loader import load_config  # noqa: E402
+from ddi_ai.security.audit import InMemoryAuditStore  # noqa: E402
 from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
 from ddi_ai.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
 from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider, wav_bytes  # noqa: E402
-from tests.unit.voice_helpers import make_consent  # noqa: E402
+from tests.unit.voice_helpers import make_consent, voice_envelope  # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64  # header is all the API checks
 
@@ -39,6 +40,7 @@ def env(tmp_path):
     app.dependency_overrides[get_storage] = lambda: storage
     app.dependency_overrides[get_repos] = lambda: repos
     app.dependency_overrides[get_provider] = lambda: provider
+    app.state.voice_envelope = voice_envelope()  # recordings are stored encrypted (Req 16.3)
     # Authenticated as the speaker of voice_helpers.make_consent() (speaker_id "user-1").
     app.dependency_overrides[get_current_user] = lambda: AuthUser(id="user-1", email="jane@example.com", role="lecturer")
     return TestClient(app), storage, repos, provider
@@ -96,7 +98,8 @@ def test_consent_then_enroll_stores_pending_profile_without_cloning(env):
     assert body["files"] == 2 and body["duration_seconds"] == pytest.approx(1.2, abs=0.01)
     assert any("live verification" in w for w in body["warnings"])
     assert not [c for c in provider.calls if c.method == "clone_voice"]  # unverified consent never clones
-    assert len(storage.list(f"voice/profiles/{body['profile_id']}/enrollment")) == 2
+    samples = storage.list(f"voice/profiles/{body['profile_id']}/enrollment")
+    assert len(samples) == 2 and all(k.endswith(".wav.enc") for k in samples)
     assert str(repos.consents.get(consent_id).record.voice_profile_id) == body["profile_id"]
 
     voices = client.get("/api/voices").json()
@@ -138,6 +141,19 @@ def test_enroll_attestation_for_another_speaker_is_refused(env):
     r = enroll(client, str(stored.id), attest=True)
     assert r.status_code == 403 and "requires live verification" in r.json()["detail"]
     assert storage.list("voice/profiles") == [] and repos.profiles.profiles == {} and provider.calls == []
+
+
+def test_enroll_without_voice_key_is_refused_and_stores_nothing(env):
+    client, storage, repos, provider = env
+    client.app.state.voice_envelope = None  # no KEK / voice data key
+    audit = InMemoryAuditStore()
+    client.app.state.voice_audit = audit.append
+    stored = repos.consents.save(make_consent())
+    r = enroll(client, str(stored.id))
+    assert r.status_code == 503 and r.json()["error"] == "voice_data_unavailable"
+    assert [(a.action, a.actor_id) for a in audit.records] == [("voice.data_unavailable", "user-1")]
+    assert storage.list("voice/profiles") == [] and repos.profiles.profiles == {} and provider.calls == []
+    assert repos.consents.get(str(stored.id)).record.voice_profile_id is None
 
 
 def test_enroll_refused_without_consent(env):

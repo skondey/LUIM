@@ -19,6 +19,15 @@ that line up with the narration.
   gets a frame budget from the narration timing. :func:`fit_clips` keeps clips
   in order; if the footage is shorter than the narration the last frame is
   frozen, if it is longer the end is trimmed (reported as a warning).
+* **Slide dwell** (Req 2.4, 2.7). With a ``pace`` (``ResolvedPace`` or its
+  snapshot), :meth:`Compositor.slide` holds a slide for at least its
+  ``required_dwell`` and records ``{slide_id, words, required_dwell_s,
+  measured_s}`` in :attr:`Compositor.slide_qa`. The pacing values are
+  re-checked (:func:`ddi_ai.pacing.preflight.assert_render_inputs`) before
+  the first segment is written.
+* **Atomic outputs.** :func:`atomic_render_dir` stages a render in a temp
+  directory next to its destination and moves it into place only on success,
+  so a failed or refused render never leaves earlier outputs half overwritten.
 """
 
 from __future__ import annotations
@@ -26,8 +35,12 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 import re
-from collections.abc import Sequence
+import shutil
+import tempfile
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -45,7 +58,17 @@ from ddi_ai.video_pipeline.ffmpeg import (
     zoom_crop,
     zoom_filter,
 )
-from ddi_ai.video_pipeline.slides import HEIGHT, WIDTH, SlideStyle, _line_height, _rgb, _text_width, ensure_contrast
+from ddi_ai.video_pipeline.slides import (
+    HEIGHT,
+    WIDTH,
+    SlideDwell,
+    SlideStyle,
+    _line_height,
+    _rgb,
+    _text_width,
+    ensure_contrast,
+    slide_frames,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -385,27 +408,84 @@ def fit_clips(media_frames: Sequence[int], target_frames: int) -> list[ClipFit]:
 # ================================================================ segments
 
 
+SLIDE_QA_FILE = "slide_qa.json"
+
+
 @dataclass
 class Compositor:
-    """Writes one encoded segment per clip into ``workdir``."""
+    """Writes one encoded segment per clip into ``workdir``.
+
+    ``pace`` (a ``ResolvedPace`` or its snapshot, optional): slide durations come
+    from ``required_dwell`` and per-slide QA records are kept in :attr:`slide_qa`.
+    Without it slides last exactly the frames they are given (previous behaviour).
+    """
 
     runner: FFmpegRunner
     settings: EncodeSettings
     style: SlideStyle
     workdir: Path
     agg: str | None = None
+    pace: Any | None = None
     segments: list[Path] = field(default_factory=list)
+    slide_qa: list[SlideDwell] = field(default_factory=list)
     _count: int = 0
+
+    def __post_init__(self) -> None:
+        if self.pace is not None:
+            # Req 2.6: refuse before any segment is written.
+            from ddi_ai.pacing.preflight import assert_render_inputs
+
+            assert_render_inputs(self.pace, step="render")
 
     def _next(self, suffix: str = ".mp4") -> Path:
         self._count += 1
         return self.workdir / f"seg_{self._count:04d}{suffix}"
 
-    def slide(self, png: Path, frames: int) -> Path:
+    def slide(
+        self,
+        png: Path,
+        frames: int,
+        *,
+        slide_id: str | None = None,
+        words: int | None = None,
+        narration_s: float | None = None,
+    ) -> Path:
+        """Still segment of ``png``.
+
+        With :attr:`pace` and the slide's on-screen ``words``, the segment lasts at
+        least the slide's required dwell (Req 2.4): ``frames`` is raised to
+        ``ceil(required_dwell * fps)`` when shorter. ``narration_s`` is the slide's
+        narration including inserted pauses (0 when the slide has none). A QA
+        record ``{slide_id, words, required_dwell_s, measured_s}`` is appended to
+        :attr:`slide_qa` (Req 2.7); ``slide_id`` defaults to the PNG name.
+        """
+        fps = self.settings.fps
+        record: SlideDwell | None = None
+        if self.pace is not None and words is not None:
+            frames, required = slide_frames(self.pace, words, narration_s or 0.0, fps, frames=frames)
+            record = SlideDwell(
+                slide_id=slide_id or Path(png).stem,
+                words=int(words),
+                required_dwell_s=round(required, 6),
+                measured_s=round(frames / fps, 6),
+            )
         out = self._next()
         self.runner.run(still_segment(self.runner.ffmpeg, png, out, frames, self.settings, self.style.background))
         self.segments.append(out)
+        if record is not None:
+            self.slide_qa.append(record)
         return out
+
+    def slide_qa_records(self) -> list[dict[str, Any]]:
+        """Per-slide QA records for the lesson's QA data (Req 2.7)."""
+        return [r.to_dict() for r in self.slide_qa]
+
+    def write_slide_qa(self, path: Path | None = None) -> Path:
+        """Write :meth:`slide_qa_records` as JSON (default ``workdir/slide_qa.json``)."""
+        target = Path(path) if path is not None else self.workdir / SLIDE_QA_FILE
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(self.slide_qa_records(), indent=2) + "\n", encoding="utf-8")
+        return target
 
     def terminal(
         self,
@@ -510,12 +590,48 @@ class Compositor:
         return path
 
 
+# ================================================================ atomic outputs
+
+
+def _promote(staging: Path, dest: Path) -> None:
+    """Move every file of ``staging`` into ``dest``; each file is replaced atomically."""
+    if not dest.exists():
+        os.replace(staging, dest)  # whole directory in one rename
+        return
+    for src in sorted(p for p in staging.rglob("*") if p.is_file()):
+        target = dest / src.relative_to(staging)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(src, target)
+
+
+@contextmanager
+def atomic_render_dir(dest: str | Path) -> Iterator[Path]:
+    """Stage a render in a temp directory and move it into ``dest`` only on success.
+
+    The staging directory is created next to ``dest`` (same file system, so the
+    move is a rename). If the block raises, the staging directory is deleted and
+    ``dest`` is left exactly as it was. On success a missing ``dest`` is created by
+    renaming the staging directory; otherwise each staged file replaces its
+    counterpart in ``dest`` with :func:`os.replace` (other files in ``dest`` stay).
+    """
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f".{dest.name}.", suffix=".tmp", dir=dest.parent))
+    try:
+        yield staging
+        _promote(staging, dest)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
 __all__ = [
+    "SLIDE_QA_FILE",
     "CastError",
     "CastTimeline",
     "ClipFit",
     "Compositor",
     "TerminalScreen",
+    "atomic_render_dir",
     "cast_timeline",
     "fit_clips",
     "parse_cast_text",

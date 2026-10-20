@@ -32,8 +32,9 @@ from ddi_ai.storage.voice_stores import (  # noqa: E402
     revoke_voice_profile,
 )
 from ddi_ai.voice_engine import verification as live  # noqa: E402
+from ddi_ai.voice_engine.encryption import VoiceVault  # noqa: E402
 from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider, wav_bytes  # noqa: E402
-from tests.unit.voice_helpers import make_consent  # noqa: E402
+from tests.unit.voice_helpers import make_consent, voice_envelope  # noqa: E402
 
 OWNER = AuthUser(id="user-1", email="jane@example.com", role="lecturer")  # speaker of make_consent()
 OTHER = AuthUser(id="user-2", email="joe@example.com", role="lecturer")
@@ -115,10 +116,13 @@ def env(tmp_path, monkeypatch) -> Env:
             )
         )
     )
+    envelope = voice_envelope()
+    vault = VoiceVault(storage, envelope)  # samples are stored encrypted (``.wav.enc``)
     for i in range(2):
-        storage.save(f"voice/profiles/{profile_id}/enrollment/{i + 1:02d}-p{i:02d}.wav", wav_bytes(1.0, sample_rate=16_000))
+        vault.save(f"voice/profiles/{profile_id}/enrollment/{i + 1:02d}-p{i:02d}.wav", wav_bytes(1.0, sample_rate=16_000))
 
     app = create_app(config)
+    app.state.voice_envelope = envelope
     app.dependency_overrides[get_storage] = lambda: storage
     app.dependency_overrides[get_repos] = lambda: repos
     app.dependency_overrides[get_provider] = lambda: provider
@@ -210,7 +214,8 @@ def test_pass_activates_profile_and_clones_once(env):
     assert v is not None and v.passed and v.similarity == pytest.approx(0.9) and v.phrase == env.fakes.phrase
     file_consent = env.repos.consents.get(profile.consent.id).record
     assert file_consent.verified and file_consent.verification.similarity == pytest.approx(0.9)
-    assert env.storage.exists(f"voice/profiles/{env.profile_id}/verification/{cid}.wav")
+    assert env.storage.exists(f"voice/profiles/{env.profile_id}/verification/{cid}.wav.enc")
+    assert not env.storage.exists(f"voice/profiles/{env.profile_id}/verification/{cid}.wav")  # never plaintext
 
     detail = env.client.get(f"/api/voices/{env.profile_id}").json()
     assert detail["status"] == "active" and detail["verification_required"] is False

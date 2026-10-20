@@ -568,8 +568,13 @@ class VideoProducer:
         outro_seconds: float = DEFAULT_OUTRO_SECONDS,
         burn_captions: bool | None = None,
         runner: FFmpegRunner | None = None,
+        pace: Any | None = None,
     ) -> None:
+        """``pace``: the active Pace_Profile (``ResolvedPace``). When given, demos use its
+        ``ResolvedPace.demo`` typing and hold values instead of ``video.demo`` (Req 2.5)
+        and its values are re-checked before each render (Req 2.6)."""
         self.storage = storage
+        self.pace = pace
         self.config = video_config
         self.settings = EncodeSettings.from_config(video_config)
         self.kit = kit
@@ -584,7 +589,7 @@ class VideoProducer:
         self.generative_enabled = bool(getattr(video_config, "generative_enabled", False))
         # Demo presentation (video.demo): render-time only, recordings are never changed.
         demo = getattr(video_config, "demo", None)
-        self.pacing = DemoPacing.from_config(demo)
+        self.pacing = DemoPacing.from_pace(pace) if pace is not None else DemoPacing.from_config(demo)
         layout = getattr(demo, "layout", "split")
         self.demo_layout = layout if layout in ("split", "full") else "split"
         self.min_font_px = int(getattr(demo, "min_font_px", DEFAULT_MIN_FONT_PX) or DEFAULT_MIN_FONT_PX)
@@ -768,7 +773,13 @@ class VideoProducer:
             self._brand_part(),
             {role: getattr(getattr(fonts, role, None), "name", None) for role in ("heading", "body", "mono")},
             self._backgrounds_part(style),
+            # Only with an explicit Pace_Profile, so fingerprints without one are unchanged.
+            *([{"pace": self._pace_part()}] if self.pace is not None else []),
         )
+
+    def _pace_part(self) -> Any:
+        pace = self.pace
+        return pace.to_dict() if hasattr(pace, "to_dict") else dict(pace)  # type: ignore[union-attr]
 
     def _reused(self, slug: str, lesson_id: str, fp: str) -> VideoResult | None:
         keys = reusable_outputs(self.storage, slug, REUSE_STAGE, lesson_id, fp)
@@ -785,6 +796,11 @@ class VideoProducer:
 
     def produce(self, slug: str, lesson_id: str, *, force: bool = False) -> VideoResult:
         """Render the lesson; reuse the stored outputs when no input changed (unless ``force``)."""
+        if self.pace is not None:
+            # Req 2.6: refuse before anything is rendered; stored outputs stay as they are.
+            from ddi_ai.pacing.preflight import assert_render_inputs
+
+            assert_render_inputs(self.pace, step="render")
         script, edl, timing, _ = self.plan(slug, lesson_id)
         warnings = list(edl.warnings)
         style = SlideStyle.from_kit(

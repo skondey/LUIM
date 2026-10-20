@@ -19,6 +19,7 @@ from ddi_ai.pacing.formulas import (
     required_dwell,
     speaking_rate,
 )
+from ddi_ai.pacing.preflight import PacingConfigError, assert_render_inputs, render_input_problems
 from ddi_ai.pacing.profile import (
     DEMO_PACING_KEYS,
     PACING_KEYS,
@@ -34,12 +35,14 @@ __all__ = [
     "PRESETS",
     "DemoTiming",
     "LessonInputs",
+    "PacingConfigError",
     "PacingWarning",
     "ResolvedPace",
     "SlideText",
     "SlideTiming",
     "TargetResult",
     "VideoDemoPacing",
+    "assert_render_inputs",
     "deviation_pct",
     "duration_gate",
     "dwell_shortfall",
@@ -49,6 +52,7 @@ __all__ = [
     "pace_adjusted_target",
     "parse_mmss",
     "rate_warning",
+    "render_input_problems",
     "required_dwell",
     "resolve_pace",
     "speaking_rate",

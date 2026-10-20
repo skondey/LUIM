@@ -21,10 +21,11 @@ from ddi_ai.config.loader import load_config  # noqa: E402
 from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
 from ddi_ai.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
 from ddi_ai.voice_engine import upload as up  # noqa: E402
+from ddi_ai.voice_engine.encryption import VoiceVault  # noqa: E402
 from ddi_ai.voice_engine.errors import VoiceProviderRequestError  # noqa: E402
 from ddi_ai.voice_engine.preprocessing import encode_wav  # noqa: E402
 from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider  # noqa: E402
-from tests.unit.voice_helpers import make_consent  # noqa: E402
+from tests.unit.voice_helpers import make_consent, voice_envelope  # noqa: E402
 
 RATE = 24_000
 
@@ -115,7 +116,13 @@ def env(tmp_path, monkeypatch):
     app.dependency_overrides[get_repos] = lambda: repos
     app.dependency_overrides[get_provider] = lambda: provider
     app.dependency_overrides[get_current_user] = lambda: AuthUser(id="user-1", email="jane@example.com", role="lecturer")
+    app.state.voice_envelope = voice_envelope()  # clips are stored encrypted (Req 16.3)
     return app, TestClient(app), storage, repos, provider
+
+
+def vault_of(app, storage) -> VoiceVault:
+    """The app's view of the encrypted clips (same storage and voice key)."""
+    return VoiceVault(storage, app.state.voice_envelope)
 
 
 def post_upload(client, consent_id, data=None, name="talk.mp4"):
@@ -135,7 +142,9 @@ def test_upload_review_and_approve_clones_with_consent(env):
     uid = body["upload_id"]
     assert body["status"] == "pending_review" and body["format"] == "wav"  # sniffed, not the .mp4 name
     assert len(body["clips"]) == 3
-    assert len(storage.list(f"voice/uploads/{uid}/clips")) == 3
+    stored_clips = storage.list(f"voice/uploads/{uid}/clips")
+    assert len(stored_clips) == 3 and all(k.endswith(".wav.enc") for k in stored_clips)
+    assert all(storage.read_bytes(k)[:4] != b"RIFF" for k in stored_clips)  # no plaintext WAV at rest
     assert not [c for c in provider.calls if c.method == "clone_voice"]  # nothing cloned before approval
 
     listed = client.get(f"/api/voice/uploads/{uid}/clips").json()
@@ -149,7 +158,8 @@ def test_upload_review_and_approve_clones_with_consent(env):
     result = r.json()
     assert result["cloned"] is True and result["status"] == "active" and result["files"] == 2
     assert [c.method for c in provider.calls] == ["clone_voice"]
-    assert len(storage.list(f"voice/profiles/{result['profile_id']}/enrollment")) == 2
+    samples = storage.list(f"voice/profiles/{result['profile_id']}/enrollment")
+    assert len(samples) == 2 and all(k.endswith(".wav.enc") for k in samples)
     assert storage.list(f"voice/uploads/{uid}/clips") == []  # upload clips purged
     assert str(repos.consents.get(str(stored.id)).record.voice_profile_id) == result["profile_id"]
     assert client.post(f"/api/voice/uploads/{uid}/approve", json={"clip_ids": ids}).status_code == 409
@@ -235,15 +245,15 @@ class RecordingProvider(FakeVoiceProvider):
         return await super()._clone_voice(samples, name, description=description)
 
 
-def expand_upload(storage, uid: str, count: int) -> list[str]:
+def expand_upload(storage, vault: VoiceVault, uid: str, count: int) -> list[str]:
     """Turn a reviewed upload into ``count`` clips (copies of the first one), like a long recording."""
     key = f"voice/uploads/{uid}/upload.json"
     meta = json.loads(storage.read_bytes(key))
     template = meta["clips"][0]
-    wav = storage.read_bytes(f"voice/uploads/{uid}/clips/{template['id']}.wav")
+    wav = vault.read(f"voice/uploads/{uid}/clips/{template['id']}.wav")
     meta["clips"] = [{**template, "id": f"c{i:03d}"} for i in range(1, count + 1)]
     for clip in meta["clips"]:
-        storage.save(f"voice/uploads/{uid}/clips/{clip['id']}.wav", wav)
+        vault.save(f"voice/uploads/{uid}/clips/{clip['id']}.wav", wav)
     storage.save(key, json.dumps(meta).encode())
     return [c["id"] for c in meta["clips"]]
 
@@ -257,9 +267,10 @@ def test_approving_30_clips_sends_at_most_25_samples_with_all_audio(env):
     app.dependency_overrides[get_provider] = lambda: provider
     stored = repos.consents.save(make_consent())
     uid = post_upload(client, str(stored.id)).json()["upload_id"]
-    ids = expand_upload(storage, uid, 30)
-    clip_frames = wav_info(storage.read_bytes(f"voice/uploads/{uid}/clips/c001.wav")).frames
-    rate = wav_info(storage.read_bytes(f"voice/uploads/{uid}/clips/c001.wav")).sample_rate
+    vault = vault_of(app, storage)
+    ids = expand_upload(storage, vault, uid, 30)
+    clip_frames = wav_info(vault.read(f"voice/uploads/{uid}/clips/c001.wav")).frames
+    rate = wav_info(vault.read(f"voice/uploads/{uid}/clips/c001.wav")).sample_rate
 
     r = client.post(f"/api/voice/uploads/{uid}/approve", json={"clip_ids": ids})
 

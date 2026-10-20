@@ -25,10 +25,11 @@ from ddi_ai.models.base import utc_now  # noqa: E402
 from ddi_ai.models.voice import ATTESTATION_TEXT, ConsentRecord, SelfAttestation, VoiceProfile  # noqa: E402
 from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
 from ddi_ai.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
+from ddi_ai.voice_engine.encryption import VoiceVault  # noqa: E402
 from ddi_ai.voice_engine.errors import ConsentRequiredError  # noqa: E402
 from ddi_ai.voice_engine.providers.base import require_consent  # noqa: E402
 from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider, wav_bytes  # noqa: E402
-from tests.unit.voice_helpers import make_consent  # noqa: E402
+from tests.unit.voice_helpers import make_consent, voice_envelope  # noqa: E402
 
 OWNER = AuthUser(id="user-1", email="jane@example.com", role="lecturer")  # speaker of make_consent()
 ADMIN = AuthUser(id="admin-1", email="admin@example.com", role="admin")
@@ -76,13 +77,16 @@ def make_env(tmp_path):
                 )
             )
         )
+        envelope = voice_envelope()
+        vault = VoiceVault(storage, envelope)  # samples are stored encrypted (``.wav.enc``)
         for i in range(2):
-            storage.save(
+            vault.save(
                 f"voice/profiles/{profile_id}/enrollment/{i + 1:02d}-upload-c{i:03d}.wav",
                 wav_bytes(1.0, sample_rate=16_000),
             )
 
         app = create_app(config)
+        app.state.voice_envelope = envelope
         app.dependency_overrides[get_storage] = lambda: storage
         app.dependency_overrides[get_repos] = lambda: repos
         app.dependency_overrides[get_provider] = lambda: provider

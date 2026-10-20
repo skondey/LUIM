@@ -1,4 +1,12 @@
-"""API authentication and authorization (task 28.2, Req 11.4). Offline: in-memory users, fast argon2."""
+"""API authentication and authorization (tasks 28.2, 7.16; Req 5, 11.4, 17.7, 18.2, 18.6).
+
+Offline: in-memory users, fast argon2. Sign-up, sign-in and refresh run on the
+paid-access routes (task 7.16) over the in-memory Auth_Service stack of
+``tests/api/auth_stack.py``: ``POST /api/auth/login`` and refresh tokens in JSON
+bodies are gone (refresh is cookie-only, sign-up answers 202). The legacy
+``GET /api/auth/me`` / Bearer checks below still use ``create_app`` until task
+7.17 moves them to the Access_Gate.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +17,8 @@ import pytest
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
 pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required for API auth")
 
+from fastapi.testclient import TestClient  # noqa: E402
+
 from ddi_ai.api.auth import (  # noqa: E402
     AuthConfigError,
     AuthError,
@@ -16,6 +26,7 @@ from ddi_ai.api.auth import (  # noqa: E402
     TokenService,
 )
 from ddi_ai.api.main import create_app  # noqa: E402
+from ddi_ai.api.routers.auth import REFRESH_COOKIE, AuthRateLimits  # noqa: E402
 from ddi_ai.api.routers.courses import safe_slug  # noqa: E402
 from ddi_ai.models.voice import VoiceProfile  # noqa: E402
 from tests.unit.api_helpers import PASSWORD, SECRET, build_env, make_config  # noqa: E402
@@ -27,55 +38,72 @@ def env(tmp_path):
     return build_env(tmp_path)
 
 
+def new_auth(limits: AuthRateLimits | None = None):
+    """(stack, HTTPS TestClient) for the task 7.16 routes over in-memory stores."""
+    pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
+    from tests.api.auth_stack import build_auth_app, build_auth_stack
+
+    stack = build_auth_stack()
+    return stack, TestClient(build_auth_app(stack, limits=limits), base_url="https://testserver")
+
+
 def register(client, email, password=PASSWORD, headers=None, **extra):
-    return client.post("/api/auth/register", json={"email": email, "password": password, **extra}, headers=headers)
+    from tests.api.auth_stack import LEGAL
+
+    body = {"email": email, "password": password, "terms_version": LEGAL.terms, "privacy_version": LEGAL.privacy}
+    return client.post("/api/auth/register", json={**body, **extra}, headers=headers)
 
 
-def login(client, email, password=PASSWORD):
-    return client.post("/api/auth/login", json={"email": email, "password": password})
+def sign_in(client, email, password=PASSWORD):
+    return client.post("/api/auth/sign-in", json={"email": email, "password": password})
 
 
-# ---------------------------------------------------------- register / login
+# ---------------------------------------------------------- register / sign-in
 
 
-def test_first_user_is_a_learner_then_login_refresh_me(env):
+def test_first_user_is_a_learner_then_sign_in_and_cookie_refresh():
     """Self sign-up never creates an Admin, even for the very first account (Req 5.2, 5.3)."""
-    c = env.client
-    r = register(c, "Admin@Example.com", role="admin")
-    assert r.status_code == 201, r.text
-    assert r.json()["role"] == "student"  # the requested role is ignored
-    assert r.json()["email"] == "admin@example.com"
+    stack, c = new_auth()
+    with c:
+        r = register(c, "Admin@Example.com", role="admin")
+        assert r.status_code == 202, r.text  # same answer as for an existing address (Req 5.5)
+        assert r.json()["status"] == "check_email"
+        assert stack.account("admin@example.com").role == "student"  # the requested role is ignored
 
-    r = login(c, "admin@example.com")
-    assert r.status_code == 200, r.text
-    tokens = r.json()
-    assert tokens["token_type"] == "bearer" and tokens["expires_in"] == 15 * 60
-    me = c.get("/api/auth/me", headers={"Authorization": f"Bearer {tokens['access_token']}"})
-    assert me.status_code == 200 and me.json()["role"] == "student"
+        r = sign_in(c, "admin@example.com")
+        assert r.status_code == 200, r.text
+        tokens = r.json()
+        assert tokens["token_type"] == "bearer" and tokens["expires_in"] == 15 * 60
+        assert "refresh_token" not in tokens  # replaced: the refresh token is an HttpOnly cookie (Req 18.6)
+        cookie = c.cookies.get(REFRESH_COOKIE)
+        assert cookie
 
-    r = c.post("/api/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
-    assert r.status_code == 200, r.text
-    assert c.get("/api/auth/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).status_code == 200
-    # An access token is not a refresh token and vice versa.
-    assert c.post("/api/auth/refresh", json={"refresh_token": tokens["access_token"]}).status_code == 401
-    assert c.get("/api/auth/me", headers={"Authorization": f"Bearer {tokens['refresh_token']}"}).status_code == 401
+        # A refresh token in the JSON body (old API) is not accepted, nor is an access token as cookie.
+        c.cookies.clear()
+        assert c.post("/api/auth/refresh", json={"refresh_token": cookie}).status_code == 401
+        bad = c.post("/api/auth/refresh", headers={"Cookie": f"{REFRESH_COOKIE}={tokens['access_token']}"})
+        assert bad.status_code == 401
+        r = c.post("/api/auth/refresh", headers={"Cookie": f"{REFRESH_COOKIE}={cookie}"})
+        assert r.status_code == 200, r.text
+        assert r.json()["access_token"]
 
-    assert login(c, "admin@example.com", "wrong password!").status_code == 401
-    assert login(c, "nobody@example.com").status_code == 401
+        assert sign_in(c, "admin@example.com", "wrong password!").status_code == 401
+        assert sign_in(c, "nobody@example.com").status_code == 401
 
 
 def test_registration_is_public_and_always_assigns_the_learner_role(env):
-    c = env.client
-    assert register(c, "first@example.com").status_code == 201
-    # No token needed after the first account either, and no caller can pick a role.
-    r = register(c, "x@example.com")
-    assert r.status_code == 201 and r.json()["role"] == "student"
-    admin = env.add_user("admin@example.com", "admin")
-    r = register(c, "lect@example.com", headers=env.auth(admin, "admin"), role="lecturer")
-    assert r.status_code == 201 and r.json()["role"] == "student"
-    assert register(c, "short@example.com", password="short").status_code == 422
-    stored = [u.role for u in env.users.users.values() if u.email != "admin@example.com"]
-    assert stored == ["student", "student", "student"]
+    stack, c = new_auth()
+    with c:
+        assert register(c, "first@example.com").status_code == 202
+        # No token needed after the first account either, and no caller can pick a role.
+        assert register(c, "x@example.com").status_code == 202
+        r = register(c, "lect@example.com", headers=env.auth(env.add_user("a@example.com", "admin"), "admin"),
+                     role="lecturer")
+        assert r.status_code == 202
+        short = register(c, "short@example.com", password="short")
+        assert short.status_code == 422
+        assert {"name": "password", "rule": "password_policy"} in short.json()["fields"]
+    assert sorted(a.role for a in stack.accounts.accounts.values()) == ["student", "student", "student"]
 
 
 def test_expired_tampered_and_foreign_tokens_rejected(env):
@@ -103,12 +131,14 @@ def test_expired_tampered_and_foreign_tokens_rejected(env):
         env.tokens.decode(tampered, "access")
 
 
-def test_login_is_rate_limited_per_ip(tmp_path):
-    env = build_env(tmp_path, make_config(auth={"login_rate_limit": 3, "login_rate_window_seconds": 60}))
-    env.add_user("a@example.com", "student")
-    for _ in range(3):
-        assert login(env.client, "a@example.com", "wrong password!").status_code == 401
-    r = login(env.client, "a@example.com")
+def test_sign_in_is_rate_limited_per_ip():
+    """Per-IP limit per 60 s on the shared rate limiter (Req 17.7), checked before credentials."""
+    stack, c = new_auth(AuthRateLimits(endpoint_per_minute=3, mail_per_hour=20))
+    stack.add_account("a@example.com", "student")
+    with c:
+        for _ in range(3):
+            assert sign_in(c, "a@example.com", "wrong password!").status_code == 401
+        r = sign_in(c, "a@example.com")
     assert r.status_code == 429 and int(r.headers["Retry-After"]) >= 1
 
 

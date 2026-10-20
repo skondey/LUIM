@@ -161,8 +161,12 @@ def test_patch_course_validation_and_access(env):
 # ------------------------------------------------------------------ change password
 
 
-def _login(env, email, password):
-    return env.client.post("/api/auth/login", json={"email": email, "password": password})
+def _password_is(env, user_id, password):
+    """Whether the stored hash accepts ``password`` (``POST /api/auth/login`` was replaced by task 7.16)."""
+    import asyncio
+
+    record = asyncio.run(env.users.get(user_id))
+    return record is not None and env.hasher.verify(record.password_hash, password)
 
 
 def test_change_password(env):
@@ -180,8 +184,8 @@ def test_change_password(env):
 
     r = env.client.post(url, json={"current_password": PASSWORD, "new_password": new}, headers=env.auth(uid))
     assert r.status_code == 204, r.text
-    assert _login(env, "a@example.com", PASSWORD).status_code == 401
-    assert _login(env, "a@example.com", new).status_code == 200
+    assert not _password_is(env, uid, PASSWORD)
+    assert _password_is(env, uid, new)
 
 
 def test_change_password_without_stored_account(tmp_path):

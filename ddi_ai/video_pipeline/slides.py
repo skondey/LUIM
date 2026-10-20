@@ -75,6 +75,7 @@ from ddi_ai.brand.kit import (
     text_color_for,
     theme_for,
 )
+from ddi_ai.pacing import formulas as _pacing
 
 logger = logging.getLogger(__name__)
 
@@ -635,10 +636,16 @@ class SlideRender:
     background_mode: str = "solid"
     background_source: str | None = None  # "<folder>/<file>" of the photo in image mode
     background_image: Image.Image | None = None  # the background behind the text (incl. panels), no text
+    visible_text: list[str] = field(default_factory=list)  # every text line drawn on the slide (Req 2.3)
 
     @property
     def contrast_ok(self) -> bool:
         return all(c.passes for c in self.checks)
+
+    @property
+    def onscreen_words(self) -> int:
+        """Whitespace-separated words of all text drawn on the slide (Req 2.3)."""
+        return _pacing.onscreen_words(_pacing.SlideText(other=tuple(self.visible_text)))
 
     def save(self, path: str | Path) -> Path:
         p = Path(path)
@@ -796,6 +803,7 @@ class _Canvas:
         if not text:
             return
         if bg is not None:
+            self.render.visible_text.append(text)
             self.later(_text_op(xy, text, font, self.color(element, fill, bg)))
             return
         self.lines([(xy[0], text)], font, xy[1], fill, element)
@@ -816,6 +824,7 @@ class _Canvas:
         """
         lh = _line_height(font)
         placed = [(x, y + i * lh, line) for i, (x, line) in enumerate(rows) if line]
+        self.render.visible_text.extend(line for _, _, line in placed)
         if placed:
             boxes = [_text_box(font, line, x, ly) for x, ly, line in placed]
             block = (
@@ -1055,6 +1064,7 @@ def render_code(
     ty = panel_top + 40
     for line in lines:
         x = float(x0)
+        drawn: list[str] = []
         for kind, text in code_tokens(line):
             remaining = x0 + text_w - x
             if remaining <= 0:
@@ -1064,7 +1074,10 @@ def render_code(
                     text = text[:-1]
                 text += "…"
             c.later(_text_op((x, ty), text, f_mono, colors[kind]))
+            drawn.append(text)
             x += _text_width(f_mono, text)
+        if drawn:
+            c.render.visible_text.append("".join(drawn))
         ty += lh
     if language:
         f_lang = style.fonts.get("body", 26)
@@ -1105,6 +1118,51 @@ def render_outro(
     return c.finish()
 
 
+# ================================================================ dwell (Req 2.4, 2.7)
+
+
+@dataclass(frozen=True)
+class SlideDwell:
+    """Per-slide QA record ``{slide_id, words, required_dwell_s, measured_s}`` (Req 2.7)."""
+
+    slide_id: str
+    words: int  # on-screen words (Req 2.3)
+    required_dwell_s: float  # Req 2.4
+    measured_s: float  # on-screen duration of the rendered slide
+
+    @property
+    def shortfall_s(self) -> float | None:
+        """Seconds short of the required dwell beyond the 100 ms tolerance, else None (Req 2.8)."""
+        return _pacing.dwell_shortfall(self.required_dwell_s, self.measured_s)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "slide_id": self.slide_id,
+            "words": self.words,
+            "required_dwell_s": self.required_dwell_s,
+            "measured_s": self.measured_s,
+        }
+
+
+def dwell_frames(required_s: float, fps: int) -> int:
+    """Fewest whole frames at ``fps`` that last at least ``required_s`` seconds (at least 1)."""
+    if isinstance(fps, bool) or not isinstance(fps, int) or fps <= 0:
+        raise ValueError(f"fps must be a whole number > 0, got {fps!r}")
+    # Rounding first keeps 4.0 s * 30 fps at 120 frames despite binary float error.
+    return max(1, math.ceil(round(float(required_s) * fps, 6)))
+
+
+def slide_frames(pace: Any, words: int, narration_s: float, fps: int, *, frames: int = 0) -> tuple[int, float]:
+    """``(frames, required_dwell_s)`` for one slide (Req 2.4).
+
+    The slide lasts at least ``frames`` (e.g. its narration span) and at least its
+    required dwell ``max(min_slide_dwell_s, reading_s_per_word * words, narration_s + 1)``
+    rounded up to whole frames. ``pace`` is a ``ResolvedPace`` or its snapshot.
+    """
+    required = _pacing.required_dwell(pace, words, narration_s)
+    return max(int(frames), dwell_frames(required, fps)), required
+
+
 __all__ = [
     "BACKGROUNDS_DIR",
     "HEIGHT",
@@ -1113,11 +1171,13 @@ __all__ = [
     "ContrastCheck",
     "FontSet",
     "SlideBackground",
+    "SlideDwell",
     "SlideRender",
     "SlideStyle",
     "background_inventory",
     "code_tokens",
     "cover_crop",
+    "dwell_frames",
     "ensure_contrast",
     "find_background_images",
     "find_fonts",
@@ -1127,5 +1187,6 @@ __all__ = [
     "render_outro",
     "render_title_card",
     "slide_background",
+    "slide_frames",
     "wrap_text",
 ]
