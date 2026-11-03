@@ -64,6 +64,14 @@ from decimal import Decimal
 from typing import Any, Literal, Protocol, get_args
 from uuid import UUID, uuid4
 
+from ddi_ai.billing.run_meter import (
+    PAUSE_PARAM,
+    SETTLEMENT_PARAM,
+    BillingPaused,
+    find_billing_halt,
+    is_metered_params,
+    settlement_view,
+)
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.llm.errors import find_account_error
 from ddi_ai.models.base import utc_now
@@ -128,6 +136,9 @@ class PhaseContext:
     run: GenerationRun
     state: dict[str, Any]
     config: AppConfig
+    # Program_Builder meter (:class:`ddi_ai.billing.run_meter.RunMeter`) for metered runs only;
+    # None for Catalogue / Admin runs (paid-access task 10.7).
+    meter: Any = None
 
 
 class PhaseHandler(Protocol):
@@ -294,9 +305,13 @@ class OrchestratorAgent:
         clock: Callable[[], datetime] = utc_now,
         state_manager: StateManager | None = None,
         progress: ProgressCallback | None = None,
+        meter: Any | None = None,
     ) -> None:
         self.config = config
         self.progress = progress
+        # Program_Builder metering (paid-access task 10.7): used only for runs whose
+        # params mark them as metered (run_meter.is_metered_params); None changes nothing.
+        self.meter = meter
         self.state_manager: StateManager = (
             state_manager if state_manager is not None else InMemoryStateManager()
         )
@@ -422,6 +437,10 @@ class OrchestratorAgent:
         if loaded is None:
             raise OrchestratorError(f"no checkpoint found for run {run_id}")
         run, state = loaded
+        # A run paused for Credits (not at a review gate) continues where it stopped once approved.
+        billing_pause = isinstance(run.params, dict) and PAUSE_PARAM in run.params
+        if billing_pause:
+            run.params = {k: v for k, v in run.params.items() if k != PAUSE_PARAM}
         if lesson_ids is not None:
             params = dict(run.params or {})
             if lesson_ids:
@@ -494,7 +513,7 @@ class OrchestratorAgent:
         logger.info("%s %s (was %s)", self._tag(run), message, previous)
 
         awaiting_approval = (
-            previous == "paused" and run.mode == "review" and SPEC_GATE_PHASE in completed
+            not billing_pause and previous == "paused" and run.mode == "review" and SPEC_GATE_PHASE in completed
         )
         return self._run_phases(
             run, state, start_index=start_index, completed=completed,
@@ -514,7 +533,8 @@ class OrchestratorAgent:
         save_first: bool = False,
     ) -> CourseGenerationResult:
         result = CourseGenerationResult(run=run, state=state)
-        ctx = PhaseContext(run=run, state=state, config=self.config)
+        meter = self.meter if self.meter is not None and is_metered_params(run.params) else None
+        ctx = PhaseContext(run=run, state=state, config=self.config, meter=meter)
         current: RunPhase | None = completed[-1] if completed else None
         stop_reason: str | None = None
         if run.mode == "plan-only" and SPEC_GATE_PHASE in completed:
@@ -559,12 +579,22 @@ class OrchestratorAgent:
                 self._save(run, state, completed)
                 self._emit(run, phase, "completed")
         except Exception as exc:  # noqa: BLE001 - recorded on the run by design
-            self._fail(run, exc)
+            halt = find_billing_halt(exc) if meter is not None else None
+            if isinstance(halt, BillingPaused):
+                # Reserved Credits used up: wait for the Learner's approval (Req 11.5).
+                self._billing_pause(run, halt)
+                self._save(run, state, completed, best_effort=True)
+                result.exception = halt
+                return result
+            self._fail(run, exc)  # a BillingStopped names the cap (Req 11.11)
+            self._settle(run, "failed", meter)
             self._save(run, state, completed, best_effort=True)
             result.exception = exc
             return result
 
         self._complete(run)
+        self._register_custom_course(run, state, meter)
+        self._settle(run, "completed", meter)
         self._save(run, state, completed, best_effort=True)
         return result
 
@@ -665,6 +695,73 @@ class OrchestratorAgent:
         run.log(f"phase {run.phase} failed", level="ERROR", echo=False, error=run.error)  # logged below
         self._finish(run, "failed")
         logger.error("%s failed in phase %s: %s", self._tag(run), run.phase, run.error)
+
+    # -- Program_Builder metering (paid-access task 10.7) ------------------
+
+    def _billing_pause(self, run: GenerationRun, halt: BillingPaused) -> None:
+        """Pause before the next billable step; the phase re-runs (cached work reused) once approved."""
+        now = self.clock()
+        run.status = "paused"
+        run.params = {
+            **dict(run.params or {}),
+            PAUSE_PARAM: {
+                "reason": halt.reason,
+                "additional_credits": halt.additional_credits,
+                "paused_at": now.isoformat(),
+                "phase": run.phase,
+            },
+        }
+        self._touch(run)
+        run.log(
+            f"run paused in {run.phase}: reserved Credits used up; approve {halt.additional_credits} "
+            "more Credit(s) to continue",
+            level="WARNING", echo=False, reason=halt.reason, additional_credits=halt.additional_credits,
+        )
+        GenerationRun.model_validate(run.model_dump())
+        logger.warning(
+            "%s paused in %s awaiting approval of %d Credit(s)", self._tag(run), run.phase, halt.additional_credits
+        )
+
+    def _settle(self, run: GenerationRun, outcome: str, meter: Any) -> None:
+        """Debit the actual cost and release the rest of the reservation (Req 11.4)."""
+        if meter is None:
+            return
+        try:
+            settlement = meter.settle(run.id, outcome)
+        except Exception as exc:  # noqa: BLE001 - the run's own outcome stands; logged for follow-up
+            logger.error("%s Credit settlement (%s) failed: %s", self._tag(run), outcome, type(exc).__name__)
+            run.log(f"Credit settlement ({outcome}) failed: {type(exc).__name__}", level="ERROR", echo=False)
+            return
+        view = settlement_view(settlement)
+        run.params = {**dict(run.params or {}), SETTLEMENT_PARAM: view}
+        run.log(
+            f"Credits settled ({outcome}): {view['debited_credits']} debited, "
+            f"{view['released_credits']} released",
+            **view,
+        )
+
+    def _register_custom_course(self, run: GenerationRun, state: Mapping[str, Any], meter: Any) -> None:
+        """Record the completed run's course as its owner's private Custom_Course (Req 11.7)."""
+        if meter is None:
+            return
+        owner = (run.params or {}).get("owner_id")
+        slug = None
+        for phase, key in (("execute", "course_slug"), ("spec", "course_slug")):
+            section = state.get(phase)
+            if isinstance(section, Mapping) and isinstance(section.get(key), str):
+                slug = section[key]
+                break
+        if not isinstance(owner, str) or not slug:
+            return
+        try:
+            meter.register_course(slug, owner)
+        except Exception as exc:  # noqa: BLE001 - e.g. ListingConflict: the slug is listed for someone else
+            logger.error("%s custom course %s not registered: %s", self._tag(run), slug, type(exc).__name__)
+            run.log(
+                f"custom course {slug} not registered: {type(exc).__name__}", level="ERROR", echo=False
+            )
+            return
+        run.log(f"custom course {slug} registered for its owner", course_slug=slug)
 
 
 # ------------------------------------------------------------------ CLI

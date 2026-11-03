@@ -1,11 +1,19 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../api/client';
-import { generateCourse, listVoices, PROGRAM_LIMITS, type VoiceSummary } from '../api/courses';
+import {
+  generateCourse,
+  listVoices,
+  PROGRAM_LIMITS,
+  type GenerateCourseRequest,
+  type VoiceSummary,
+} from '../api/courses';
 import { useAuth } from '../auth/AuthContext';
 import Icon, { type IconName } from '../components/layout/Icon';
 import PageHero from '../components/layout/PageHero';
 import { getDefaultVoiceId, setLastRunId } from '../profile/preferences';
+import EstimateStep from '../runs/EstimateStep';
+import type { ProgramRequest } from '../runs/programsApi';
 import {
   DEFAULT_COURSE_FORM,
   DEMO_EMPHASIS,
@@ -199,6 +207,10 @@ export default function NewCoursePage() {
   const [submitting, setSubmitting] = useState(false);
   const [voices, setVoices] = useState<VoiceSummary[]>([]);
   const [voicesError, setVoicesError] = useState<string | null>(null);
+  // Learners build metered Custom_Courses: estimate, then an explicit confirm (Req 11.1).
+  // Stored roles are student/lecturer/admin (`/api/auth/me`); 'learner' is kept as an alias.
+  const isLearner = user?.role === 'student' || user?.role === 'learner';
+  const [programRequest, setProgramRequest] = useState<ProgramRequest | null>(null);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -244,6 +256,13 @@ export default function NewCoursePage() {
       document.getElementById(fieldId(first))?.focus();
       return;
     }
+    if (isLearner) {
+      // Program_Builder runs are always auto mode with the stock voice.
+      const body: GenerateCourseRequest = { ...toRequest(values) };
+      delete body.voice_profile_id;
+      setProgramRequest({ ...body, mode: 'auto' } as ProgramRequest);
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -277,7 +296,7 @@ export default function NewCoursePage() {
   const goals = parseList(values.goals);
   const focus = parseList(values.focusTopics, { commas: true });
   const exclude = parseList(values.excludeTopics, { commas: true });
-  const voiceName = values.voiceProfileId
+  const voiceName = !isLearner && values.voiceProfileId
     ? (voices.find((v) => v.id === values.voiceProfileId)?.name ?? 'Selected voice')
     : 'Stock voice';
   const errorCount = Object.keys(errors).length;
@@ -314,7 +333,22 @@ export default function NewCoursePage() {
         </nav>
       </PageHero>
 
-      <form onSubmit={onSubmit} noValidate className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      {programRequest && (
+        <EstimateStep
+          request={programRequest}
+          onBack={() => setProgramRequest(null)}
+          onStarted={(res) => {
+            setLastRunId(user?.id, res.run_id);
+            navigate(`/runs/${encodeURIComponent(res.run_id)}`);
+          }}
+        />
+      )}
+
+      <form
+        onSubmit={onSubmit}
+        noValidate
+        className={programRequest ? 'hidden' : 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'}
+      >
         <div className="space-y-6">
           {errorCount > 0 && (
             <p role="alert" className="rounded-xl border border-red-700/30 bg-red-50 p-3 text-sm text-red-800">
@@ -358,7 +392,9 @@ export default function NewCoursePage() {
                 </select>
               </Field>
             </div>
-            <ChoiceCards name="mode" legend="Run mode" value={values.mode} options={MODES} onChange={(v) => set('mode', v)} />
+            {!isLearner && (
+              <ChoiceCards name="mode" legend="Run mode" value={values.mode} options={MODES} onChange={(v) => set('mode', v)} />
+            )}
           </StepCard>
 
           <StepCard id="audience" index={1}>
@@ -485,6 +521,9 @@ export default function NewCoursePage() {
           </StepCard>
 
           <StepCard id="voice" index={3}>
+            {isLearner ? (
+              <p className="text-sm text-slate-600">Your program is narrated with the stock voice.</p>
+            ) : (
             <Field
               name="voiceProfileId"
               label="Narration voice"
@@ -508,6 +547,7 @@ export default function NewCoursePage() {
                 ))}
               </select>
             </Field>
+            )}
             <ChoiceCards
               name="visualStyle"
               legend="Visual style"
@@ -550,7 +590,9 @@ export default function NewCoursePage() {
               <SummaryRow label="Language">
                 {LANGUAGES.find((l) => l.value === values.language)?.label ?? values.language}
               </SummaryRow>
-              <SummaryRow label="Mode">{MODES.find((m) => m.value === values.mode)?.title}</SummaryRow>
+              <SummaryRow label="Mode">
+                {MODES.find((m) => m.value === (isLearner ? 'auto' : values.mode))?.title}
+              </SummaryRow>
               <SummaryRow label="Audience">{values.audience.trim() || 'General'}</SummaryRow>
               <SummaryRow label="Goals">{goals.length || 'None'}</SummaryRow>
               <SummaryRow label="Focus / exclude">
@@ -574,7 +616,7 @@ export default function NewCoursePage() {
             )}
             <button type="submit" disabled={submitting} className="btn-accent mt-5 w-full py-3 text-base">
               <Icon name="sparkle" />
-              {submitting ? 'Starting…' : 'Generate program'}
+              {submitting ? 'Starting…' : isLearner ? 'Review Credits' : 'Generate program'}
             </button>
           </div>
         </aside>

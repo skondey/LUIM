@@ -54,8 +54,10 @@ __all__ = [
     "WordStart",
     "apply_pace",
     "assemble_narration",
+    "estimate_timeline",
     "narrate",
     "pause_samples",
+    "timeline_from_dict",
     "trim_silence",
 ]
 
@@ -434,3 +436,142 @@ async def narrate(
         return await provider.synthesize(text, voice, opts, consent=consent)
 
     return await assemble_narration(script, synth, pace, engine=provider.name, options=options, **kwargs)
+
+
+# ================================================================ stored timelines (task 18.17)
+
+
+def _num(value: Any, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"narration timeline: {name} must be a finite number, got {value!r}")
+    return float(value)
+
+
+def timeline_from_dict(data: Mapping[str, Any], script: Any = None) -> NarrationTimeline:
+    """Rebuild a :class:`NarrationTimeline` from :meth:`NarrationTimeline.to_dict`.
+
+    ``to_dict`` stores seconds rounded to 1 ms, so sample positions are exact to
+    within one millisecond. Sentence texts are not stored; they come from
+    ``script`` (same :func:`narrated_sentences` indices) when it is given.
+    Raises ``ValueError`` for a malformed document.
+    """
+    if not isinstance(data, Mapping):
+        raise ValueError("narration timeline must be a JSON object")
+    rate = int(_num(data.get("sample_rate"), "sample_rate"))
+    if rate <= 0:
+        raise ValueError(f"narration timeline: sample_rate must be > 0, got {rate}")
+    texts = {s.index: s.text for s in narrated_sentences(script)} if script is not None else {}
+
+    def smp(value: Any, name: str) -> int:
+        return max(0, int(round(_num(value, name) * rate)))
+
+    sentences: list[SentenceTiming] = []
+    for row in data.get("sentences") or ():
+        index = int(_num(row.get("index"), "sentences[].index"))
+        sentences.append(
+            SentenceTiming(
+                index, str(row.get("section_id")), texts.get(index, ""), int(_num(row.get("words"), "words")),
+                smp(row.get("start"), "sentences[].start"), smp(row.get("end"), "sentences[].end"), rate,
+            )
+        )  # fmt: skip
+    by_index = {s.index: s for s in sentences}
+    words = tuple(
+        WordStart(int(_num(w.get("sentence_index"), "words[].sentence_index")), int(_num(w.get("index"), "words[].index")),
+                  str(w.get("text") or ""), smp(w.get("start"), "words[].start"), rate)
+        for w in data.get("words") or ()
+    )  # fmt: skip
+    pauses: list[PauseTiming] = []
+    for p in data.get("pauses") or ():
+        after = int(_num(p.get("after_sentence"), "pauses[].after_sentence"))
+        kind = "section" if p.get("kind") == "section" else "sentence"
+        start = by_index[after].end_sample if after in by_index else 0
+        pauses.append(PauseTiming(kind, after, start, smp(p.get("seconds"), "pauses[].seconds"), rate))
+    sections: list[SectionTiming] = []
+    for row in data.get("sections") or ():
+        sid = str(row.get("section_id"))
+        own = [s for s in sentences if s.section_id == sid]
+        start = own[0].start_sample if own else 0
+        end = own[-1].end_sample if own else start
+        sections.append(
+            SectionTiming(sid, int(_num(row.get("words") or 0, "sections[].words")),
+                          smp(row.get("spoken_s") or 0, "sections[].spoken_s"), start, end, rate)
+        )  # fmt: skip
+    source: TimingSource = "word" if data.get("timing_source") == "word" and words else "sentence"
+    total = smp(data.get("duration_s"), "duration_s")
+    total = max(total, max((s.end_sample for s in sentences), default=0))
+    pace = data.get("pace")
+    return NarrationTimeline(
+        sample_rate=rate,
+        total_samples=total,
+        sections=tuple(sections),
+        sentences=tuple(sentences),
+        words=words if source == "word" else (),
+        pauses=tuple(pauses),
+        timing_source=source,
+        pace=dict(pace) if isinstance(pace, Mapping) else {},
+    )
+
+
+def estimate_timeline(timing: Mapping[str, Any], script: Any, *, pace: Any = None) -> NarrationTimeline:
+    """Sentence timings estimated from a pre-pacing ``<lesson>.timing.json`` (Req 32.9).
+
+    Narration synthesised before paced assembly only records per-section audio
+    spans. Each section's span is shared out over its narrated sentences in
+    proportion to their character length, with no pauses inside a section and
+    the gap between sections as the section pause. The result has
+    ``timing_source == "sentence"``, so Build_Steps are placed at sentence
+    starts (Req 29.7). The audio itself is reused unchanged.
+
+    Raises ``ValueError`` when a narrated section has no recorded span.
+    """
+    rate = int(timing.get("sample_rate") or 24_000)
+    rows = {str(r.get("id")): r for r in timing.get("sections") or () if isinstance(r, Mapping)}
+    narrated = narrated_sentences(script)
+    order: list[str] = []
+    grouped: dict[str, list[Any]] = {}
+    for s in narrated:
+        if s.section_id not in grouped:
+            order.append(s.section_id)
+            grouped[s.section_id] = []
+        grouped[s.section_id].append(s)
+
+    def smp(seconds: float) -> int:
+        return max(0, int(round(seconds * rate)))
+
+    sentence_rows: list[SentenceTiming] = []
+    section_rows: list[SectionTiming] = []
+    for sid in order:
+        row = rows.get(sid)
+        if row is None or row.get("start_seconds") is None or row.get("end_seconds") is None:
+            raise ValueError(f"narration timing has no audio span for section {sid}")
+        a, b = smp(_num(row["start_seconds"], "start_seconds")), smp(_num(row["end_seconds"], "end_seconds"))
+        b = max(a, b)
+        group = grouped[sid]
+        weights = [max(1, len(s.text)) for s in group]
+        total_w = sum(weights)
+        cursor, acc = a, 0
+        for s, w in zip(group, weights):
+            acc += w
+            end = a + round((b - a) * acc / total_w)
+            sentence_rows.append(SentenceTiming(s.index, sid, s.text, len(s.text.split()), cursor, end, rate))
+            cursor = end
+        section_rows.append(
+            SectionTiming(sid, sum(len(s.text.split()) for s in group), b - a, a, b, rate)
+        )
+    pauses: list[PauseTiming] = []
+    for prev, cur in zip(sentence_rows, sentence_rows[1:]):
+        kind: PauseKind = "sentence" if prev.section_id == cur.section_id else "section"
+        pauses.append(PauseTiming(kind, prev.index, prev.end_sample, max(0, cur.start_sample - prev.end_sample), rate))
+    duration = timing.get("duration_seconds")
+    total = smp(float(duration)) if isinstance(duration, (int, float)) and not isinstance(duration, bool) else 0
+    total = max(total, max((s.end_sample for s in sentence_rows), default=0))
+    return NarrationTimeline(
+        sample_rate=rate,
+        total_samples=total,
+        sections=tuple(section_rows),
+        sentences=tuple(sentence_rows),
+        words=(),
+        pauses=tuple(pauses),
+        timing_source="sentence",
+        pace=_pace_snapshot(pace) if pace is not None else {},
+    )

@@ -10,7 +10,9 @@ Assistant log record is written.
   formatted message, exception text, stack info and ``extra`` fields in place.
   If redaction raises, the record is replaced by one that carries only the
   level, UTC timestamp, component (logger name) and ``"redaction failed"``
-  (Req 20.9). Installing the filter at startup is done elsewhere (task 7.17).
+  (Req 20.9). :func:`install_redacting_filter` puts it on the root, Celery,
+  uvicorn and gunicorn loggers and their handlers (API startup and the Celery
+  logging signals).
 
 What is masked (Req 20.3, 15.7, 27.5):
 
@@ -40,7 +42,7 @@ import ipaddress
 import logging
 import re
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timezone
 from typing import Any
 
@@ -449,9 +451,49 @@ class RedactingFilter(logging.Filter):
         return True
 
 
+# Loggers whose records must pass the filter (Req 20.3). Logger-level filters only see
+# records created on that logger, so the filter is also put on each logger's handlers,
+# which covers records propagated from child loggers (``ddi_ai.*`` -> root).
+DEFAULT_REDACTED_LOGGERS: tuple[str, ...] = (
+    "",  # root
+    "celery",
+    "celery.task",
+    "celery.worker",
+    "celery.app.trace",
+    "uvicorn",
+    "uvicorn.error",
+    "uvicorn.access",
+    "gunicorn.error",
+    "gunicorn.access",
+)
+
+
+def _has_redacting_filter(target: logging.Filterer) -> bool:
+    return any(isinstance(f, RedactingFilter) for f in target.filters)
+
+
+def install_redacting_filter(
+    loggers: Iterable[str | logging.Logger] = DEFAULT_REDACTED_LOGGERS,
+) -> int:
+    """Install one :class:`RedactingFilter` on each logger and each of its handlers. Idempotent.
+
+    Call again after handlers are added (e.g. Celery's logging setup). Returns
+    the number of loggers and handlers that received a new filter.
+    """
+    added = 0
+    for item in loggers:
+        target = item if isinstance(item, logging.Logger) else logging.getLogger(item or None)
+        for filterer in (target, *target.handlers):
+            if not _has_redacting_filter(filterer):
+                filterer.addFilter(RedactingFilter())
+                added += 1
+    return added
+
+
 __all__ = [
     "API_KEY_RE",
     "BEARER_RE",
+    "DEFAULT_REDACTED_LOGGERS",
     "CARD_RE",
     "EMAIL_MASK",
     "EMAIL_RE",
@@ -462,6 +504,7 @@ __all__ = [
     "REDACTION_FAILED",
     "RedactingFilter",
     "URL_CREDENTIALS_RE",
+    "install_redacting_filter",
     "is_sensitive_key",
     "mask_email",
     "redact",

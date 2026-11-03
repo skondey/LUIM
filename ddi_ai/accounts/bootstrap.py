@@ -161,7 +161,6 @@ class InMemoryBootstrapStore:
                 role=ROLE_ADMIN,
                 email_verified_at=now,
                 email_ct=account.email_ct,
-                legacy_email=account.legacy_email,
             )
             store.display_names[account.id] = None
             return "created"
@@ -209,10 +208,9 @@ class SqlBootstrapStore:
     async def create_admin_if_none(
         self, account: NewAccount, *, now: datetime, audit_entry: AuditEntry
     ) -> CreateStatus:
-        from sqlalchemy import func, insert, or_, select
+        from sqlalchemy import func, insert, select
 
         users = self._users()
-        has_legacy_email = "email" in users.c  # dropped by migration 0011
         async with self.sessionmaker()() as session:
             # Serialise concurrent bootstraps (CLI and several app workers at startup).
             await session.execute(select(func.pg_advisory_xact_lock(_ADVISORY_LOCK_KEY)))
@@ -221,8 +219,6 @@ class SqlBootstrapStore:
                 await session.rollback()
                 return "admin_exists"
             same = users.c.email_hmac == account.email_hmac
-            if has_legacy_email:
-                same = or_(same, users.c.email == account.legacy_email)
             if (await session.execute(select(users.c.id).where(same).limit(1))).first() is not None:
                 await session.rollback()
                 return "email_exists"
@@ -234,8 +230,6 @@ class SqlBootstrapStore:
                 "role": ROLE_ADMIN,
                 "email_verified_at": now,
             }
-            if has_legacy_email:
-                values["email"] = account.legacy_email
             await session.execute(insert(users).values(**values))
             await self._log().append(session, audit_entry)  # raises -> rolled back on exit
             await session.commit()
@@ -294,7 +288,6 @@ async def bootstrap_admin(
         id=user_id,
         email_hmac=blind_index(normalised, index_key),
         email_ct=envelope.encrypt(EMAIL_CATEGORY, normalised, aad("users", "email_ct", user_id)),
-        legacy_email=normalised,
         password_hash=password_hash,
         role=ROLE_ADMIN,
     )

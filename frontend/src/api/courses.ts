@@ -138,6 +138,14 @@ export interface CourseDetail {
     capstone?: { title?: string; brief?: string } | null;
   };
   assets: { key: string; path: string }[];
+  /** Per lesson id; `available: false` (failed quality checks) carries a message to show instead (Req 32.6). */
+  lesson_availability?: Record<string, LessonAvailability>;
+}
+
+export interface LessonAvailability {
+  available: boolean;
+  status: string;
+  message?: string;
 }
 
 export function listCourses(signal?: AbortSignal): Promise<CourseSummary[]> {

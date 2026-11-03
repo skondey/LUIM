@@ -639,6 +639,10 @@ class PacingSection(StrictModel):
 class VisualsSection(StrictModel):
     """Visual-rich lectures (Req 29-32)."""
 
+    # Generation pipeline switch (task 18.17): narration with sentence / word timings, Visual_Planner,
+    # Diagram_Renderer, timeline compositor, Visual_Gate and revision in the videos stage.
+    # Off: the slide-based Video Producer, exactly as before.
+    enabled: bool = False
     # Narrated sentences per Explanation_Beat (Req 29.1).
     max_sentences_per_beat: Annotated[
         int, bounded("visuals.max_sentences_per_beat", 1, 5, integer=True)

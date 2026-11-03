@@ -3,12 +3,19 @@
 Creates ``ddi_ai_test_<random>``, runs ``upgrade head`` -> ``downgrade base`` ->
 ``upgrade head`` and drops the database afterwards. The real ``ddi_ai`` database
 is never touched. Skips if Postgres is unreachable.
+
+``test_revisions_0005_to_0011_step_with_existing_accounts`` uses a database of
+its own: it walks 0004 -> 0011 -> 0004 one revision at a time with accounts in
+place, covering the role migration on real rows (Req 12.6, 12.7) and the 0011
+plaintext-email guard.
 """
 
 from __future__ import annotations
 
 import hashlib
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import psycopg
@@ -17,6 +24,7 @@ from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DBAPIError
 
 from ddi_ai.config.settings import get_settings
 from ddi_ai.db.tables import AUDIT_GENESIS_HASH
@@ -39,8 +47,9 @@ def _plain(url) -> str:
     return url.set(drivername="postgresql").render_as_string(hide_password=False)
 
 
-@pytest.fixture(scope="module")
-def test_db_url():
+@contextmanager
+def _scratch_database() -> Iterator[str]:
+    """Create an empty ``ddi_ai_test_<random>`` database, yield its DSN, drop it. Skips if unreachable."""
     base = make_url(get_settings().database_url)
     admin_dsn = _plain(base)
     try:
@@ -55,6 +64,19 @@ def test_db_url():
             yield _plain(base.set(database=name))
         finally:
             admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+
+@pytest.fixture(scope="module")
+def test_db_url():
+    with _scratch_database() as url:
+        yield url
+
+
+@pytest.fixture
+def fresh_db_url():
+    """A database of its own, for a test that must start below ``head``."""
+    with _scratch_database() as url:
+        yield url
 
 
 def _alembic_config(url: str) -> Config:
@@ -281,3 +303,144 @@ def test_credit_ledger_is_append_only(test_db_url):
         conn.execute("DELETE FROM users WHERE id = %s", (user_id,))
         conn.commit()
         assert conn.execute(count, (user_id,)).fetchone() == (0,)
+
+
+# Tables each paid-access revision creates (and its downgrade drops).
+REVISION_TABLES: dict[str, set[str]] = {
+    "0005": {
+        "auth_sessions", "refresh_tokens", "auth_tokens", "mfa_recovery_codes", "legal_acceptances",
+        "user_preferences", "jwt_keys", "encryption_keys",
+    },
+    "0006": {"audit_log", "audit_head", "audit_anchor"},
+    "0007": {
+        "purchases", "subscriptions", "entitlements", "credit_accounts", "credit_ledger", "webhook_events",
+        "billing_review", "course_listings", "program_runs_billing", "cost_usage",
+    },
+    "0008": {"privacy_requests", "deletion_steps", "pseudonym_financial"},
+    "0009": {"assistant_conversations", "assistant_messages", "support_requests", "admin_alerts", "cap_changes"},
+    "0010": set(),  # voice_profiles.embedding_ct
+    "0011": set(),  # drops users.email
+}
+STEPS = ("0004", "0005", "0006", "0007", "0008", "0009", "0010", "0011")
+VALID_ROLES = ("admin", "lecturer", "student")
+
+
+def _version(conn) -> str:
+    return conn.execute("SELECT version_num FROM alembic_version").fetchone()[0]
+
+
+def _columns(conn, table: str) -> set[str]:
+    rows = conn.execute(
+        "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = %s",
+        (table,),
+    ).fetchall()
+    return {r[0] for r in rows}
+
+
+def test_revisions_0005_to_0011_step_with_existing_accounts(fresh_db_url, capsys):
+    """0004 -> 0011 -> 0004 one revision at a time with accounts in place (Req 12.6, 12.7, 16.2)."""
+    cfg = _alembic_config(fresh_db_url)
+    command.upgrade(cfg, "0004")
+
+    # Accounts as they exist before 0005. The unknown role values predate ck_users_role, so the
+    # constraint is re-created NOT VALID to hold them, as on a database migrated from an older schema.
+    accounts = {
+        "admin@example.com": "admin",
+        "author@example.com": "lecturer",
+        "learner@example.com": "student",
+        "near-miss@example.com": "Admin",
+        "padded@example.com": " admin",
+        "legacy@example.com": "editor",
+    }
+    with _connect(fresh_db_url) as conn:
+        conn.execute("ALTER TABLE users DROP CONSTRAINT ck_users_role")
+        ids = {
+            email: conn.execute(
+                "INSERT INTO users (email, password_hash, role, created_at) VALUES (%s, %s, %s, %s) RETURNING id",
+                (email, f"argon2-{email}", role, "2026-01-15T08:30:00Z"),
+            ).fetchone()[0]
+            for email, role in accounts.items()
+        }
+        conn.execute(
+            "ALTER TABLE users ADD CONSTRAINT ck_users_role "
+            "CHECK (role IN ('admin', 'lecturer', 'student')) NOT VALID"
+        )
+        conn.commit()
+    orphans = {email for email, role in accounts.items() if role not in VALID_ROLES}
+
+    # --- 0005: role migration on the real rows -------------------------------------------------
+    capsys.readouterr()
+    command.upgrade(cfg, "0005")
+    printed = capsys.readouterr().out
+    for email in accounts:
+        assert (str(ids[email]) in printed) == (email in orphans), email  # orphaned ids are listed (Req 12.7)
+
+    with _connect(fresh_db_url) as conn:
+        assert _version(conn) == "0005"
+        rows = conn.execute(
+            "SELECT email, role, password_hash, email_verified_at = created_at, is_active FROM users"
+        ).fetchall()
+        assert {r[0]: r[1:] for r in rows} == {
+            email: (None if email in orphans else role, f"argon2-{email}", True, True)
+            for email, role in accounts.items()
+        }
+        assert conn.execute(
+            "SELECT convalidated FROM pg_constraint WHERE conname = 'ck_users_role'"
+        ).fetchone() == (True,)
+        with pytest.raises(psycopg.errors.CheckViolation):
+            conn.execute("UPDATE users SET role = 'editor' WHERE email = 'admin@example.com'")
+        conn.rollback()
+        assert REVISION_TABLES["0005"] <= _tables(conn)
+
+    # --- 0006 .. 0010, one at a time ---------------------------------------------------------------
+    for rev in STEPS[2:-1]:
+        command.upgrade(cfg, rev)
+        with _connect(fresh_db_url) as conn:
+            assert _version(conn) == rev
+            assert REVISION_TABLES[rev] <= _tables(conn), rev
+            assert conn.execute("SELECT count(*) FROM users").fetchone() == (len(accounts),)
+    with _connect(fresh_db_url) as conn:
+        assert "embedding_ct" in _columns(conn, "voice_profiles")
+
+    # --- 0011 refuses while any row lacks email_ct, then drops the plaintext column ---------------
+    with pytest.raises(DBAPIError, match="refusing to drop users.email"):
+        command.upgrade(cfg, "0011")
+    with _connect(fresh_db_url) as conn:
+        assert _version(conn) == "0010"
+        assert "email" in _columns(conn, "users")
+        # What ``ddi-ai security migrate-pii`` would write (values are opaque to the migration).
+        conn.execute(
+            "UPDATE users SET email_ct = convert_to(email, 'UTF8'), "
+            "email_hmac = encode(sha256(convert_to(lower(email), 'UTF8')), 'hex')"
+        )
+        conn.commit()
+    command.upgrade(cfg, "0011")
+    with _connect(fresh_db_url) as conn:
+        assert _version(conn) == "0011"
+        assert "email" not in _columns(conn, "users")
+        assert conn.execute("SELECT count(*) FROM users WHERE email_ct IS NOT NULL").fetchone() == (len(accounts),)
+
+    # --- back down to 0004, one revision at a time ---------------------------------------------------
+    for rev, previous in zip(STEPS[:0:-1], STEPS[-2::-1], strict=True):
+        command.downgrade(cfg, previous)
+        with _connect(fresh_db_url) as conn:
+            assert _version(conn) == previous
+            assert not (REVISION_TABLES[rev] & _tables(conn)), rev
+            assert conn.execute("SELECT count(*) FROM users").fetchone() == (len(accounts),)
+            if rev == "0011":
+                assert "email" in _columns(conn, "users")  # back, but empty: plaintext is not restorable
+            if rev == "0010":
+                assert "embedding_ct" not in _columns(conn, "voice_profiles")
+            if rev == "0005":
+                assert not ({"email_ct", "email_hmac", "email_verified_at", "security_epoch"} & _columns(conn, "users"))
+
+    with _connect(fresh_db_url) as conn:
+        rows = conn.execute("SELECT id, role, is_active, email FROM users").fetchall()
+        # Accounts left without a role get the least-privileged one and are deactivated.
+        assert {r[0]: r[1:] for r in rows} == {
+            ids[email]: ("student", False, None) if email in orphans else (role, True, None)
+            for email, role in accounts.items()
+        }
+        assert conn.execute(
+            "SELECT is_nullable FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'role'"
+        ).fetchone() == ("NO",)

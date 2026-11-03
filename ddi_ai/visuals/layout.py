@@ -901,7 +901,8 @@ class _Engine:
         placed: list[PlacedElement] = []
         for e in self.m.elements:
             k, box = lane[e.id], boxes[e.id]
-            rect = Rect(cx[k] - box.w // 2, body.y + (header_h - box.h) // 2, box.w, box.h)
+            # Lane headers share one top edge (a single header row), whatever their shape's height.
+            rect = Rect(cx[k] - box.w // 2, body.y, box.w, box.h)
             placed.append(self._place(e, box, rect, (k, 0)))
 
         y = body.y + header_h + self.row_gap

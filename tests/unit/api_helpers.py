@@ -3,17 +3,29 @@
 Offline: in-memory user store, in-memory checkpoint store, local file storage,
 in-memory voice profiles and a fake run launcher that runs the placeholder
 orchestrator inline (no LLM, no network).
+
+Authentication goes through the real Access_Gate (paid-access task 7.17):
+
+* :func:`env_gate` - a :class:`~ddi_ai.access.gate.Gate` that accepts the
+  env's access tokens (:meth:`ApiEnv.token`) and reads role and active flag
+  from the env's user store. Accounts count as verified and MFA-enrolled.
+* :func:`act_as` - make every request of an app act as one user
+  (``Gate.dev_subject``), for tests that used to override ``get_current_user``.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from ddi_ai.api.auth import InMemoryUserStore, PasswordHasher, Role, TokenService
+from ddi_ai.access.gate import AccessClaims, AccountState, Gate, SessionState, TokenInvalid, get_gate
+from ddi_ai.access.model import Subject
+from ddi_ai.api.auth import AuthError, AuthUser, InMemoryUserStore, PasswordHasher, Role, TokenService
 from ddi_ai.api.deps import (
     VoiceRepos,
     get_repos,
@@ -75,6 +87,65 @@ class FakeLauncher:
             ).resume(run_id)
 
 
+class EnvTokenVerifier:
+    """Gate ``TokenVerifier`` for the env's tokens; the user id doubles as the Session id."""
+
+    def __init__(self, tokens: TokenService) -> None:
+        self.tokens = tokens
+
+    def verify_access(self, token: str) -> AccessClaims:
+        try:
+            claims = self.tokens.decode(token, "access")
+        except AuthError as exc:
+            raise TokenInvalid(str(exc)) from exc
+        return AccessClaims(user_id=claims.subject, session_id=claims.subject, epoch=0)
+
+
+class EnvAccounts:
+    """Gate ``AccountStore`` over the env's :class:`InMemoryUserStore`."""
+
+    def __init__(self, users: InMemoryUserStore) -> None:
+        self.users = users
+
+    async def account(self, user_id: str) -> AccountState | None:
+        record = await self.users.get(user_id)
+        if record is None:
+            return None
+        return AccountState(
+            user_id=record.id, role=record.role, is_active=record.is_active, email_verified=True, mfa_enabled=True
+        )
+
+    async def session(self, session_id: str) -> SessionState | None:
+        return SessionState(session_id=session_id, user_id=session_id)
+
+
+def env_gate(tokens: TokenService, users: InMemoryUserStore) -> Gate:
+    return Gate(verifier=EnvTokenVerifier(tokens), accounts=EnvAccounts(users))
+
+
+def subject_for(user: AuthUser) -> Subject:
+    return Subject(user_id=user.id, role=user.role, email_verified=True)
+
+
+def act_as(app: FastAPI, user: AuthUser | Callable[[], AuthUser] | None) -> None:
+    """Every request of ``app`` acts as ``user`` through the Access_Gate.
+
+    ``user`` may be a zero-argument callable, read on each request (tests that
+    switch the caller); ``None`` restores the app's own Gate.
+    """
+    if user is None:
+        app.dependency_overrides.pop(get_gate, None)
+        return
+    resolve = user if callable(user) else (lambda: user)
+    verifier = EnvTokenVerifier(app.state.tokens)
+    accounts = EnvAccounts(InMemoryUserStore())
+
+    def gate() -> Gate:
+        return Gate(verifier=verifier, accounts=accounts, dev_subject=subject_for(resolve()))
+
+    app.dependency_overrides[get_gate] = gate
+
+
 @dataclass
 class ApiEnv:
     client: TestClient
@@ -111,6 +182,7 @@ def build_env(tmp_path, config: AppConfig | None = None, *, inline: bool = True)
     storage = LocalFileStorage(tmp_path / "storage")
     repos = VoiceRepos(consents=FileConsentStore(storage), profiles=InMemoryVoiceProfileStore())
     app = create_app(config)
+    app.state.access_gate = env_gate(app.state.tokens, users)
     app.dependency_overrides[get_user_store] = lambda: users
     app.dependency_overrides[get_password_hasher] = lambda: hasher
     app.dependency_overrides[get_state_manager] = lambda: state

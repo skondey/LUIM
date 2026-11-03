@@ -9,9 +9,12 @@ pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from ddi_ai.access.registry import check_route_policies  # noqa: E402
 from ddi_ai.api.app import build_app, hash_api_key, parse_api_key_hashes  # noqa: E402
 from ddi_ai.api.auth import InMemoryUserStore  # noqa: E402
 from ddi_ai.api.deps import get_user_store  # noqa: E402
+from ddi_ai.api.main import DOCS_CONTENT_SECURITY_POLICY, secure_asgi  # noqa: E402
+from ddi_ai.security.headers import CONTENT_SECURITY_POLICY  # noqa: E402
 from tests.unit.api_helpers import make_config  # noqa: E402
 
 GOOD_KEY = "test-api-key-0123456789"
@@ -21,7 +24,7 @@ def _boom() -> None:
     raise RuntimeError("db unreachable at secret-host:5432")
 
 
-def client(*, base_url: str = "http://testserver", checks=None, **kwargs) -> TestClient:
+def app_for(*, checks=None, **kwargs):
     app = build_app(
         make_config(),
         environ={},
@@ -30,7 +33,12 @@ def client(*, base_url: str = "http://testserver", checks=None, **kwargs) -> Tes
     )
     users = InMemoryUserStore()
     app.dependency_overrides[get_user_store] = lambda: users
-    return TestClient(app, base_url=base_url)
+    return app
+
+
+def client(*, base_url: str = "http://testserver", checks=None, **kwargs) -> TestClient:
+    # Served like ddi_ai.api.app:app: the security headers wrap the whole app.
+    return TestClient(secure_asgi(app_for(checks=checks, **kwargs)), base_url=base_url)
 
 
 def test_health_ok() -> None:
@@ -49,16 +57,31 @@ def test_ready_reports_failures_without_leaking_details() -> None:
     assert "secret-host" not in bad.text
 
 
-def test_security_headers_and_hsts_only_on_https() -> None:
-    http = client().get("/health")
-    assert http.headers["X-Content-Type-Options"] == "nosniff"
-    assert http.headers["X-Frame-Options"] == "DENY"
-    assert http.headers["Referrer-Policy"] == "no-referrer"
-    assert http.headers["Content-Security-Policy"].startswith("default-src 'none'")
-    assert "Strict-Transport-Security" not in http.headers
+def test_security_headers_on_every_response() -> None:
+    # Req 19.1: the platform headers on success, router 404 and Access_Gate 401 alike.
+    c = client()
+    for response in (c.get("/health"), c.get("/nope"), c.get("/api/voices")):
+        assert response.headers["Content-Security-Policy"] == CONTENT_SECURITY_POLICY
+        assert response.headers["X-Content-Type-Options"] == "nosniff"
+        assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+        assert response.headers["Permissions-Policy"] == "microphone=(self), camera=(), geolocation=()"
+        # Browsers ignore HSTS over plain HTTP, so it is sent on every response.
+        assert response.headers["Strict-Transport-Security"].startswith("max-age=31536000")
 
     https = client(base_url="https://testserver").get("/health")
-    assert https.headers["Strict-Transport-Security"].startswith("max-age=")
+    assert https.headers["Strict-Transport-Security"] == "max-age=31536000; includeSubDomains"
+
+
+def test_docs_get_a_relaxed_csp_outside_prod_only_on_docs_paths() -> None:
+    c = client()
+    docs = c.get("/docs")
+    assert docs.status_code == 200
+    assert docs.headers["Content-Security-Policy"] == DOCS_CONTENT_SECURITY_POLICY
+    assert c.get("/api/health").headers["Content-Security-Policy"] == CONTENT_SECURITY_POLICY
+
+
+def test_every_route_declares_an_access_policy() -> None:
+    assert check_route_policies(app_for()) == []
 
 
 def test_request_id_generated_and_safe_incoming_id_echoed() -> None:
@@ -97,9 +120,9 @@ def test_api_key_required_mode() -> None:
     c = client(api_key_hashes=[hash_api_key(GOOD_KEY)], api_key_required=True)
     assert c.get("/api/voices").status_code == 401
     assert c.get("/api/voices").json()["error"] == "missing_credentials"
-    # A valid key passes the edge; the route itself still demands a JWT (401 from the router).
+    # A valid key passes the edge; the Access_Gate still demands a signed-in caller.
     routed = c.get("/api/voices", headers={"X-API-Key": GOOD_KEY})
-    assert routed.status_code == 401 and "error" not in routed.json()
+    assert routed.status_code == 401 and routed.json() == {"error": "authentication_required"}
 
 
 def test_parse_api_key_hashes_drops_malformed() -> None:

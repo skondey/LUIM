@@ -1,0 +1,44 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "npm --prefix frontend run preview -- --host 127.0.0.1 --port 4173 --strictPort",
+      "startServerReadyPattern": "Local",
+      "startServerReadyTimeout": 60000,
+      "url": [
+        "http://127.0.0.1:4173/",
+        "http://127.0.0.1:4173/sign-in",
+        "http://127.0.0.1:4173/sign-up",
+        "http://127.0.0.1:4173/pricing",
+        "http://127.0.0.1:4173/catalogue",
+        "http://127.0.0.1:4173/legal/terms"
+      ],
+      "numberOfRuns": 10,
+      "settings": {
+        "formFactor": "mobile",
+        "disableStorageReset": false,
+        "throttlingMethod": "devtools",
+        "throttling": {
+          "cpuSlowdownMultiplier": 4,
+          "requestLatencyMs": 150,
+          "downloadThroughputKbps": 1638.4,
+          "uploadThroughputKbps": 750,
+          "rttMs": 150,
+          "throughputKbps": 1638.4
+        },
+        "onlyCategories": ["performance"]
+      }
+    },
+    "assert": {
+      "assertions": {
+        "largest-contentful-paint": [
+          "error",
+          { "maxNumericValue": 2500, "aggregationMethod": "pessimistic" }
+        ]
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": ".lighthouseci/reports"
+    }
+  }
+}

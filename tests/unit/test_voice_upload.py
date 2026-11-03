@@ -15,7 +15,7 @@ pytest.importorskip("python_multipart", reason="python-multipart (requirements.t
 from fastapi.testclient import TestClient  # noqa: E402
 
 from ddi_ai.api.auth import AuthUser  # noqa: E402
-from ddi_ai.api.deps import VoiceRepos, get_current_user, get_provider, get_repos, get_storage  # noqa: E402
+from ddi_ai.api.deps import VoiceRepos, get_provider, get_repos, get_storage  # noqa: E402
 from ddi_ai.api.main import create_app  # noqa: E402
 from ddi_ai.config.loader import load_config  # noqa: E402
 from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
@@ -25,6 +25,7 @@ from ddi_ai.voice_engine.encryption import VoiceVault  # noqa: E402
 from ddi_ai.voice_engine.errors import VoiceProviderRequestError  # noqa: E402
 from ddi_ai.voice_engine.preprocessing import encode_wav  # noqa: E402
 from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider  # noqa: E402
+from tests.unit.api_helpers import act_as  # noqa: E402
 from tests.unit.voice_helpers import make_consent, voice_envelope  # noqa: E402
 
 RATE = 24_000
@@ -115,7 +116,7 @@ def env(tmp_path, monkeypatch):
     app.dependency_overrides[get_storage] = lambda: storage
     app.dependency_overrides[get_repos] = lambda: repos
     app.dependency_overrides[get_provider] = lambda: provider
-    app.dependency_overrides[get_current_user] = lambda: AuthUser(id="user-1", email="jane@example.com", role="lecturer")
+    act_as(app, AuthUser(id="user-1", email="jane@example.com", role="lecturer"))
     app.state.voice_envelope = voice_envelope()  # clips are stored encrypted (Req 16.3)
     return app, TestClient(app), storage, repos, provider
 
@@ -183,11 +184,12 @@ def test_approve_with_own_voice_attestation_clones_and_activates(env):
     uid, ids = body["upload_id"], [c["id"] for c in body["clips"][:2]]
 
     # An admin cannot attest for the speaker (user-1): live verification only.
-    app.dependency_overrides[get_current_user] = lambda: AuthUser(id="admin-1", email="a@example.com", role="admin")
+    act_as(app, AuthUser(id="admin-1", email="a@example.com", role="admin"))
     r = client.post(f"/api/voice/uploads/{uid}/approve", json={"clip_ids": ids, "attest_own_voice": True})
-    assert r.status_code == 403 and "requires live verification" in r.json()["detail"]
+    assert r.status_code == 403 and r.json()["error"] == "forbidden"  # error envelope (Req 19.4)
+    assert "requires live verification" in r.json()["message"]
     assert storage.list("voice/profiles") == [] and provider.calls == []
-    app.dependency_overrides[get_current_user] = lambda: AuthUser(id="user-1", email="jane@example.com", role="lecturer")
+    act_as(app, AuthUser(id="user-1", email="jane@example.com", role="lecturer"))
 
     r = client.post(f"/api/voice/uploads/{uid}/approve", json={"clip_ids": ids, "attest_own_voice": True})
     assert r.status_code == 201, r.text
@@ -220,9 +222,9 @@ def test_flagged_clip_needs_explicit_inclusion_and_others_cannot_see_upload(env)
     r = client.post(f"/api/voice/uploads/{uid}/approve", json={"clip_ids": [first]})
     assert r.status_code == 422 and "another speaker" in r.text
 
-    app.dependency_overrides[get_current_user] = lambda: AuthUser(id="user-2", email="o@example.com", role="lecturer")
+    act_as(app, AuthUser(id="user-2", email="o@example.com", role="lecturer"))
     assert client.get(f"/api/voice/uploads/{uid}/clips").status_code == 404
-    app.dependency_overrides[get_current_user] = lambda: AuthUser(id="user-1", email="jane@example.com", role="lecturer")
+    act_as(app, AuthUser(id="user-1", email="jane@example.com", role="lecturer"))
 
     r = client.post(f"/api/voice/uploads/{uid}/approve", json={"clip_ids": [first], "include_flagged": True})
     assert r.status_code == 201, r.text
@@ -292,7 +294,8 @@ def test_failed_clone_on_approve_is_retryable(env):
 
     r = client.post(f"/api/voice/uploads/{uid}/approve", json={"clip_ids": ids})
     assert r.status_code == 502
-    detail = r.json()["detail"]
+    assert r.json()["error"] == "bad_gateway"  # error envelope (Req 19.4)
+    detail = r.json()["message"]
     assert detail.startswith("voice cloning failed: ElevenLabs rejected voice clone") and "approve again" in detail
     # Nothing half-created: no profile, no copied samples, consent unlinked, upload untouched.
     assert repos.profiles.profiles == {}

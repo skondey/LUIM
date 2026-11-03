@@ -79,6 +79,98 @@ class PackagingError(Exception):
 NARRATOR_FILE = "narration/narrator.json"  # written by the EXECUTE narration step
 STOCK_VOICE_DISCLOSURE = "Narration in this course uses an AI-generated stock voice from {provider}."
 
+# Per-lesson availability (paid-access task 18.15, Req 32.6). Lives beside the course spec so it
+# survives package rebuilds; the package manifest copies it into its lesson entries.
+LESSON_STATUS_FILE = "spec/lesson_status.json"
+QUALITY_FAILED = "quality_failed"
+QUALITY_FAILED_MESSAGE = "This lesson failed quality checks and is unavailable for playback."
+_LESSON_ID = re.compile(r"^s\d{2}e\d{2}$")
+
+
+def lesson_status_key(slug: str) -> str:
+    return f"{course_prefix(slug)}/{LESSON_STATUS_FILE}"
+
+
+def _status_doc(storage: FileStorage, slug: str) -> dict[str, Any]:
+    key = lesson_status_key(slug)
+    if not storage.exists(key):
+        return {"lessons": {}}
+    try:
+        doc = json.loads(storage.read_bytes(key).decode("utf-8"))
+    except (UnicodeDecodeError, ValueError, FileNotFoundError):
+        logger.warning("unreadable %s: treated as no lesson flags", key)
+        return {"lessons": {}}
+    if not isinstance(doc, dict) or not isinstance(doc.get("lessons"), dict):
+        logger.warning("malformed %s: treated as no lesson flags", key)
+        return {"lessons": {}}
+    return doc
+
+
+def read_lesson_status(storage: FileStorage, slug: str) -> dict[str, dict[str, Any]]:
+    """``{lesson_id: record}`` of the course's lessons marked ``quality_failed`` (Req 32.6)."""
+    lessons = _status_doc(storage, slug)["lessons"]
+    return {
+        str(lid): dict(rec) for lid, rec in lessons.items()
+        if isinstance(rec, dict) and rec.get("status") == QUALITY_FAILED
+    }
+
+
+def mark_lesson_quality_failed(
+    storage: FileStorage,
+    slug: str,
+    lesson_id: str,
+    *,
+    outcome: str,
+    failing_beats: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Mark a lesson ``quality_failed`` (Req 32.6): in the status file and, when built, the package manifest.
+
+    The lesson stays out of the learner package on the next build; the course's
+    other lessons are untouched. Returns the stored record.
+    """
+    if not isinstance(lesson_id, str) or not _LESSON_ID.fullmatch(lesson_id):
+        raise PackagingError(f"invalid lesson id: {lesson_id!r}")
+    record = {
+        "status": QUALITY_FAILED,
+        "available": False,
+        "outcome": str(outcome),
+        "failing_beats": [str(b) for b in failing_beats],
+        "marked_at": utc_now_iso(),
+    }
+    doc = _status_doc(storage, slug)
+    doc["lessons"][lesson_id] = record
+    storage.save(lesson_status_key(slug), _dump(doc))
+
+    manifest_key = f"{package_prefix(slug)}/{MANIFEST_NAME}"
+    if storage.exists(manifest_key):
+        try:
+            manifest = json.loads(storage.read_bytes(manifest_key).decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            logger.warning("%s unreadable: lesson %s flagged in %s only", manifest_key, lesson_id, LESSON_STATUS_FILE)
+            return record
+        if isinstance(manifest, dict):
+            for season in manifest.get("seasons") or []:
+                lessons = season.get("lessons") if isinstance(season, dict) else None
+                for lesson in lessons if isinstance(lessons, list) else []:
+                    if isinstance(lesson, dict) and lesson.get("id") == lesson_id:
+                        lesson.update(status=QUALITY_FAILED, available=False, video=None)
+            flag = f"{lesson_id}: failed quality checks ({outcome}); not published"
+            flags = manifest.setdefault("review_flags", [])
+            if isinstance(flags, list) and flag not in flags:
+                flags.append(flag)
+            storage.save(manifest_key, _dump(manifest))
+    return record
+
+
+def clear_lesson_status(storage: FileStorage, slug: str, lesson_id: str) -> bool:
+    """Drop a lesson's ``quality_failed`` mark (it passed later); the next package build publishes it."""
+    doc = _status_doc(storage, slug)
+    if lesson_id not in doc["lessons"]:
+        return False
+    del doc["lessons"][lesson_id]
+    storage.save(lesson_status_key(slug), _dump(doc))
+    return True
+
 
 def narrator_block(storage: FileStorage, base: str) -> dict[str, Any] | None:
     """Narrator credit for the manifest, e.g. ``{"kind": "stock", "provider": "elevenlabs",
@@ -462,6 +554,7 @@ class CoursePackager:
         learner: list[dict[str, Any]] = []
         instructor: list[dict[str, Any]] = []
         edls: dict[str, dict[str, Any]] = {}
+        failed = read_lesson_status(self.storage, slug)  # quality_failed lessons stay unpublished (Req 32.6)
 
         for key in self.storage.list(base):
             rel = key[len(base) + 1:]
@@ -469,6 +562,8 @@ class CoursePackager:
                 continue
             audience = audience_for(rel)
             if audience is None:
+                continue
+            if audience == "learner" and lesson_id_of(rel) in failed:
                 continue
             path = f"{audience}/{rel}"
             digest = sha256_key(self.storage, key)
@@ -493,7 +588,7 @@ class CoursePackager:
 
         videos = {f["lesson_id"]: f["path"] for f in learner
                   if f.get("lesson_id") and f["path"].startswith("learner/videos/") and f["path"].endswith(".mp4")}
-        seasons, lesson_order = self._seasons(course, learner, edls, videos, flags)
+        seasons, lesson_order = self._seasons(course, learner, edls, videos, flags, failed)
         for lid in lesson_order:
             for w in (edls.get(lid) or {}).get("warnings") or []:
                 flags.append(f"{lid}: {w}")
@@ -581,6 +676,7 @@ class CoursePackager:
         edls: Mapping[str, Mapping[str, Any]],
         videos: Mapping[str, str],
         flags: list[str],
+        failed: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> tuple[list[dict[str, Any]], list[str]]:
         by_lesson: dict[str, list[str]] = {}
         for f in learner:
@@ -603,7 +699,10 @@ class CoursePackager:
                     "video": videos.get(lid),
                     "assets": sorted(by_lesson.get(lid, [])),
                 })
-                if lid not in videos:
+                if failed and lid in failed:
+                    lessons[-1].update(status=QUALITY_FAILED, available=False)
+                    flags.append(f"{lid}: failed quality checks ({failed[lid].get('outcome')}); not published")
+                elif lid not in videos:
                     flags.append(f"{lid}: no lesson video")
             seasons.append({
                 "number": _minutes(season.get("number")),

@@ -7,11 +7,13 @@ import {
   getCourseJson,
   type CourseDetail,
   type Lesson,
+  type LessonAvailability,
   type Season,
 } from '../api/courses';
 import AssessmentView from '../courses/AssessmentView';
 import LabView, { DemoStatusView } from '../courses/LabView';
 import QuizView from '../courses/QuizView';
+import VideoPlayer from '../courses/VideoPlayer';
 import WidgetView from '../courses/WidgetView';
 import { CAPSTONE_PATH, seasonProjectPath } from '../courses/assessment';
 import { assetPathSet } from '../courses/assets';
@@ -102,20 +104,31 @@ export default function CourseDetailPage() {
       </div>
     );
 
-  const { course, assets } = detail.value;
-  return <CourseView slug={slug} course={course} assets={assets ?? []} selected={selected} onSelect={setSelected} />;
+  const { course, assets, lesson_availability } = detail.value;
+  return (
+    <CourseView
+      slug={slug}
+      course={course}
+      assets={assets ?? []}
+      availability={lesson_availability ?? {}}
+      selected={selected}
+      onSelect={setSelected}
+    />
+  );
 }
 
 function CourseView({
   slug,
   course,
   assets,
+  availability,
   selected,
   onSelect,
 }: {
   slug: string;
   course: CourseDetail['course'];
   assets: CourseDetail['assets'];
+  availability: Record<string, LessonAvailability>;
   selected: { season: Season; lesson: Lesson } | null;
   onSelect: (s: { season: Season; lesson: Lesson }) => void;
 }) {
@@ -176,7 +189,13 @@ function CourseView({
         <div className="space-y-6">
           {selected ? (
             <>
-              <LessonPanel key={selected.lesson.id} slug={slug} lesson={selected.lesson} assetPaths={assetPaths} />
+              <LessonPanel
+                key={selected.lesson.id}
+                slug={slug}
+                lesson={selected.lesson}
+                assetPaths={assetPaths}
+                availability={availability[selected.lesson.id]}
+              />
               <PracticeLab key={`lab-${selected.lesson.id}`} slug={slug} lesson={selected.lesson} assetPaths={assetPaths} />
             </>
           ) : (
@@ -217,9 +236,21 @@ function CourseView({
   );
 }
 
-function LessonPanel({ slug, lesson, assetPaths }: { slug: string; lesson: Lesson; assetPaths: Set<string> }) {
-  const videoPath = findAsset(assetPaths, `videos/${lesson.id}.mp4`, lesson.id, 'mp4');
-  const vttPath = findAsset(assetPaths, `videos/${lesson.id}.vtt`, lesson.id, 'vtt');
+function LessonPanel({
+  slug,
+  lesson,
+  assetPaths,
+  availability,
+}: {
+  slug: string;
+  lesson: Lesson;
+  assetPaths: Set<string>;
+  availability?: LessonAvailability;
+}) {
+  // A lesson that failed quality checks is not playable; its files answer 409, so don't fetch them (Req 32.6).
+  const unavailable = availability?.available === false;
+  const videoPath = unavailable ? null : findAsset(assetPaths, `videos/${lesson.id}.mp4`, lesson.id, 'mp4');
+  const vttPath = unavailable ? null : findAsset(assetPaths, `videos/${lesson.id}.vtt`, lesson.id, 'vtt');
   const video = useBlobUrl(slug, videoPath);
   const captions = useBlobUrl(slug, vttPath);
   const hasDemo = assetPaths.has(shotlistPathForLesson(lesson.id));
@@ -231,7 +262,12 @@ function LessonPanel({ slug, lesson, assetPaths }: { slug: string; lesson: Lesso
         {lesson.title}
       </h2>
       {lesson.summary && <p className="text-slate-700">{lesson.summary}</p>}
-      {!videoPath && <p className="text-sm text-slate-600">No video has been rendered for this lesson yet.</p>}
+      {unavailable && (
+        <p role="status" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          {availability?.message || 'This lesson is not available right now.'}
+        </p>
+      )}
+      {!unavailable && !videoPath && <p className="text-sm text-slate-600">No video has been rendered for this lesson yet.</p>}
       {video.state === 'loading' && <p className="text-sm" aria-live="polite">Loading video…</p>}
       {video.state === 'error' && (
         <p role="alert" className="text-sm text-red-800">
@@ -239,9 +275,12 @@ function LessonPanel({ slug, lesson, assetPaths }: { slug: string; lesson: Lesso
         </p>
       )}
       {video.state === 'ready' && (
-        <video controls className="w-full rounded bg-black" src={video.value} aria-label={`Lesson video: ${lesson.title}`}>
-          {captions.state === 'ready' && <track kind="captions" srcLang="en" label="English" src={captions.value} default />}
-        </video>
+        <VideoPlayer
+          src={video.value}
+          captionsSrc={captions.state === 'ready' ? captions.value : undefined}
+          captionsLang="en"
+          title={`Lesson video: ${lesson.title}`}
+        />
       )}
       {video.state === 'ready' && vttPath && captions.state !== 'ready' && (
         <p className="text-sm text-slate-600">{captions.state === 'error' ? 'Captions could not be loaded.' : 'Loading captions…'}</p>

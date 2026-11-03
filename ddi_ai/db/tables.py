@@ -278,10 +278,13 @@ PLAYBACK_SPEEDS = ("0.75", "1.00", "1.25")
 class User(Base):
     """Account (task 28.2, migrations 0003 and 0005). ``voice_profiles.owner_id`` holds ``str(users.id)``.
 
-    Migration 0005 adds the encrypted fields. ``email`` stays until
-    ``ddi-ai security migrate-pii`` has filled ``email_ct`` / ``email_hmac`` for
-    every row; migration 0011 then drops it. ``role`` is NULL for an account with
-    no role (Req 12.7): it reaches Public_Pages only.
+    Migration 0005 adds the encrypted fields; migration 0011 drops the plaintext
+    ``email`` column once ``ddi-ai security migrate-pii`` has filled
+    ``email_ct`` / ``email_hmac`` for every row. The address is only stored
+    encrypted: look accounts up by ``email_hmac`` and decrypt ``email_ct``.
+    (``migrate_pii`` reads a still-present legacy column with its own
+    lightweight table, not through this model.) ``role`` is NULL for an account
+    with no role (Req 12.7): it reaches Public_Pages only.
     """
 
     __tablename__ = "users"
@@ -291,10 +294,6 @@ class User(Base):
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
-    # Plaintext, stored lower-cased by the API. Dropped in migration 0011.
-    email: Mapped[str] = mapped_column(
-        String(320), nullable=False, unique=True, info=_pii(EMAIL_ADDRESSES)
-    )
     # AES-256-GCM under the "email" DEK, AAD users.email_ct.<id> (ddi_ai.security.crypto).
     email_ct: Mapped[bytes | None] = mapped_column(LargeBinary, info=_pii(EMAIL_ADDRESSES))
     # blind_index(email): exact, case-insensitive lookup (Req 13.3).

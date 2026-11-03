@@ -5,7 +5,10 @@
 
 ``sandboxes`` (Sandbox Builder, sandbox lessons) -> ``demos`` (Demo Engineer;
 skipped when Docker is unavailable) -> ``videos`` (Video Producer; skipped when
-ffmpeg is missing) -> ``thumbnails`` (Thumbnail Designer; branded placeholder
+ffmpeg is missing; with ``visuals.enabled`` the visual pipeline of
+:mod:`ddi_ai.visuals.pipeline` instead: Visual_Planner, Diagram_Renderer,
+timeline, Visual_Gate and revision, see :func:`visual_rerender_hooks`)
+-> ``thumbnails`` (Thumbnail Designer; branded placeholder
 art without an image token) -> ``assessments`` (Assessment Designer, every
 season + capstone) -> ``widgets`` (Interactive Designer).
 
@@ -266,6 +269,8 @@ def ffmpeg_available(config: AppConfig) -> str | None:
 
 
 def _llm(config: AppConfig, ctx: PhaseContext, purpose: str) -> Any:
+    """Stage LLM client. For Program_Builder runs (``ctx.meter``) its tracker asks the meter
+    before every call and records every call's cost (paid-access task 10.7)."""
     from ddi_ai.llm.client import LLMClient
     from ddi_ai.orchestrator.phases import _remaining_budget_tracker
 
@@ -353,12 +358,121 @@ def demos_stage(config: AppConfig, *, docker_check: Callable[[], bool] = docker_
     return factory
 
 
-def videos_stage(config: AppConfig, *, ffmpeg_check: Callable[[AppConfig], str | None] = ffmpeg_available) -> StageFactory:
+def visual_rerender_hooks(
+    config: AppConfig,
+    storage: FileStorage,
+    *,
+    demo_recorder: Any = "auto",
+    kit: Any = None,
+    producer: Any = None,
+    frame_checker: Callable[..., Any] | None = None,
+) -> Any:
+    """:class:`~ddi_ai.visuals.rerender.LessonHooks` of the generation pipeline (task 18.17).
+
+    Used by ``ddi visuals rerender`` (through ``build_default_pipeline``) and by the
+    videos stage when ``visuals.enabled``: render a Visual (Diagram_Renderer or demo
+    segment), record demos, compose the MP4 under the existing narration, the
+    frame-diff checker and the rendered-Visual cache key
+    (:class:`ddi_ai.visuals.pipeline.VisualLessonHooks`).
+
+    ``demo_recorder``: ``"auto"`` re-records demos with the Demo Engineer when Docker
+    is available (re-render of existing courses, Req 32.9) and only reads the
+    recorded shot list otherwise; ``None`` only reads it; or a
+    ``(slug, lesson_id) -> awaitable`` recorder.
+    """
+    from ddi_ai.visuals.pipeline import VisualLessonHooks
+
+    recorder = demo_recorder
+    if recorder == "auto":
+        recorder = None
+        if docker_available():
+            from ddi_ai.agents.demo_engineer import DemoEngineer
+
+            recorder = DemoEngineer(storage, sandbox_config=config.sandbox).build
+    return VisualLessonHooks(
+        config, storage, kit=kit, producer=producer, frame_check=frame_checker, demo_recorder=recorder
+    ).hooks()
+
+
+HooksFactory = Callable[[AppConfig, FileStorage], Any]
+
+
+def _visual_videos(
+    config: AppConfig,
+    ctx: PhaseContext,
+    s: StageContext,
+    hooks_factory: HooksFactory | None,
+    llm_factory: Callable[[AppConfig, PhaseContext, str], Any] | None,
+) -> dict[str, Any]:
+    """``visuals.enabled``: plan, render, compose, gate and revise every lesson (Req 29-32).
+
+    The Visual_Planner and its revisions use one stage LLM client whose tracker is the
+    run's (metered for Program_Builder runs, task 10.7); the revision loop gets the same
+    ceiling and meter through a :class:`~ddi_ai.visuals.revise.CostGate`. A Custom_Course
+    lesson that still fails is marked ``quality_failed`` in the course manifest (Req 32.6).
+    """
+    from ddi_ai.visuals.pipeline import visual_cost_gate
+    from ddi_ai.visuals.rerender import FAILED, REUSED, SKIPPED, build_default_pipeline, rerender_lesson
+
+    llm = (llm_factory or _llm)(config, ctx, "visual planning")
+    hooks = hooks_factory(config, s.storage) if hooks_factory is not None else visual_rerender_hooks(
+        config, s.storage, demo_recorder=None  # the demos stage has recorded them already
+    )
+    pipeline = build_default_pipeline(config, s.storage, hooks, llm=llm)
+    meter = getattr(ctx, "meter", None)
+    pipeline.cost_gate = visual_cost_gate(llm, meter=meter, run_id=ctx.run.id if meter is not None else None)
+    custom_course = meter is not None  # Program_Builder runs build the owner's Custom_Course
+    max_per_beat = int(config.visuals.max_sentences_per_beat)
+
+    async def one(lid: str) -> dict[str, Any]:
+        outcome = await rerender_lesson(s.storage, s.slug, lid, pipeline, max_per_beat=max_per_beat)
+        if outcome.status in (SKIPPED, FAILED):
+            raise RuntimeError(outcome.review_message or outcome.error or outcome.status)
+        render = outcome.render
+        if custom_course and render is not None:
+            from ddi_ai.publisher.packager import clear_lesson_status, mark_lesson_quality_failed
+
+            if render.passed:
+                clear_lesson_status(s.storage, s.slug, lid)
+            else:
+                mark_lesson_quality_failed(
+                    s.storage, s.slug, lid, outcome=render.outcome, failing_beats=render.gate.failing_beats
+                )
+        return {
+            "rendered": True,
+            "reused": outcome.status == REUSED,
+            "visual_gate": render.gate.result if render is not None else "reused",
+            "revise_outcome": render.outcome if render is not None else None,
+            "cost_usd": str(render.cost_usd) if render is not None else "0",
+            "human_review": outcome.needs_human_review,
+            "review_message": outcome.review_message,
+        }
+
+    out = run_items(s.lesson_ids, one)
+    s.add_cost(_llm_cost(llm))
+    return {**_log_reuse(s, "videos", out), "visuals": True}
+
+
+def videos_stage(
+    config: AppConfig,
+    *,
+    ffmpeg_check: Callable[[AppConfig], str | None] = ffmpeg_available,
+    visual_hooks: HooksFactory | None = None,
+    visual_llm: Callable[[AppConfig, PhaseContext, str], Any] | None = None,
+) -> StageFactory:
+    """Video Producer stage. With ``visuals.enabled`` the visual pipeline renders each lesson
+    (``visual_hooks`` / ``visual_llm`` replace the lesson hooks / planner LLM, for tests);
+    otherwise the slide-based Video Producer runs unchanged."""
+
     def factory(ctx: PhaseContext) -> Stage:
         def stage(s: StageContext) -> dict[str, Any]:
             missing = ffmpeg_check(config)
             if missing:
                 raise StageSkipped(f"ffmpeg unavailable ({missing}); videos not rendered")
+            from ddi_ai.visuals.pipeline import visuals_enabled
+
+            if visuals_enabled(config):
+                return _visual_videos(config, ctx, s, visual_hooks, visual_llm)
             from ddi_ai.agents.video_producer import VideoProducer
 
             producer = VideoProducer(s.storage, config.video, kit=_kit())
@@ -485,5 +599,6 @@ __all__ = [
     "sandboxes_stage",
     "thumbnails_stage",
     "videos_stage",
+    "visual_rerender_hooks",
     "widgets_stage",
 ]

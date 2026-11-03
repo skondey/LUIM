@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { changePassword, validatePasswordForm } from './auth';
-import { ApiError, setAuthTokenGetter } from './client';
+import { ApiError, setAccessToken } from './client';
 
 function res(status: number, body?: unknown) {
   return {
@@ -31,7 +31,7 @@ describe('changePassword', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
-    setAuthTokenGetter(() => 'tok');
+    setAccessToken('tok');
   });
 
   afterEach(() => vi.unstubAllGlobals());

@@ -1,9 +1,10 @@
-import type { IconName } from './Icon';
+import type { NavItemId } from './menuIcons/registry';
 
 export interface NavItem {
+  /** Stable id; selects the item's Menu_Icon (`scripts/check-menu-icons.mjs` requires a string literal). */
+  id: NavItemId;
   label: string;
   to: string;
-  icon: IconName;
   /** Whether the item is the current page for `pathname`. */
   isActive: (pathname: string) => boolean;
 }
@@ -31,16 +32,16 @@ export function buildNavSections(lastRunId: string | null): NavSection[] {
       title: 'Menu',
       items: [
         {
+          id: 'courses-dashboard',
           label: 'Courses dashboard',
           to: '/courses',
-          icon: 'grid',
           isActive: (p) => exact('/courses')(p) || (COURSE_VIEW.test(p) && !COURSE_EDIT.test(p)),
         },
-        { label: 'New program', to: '/courses/new', icon: 'plus', isActive: exact('/courses/new') },
+        { id: 'new-program', label: 'New program', to: '/courses/new', isActive: exact('/courses/new') },
         {
+          id: 'runs',
           label: lastRunId ? 'Latest run' : 'Runs',
           to: lastRunId ? `/runs/${encodeURIComponent(lastRunId)}` : '/courses',
-          icon: 'activity',
           isActive: (p) => p.startsWith('/runs/'),
         },
       ],
@@ -49,10 +50,20 @@ export function buildNavSections(lastRunId: string | null): NavSection[] {
       id: 'voice',
       title: 'Voice',
       items: [
-        { label: 'Consent', to: '/consent', icon: 'shield', isActive: exact('/consent') },
-        { label: 'Upload recording', to: '/enroll/upload', icon: 'upload', isActive: exact('/enroll/upload') },
-        { label: 'Record with microphone', to: '/enroll/microphone', icon: 'mic', isActive: exact('/enroll/microphone') },
-        { label: 'Voice profiles', to: '/profiles', icon: 'users', isActive: (p) => p === '/profiles' || p.startsWith('/profiles/') },
+        { id: 'consent', label: 'Consent', to: '/consent', isActive: exact('/consent') },
+        { id: 'upload-recording', label: 'Upload recording', to: '/enroll/upload', isActive: exact('/enroll/upload') },
+        {
+          id: 'record-microphone',
+          label: 'Record with microphone',
+          to: '/enroll/microphone',
+          isActive: exact('/enroll/microphone'),
+        },
+        {
+          id: 'voice-profiles',
+          label: 'Voice profiles',
+          to: '/profiles',
+          isActive: (p) => p === '/profiles' || p.startsWith('/profiles/'),
+        },
       ],
     },
     {
@@ -60,9 +71,9 @@ export function buildNavSections(lastRunId: string | null): NavSection[] {
       title: 'Edit',
       items: [
         {
+          id: 'edit-program',
           label: 'Edit program',
           to: EDIT_PICKER_PATH,
-          icon: 'edit',
           isActive: (p) => exact(EDIT_PICKER_PATH)(p) || COURSE_EDIT.test(p),
         },
       ],
@@ -70,12 +81,12 @@ export function buildNavSections(lastRunId: string | null): NavSection[] {
     {
       id: 'profile',
       title: 'Profile',
-      items: [{ label: 'My profile', to: '/profile', icon: 'user', isActive: exact('/profile') }],
+      items: [{ id: 'my-profile', label: 'My profile', to: '/profile', isActive: exact('/profile') }],
     },
     {
       id: 'account',
       title: 'Account',
-      items: [{ label: 'Account & security', to: '/account', icon: 'key', isActive: exact('/account') }],
+      items: [{ id: 'account-security', label: 'Account & security', to: '/account', isActive: exact('/account') }],
     },
   ];
 }

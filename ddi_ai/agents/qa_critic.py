@@ -18,6 +18,10 @@ Runs every quality gate over ``courses/<slug>/`` and writes
   gate from each lesson's ``qa/<id>.pacing.json``. Only reported once some
   lesson has pacing QA data. A target above the maximum lesson length adds a
   ``pacing_overrun:<id>`` review item.
+* **visual** (:mod:`ddi_ai.visuals.gate`): the Visual_Gate (Req 32.1-32.4,
+  32.13) from each lesson's ``qa/<id>.timeline.json``, ``qa/<id>.visual_plan.json``
+  and frame-diff results (``qa/<id>.framecheck.json``, or the injected
+  ``frame_checker``). Only reported once some lesson has visual QA data.
 * **review**: items that need a human sign-off: the research topic map's
   ``review_required`` / ``physical_skill`` flags, demo shot lists with
   ``review_required``, lessons whose narration ``needs_review`` and pacing
@@ -56,11 +60,13 @@ from ddi_ai.storage.files import FileStorage
 
 logger = logging.getLogger("ddi_ai.agents.qa_critic")
 
-# "pacing" / "duration" appear only when the course has pacing QA data (ddi_ai.qa.pacing).
+# "pacing" / "duration" appear only when the course has pacing QA data (ddi_ai.qa.pacing);
+# "visual" only when it has visual QA data (ddi_ai.visuals.gate).
 GATE_ORDER: tuple[str, ...] = (
-    "coverage", "accuracy", "accessibility", "voice_fidelity", "pacing", "duration", "review"
+    "coverage", "accuracy", "accessibility", "voice_fidelity", "pacing", "duration", "visual", "review"
 )
 VOICE_GATE = "voice_fidelity"
+VISUAL_GATE = "visual"
 REVIEW_GATE = "review"
 
 
@@ -100,6 +106,9 @@ class QAReport(BaseModel):
     # Per-lesson pacing rows (ddi_ai.qa.pacing.LessonPacing.to_dict): profile, target, measured,
     # deviation, duration gate result, mm:ss (Req 3.5). Recomputed on every run / re-render (Req 3.7).
     pacing: list[dict[str, Any]] = Field(default_factory=list)
+    # Per-lesson Visual_Gate rows (ddi_ai.visuals.gate.VisualGateResult.to_dict): beats, beats on
+    # screen, Visual_Coverage, longest Static_Interval, label mismatches, failing beats (Req 32.1, 32.3).
+    visuals: list[dict[str, Any]] = Field(default_factory=list)
 
     def gate(self, name: str) -> GateResult | None:
         return next((g for g in self.gates if g.gate == name), None)
@@ -315,6 +324,7 @@ class QACritic:
         force_review: bool = False,
         lesson_ids: Collection[str] | None = None,
         max_lesson_minutes: float | None = None,
+        frame_checker: Callable[..., Any] | None = None,
     ) -> None:
         from ddi_ai.qa.pacing import DEFAULT_MAX_LESSON_MINUTES, validate_max_lesson_minutes
 
@@ -337,6 +347,9 @@ class QACritic:
         self.require_narration = require_narration
         self.require_video = require_video
         self.narration_expected = narration_expected
+        # (slug, lesson_id, events) -> frame-diff results, used when a lesson has no stored
+        # qa/<id>.framecheck.json (ddi_ai.visuals.framecheck.ffmpeg_frame_checker; Req 32.4).
+        self.frame_checker = frame_checker
 
     def _kit(self) -> Any:
         if self.brand_kit is not None:
@@ -398,6 +411,17 @@ class QACritic:
         except Exception as exc:  # noqa: BLE001 - recorded as a failed gate; other gates keep running
             logger.error("QA gate pacing crashed: %s", exc)
             gates.append(_crashed("pacing", exc))
+        visual_rows: list[dict[str, Any]] = []
+        try:
+            from ddi_ai.visuals.gate import check_visuals
+
+            visual = check_visuals(s, slug, lesson_ids=self.lesson_ids, frame_checker=self.frame_checker)
+            if visual.present:  # no visual QA data at all: gate not reported
+                gates.append(visual.gate())
+                visual_rows = visual.rows()
+        except Exception as exc:  # noqa: BLE001 - recorded as a failed gate; other gates keep running
+            logger.error("QA gate %s crashed: %s", VISUAL_GATE, exc)
+            gates.append(_crashed(VISUAL_GATE, exc))
         try:
             flagged, notes = collect_review_items(s, slug)
             items = apply_approvals([*flagged, *voice_items, *pacing_items], load_approvals(s, slug))
@@ -407,7 +431,7 @@ class QACritic:
             gates.append(_crashed(REVIEW_GATE, exc))
 
         report = QAReport(slug=slug, llm_review=self.llm is not None, gates=gates, review_items=items,
-                          pacing=pacing_rows)
+                          pacing=pacing_rows, visuals=visual_rows)
         report.blocking_reasons = blocking_reasons(report)
         report.publish_allowed = not report.blocking_reasons
         if self.lesson_ids is not None:
@@ -504,6 +528,32 @@ def render_markdown(report: QAReport) -> str:
                 f"{row.get('result')} | {f'overrun {overrun:.1f} min' if isinstance(overrun, (int, float)) else '-'} |"
             )
         lines.append("")
+    if report.visuals:
+        lines += [
+            "## Lesson visuals",
+            "",
+            "| Lesson | Beats | On screen | Visual_Coverage | Longest Static_Interval | Label mismatches | Visual_Gate |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for row in report.visuals:
+            cov = row.get("visual_coverage_pct")
+            longest = row.get("longest_static_interval_s")
+            lines.append(
+                f"| {row.get('lesson_id')} | {row.get('beats')} | {row.get('beats_on_screen')} | "
+                f"{f'{cov:.1f}%' if isinstance(cov, (int, float)) else '-'} | "
+                f"{f'{longest:.1f} s' if isinstance(longest, (int, float)) else '-'} | "
+                f"{row.get('label_mismatches')} | {row.get('result')} |"
+            )
+        lines.append("")
+        failing = [(row.get("lesson_id"), f) for row in report.visuals for f in row.get("failing_beats") or []]
+        if failing:
+            lines += ["| Lesson | Beat | Span | Condition | Reason |", "|---|---|---|---|---|"]
+            for lid, f in failing:
+                lines.append(
+                    f"| {lid} | {f.get('beat_id') or '-'} | {f.get('start')}-{f.get('end')} | "
+                    f"{f.get('condition')} | {f.get('reason')} |"
+                )
+            lines.append("")
     if report.review_items:
         lines += ["## Human review", ""]
         for it in report.review_items:

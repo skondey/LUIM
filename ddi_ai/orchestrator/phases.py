@@ -103,6 +103,52 @@ def _add_cost(ctx: PhaseContext, amount: Decimal) -> None:
         )
 
 
+def _meter_step(ctx: PhaseContext, estimate_usd: Any) -> None:
+    """Program_Builder runs: may the next billable step (``estimate_usd``) run? Raises a BillingHalt if not."""
+    meter = getattr(ctx, "meter", None)
+    if meter is not None:
+        meter.before_step(ctx.run.id, estimate_usd)
+
+
+def _meter_record(ctx: PhaseContext, usd: Any) -> None:
+    """Program_Builder runs: record a finished billable step's actual cost."""
+    meter = getattr(ctx, "meter", None)
+    if meter is not None:
+        meter.record(ctx.run.id, usd)
+
+
+def _resynthesis_plan(
+    storage: FileStorage, slug: str, lesson_id: str, producer: Any, price: Any, spent_usd: Any, cap_usd: Any
+) -> Any:
+    """:func:`ddi_ai.cache.reuse.plan_resynthesis` for a lesson with saved narration (Req 1.7, bugfix 2.19).
+
+    ``None`` without a Pace_Profile or a readable saved timing file (first narration).
+    Raises :class:`~ddi_ai.cache.reuse.CreditCapExceeded` when re-synthesising the
+    sections whose pacing inputs changed would pass the run's cost cap; nothing is
+    synthesised then and the existing audio stays as it is.
+    """
+    import json
+
+    from ddi_ai.agents.voice_producer import narration_keys
+    from ddi_ai.cache.reuse import narrated_sections, plan_resynthesis
+
+    pace = getattr(producer, "pace", None)
+    if pace is None:
+        return None
+    _, timing_key = narration_keys(slug, lesson_id)
+    try:
+        if not storage.exists(timing_key):
+            return None
+        timing = json.loads(storage.read_bytes(timing_key))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(timing, dict):
+        return None
+    return plan_resynthesis(
+        narrated_sections(timing), pace, usd_per_1k_chars=price, spent_usd=spent_usd, cap_usd=cap_usd
+    )
+
+
 def _require_no_running_loop(name: str) -> None:
     try:
         asyncio.get_running_loop()
@@ -225,10 +271,23 @@ def live_researcher_factory(config: AppConfig, *, max_pages: int = DEFAULT_MAX_P
 
 
 def _remaining_budget_tracker(config: AppConfig, ctx: PhaseContext, purpose: str) -> Any:
-    """Usage tracker whose ceiling is the per-run ceiling minus what the run already spent."""
+    """Usage tracker whose ceiling is the per-run ceiling minus what the run already spent.
+
+    For a metered Program_Builder run (``ctx.meter`` set, paid-access task 10.7) the
+    tracker also asks the meter before each LLM call and records each call's cost.
+    """
     from ddi_ai.llm.usage import UsageTracker
 
-    tracker = UsageTracker.from_config(config)
+    tracker: UsageTracker
+    meter = getattr(ctx, "meter", None)
+    if meter is not None:
+        from ddi_ai.billing.run_meter import MeteredUsageTracker
+
+        metered = MeteredUsageTracker.from_config(config)
+        metered.meter, metered.run_id = meter, ctx.run.id
+        tracker = metered
+    else:
+        tracker = UsageTracker.from_config(config)
     if tracker.ceiling_usd is not None:
         remaining = tracker.ceiling_usd - Decimal(str(ctx.run.cost_usd))
         if remaining <= 0:
@@ -510,11 +569,13 @@ class ScriptHandler:
         topic_map = TopicMap.from_dict(understand["topic_map"])
         selected = self.lesson_ids if self.lesson_ids is not None else run_lesson_filter(ctx)
         lessons = [x.id for x in course.lessons if selected is None or x.id in selected]
-        # Narrate-over-demo target: run param demo_emphasis, else video.demo_ratio_target.
-        from ddi_ai.agents.scriptwriter import demo_ratio_for
+        # Narrate-over-demo target: run param demo_emphasis (none: demo_heavy), demo_heavy being
+        # video.demo_ratio_target. Validated before any script is written (Req 30.11): an invalid
+        # demo_emphasis, demo_ratio_target or demo_step_timeout_s raises DemoEmphasisError here.
+        from ddi_ai.visuals.demo_share import validate_demo_settings
 
         params = run.params if isinstance(run.params, dict) else {}
-        demo_target = demo_ratio_for(params.get("demo_emphasis"), ctx.config.video.demo_ratio_target)
+        demo_target = validate_demo_settings(params.get("demo_emphasis"), ctx.config.video)
         # force_scripts: rewrite technical scripts not yet written under this demo policy
         # (even when the fingerprint matches); ones already rewritten are kept (no double spend).
         force_scripts = bool(params.get("force_scripts")) or bool(ctx.config.scripts.force_scripts)
@@ -574,6 +635,8 @@ class ScriptHandler:
         for payload in payloads:
             payload["demo_ratio_target"] = demo_target
         if payloads:
+            # Program_Builder: the batch may spend up to what is left of the run's cap.
+            _meter_step(ctx, remaining if remaining is not None else Decimal(0))
             dispatcher = ScriptDispatcher(
                 executor,
                 batch_size=batch,
@@ -582,6 +645,7 @@ class ScriptHandler:
                 on_result=on_result,
             )
             report = dispatcher.dispatch(payloads)
+            _meter_record(ctx, report.cost_usd)
         else:
             report = DispatchReport(executor=executor.name)
 
@@ -906,6 +970,7 @@ class VoiceHandler:
             voice_descriptor,
             write_narrator,
         )
+        from ddi_ai.cache.reuse import CreditCapExceeded
         from ddi_ai.voice_engine.errors import VoiceEngineError
 
         run = ctx.run
@@ -958,13 +1023,30 @@ class VoiceHandler:
                         reused.append(lid)
                         run.log(f"narration {lid} reused ({n}/{len(lessons)})", lesson_id=lid)
                         continue
+                    # Req 1.7 / bugfix 2.19: which sections' pacing inputs changed, and the credit
+                    # cap check on their re-synthesis before anything is sent to the engine.
+                    resynthesis = _resynthesis_plan(storage, slug, lid, producer, price, run.cost_usd + spent, cap)
+                    if resynthesis is not None and resynthesis.resynthesize:
+                        run.log(
+                            f"narration {lid}: pacing inputs changed in {len(resynthesis.resynthesize)} "
+                            f"section(s); re-synthesising",
+                            lesson_id=lid, sections=list(resynthesis.resynthesize),
+                        )  # fmt: skip
+                    if price:  # Program_Builder: check the reservation before paid synthesis
+                        chars = sum(len(section.narration or "") for section in document.sections)
+                        _meter_step(ctx, Decimal(chars) / 1000 * price)
                     result = await producer.produce(document, voice)
+                except CreditCapExceeded as exc:  # existing audio untouched; needs approval
+                    failed[lid] = f"{type(exc).__name__}: {exc}"
+                    run.log(f"narration {lid} not re-synthesised: {exc}", level="ERROR", lesson_id=lid)
+                    continue
                 except (VoiceEngineError, ValueError, KeyError, OSError) as exc:
                     failed[lid] = f"{type(exc).__name__}: {exc}"
                     run.log(f"narration {lid} failed: {failed[lid]}", level="ERROR", lesson_id=lid)
                     continue
                 lesson_cost = (Decimal(result.characters) / 1000 * price) if price else Decimal(0)
                 spent += lesson_cost
+                _meter_record(ctx, lesson_cost)
                 characters += result.characters
                 audio_seconds += result.duration_seconds
                 outputs[lid] = {
@@ -984,6 +1066,14 @@ class VoiceHandler:
                     lesson_id=lid,
                     keys=[result.wav_key, result.timing_key],
                 )
+        except LLMAccountError:
+            # Billing pause/stop (or an account error) mid-narration: keep the spend on the run.
+            if spent:
+                try:
+                    _add_cost(ctx, _money(spent))
+                except CostCapExceededError:
+                    pass  # the original error is the one to report
+            raise
         finally:
             await provider.aclose()
 

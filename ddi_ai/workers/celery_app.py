@@ -1,7 +1,12 @@
 """Celery app, the per-lesson script task (task 9.3; Req 2.8, 5.14) and the auth mail tasks.
 
 The ``auth.*_mail`` tasks (:mod:`ddi_ai.workers.auth_mail`, paid-access task 7.13)
-are registered on every app built here, next to the script task.
+and the ``billing.*`` tasks (:mod:`ddi_ai.workers.billing`, task 9.13) are
+registered on every app built here, next to the script task, as is
+``security.alerts_tick`` (:mod:`ddi_ai.workers.security`, task 11.5). Every app also
+gets :func:`beat_schedule` (Entitlement expiry every 30 s, processed webhook-id purge
+daily, security alerts tick every minute); run the scheduler with
+``celery -A ddi_ai.workers.celery_app beat``.
 
 Broker and result backend are ``redis.url`` from the config (default
 ``redis://127.0.0.1:6380/0``). The module-level :data:`app` loads the config
@@ -26,7 +31,7 @@ import logging
 from typing import Any
 
 from celery import Celery
-from celery.signals import worker_init, worker_process_init
+from celery.signals import after_setup_logger, after_setup_task_logger, worker_init, worker_process_init
 
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.utils.proactor import use_selector_event_loop_on_windows
@@ -48,8 +53,22 @@ def set_llm_factory(factory: Any) -> None:
     _llm_factory = factory
 
 
+def beat_schedule() -> dict[str, dict[str, Any]]:
+    """Periodic tasks for ``celery beat``.
+
+    Billing expiry every 30 s, webhook-id purge daily, security alerts tick every minute.
+    """
+    from ddi_ai.workers.billing import beat_schedule as billing_beat_schedule
+    from ddi_ai.workers.privacy import beat_schedule as privacy_beat_schedule
+    from ddi_ai.workers.security import beat_schedule as security_beat_schedule
+
+    # Privacy (task 13.8): deletion step runner every 5 min, export file purge and retention purge daily.
+    return {**billing_beat_schedule(), **security_beat_schedule(), **privacy_beat_schedule()}
+
+
 def celery_settings(redis_url: str) -> dict[str, Any]:
     return {
+        "beat_schedule": beat_schedule(),
         "broker_url": redis_url,
         "result_backend": redis_url,
         "task_serializer": "json",
@@ -78,10 +97,16 @@ def _settings_from_config() -> dict[str, Any]:
 
 
 def register_tasks(app: Celery) -> Any:
-    """Define ``generate_lesson_script`` and the ``auth.*_mail`` tasks on ``app``; return the script task."""
+    """Define ``generate_lesson_script`` and the ``auth.*_mail``, ``billing.*``, ``security.*`` tasks; return the script task."""
     from ddi_ai.workers.auth_mail import register_auth_mail_tasks
+    from ddi_ai.workers.billing import register_billing_tasks
+    from ddi_ai.workers.privacy import register_privacy_tasks
+    from ddi_ai.workers.security import register_security_tasks
 
     register_auth_mail_tasks(app)  # Auth_Service mail jobs (paid-access task 7.13)
+    register_billing_tasks(app)  # webhook processing, Entitlement expiry, webhook-id purge (task 9.13)
+    register_security_tasks(app)  # anomaly evaluation and alert email retries (task 11.5)
+    register_privacy_tasks(app)  # export build/notice, deletion runner, export and retention purges (task 13.8)
 
     @app.task(name=TASK_NAME, bind=True)
     def generate_lesson_script(self: Any, payload: dict[str, Any]) -> dict[str, Any]:
@@ -117,6 +142,7 @@ def _configure(app: Celery, config: AppConfig | None, *, eager: bool) -> None:
             task_serializer="json",
             result_serializer="json",
             accept_content=["json"],
+            beat_schedule=beat_schedule(),
         )
     elif config is not None:
         app.conf.update(celery_settings(config.redis.url))
@@ -131,6 +157,18 @@ def _use_selector_loop(**_: Any) -> None:
     use_selector_event_loop_on_windows()
 
 
+@after_setup_logger.connect
+@after_setup_task_logger.connect
+def _install_log_redaction(logger: logging.Logger | None = None, **_: Any) -> None:
+    """Redact PII and secrets in worker logs (Req 20.3): Celery's loggers, their handlers and root."""
+    from ddi_ai.security.redactor import DEFAULT_REDACTED_LOGGERS, install_redacting_filter
+
+    targets: list[str | logging.Logger] = list(DEFAULT_REDACTED_LOGGERS)
+    if logger is not None:
+        targets.append(logger)
+    install_redacting_filter(targets)
+
+
 # The worker app (`celery -A ddi_ai.workers.celery_app worker`). Settings load lazily;
 # the task is a lazy proxy until the app is finalized, so this import stays side-effect free.
 app = Celery(APP_NAME, set_as_current=False)
@@ -143,6 +181,7 @@ __all__ = [
     "DEFAULT_REDIS_URL",
     "TASK_NAME",
     "app",
+    "beat_schedule",
     "celery_settings",
     "generate_lesson_script",
     "make_celery_app",

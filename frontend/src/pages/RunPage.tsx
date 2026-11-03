@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getAccessToken } from '../api/client';
+import { ApiError, getAccessToken } from '../api/client';
 import { approveRun, getRun, runEventsUrl } from '../api/courses';
+import PausedRunPanel from '../runs/PausedRunPanel';
+import { getProgram, type ProgramBilling } from '../runs/programsApi';
 import {
   PHASES,
   PHASE_LABELS,
@@ -135,6 +137,34 @@ export default function RunPage() {
   }
 
   const { run, logs, connection, error } = state;
+  const runStatus = run?.status;
+
+  // A paused Program_Builder run waits for approval of more Credits (Req 11.10).
+  // 404 means this is not a Program_Builder run, so there is nothing to show.
+  const [pausedBilling, setPausedBilling] = useState<ProgramBilling | null>(null);
+  useEffect(() => {
+    if (!id || runStatus !== 'paused') {
+      setPausedBilling(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    getProgram(id, ctrl.signal)
+      .then((program) => setPausedBilling(program.billing?.state === 'paused' ? program.billing : null))
+      .catch((err: unknown) => {
+        if (ctrl.signal.aborted) return;
+        setPausedBilling(null);
+        // Anything other than 404 is a real failure worth surfacing.
+        if (!(err instanceof ApiError && err.status === 404)) {
+          dispatch({ type: 'fail', error: err instanceof Error ? err.message : 'Could not load the paused run.' });
+        }
+      });
+    return () => ctrl.abort();
+  }, [id, runStatus]);
+
+  const onPauseAnswered = () => {
+    setPausedBilling(null);
+    void loadSnapshot();
+  };
 
   return (
     <section aria-labelledby="run-heading" className="space-y-6">
@@ -198,6 +228,16 @@ export default function RunPage() {
         <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
           {error}
         </p>
+      )}
+
+      {pausedBilling && (
+        <PausedRunPanel
+          runId={id}
+          additionalCredits={pausedBilling.additional_credits ?? 0}
+          approvalDeadline={pausedBilling.approval_deadline}
+          onResumed={onPauseAnswered}
+          onCancelled={onPauseAnswered}
+        />
       )}
 
       {run?.awaiting_approval && !state.ended && (

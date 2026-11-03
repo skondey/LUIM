@@ -21,7 +21,20 @@
   they are stored in ``run.params`` (:data:`PROGRAM_OPTION_KEYS`) for the agents.
 * ``GET /api/courses/{slug}/files/{path}`` (task 29.2) - one stored asset
   (video, captions, quiz/widget JSON, ...). Strict path validation; answer
-  keys / QA artefacts are admin-only. Local storage supports Range requests.
+  keys / QA artefacts are admin-only. Stored files are no longer served here
+  (Req 7.6): the route answers ``307`` to a short-lived signed
+  ``/api/media/f/...`` URL (:mod:`ddi_ai.api.routers.media`). Only the learner
+  view of a sandbox spec, which is derived data, is returned directly.
+* Lessons marked ``quality_failed`` (``spec/lesson_status.json``, paid-access
+  task 18.15, Req 32.6) are listed as unavailable in ``GET /api/courses/{slug}``
+  (``lesson_availability``), and their files answer 409 to Learners; the
+  course's other lessons are unaffected.
+
+Access (paid-access task 7.17; Req 7.2, 7.8, 7.9): every route declares a
+Policy. Generating, listing, status, metadata and editing are
+:data:`~ddi_ai.api.policies.STUDIO` (Authors and Admins). The course document
+and its files are :data:`COURSE_CONTENT`: an Entitlement for the course
+(Plan ref from the catalogue for 402), with the Author/Admin role bypass.
 
 Slugs must match :data:`SLUG_PATTERN` (lower-case letters, digits, single
 hyphens), so a slug can never contain ``/``, ``\\`` or ``..`` and storage keys
@@ -49,19 +62,24 @@ from pydantic import (
     model_validator,
 )
 from starlette.concurrency import run_in_threadpool
-from starlette.responses import FileResponse, Response
+from starlette.requests import HTTPConnection
+from starlette.responses import RedirectResponse, Response
 
-from ddi_ai.api.auth import AuthUser, require_role
+from ddi_ai.access.gate import RequiredScope
+from ddi_ai.access.model import Policy, Scope
+from ddi_ai.access.signed_urls import SigningKeyMissingError, signer_from_config
+from ddi_ai.api.auth import AuthUser
 from ddi_ai.api.deps import (
     VoiceRepos,
     get_config,
-    get_current_user,
     get_repos,
     get_run_launcher,
     get_state_manager,
     get_storage,
+    require_user,
 )
 from ddi_ai.api.launcher import RunLauncher, RunRequest
+from ddi_ai.api.policies import STUDIO
 from ddi_ai.api.routers.runs import course_slug_of, run_summary, visible_runs
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.models.base import utc_now
@@ -69,7 +87,8 @@ from ddi_ai.models.course import Course
 from ddi_ai.models.run import GenerationRun, RunMode
 from ddi_ai.orchestrator.agent import OrchestratorError, normalize_program_name
 from ddi_ai.orchestrator.state_manager import StateManager, StateStoreError
-from ddi_ai.storage.files import FileStorage, LocalFileStorage, StorageError
+from ddi_ai.publisher.packager import QUALITY_FAILED, QUALITY_FAILED_MESSAGE, lesson_id_of, read_lesson_status
+from ddi_ai.storage.files import FileStorage, StorageError
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +100,36 @@ _SLUG = re.compile(SLUG_PATTERN)
 COURSES_PREFIX = "courses"
 MAX_ASSETS = 2000
 MODE_ALIASES: dict[str, RunMode] = {"plan": "plan-only", "plan-only": "plan-only", "auto": "auto", "review": "review"}
+
+# Catalogue lookups (Plan ref, Preview_Lesson) live on ``app.state.catalogue`` (create_app).
+CATALOGUE_STATE_ATTR = "catalogue"
+
+
+def course_requirement(conn: HTTPConnection) -> RequiredScope | None:
+    """Entitlement resolver for ``{slug}`` routes: the course scope, its Plan ref and preview flag.
+
+    An invalid slug resolves to ``None``, so the Gate refuses Learners (fail
+    closed) before the route answers 422 to Authors and Admins.
+    """
+    slug = conn.path_params.get("slug")
+    if not isinstance(slug, str) or not _SLUG.fullmatch(slug):
+        return None
+    catalogue = getattr(conn.app.state, CATALOGUE_STATE_ATTR, None)
+    plan_ref = catalogue.plan_ref(slug) if catalogue is not None else None
+    path = conn.path_params.get("path")
+    is_preview = bool(
+        catalogue is not None
+        and isinstance(path, str)
+        and not is_restricted_asset(path)
+        and not is_sandbox_spec(path)
+        and catalogue.is_preview(slug, path)
+    )
+    return RequiredScope(Scope.course(slug), plan_ref=plan_ref, is_preview=is_preview)
+
+
+# The course document and its files: Entitlement for the course (Req 7.2); Authors and
+# Admins reach them by role, because the studio's course pages use them (Req 7.9).
+COURSE_CONTENT = Policy(entitlement=course_requirement, production=True)
 
 
 def safe_slug(slug: str) -> str:
@@ -183,7 +232,7 @@ class ProgramRunRequest(RunRequest):
 @router.post("/generate", status_code=status.HTTP_202_ACCEPTED)
 async def generate_course(
     body: GenerateRequest,
-    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    user: AuthUser = Depends(require_user(STUDIO)),
     config: AppConfig = Depends(get_config),
     repos: VoiceRepos = Depends(get_repos),
     state_manager: StateManager = Depends(get_state_manager),
@@ -285,7 +334,7 @@ def _list_courses(storage: FileStorage) -> list[dict[str, Any]]:
 
 @router.get("")
 async def list_courses(
-    user: AuthUser = Depends(get_current_user),
+    user: AuthUser = Depends(require_user(STUDIO)),
     storage: FileStorage = Depends(get_storage),
 ) -> list[dict[str, Any]]:
     try:
@@ -303,7 +352,7 @@ def _asset_index(storage: FileStorage, slug: str) -> list[dict[str, str]]:
 @router.get("/{slug}")
 async def get_course(
     slug: str,
-    user: AuthUser = Depends(get_current_user),
+    user: AuthUser = Depends(require_user(COURSE_CONTENT)),
     storage: FileStorage = Depends(get_storage),
 ) -> dict[str, Any]:
     slug = safe_slug(slug)
@@ -312,15 +361,32 @@ async def get_course(
         if course is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "course not found")
         assets = await run_in_threadpool(_asset_index, storage, slug)
+        failed = await run_in_threadpool(read_lesson_status, storage, slug)
     except StorageError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "course storage unavailable") from exc
-    return {"course": course.to_dict(), "assets": assets, "assets_truncated": len(assets) >= MAX_ASSETS}
+    return {
+        "course": course.to_dict(),
+        "assets": assets,
+        "assets_truncated": len(assets) >= MAX_ASSETS,
+        "lesson_availability": lesson_availability(course, failed),
+    }
+
+
+def lesson_availability(course: Course, failed: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Per lesson: available, or failed quality checks and unavailable for playback (Req 32.6)."""
+    out: dict[str, dict[str, Any]] = {}
+    for lesson in course.lessons:
+        if lesson.id in failed:
+            out[lesson.id] = {"available": False, "status": QUALITY_FAILED, "message": QUALITY_FAILED_MESSAGE}
+        else:
+            out[lesson.id] = {"available": True, "status": "available"}
+    return out
 
 
 @router.get("/{slug}/status")
 async def course_status(
     slug: str,
-    user: AuthUser = Depends(get_current_user),
+    user: AuthUser = Depends(require_user(STUDIO)),
     storage: FileStorage = Depends(get_storage),
     state_manager: StateManager = Depends(get_state_manager),
 ) -> dict[str, Any]:
@@ -449,7 +515,7 @@ def _get_editable(storage: FileStorage, slug: str) -> dict[str, Any] | None:
 @router.get("/{slug}/meta")
 async def get_course_meta(
     slug: str,
-    user: AuthUser = Depends(get_current_user),
+    user: AuthUser = Depends(require_user(STUDIO)),
     storage: FileStorage = Depends(get_storage),
 ) -> dict[str, Any]:
     """The editable metadata (what ``PATCH /api/courses/{slug}`` changes)."""
@@ -469,7 +535,7 @@ async def get_course_meta(
 async def update_course(
     slug: str,
     body: CourseUpdateRequest,
-    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    user: AuthUser = Depends(require_user(STUDIO)),
     storage: FileStorage = Depends(get_storage),
 ) -> dict[str, Any]:
     """Edit title / subtitle / description / level / language; everything else is kept."""
@@ -572,40 +638,68 @@ def media_type_for(path: str) -> str:
 async def get_course_file(
     slug: str,
     path: str,
-    user: AuthUser = Depends(get_current_user),
+    user: AuthUser = Depends(require_user(COURSE_CONTENT)),
+    config: AppConfig = Depends(get_config),
     storage: FileStorage = Depends(get_storage),
 ) -> Response:
+    """One stored course file, through a signed media URL (Req 7.6).
+
+    Stored bytes are never streamed from here: the answer is a ``307`` to
+    ``/api/media/f/<key>?u=&exp=&sig=`` (valid ``access.signed_url_ttl_minutes``),
+    which ``fetch``/``<video>`` follow. The learner view of a sandbox spec is
+    derived (answer key removed), so it is returned directly.
+    """
     slug = safe_slug(slug)
     path = safe_asset_path(path)
     if is_restricted_asset(path) and not user.is_admin:
         # 404 rather than 403: do not confirm that an answer key exists.
         raise HTTPException(status.HTTP_404_NOT_FOUND, "file not found")
+    lesson_id = lesson_id_of(path)
+    if lesson_id is not None and user.role not in STUDIO.roles:
+        # A lesson that failed quality checks is unavailable for playback (Req 32.6);
+        # Authors and Admins still reach it for review.
+        try:
+            failed = await run_in_threadpool(read_lesson_status, storage, slug)
+        except StorageError as exc:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "course storage unavailable") from exc
+        if lesson_id in failed:
+            raise HTTPException(status.HTTP_409_CONFLICT, QUALITY_FAILED_MESSAGE)
     key = f"{COURSES_PREFIX}/{slug}/{path}"
     media_type = media_type_for(path)
-    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300"}
-    if media_type == DEFAULT_MEDIA_TYPE:
-        headers["Content-Disposition"] = "attachment"
     redact = is_sandbox_spec(path) and not user.is_admin
     try:
         if not await run_in_threadpool(storage.exists, key):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "file not found")
-        if isinstance(storage, LocalFileStorage) and not redact:
-            # FileResponse handles HTTP Range requests (video seeking).
-            local = storage._path_for(key)  # noqa: SLF001 - validated, root-confined path
-            return FileResponse(local, media_type=media_type, headers=headers)
-        data = await run_in_threadpool(storage.read_bytes, key)
+        if redact:
+            data = await run_in_threadpool(storage.read_bytes, key)
     except StorageError as exc:
         raise HTTPException(HTTP_422, "invalid file path") from exc
     except FileNotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "file not found") from exc
-    if redact:
-        # Non-admins never get the stored spec verbatim: it holds the answer key
-        # (reference_solution) and the validator scripts.
+
+    if not redact:
         try:
-            spec = json.loads(data)
-        except ValueError as exc:  # json.JSONDecodeError / UnicodeDecodeError
-            raise HTTPException(status.HTTP_409_CONFLICT, "stored sandbox spec is unreadable") from exc
-        if not isinstance(spec, dict):
-            raise HTTPException(status.HTTP_409_CONFLICT, "stored sandbox spec is unreadable")
-        data = json.dumps(redact_sandbox_spec(spec), ensure_ascii=False).encode("utf-8")
-    return Response(content=data, media_type=media_type, headers=headers)
+            signed = signer_from_config(config).sign(key, user.id)
+        except SigningKeyMissingError as exc:
+            logger.error("media signing unavailable: %s", exc)
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "media signing unavailable") from exc
+        except ValueError as exc:  # key or user id outside the signable charset
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "file not found") from exc
+        # The signed URL carries the signature: keep it out of caches and Referer headers.
+        return RedirectResponse(
+            signed.url,
+            status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+        )
+
+    # Non-admins never get the stored spec verbatim: it holds the answer key
+    # (reference_solution) and the validator scripts.
+    try:
+        spec = json.loads(data)
+    except ValueError as exc:  # json.JSONDecodeError / UnicodeDecodeError
+        raise HTTPException(status.HTTP_409_CONFLICT, "stored sandbox spec is unreadable") from exc
+    if not isinstance(spec, dict):
+        raise HTTPException(status.HTTP_409_CONFLICT, "stored sandbox spec is unreadable")
+    body = json.dumps(redact_sandbox_spec(spec), ensure_ascii=False).encode("utf-8")
+    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300"}
+    return Response(content=body, media_type=media_type, headers=headers)

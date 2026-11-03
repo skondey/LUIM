@@ -14,7 +14,11 @@
     "skipLibCheck": true,
     "noEmit": true,
     "allowImportingTsExtensions": false,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "@brandkit": ["../discovery/brand_kit.json"]
+    }
   },
   "include": ["src"]
 }

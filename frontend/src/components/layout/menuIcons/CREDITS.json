@@ -1,0 +1,62 @@
+[
+  {
+    "icon": "dashboard",
+    "source": "Project-authored for DDI-Ai Course Studio (frontend/src/components/layout/menuIcons/glyphs/dashboard.tsx)",
+    "licence": "Proprietary, owned by Desert Diamond Inc.",
+    "licence_url": "https://desertdiamondinc.com"
+  },
+  {
+    "icon": "plus-circle",
+    "source": "Project-authored for DDI-Ai Course Studio (frontend/src/components/layout/menuIcons/glyphs/plus-circle.tsx)",
+    "licence": "Proprietary, owned by Desert Diamond Inc.",
+    "licence_url": "https://desertdiamondinc.com"
+  },
+  {
+    "icon": "pulse",
+    "source": "Project-authored for DDI-Ai Course Studio (frontend/src/components/layout/menuIcons/glyphs/pulse.tsx)",
+    "licence": "Proprietary, owned by Desert Diamond Inc.",
+    "licence_url": "https://desertdiamondinc.com"
+  },
+  {
+    "icon": "shield-check",
+    "source": "Project-authored for DDI-Ai Course Studio (frontend/src/components/layout/menuIcons/glyphs/shield-check.tsx)",
+    "licence": "Proprietary, owned by Desert Diamond Inc.",
+    "licence_url": "https://desertdiamondinc.com"
+  },
+  {
+    "icon": "upload-tray",
+    "source": "Project-authored for DDI-Ai Course Studio (frontend/src/components/layout/menuIcons/glyphs/upload-tray.tsx)",
+    "licence": "Proprietary, owned by Desert Diamond Inc.",
+    "licence_url": "https://desertdiamondinc.com"
+  },
+  {
+    "icon": "microphone",
+    "source": "Project-authored for DDI-Ai Course Studio (frontend/src/components/layout/menuIcons/glyphs/microphone.tsx)",
+    "licence": "Proprietary, owned by Desert Diamond Inc.",
+    "licence_url": "https://desertdiamondinc.com"
+  },
+  {
+    "icon": "voice-user",
+    "source": "Project-authored for DDI-Ai Course Studio (frontend/src/components/layout/menuIcons/glyphs/voice-user.tsx)",
+    "licence": "Proprietary, owned by Desert Diamond Inc.",
+    "licence_url": "https://desertdiamondinc.com"
+  },
+  {
+    "icon": "pencil",
+    "source": "Project-authored for DDI-Ai Course Studio (frontend/src/components/layout/menuIcons/glyphs/pencil.tsx)",
+    "licence": "Proprietary, owned by Desert Diamond Inc.",
+    "licence_url": "https://desertdiamondinc.com"
+  },
+  {
+    "icon": "user",
+    "source": "Project-authored for DDI-Ai Course Studio (frontend/src/components/layout/menuIcons/glyphs/user.tsx)",
+    "licence": "Proprietary, owned by Desert Diamond Inc.",
+    "licence_url": "https://desertdiamondinc.com"
+  },
+  {
+    "icon": "padlock",
+    "source": "Project-authored for DDI-Ai Course Studio (frontend/src/components/layout/menuIcons/glyphs/padlock.tsx)",
+    "licence": "Proprietary, owned by Desert Diamond Inc.",
+    "licence_url": "https://desertdiamondinc.com"
+  }
+]

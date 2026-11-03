@@ -436,6 +436,51 @@ class AuditLog:
         return refusal_sink(append)
 
 
+ENTRIES_LIMIT_MAX = 500
+
+
+class SqlAuditReader:
+    """Admin_Console reads of the PostgreSQL Audit_Log (``GET /api/admin/audit``, ``POST .../verify``).
+
+    Each call uses its own session from ``sessionmaker``. :meth:`verify` runs in
+    a REPEATABLE READ transaction so a concurrent purge cannot split the snapshot.
+    """
+
+    def __init__(self, sessionmaker: Callable[[], Any], log: AuditLog | None = None) -> None:
+        self._maker = sessionmaker
+        self.log = log or AuditLog()
+
+    async def entries(
+        self,
+        *,
+        limit: int = 100,
+        before_seq: int | None = None,
+        action: str | None = None,
+        actor_id: str | None = None,
+        target_id: str | None = None,
+    ) -> list[AuditRecord]:
+        """Newest first; ``before_seq`` pages backwards; filters are exact matches."""
+        stmt = select(_LOG)
+        if before_seq is not None:
+            stmt = stmt.where(_LOG.c.seq < before_seq)
+        if action is not None:
+            stmt = stmt.where(_LOG.c.action == action)
+        if actor_id is not None:
+            stmt = stmt.where(_LOG.c.actor_id == actor_id)
+        if target_id is not None:
+            stmt = stmt.where(_LOG.c.target_id == target_id)
+        stmt = stmt.order_by(_LOG.c.seq.desc()).limit(max(1, min(int(limit), ENTRIES_LIMIT_MAX)))
+        async with self._maker() as session:
+            rows = (await session.execute(stmt)).all()
+        return [_record_from_row(row._mapping) for row in rows]
+
+    async def verify(self) -> AuditVerification:
+        async with self._maker() as session:
+            # Begins the (read-only) transaction at REPEATABLE READ; closing the session ends it.
+            await session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+            return await self.log.verify(session)
+
+
 # --- in-memory backend ------------------------------------------------------------------
 
 
@@ -479,6 +524,31 @@ class InMemoryAuditStore:
             self._head = (record.seq, record.hash)
             return record
 
+    async def entries(
+        self,
+        *,
+        limit: int = 100,
+        before_seq: int | None = None,
+        action: str | None = None,
+        actor_id: str | None = None,
+        target_id: str | None = None,
+    ) -> list[AuditRecord]:
+        """Same reads as :meth:`SqlAuditReader.entries`: newest first, exact-match filters."""
+        bounded = max(1, min(int(limit), ENTRIES_LIMIT_MAX))
+        out: list[AuditRecord] = []
+        for seq in sorted(self._entries, reverse=True):
+            record = self._entries[seq]
+            if before_seq is not None and seq >= before_seq:
+                continue
+            if (action is not None and record.action != action) or (
+                actor_id is not None and record.actor_id != actor_id
+            ) or (target_id is not None and record.target_id != target_id):
+                continue
+            out.append(record)
+            if len(out) >= bounded:
+                break
+        return out
+
     async def verify(self) -> AuditVerification:
         async with self._lock:
             anchor_seq, anchor_hash = self._anchor
@@ -519,7 +589,8 @@ class InMemoryAuditStore:
 
     # Test-only tampering, standing in for direct database edits that bypass the triggers.
 
-    def unsafe_replace(self, seq: int, **changes: Any) -> None:
+    def unsafe_replace(self, seq: int, /, **changes: Any) -> None:
+        """Overwrite fields of the row stored at ``seq``; ``changes`` may include a new ``seq`` value."""
         self._entries[seq] = replace(self._entries[seq], **changes)
 
     def unsafe_delete(self, seq: int) -> None:
@@ -591,7 +662,9 @@ __all__ = [
     "AuditRecord",
     "AuditVerification",
     "AuditWriteError",
+    "ENTRIES_LIMIT_MAX",
     "InMemoryAuditStore",
+    "SqlAuditReader",
     "canonical_json",
     "chain_hash",
     "format_ts",

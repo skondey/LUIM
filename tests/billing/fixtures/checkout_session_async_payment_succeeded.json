@@ -1,0 +1,32 @@
+{
+  "id": "evt_fake_1QxCheckoutAsyncSucceeded01",
+  "object": "event",
+  "api_version": "2024-06-20",
+  "created": "{{created}}",
+  "data": {
+    "object": {
+      "id": "{{session_id}}",
+      "object": "checkout.session",
+      "amount_subtotal": "{{amount}}",
+      "amount_total": "{{amount}}",
+      "client_reference_id": "{{purchase_id}}",
+      "created": "{{created}}",
+      "currency": "{{currency}}",
+      "customer": "cus_fake_N8sQ2xLmBuyer",
+      "customer_creation": "always",
+      "customer_details": {"address": {"country": "DE"}, "tax_exempt": "none"},
+      "livemode": false,
+      "metadata": {"plan_id": "{{plan_id}}", "purchase_id": "{{purchase_id}}", "user_id": "{{user_id}}"},
+      "mode": "payment",
+      "payment_intent": "pi_fake_3PqLkSepaDebit01",
+      "payment_method_types": ["sepa_debit"],
+      "payment_status": "paid",
+      "status": "complete",
+      "subscription": null
+    }
+  },
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {"id": null, "idempotency_key": null},
+  "type": "checkout.session.async_payment_succeeded"
+}

@@ -39,8 +39,9 @@ Self-attestation (``voice.verification.mode = attestation``, the default):
   enrollment samples and activates the profile. 502/503 on clone failure (the
   profile stays pending; nothing is recorded).
 
-Auth: ``admin`` or ``lecturer`` token; only the profile owner or an admin
-(403 otherwise, 404 for an unknown profile).
+Access: every route declares :data:`~ddi_ai.api.policies.STUDIO` (Authors and
+Admins, via :data:`ddi_ai.api.routers.voice.studio_user`); only the profile
+owner or an admin (403 otherwise, 404 for an unknown profile).
 
 Status codes for the verification call: 404 unknown challenge (or another
 profile's), 409 already used / profile not pending / no enrollment samples,
@@ -61,7 +62,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from pydantic import BaseModel, ConfigDict
 from starlette.concurrency import run_in_threadpool
 
-from ddi_ai.api.auth import AuthUser, require_role
+from ddi_ai.api.auth import AuthUser
 from ddi_ai.api.deps import VoiceRepos, get_config, get_provider, get_repos, get_storage, get_voice_vault
 from ddi_ai.api.routers.voice import (
     ATTESTATION_DISABLED,
@@ -73,6 +74,7 @@ from ddi_ai.api.routers.voice import (
     clone_verified_voice,
     record_self_attestation,
     require_self_attestation,
+    studio_user,
     with_self_attestation,
 )
 from ddi_ai.config.schema import AppConfig
@@ -238,7 +240,7 @@ async def create_verification_challenge(
     config: AppConfig = Depends(get_config),
     repos: VoiceRepos = Depends(get_repos),
     vault: VoiceVault = Depends(get_voice_vault),
-    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    user: AuthUser = Depends(studio_user),
 ) -> ChallengeResponse:
     vault.bind(user.id)
     profile = await _owned_profile(repos, profile_id, user)
@@ -285,7 +287,7 @@ async def verify_profile(
     storage: FileStorage = Depends(get_storage),
     provider: VoiceProvider = Depends(get_provider),
     vault: VoiceVault = Depends(get_voice_vault),
-    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    user: AuthUser = Depends(studio_user),
 ) -> VerificationResponse:
     vault.bind(user.id)
     cfg = config.voice.verification
@@ -395,7 +397,7 @@ async def attest_own_voice(
     storage: FileStorage = Depends(get_storage),
     provider: VoiceProvider = Depends(get_provider),
     vault: VoiceVault = Depends(get_voice_vault),
-    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    user: AuthUser = Depends(studio_user),
 ) -> AttestResponse:
     vault.bind(user.id)
     """Activate a self-enrolled voice by the speaker's own attestation (bugfix Req 2.1-2.4).

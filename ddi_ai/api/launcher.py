@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 from uuid import UUID
 
+from ddi_ai.billing.run_meter import BILLING_PARAM, PROGRAM_BUILDER, is_metered_params
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.models.run import RunMode
 from ddi_ai.orchestrator.state_manager import StateManager
@@ -40,10 +41,17 @@ class RunRequest:
     voice_profile_id: str | None = None
     hours: float | None = None
     cost_cap_usd: float | None = None
+    # Program_Builder run billed in Credits (paid-access task 10.7; POST /api/programs).
+    metered: bool = False
 
     def extra_params(self) -> dict[str, Any]:
         """Stored in ``run.params`` (JSON-safe)."""
-        return {"owner_id": self.owner_id, "hours": self.hours, "requested_cost_cap_usd": self.cost_cap_usd}
+        params: dict[str, Any] = {
+            "owner_id": self.owner_id, "hours": self.hours, "requested_cost_cap_usd": self.cost_cap_usd,
+        }
+        if self.metered:
+            params[BILLING_PARAM] = PROGRAM_BUILDER
+        return params
 
 
 @runtime_checkable
@@ -74,19 +82,26 @@ def _grant(run: Any, state: Mapping[str, Any]) -> bool:
 class ThreadRunLauncher:
     """Runs the orchestrator in a daemon thread (default launcher)."""
 
-    def __init__(self, config: AppConfig, state_manager: StateManager, *, live: bool = True) -> None:
+    def __init__(
+        self, config: AppConfig, state_manager: StateManager, *, live: bool = True, meter: Any = None
+    ) -> None:
         self.config = config
         self.state_manager = state_manager
         self.live = live
+        # RunMeter for Program_Builder runs (app.state.program_meter); unmetered runs never see it.
+        self.meter = meter
 
-    def _agent(self, config: AppConfig, hours: float | None, *, approved: bool) -> Any:
+    def _agent(self, config: AppConfig, hours: float | None, *, approved: bool, metered: bool = False) -> Any:
         from ddi_ai.orchestrator.agent import OrchestratorAgent
         from ddi_ai.orchestrator.phases import build_default_handlers
 
+        if metered and self.meter is None:
+            raise RuntimeError("Program_Builder run without a billing meter")
         handlers = build_default_handlers(config, live=self.live, hours=hours)
         return OrchestratorAgent(
             config, handlers=handlers, state_manager=self.state_manager,
             approval=_grant if approved else _deny,
+            meter=self.meter if metered else None,
         )
 
     def _spawn(self, name: str, target: Any) -> None:
@@ -97,7 +112,7 @@ class ThreadRunLauncher:
         def work() -> None:
             try:
                 config = config_for_request(self.config, request.cost_cap_usd)
-                result = self._agent(config, request.hours, approved=False).generate_course(
+                result = self._agent(config, request.hours, approved=False, metered=request.metered).generate_course(
                     request.program, level=request.level, language=request.language,  # type: ignore[arg-type]
                     voice_profile_id=request.voice_profile_id, mode=request.mode,
                     run_id=request.run_id, extra_params=request.extra_params(),
@@ -115,13 +130,15 @@ class ThreadRunLauncher:
                 loaded = self.state_manager.load(run_id)
                 hours = None
                 cap = None
+                metered = False
                 if loaded is not None:
                     params = loaded[0].params
                     hours = params.get("hours") if isinstance(params.get("hours"), (int, float)) else None
                     raw_cap = params.get("requested_cost_cap_usd")
                     cap = float(raw_cap) if isinstance(raw_cap, (int, float)) else None
+                    metered = is_metered_params(params)
                 config = config_for_request(self.config, cap)
-                result = self._agent(config, hours, approved=True).resume(run_id)
+                result = self._agent(config, hours, approved=True, metered=metered).resume(run_id)
                 logger.info("run %s finished with status %s", run_id, result.run.status)
             except BaseException:  # noqa: BLE001
                 logger.exception("run %s crashed after approval", run_id)

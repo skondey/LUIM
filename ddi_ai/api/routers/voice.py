@@ -1,7 +1,9 @@
 """Voice consent and microphone enrollment endpoints (task 11.4; Req 6.1, 6.8, 8.2, 11.1, 11.4, 11.5).
 
-Auth (task 28.2): consent and enrollment need an ``admin`` or ``lecturer``
-token; listing needs any valid token. Consents and profiles are scoped to their
+Access (paid-access task 7.17; Req 7.8, 7.9, 12.1): every route here and in
+``voice_upload`` / ``voice_verification`` is the voice studio, so it declares
+:data:`~ddi_ai.api.policies.STUDIO` through :data:`studio_user` (Authors and
+Admins; the role comes from the DB row via the Access_Gate). Consents and profiles are scoped to their
 owner (``speaker_id`` / ``owner_id`` = the user id): a user can only enroll
 with their own consent and only sees their own profiles. Admins may use any
 consent (the profile then belongs to the consent's speaker) and list any
@@ -66,17 +68,18 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from ddi_ai.api.auth import AuthUser, require_role
+from ddi_ai.api.auth import AuthUser
 from ddi_ai.api.deps import (
     VoiceRepos,
     get_config,
-    get_current_user,
     get_optional_provider,
     get_provider,
     get_repos,
     get_storage,
     get_voice_vault,
+    require_user,
 )
+from ddi_ai.api.policies import STUDIO
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.models.base import utc_now
 from ddi_ai.models.voice import (
@@ -105,6 +108,9 @@ from ddi_ai.voice_engine.wav import WavFormatError, wav_info
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["voice"])
+
+# Voice studio caller: declares and enforces STUDIO (shared by the voice routers).
+studio_user = require_user(STUDIO)
 
 MB = 1024 * 1024
 # Plain ints: Starlette renamed the 413/422 constants and deprecated the old names.
@@ -192,7 +198,7 @@ def create_consent(
     body: ConsentRequest,
     config: AppConfig = Depends(get_config),
     repos: VoiceRepos = Depends(get_repos),
-    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    user: AuthUser = Depends(studio_user),
 ) -> ConsentResponse:
     owner_id = user.id
     if not body.agreed or not body.revocation_acknowledged:
@@ -272,7 +278,7 @@ def _in_force_status(record: ConsentRecord, now: datetime) -> Literal["in_force"
 def list_consents(
     speaker_id: Annotated[str | None, Query(min_length=1, max_length=255)] = None,
     repos: VoiceRepos = Depends(get_repos),
-    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    user: AuthUser = Depends(studio_user),
 ) -> list[ConsentListItem]:
     """The caller's consents, newest first. Admins see everyone's, or one speaker's with ``speaker_id``."""
     if speaker_id is not None and speaker_id != user.id and not user.is_admin:
@@ -490,7 +496,7 @@ async def enroll_microphone(
     storage: FileStorage = Depends(get_storage),
     provider: VoiceProvider = Depends(get_provider),
     vault: VoiceVault = Depends(get_voice_vault),
-    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    user: AuthUser = Depends(studio_user),
 ) -> EnrollmentResponse:
     vault.bind(user.id)
     limits = config.voice.enrollment
@@ -656,7 +662,7 @@ def _summary(p: VoiceProfile) -> VoiceSummary:
 async def list_voices(
     owner_id: Annotated[str | None, Query(min_length=1, max_length=255)] = None,
     repos: VoiceRepos = Depends(get_repos),
-    user: AuthUser = Depends(get_current_user),
+    user: AuthUser = Depends(studio_user),
 ) -> list[VoiceSummary]:
     """The caller's profiles. Admins may pass ``owner_id`` to list another user's."""
     if owner_id is not None and owner_id != user.id and not user.is_admin:
@@ -732,7 +738,7 @@ async def get_voice(
     profile_id: uuid.UUID,
     config: AppConfig = Depends(get_config),
     repos: VoiceRepos = Depends(get_repos),
-    user: AuthUser = Depends(get_current_user),
+    user: AuthUser = Depends(studio_user),
 ) -> VoiceDetail:
     """One profile with its consent status, live-verification / attestation result and verification mode."""
     profile = await repos.profiles.get(profile_id)
@@ -778,7 +784,7 @@ async def delete_voice(
     repos: VoiceRepos = Depends(get_repos),
     storage: FileStorage = Depends(get_storage),
     provider: VoiceProvider | None = Depends(get_optional_provider),
-    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    user: AuthUser = Depends(studio_user),
 ) -> DeleteVoiceResponse:
     """Delete a voice profile in any status (owner or admin).
 

@@ -1,13 +1,17 @@
-"""Production ASGI entrypoint (tasks 35.1, 35.4, 33.2, 33.4).
+"""Production ASGI entrypoint (tasks 35.1, 35.4, 33.2, 33.4; paid-access task 7.17).
 
-Wraps :func:`ddi_ai.api.main.create_app` (routers, CORS, JWT auth, body limits)
-with the edge concerns a public deployment needs:
+Wraps :func:`ddi_ai.api.main.create_app` (routers, Access_Gate, CORS, CSRF,
+body limits, default deny, error envelope) with the edge concerns a public
+deployment needs:
 
 * ``X-Request-ID`` on every response (a safe incoming id is reused, else a new one)
 * JSON 500 body for unhandled errors (no traceback leaks; the request id is included)
-* security headers: nosniff, ``X-Frame-Options: DENY``, ``Referrer-Policy``,
-  ``Content-Security-Policy: default-src 'none'`` (not on ``/docs``/``/redoc``),
-  HSTS only when the request arrived over HTTPS
+* security headers on every response, errors included: ``ddi_ai.api.app:app`` is
+  :func:`ddi_ai.api.main.secure_asgi` around the app
+  (:class:`~ddi_ai.security.headers.SecurityHeadersMiddleware`: CSP,
+  nosniff, ``Referrer-Policy: strict-origin-when-cross-origin``,
+  Permissions-Policy, HSTS; Req 19.1). :func:`build_app` returns the bare
+  FastAPI app so tests can override dependencies; wrap it to test headers.
 * global rate limit per client IP (``DDI_RATE_LIMIT_PER_MINUTE``, default 100).
   In-memory per process, so with N gunicorn workers the effective ceiling is
   up to N x the limit. ``/health``, ``/ready`` and ``/metrics`` are exempt.
@@ -20,7 +24,8 @@ with the edge concerns a public deployment needs:
   :mod:`ddi_ai.utils.healthcheck`; 503 if any fails), ``/metrics`` (Prometheus,
   only if ``prometheus-client`` is installed; set ``PROMETHEUS_MULTIPROC_DIR``
   under gunicorn so all workers are aggregated). Block ``/metrics`` at the
-  reverse proxy: it is unauthenticated.
+  reverse proxy: it is unauthenticated. The three probes declare the PUBLIC
+  access policy.
 
 Run::
 
@@ -52,17 +57,18 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from ddi_ai.api.auth import SlidingWindowRateLimiter
-from ddi_ai.api.main import create_app
+from ddi_ai.access.registry import PUBLIC, enforce_route_policies, policy
+from ddi_ai.api.main import create_app, secure_asgi
 from ddi_ai.config.schema import AppConfig
+from ddi_ai.security.ratelimit import InMemoryRateLimiter
 
 logger = logging.getLogger(__name__)
 
 REQUEST_ID_HEADER = "X-Request-ID"
 API_KEY_HEADER = "X-API-Key"
 DEFAULT_RATE_LIMIT_PER_MINUTE = 100
+RATE_WINDOW_SECONDS = 60.0
 EXEMPT_PATHS = frozenset({"/health", "/ready", "/metrics", "/api/health"})
-DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
 _SAFE_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 _SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
 
@@ -106,22 +112,6 @@ def _truthy(value: str | None) -> bool:
 def _request_id(request: Request) -> str:
     incoming = request.headers.get(REQUEST_ID_HEADER, "")
     return incoming if _SAFE_REQUEST_ID.match(incoming) else uuid.uuid4().hex
-
-
-def _is_https(request: Request) -> bool:
-    # uvicorn rewrites the scheme from X-Forwarded-Proto for trusted proxies (forwarded_allow_ips).
-    return request.url.scheme == "https"
-
-
-def apply_security_headers(request: Request, response: Response) -> None:
-    headers = response.headers
-    headers.setdefault("X-Content-Type-Options", "nosniff")
-    headers.setdefault("X-Frame-Options", "DENY")
-    headers.setdefault("Referrer-Policy", "no-referrer")
-    if not request.url.path.startswith(DOCS_PATHS):
-        headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
-    if _is_https(request):
-        headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 
 
 def default_readiness_checks() -> list[ReadinessCheck]:
@@ -206,7 +196,9 @@ def build_app(
     app = create_app(config)
 
     limit = rate_limit_per_minute or int(env.get("DDI_RATE_LIMIT_PER_MINUTE") or DEFAULT_RATE_LIMIT_PER_MINUTE)
-    app.state.global_limiter = SlidingWindowRateLimiter(limit, 60.0)
+    # Per process (see module docstring); the auth routes use the shared Redis limiter.
+    app.state.global_limiter = InMemoryRateLimiter()
+    app.state.global_rate_limit = limit
     hashes = list(api_key_hashes) if api_key_hashes is not None else parse_api_key_hashes(env.get("DDI_API_KEYS"))
     required = api_key_required if api_key_required is not None else _truthy(env.get("DDI_API_KEY_REQUIRED"))
     if required and not hashes:
@@ -230,7 +222,7 @@ def build_app(
 
         if path not in EXEMPT_PATHS:
             client = request.client.host if request.client else "unknown"
-            retry = app.state.global_limiter.hit(f"ip:{client}")
+            retry = app.state.global_limiter.hit(f"ip:{client}", app.state.global_rate_limit, RATE_WINDOW_SECONDS)
             if retry is not None:
                 response = reject(
                     request, 429, "rate_limited", "Too many requests", **{"Retry-After": str(max(1, math.ceil(retry)))}
@@ -251,17 +243,18 @@ def build_app(
                 logger.exception("Unhandled error request_id=%s %s %s", rid, request.method, path)
                 response = reject(request, 500, "internal_error", "Internal server error")
 
-        response.headers[REQUEST_ID_HEADER] = rid
-        apply_security_headers(request, response)
+        response.headers[REQUEST_ID_HEADER] = rid  # security headers: secure_asgi() around the app
         if path != "/metrics":
             metrics.observe(request.method, _route_label(request), response.status_code, time.perf_counter() - started)
         return response
 
     @app.get("/health", tags=["meta"], include_in_schema=False)
+    @policy(PUBLIC)
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
     @app.get("/ready", tags=["meta"], include_in_schema=False)
+    @policy(PUBLIC)
     async def ready() -> JSONResponse:
         checks = app.state.readiness_checks
         if checks is None:
@@ -278,22 +271,24 @@ def build_app(
         return JSONResponse({"status": "ready" if ok else "not_ready", "checks": results}, status_code=200 if ok else 503)
 
     @app.get("/metrics", include_in_schema=False)
+    @policy(PUBLIC)  # unauthenticated: block /metrics at the reverse proxy
     def metrics_endpoint() -> Response:
         if not metrics.enabled:
             return PlainTextResponse("prometheus-client not installed\n", status_code=404)
         body, content_type = metrics.render()
         return Response(body, media_type=content_type)
 
+    enforce_route_policies(app, profile=app.state.config.profile)  # the probes are covered too
     return app
 
 
-_app: FastAPI | None = None
+_app: Any = None
 
 
 def __getattr__(name: str) -> Any:  # PEP 562: build `app` on first use (gunicorn/uvicorn getattr it)
     global _app
     if name == "app":
         if _app is None:
-            _app = build_app()
+            _app = secure_asgi(build_app())  # security headers outside everything, 500s included
         return _app
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

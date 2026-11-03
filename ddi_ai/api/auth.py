@@ -159,10 +159,25 @@ class InMemoryUserStore:
 
 
 class SqlUserStore:
-    """``users`` table (migration 0003); one session and commit per call."""
+    """``users`` table (migrations 0003, 0005, 0011); one session and commit per call.
 
-    def __init__(self, sessionmaker: Callable[[], Any] | None = None) -> None:
+    The address is only stored encrypted: lookups use ``email_hmac``
+    (:func:`~ddi_ai.security.crypto.blind_index`, ``DDI_INDEX_KEY`` unless
+    ``index_key`` is given) and ``email`` is decrypted from ``email_ct`` (``email``
+    DEK, AAD ``users.email_ct.<id>``). Without ``envelope`` the ``DDI_DATA_KEK``
+    envelope with the stored ``email`` DEK is loaded on first use.
+    """
+
+    def __init__(
+        self,
+        sessionmaker: Callable[[], Any] | None = None,
+        *,
+        envelope: Any = None,
+        index_key: object | None = None,
+    ) -> None:
         self._sessionmaker = sessionmaker
+        self._envelope = envelope
+        self._index_key = index_key
 
     def _maker(self) -> Callable[[], Any]:
         if self._sessionmaker is None:
@@ -171,10 +186,37 @@ class SqlUserStore:
             self._sessionmaker = get_async_sessionmaker()
         return self._sessionmaker
 
-    @staticmethod
-    def _record(row: Any) -> UserRecord:
+    async def _get_envelope(self) -> Any:
+        if self._envelope is None:
+            from sqlalchemy import select
+
+            from ddi_ai.accounts.service import EMAIL_CATEGORY
+            from ddi_ai.db.tables import EncryptionKey
+            from ddi_ai.security.crypto import Envelope
+
+            keys = EncryptionKey.__table__
+            async with self._maker()() as session:
+                rows = (
+                    await session.execute(
+                        select(keys.c.category, keys.c.wrapped_dek).where(keys.c.category == EMAIL_CATEGORY)
+                    )
+                ).all()
+            self._envelope = Envelope.from_env({row[0]: bytes(row[1]) for row in rows})
+        return self._envelope
+
+    async def _record(self, row: Any) -> UserRecord:
+        from ddi_ai.accounts.service import EMAIL_CATEGORY
+        from ddi_ai.security.crypto import aad
+
+        email = ""
+        if row.email_ct is not None:
+            try:
+                envelope = await self._get_envelope()
+                email = envelope.decrypt_text(EMAIL_CATEGORY, bytes(row.email_ct), aad("users", "email_ct", row.id))
+            except Exception as exc:  # noqa: BLE001 - the account still authenticates; never log the address
+                logger.warning("users.email_ct of %s not decrypted (%s)", row.id, type(exc).__name__)
         return UserRecord(
-            id=str(row.id), email=row.email, password_hash=row.password_hash,
+            id=str(row.id), email=email, password_hash=row.password_hash,
             role=row.role, is_active=bool(row.is_active), created_at=row.created_at,
         )
 
@@ -195,24 +237,37 @@ class SqlUserStore:
             return None
         async with self._maker()() as session:
             row = await session.get(User, uid)
-            return self._record(row) if row is not None else None
+        return await self._record(row) if row is not None else None
 
     async def get_by_email(self, email: str) -> UserRecord | None:
         from sqlalchemy import select
 
         from ddi_ai.db.tables import User
+        from ddi_ai.security.crypto import blind_index
 
+        email_hmac = blind_index(email, self._index_key)
         async with self._maker()() as session:
-            row = (await session.execute(select(User).where(User.email == email))).scalar_one_or_none()
-            return self._record(row) if row is not None else None
+            row = (await session.execute(select(User).where(User.email_hmac == email_hmac))).scalar_one_or_none()
+        return await self._record(row) if row is not None else None
 
     async def create(self, email: str, password_hash: str, role: Role) -> UserRecord:
         from sqlalchemy.exc import IntegrityError
 
+        from ddi_ai.accounts.service import EMAIL_CATEGORY
         from ddi_ai.db.tables import User
+        from ddi_ai.security.crypto import aad, blind_index, normalise_email
 
+        normalised = normalise_email(email)
+        envelope = await self._get_envelope()
+        uid = uuid.uuid4()
+        row = User(
+            id=uid,
+            email_ct=envelope.encrypt(EMAIL_CATEGORY, normalised, aad("users", "email_ct", uid)),
+            email_hmac=blind_index(normalised, self._index_key),
+            password_hash=password_hash,
+            role=role,
+        )
         async with self._maker()() as session:
-            row = User(email=email, password_hash=password_hash, role=role)
             session.add(row)
             try:
                 await session.flush()
@@ -220,8 +275,8 @@ class SqlUserStore:
                 await session.commit()
             except IntegrityError as exc:
                 await session.rollback()
-                raise ConflictError(f"a user with email {email!r} already exists") from exc
-            return self._record(row)
+                raise ConflictError("a user with this email already exists") from exc
+        return await self._record(row)
 
     async def update_password(self, user_id: str, password_hash: str) -> bool:
         from ddi_ai.db.tables import User

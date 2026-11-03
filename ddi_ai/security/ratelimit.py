@@ -25,7 +25,9 @@ mail limits, Req 6.6) is the caller's job.
 cannot be reached so callers can fail closed (design: 503 for auth endpoints).
 
 Keys may contain raw IP addresses; Redis keys carry a TTL so that state expires
-on its own (retention ``ratelimit_ip``).
+on its own (retention ``ratelimit_ip``). :meth:`purge_before` is the retention
+sweep on top of the TTL (``ddi_ai.privacy.retention``): it removes window hits
+recorded before a cutoff and daily counters whose UTC day ended by then.
 """
 
 from __future__ import annotations
@@ -85,9 +87,26 @@ redis.call('EXPIREAT', KEYS[1], ARGV[2])
 return 1
 """
 
+# KEYS[1] counter for one UTC date: take back one allowed hit (never below 0).
+_DAILY_RELEASE_SCRIPT = """
+local count = tonumber(redis.call('GET', KEYS[1]) or '0')
+if count > 0 then
+  redis.call('DECR', KEYS[1])
+end
+return 1
+"""
+
 
 class RateLimiterUnavailable(RuntimeError):
     """The shared rate-limit store could not be reached; callers fail closed."""
+
+
+class RateLimitPurgeError(RateLimiterUnavailable):
+    """The retention sweep stopped early; ``removed`` entries were deleted before the failure."""
+
+    def __init__(self, message: str, removed: int) -> None:
+        super().__init__(message)
+        self.removed = removed
 
 
 class RateLimiter(Protocol):
@@ -125,6 +144,22 @@ def _check_window(window: float) -> None:
     numeric = isinstance(window, (int, float)) and not isinstance(window, bool)
     if not numeric or not math.isfinite(window) or window <= 0:
         raise ValueError("window must be a positive number of seconds")
+
+
+def _check_cutoff(cutoff: float) -> None:
+    numeric = isinstance(cutoff, (int, float)) and not isinstance(cutoff, bool)
+    if not numeric or not math.isfinite(cutoff):
+        raise ValueError("cutoff must be a finite unix timestamp")
+
+
+def day_ended_by(day: date, cutoff: float) -> bool:
+    """Whether the whole UTC ``day`` lies before ``cutoff`` (every hit counted on it is older)."""
+    end = datetime(day.year, day.month, day.day, tzinfo=timezone.utc) + timedelta(days=1)
+    return end.timestamp() <= cutoff
+
+
+def _escape_glob(text: str) -> str:
+    return "".join(f"\\{ch}" if ch in "*?[]\\" else ch for ch in text)
 
 
 # ================================================================== Redis
@@ -166,6 +201,7 @@ class RedisRateLimiter:
         # register_script uses EVALSHA and reloads the script on NOSCRIPT.
         self._window_script: Any = client.register_script(_WINDOW_SCRIPT)
         self._daily_script: Any = client.register_script(_DAILY_SCRIPT)
+        self._daily_release_script: Any = client.register_script(_DAILY_RELEASE_SCRIPT)
 
     def _errors(self) -> tuple[type[BaseException], ...]:
         from redis.exceptions import RedisError
@@ -207,6 +243,51 @@ class RedisRateLimiter:
         except self._errors() as exc:
             raise RateLimiterUnavailable(f"rate limiter unavailable ({type(exc).__name__})") from exc
         return None if int(allowed) == 1 else seconds_until_next_utc_midnight(now)
+
+    def release(self, key: str, window: float) -> None:
+        """Take back the most recent allowed hit on ``key`` (a hit that must not count, Req 27.9)."""
+        _check_window(window)
+        try:
+            self.client.zpopmax(self.window_key(key, window))
+        except self._errors() as exc:
+            raise RateLimiterUnavailable(f"rate limiter unavailable ({type(exc).__name__})") from exc
+
+    def release_daily(self, key: str) -> None:
+        """Take back one allowed hit of the current UTC day on ``key``."""
+        try:
+            self._daily_release_script(keys=[self.daily_key(key, utc_day(self.clock()))], args=[])
+        except self._errors() as exc:
+            raise RateLimiterUnavailable(f"rate limiter unavailable ({type(exc).__name__})") from exc
+
+    def purge_before(self, cutoff: float, *, scan_count: int = 500) -> int:
+        """Retention sweep: delete hits recorded before ``cutoff`` (unix seconds).
+
+        Window hits with a score before ``cutoff`` are removed (Redis drops a
+        sorted set once it is empty); daily counters whose UTC day ended by
+        ``cutoff`` are deleted. Returns the number of hits plus counters
+        removed. Raises :class:`RateLimitPurgeError` (with the count removed so
+        far) if Redis fails part-way.
+        """
+        _check_cutoff(cutoff)
+        cutoff_us = math.floor(cutoff * _US)
+        removed = 0
+        try:
+            for raw in self.client.scan_iter(match=_escape_glob(self.key_prefix) + "*", count=scan_count):
+                key = raw.decode() if isinstance(raw, bytes) else str(raw)
+                rest = key[len(self.key_prefix):]
+                if rest.startswith("win:"):
+                    # Exclusive bound: a hit exactly at the cutoff is kept.
+                    removed += int(self.client.zremrangebyscore(key, "-inf", f"({cutoff_us}"))
+                elif rest.startswith("day:") and rest[14:15] == ":":
+                    try:
+                        day = date.fromisoformat(rest[4:14])
+                    except ValueError:
+                        continue  # foreign key under our prefix
+                    if day_ended_by(day, cutoff):
+                        removed += int(self.client.delete(key))
+        except self._errors() as exc:
+            raise RateLimitPurgeError(f"rate-limit purge failed ({type(exc).__name__})", removed) from exc
+        return removed
 
 
 # ============================================================== in-memory
@@ -260,6 +341,40 @@ class InMemoryRateLimiter:
             self._days[slot] = count + 1
             return None
 
+    def release(self, key: str, window: float) -> None:
+        """Take back the most recent allowed hit on ``key`` (a hit that must not count, Req 27.9)."""
+        _check_window(window)
+        with self._lock:
+            hits = self._windows.get((key, float(window)))
+            if hits:
+                hits.pop()
+
+    def release_daily(self, key: str) -> None:
+        """Take back one allowed hit of the current UTC day on ``key``."""
+        slot = (key, utc_day(self.clock()))
+        with self._lock:
+            count = self._days.get(slot, 0)
+            if count > 0:
+                self._days[slot] = count - 1
+
+    def purge_before(self, cutoff: float) -> int:
+        """Same sweep as :meth:`RedisRateLimiter.purge_before`; returns hits plus counters removed."""
+        _check_cutoff(cutoff)
+        removed = 0
+        with self._lock:
+            for slot in list(self._windows):
+                hits = self._windows[slot]
+                old = bisect.bisect_left(hits, cutoff)  # hits strictly before the cutoff
+                if old:
+                    del hits[:old]
+                    removed += old
+                if not hits:
+                    del self._windows[slot]
+            for slot in [s for s in self._days if day_ended_by(s[1], cutoff)]:
+                del self._days[slot]
+                removed += 1
+        return removed
+
     def _prune(self, now: float) -> None:
         for slot in [s for s, hits in self._windows.items() if not hits or hits[-1] <= now - s[1]]:
             del self._windows[slot]
@@ -273,9 +388,11 @@ class InMemoryRateLimiter:
 __all__ = [
     "DEFAULT_KEY_PREFIX",
     "InMemoryRateLimiter",
+    "RateLimitPurgeError",
     "RateLimiter",
     "RateLimiterUnavailable",
     "RedisRateLimiter",
+    "day_ended_by",
     "next_utc_midnight",
     "seconds_until_next_utc_midnight",
     "utc_day",

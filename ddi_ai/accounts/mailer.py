@@ -60,6 +60,7 @@ TEMPLATE_NAMES: tuple[str, ...] = (
     "password_reset",
     "password_changed",
     "lockout",
+    "export_ready",  # Privacy_Service export notice (ddi_ai.privacy.export, Req 21.7)
 )
 DEFAULT_TIMEOUT_S = 10.0
 IMPLICIT_TLS_PORT = 465

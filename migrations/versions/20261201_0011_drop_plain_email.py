@@ -11,18 +11,12 @@ This revision checks that itself and refuses (raises, nothing changed) while
 any such row exists. It then drops ``users.email`` and its unique constraint
 ``uq_users_email`` (Req 16.2, 16.3).
 
-Application code must stop reading the plaintext column before this revision
-is applied. At the time of writing these paths still use it:
-
-* ``ddi_ai/db/tables.py`` - ``User.email`` (NOT NULL, unique) is still mapped,
-  so any ``select(User)`` fails once the column is gone.
-* ``ddi_ai/api/auth.py`` - ``SqlUserStore`` (``get_by_email`` filters on
-  ``User.email``; ``create`` inserts it; ``_record`` reads ``row.email``).
-* ``ddi_ai/accounts/service.py`` - ``SqlAccountStore`` selects
-  ``users.c.email`` as ``legacy_email`` and uses it in the duplicate-sign-up
-  lookup.
-* ``ddi_ai/security/migrate_pii.py`` (task 3.9) reads it as its source; it is
-  only needed before this revision.
+Application code no longer reads or writes the plaintext column: ``User``
+(``ddi_ai/db/tables.py``) does not map ``email``, accounts are looked up by
+``email_hmac`` and the address is decrypted from ``email_ct``. Only
+``ddi_ai/security/migrate_pii.py`` (task 3.9) still reads ``users.email``, as
+its source, through a lightweight table and only while the column exists, so
+this revision can be applied once ``migrate-pii`` has run and verified.
 
 Downgrade re-adds ``users.email`` as a nullable VARCHAR(320) with its unique
 constraint, but the column stays empty: plaintext addresses are not

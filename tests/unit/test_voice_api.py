@@ -14,13 +14,14 @@ pytest.importorskip("python_multipart", reason="python-multipart (requirements.t
 from fastapi.testclient import TestClient  # noqa: E402
 
 from ddi_ai.api.auth import AuthUser  # noqa: E402
-from ddi_ai.api.deps import VoiceRepos, get_current_user, get_provider, get_repos, get_storage  # noqa: E402
+from ddi_ai.api.deps import VoiceRepos, get_provider, get_repos, get_storage  # noqa: E402
 from ddi_ai.api.main import create_app  # noqa: E402
 from ddi_ai.config.loader import load_config  # noqa: E402
 from ddi_ai.security.audit import InMemoryAuditStore  # noqa: E402
 from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
 from ddi_ai.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
 from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider, wav_bytes  # noqa: E402
+from tests.unit.api_helpers import act_as  # noqa: E402
 from tests.unit.voice_helpers import make_consent, voice_envelope  # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64  # header is all the API checks
@@ -42,7 +43,7 @@ def env(tmp_path):
     app.dependency_overrides[get_provider] = lambda: provider
     app.state.voice_envelope = voice_envelope()  # recordings are stored encrypted (Req 16.3)
     # Authenticated as the speaker of voice_helpers.make_consent() (speaker_id "user-1").
-    app.dependency_overrides[get_current_user] = lambda: AuthUser(id="user-1", email="jane@example.com", role="lecturer")
+    act_as(app, AuthUser(id="user-1", email="jane@example.com", role="lecturer"))
     return TestClient(app), storage, repos, provider
 
 
@@ -137,9 +138,10 @@ def test_enroll_attestation_for_another_speaker_is_refused(env):
     client, storage, repos, provider = env
     app = client.app
     stored = repos.consents.save(make_consent(verification=None))  # speaker user-1
-    app.dependency_overrides[get_current_user] = lambda: AuthUser(id="admin-1", email="a@example.com", role="admin")
+    act_as(app, AuthUser(id="admin-1", email="a@example.com", role="admin"))
     r = enroll(client, str(stored.id), attest=True)
-    assert r.status_code == 403 and "requires live verification" in r.json()["detail"]
+    assert r.status_code == 403 and r.json()["error"] == "forbidden"  # error envelope (Req 19.4)
+    assert "requires live verification" in r.json()["message"]
     assert storage.list("voice/profiles") == [] and repos.profiles.profiles == {} and provider.calls == []
 
 
@@ -174,7 +176,7 @@ def test_oversized_upload_rejected(env):
     # Declared body over voice.enrollment.max_total_mb + 1 MB: refused by the middleware before parsing.
     r = enroll(client, str(stored.id), seconds=(30.0, 30.0, 30.0))  # ~2.9 MB > 1 MB + 1 MB
     assert r.status_code == 413
-    assert "request body exceeds" in r.json()["detail"]
+    assert r.json()["error"] == "payload_too_large" and "request body exceeds" in r.json()["message"]
 
 
 def test_consent_rejects_oversized_signature_and_missing_agreement(env):

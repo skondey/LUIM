@@ -59,7 +59,7 @@ from ddi_ai.accounts.service import (  # noqa: E402
 from ddi_ai.accounts.sessions import InMemorySessionStore, SessionManager  # noqa: E402
 from ddi_ai.accounts.tokens import AuthTokens, InMemoryAuthTokenStore  # noqa: E402
 from ddi_ai.security.audit import ANONYMOUS_ACTOR, InMemoryAuditStore  # noqa: E402
-from ddi_ai.security.crypto import Envelope, blind_index  # noqa: E402
+from ddi_ai.security.crypto import Envelope, aad, blind_index, normalise_email  # noqa: E402
 from ddi_ai.workers.auth_mail import AuthMailJobs, InlineMailQueue  # noqa: E402
 
 KEK = "k" * 32
@@ -186,7 +186,8 @@ def add_account(env: Env, email: str, role: str, password: str = PASSWORD) -> uu
     env.accounts.add(
         Account(
             id=uid, email_hmac=blind_index(email, INDEX_KEY), password_hash=env.hasher.hash(password), role=role,
-            email_verified_at=env.clock(), legacy_email=email,
+            email_verified_at=env.clock(),
+            email_ct=env.service.envelope.encrypt("email", normalise_email(email), aad("users", "email_ct", uid)),
         )
     )
     return uid

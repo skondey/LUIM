@@ -96,6 +96,8 @@ from ddi_ai.templates.lesson_scripts import (
     select_template,
     tidy_markdown,
 )
+from ddi_ai.visuals.demo_share import BALANCED_DEMO_RATIO, planned_demo_share
+from ddi_ai.visuals.demo_share import DEFAULT_DEMO_RATIO_TARGET as _DEFAULT_DEMO_RATIO_TARGET
 
 logger = logging.getLogger(__name__)
 
@@ -122,9 +124,14 @@ TERMINAL_LANGUAGES = frozenset(
 SECTION_NAMES = ("title_card", "concept", "demo", "exercise", "summary")
 NARRATION_SECTIONS = frozenset(SECTION_NAMES)
 
-# Narrate-over-demo (demo-heavy technical lessons).
-DEFAULT_DEMO_RATIO_TARGET = 0.6
-DEMO_EMPHASIS: dict[str, float] = {"demo_heavy": 0.6, "balanced": 0.35, "off": 0.0}
+# Narrate-over-demo (demo-heavy technical lessons). ``demo_heavy`` is the configured
+# video.demo_ratio_target (default 0.7, Req 30.1); the value here is the default only.
+DEFAULT_DEMO_RATIO_TARGET = _DEFAULT_DEMO_RATIO_TARGET
+DEMO_EMPHASIS: dict[str, float] = {
+    "demo_heavy": DEFAULT_DEMO_RATIO_TARGET,
+    "balanced": BALANCED_DEMO_RATIO,
+    "off": 0.0,
+}
 # Planned demo kinds a technical lesson shows as a recorded screen_capture when demo-heavy
 # (animations and generated clips were chosen on purpose and are kept).
 UPGRADABLE_DEMO_KINDS = frozenset({"none", "slides", "worked_example"})
@@ -134,8 +141,12 @@ DEMONSTRATED_SECTIONS = frozenset({"concept"})
 
 
 def demo_ratio_for(emphasis: Any, default: float = DEFAULT_DEMO_RATIO_TARGET) -> float:
-    """Demo share target from the run param ``demo_emphasis`` (``demo_heavy`` / ``balanced`` / ``off``
-    or a number in [0, 0.95]); anything else gives ``default`` (``video.demo_ratio_target``)."""
+    """Demo share target from the run param ``demo_emphasis``: ``demo_heavy`` (and no value) give
+    ``default`` (``video.demo_ratio_target``), ``balanced`` 0.35, ``off`` 0, a number in [0, 0.95]
+    that number; anything else gives ``default``. The strict run-start check that refuses an
+    invalid value is :func:`ddi_ai.visuals.demo_share.validate_demo_settings` (Req 30.11)."""
+    if isinstance(emphasis, str) and emphasis.strip().lower() == "demo_heavy":
+        return float(default)
     if isinstance(emphasis, str) and emphasis.strip().lower() in DEMO_EMPHASIS:
         return DEMO_EMPHASIS[emphasis.strip().lower()]
     if isinstance(emphasis, (int, float)) and not isinstance(emphasis, bool) and 0 <= emphasis <= 0.95:
@@ -463,6 +474,9 @@ class LessonScriptDocument(DomainModel):
     # it was written for (None: not a demo-heavy lesson) and the policy stamp (force_scripts).
     demo_ratio: float = Field(default=0.0, ge=0, le=1)
     demo_ratio_target: float | None = None
+    # Planned Demo_Share of a Hands_On (technical) lesson to 2 dp (Req 30.2); None for other
+    # lessons, which have no Demo_Share target (Req 30.8).
+    planned_demo_share: float | None = Field(default=None, ge=0, le=1)
     demo_policy: str = ""
     demo_revised: bool = False  # one extra LLM call rebalanced talk toward demo
 
@@ -1339,6 +1353,7 @@ class Scriptwriter(SubAgent):
             lesson_fingerprint=lesson_fingerprint(course, lesson, topic_map, self.prompt_version),
             demo_ratio=demo_ratio(sections),
             demo_ratio_target=self.demo_ratio_target if prepared.demo_heavy else None,
+            planned_demo_share=planned_demo_share(sections) if prepared.technical else None,
             demo_policy=demo_policy(self.demo_ratio_target) if prepared.technical else "",
         )
         return markdown, document

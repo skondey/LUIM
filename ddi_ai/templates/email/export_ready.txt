@@ -1,0 +1,17 @@
+Subject: Your $app_name data export is ready
+
+Hello,
+
+The data export you requested from your $app_name account is ready.
+
+Sign in and open your privacy settings to download it:
+$privacy_url
+
+For your security, only you can download the export, and only while you are
+signed in. It stays available for $days days, until $expires_on (UTC), and is
+then deleted.
+
+If you did not request this export, change your password and review your
+account now.
+
+$app_name

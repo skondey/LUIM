@@ -233,6 +233,7 @@ pacing:
 
 # Visual-rich lectures (Req 29-32).
 visuals:
+  enabled: false              # true: videos stage plans, renders and gates a Visual per beat (Req 29-32)
   max_sentences_per_beat: 3   # 1..5 narrated sentences per explanation beat
   max_static_interval_s: 6    # 2..20; longest span with no on-screen change (video.demo holds must fit)
   caption_safe_area_pct: 15   # 10..25 % of frame height at the bottom kept free for captions

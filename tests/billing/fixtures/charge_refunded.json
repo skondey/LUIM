@@ -1,0 +1,31 @@
+{
+  "id": "evt_fake_3RrChargeRefunded01",
+  "object": "event",
+  "api_version": "2024-06-20",
+  "created": "{{created}}",
+  "data": {
+    "object": {
+      "id": "ch_fake_3PqLkCharge01",
+      "object": "charge",
+      "amount": "{{amount}}",
+      "amount_captured": "{{amount}}",
+      "amount_refunded": "{{amount}}",
+      "captured": true,
+      "created": "{{created}}",
+      "currency": "{{currency}}",
+      "customer": "cus_fake_N8sQ2xLmBuyer",
+      "disputed": false,
+      "livemode": false,
+      "metadata": {"plan_id": "{{plan_id}}", "purchase_id": "{{purchase_id}}", "user_id": "{{user_id}}"},
+      "paid": true,
+      "payment_intent": "pi_fake_3PqLkCheckout01",
+      "refunded": true,
+      "status": "succeeded"
+    },
+    "previous_attributes": {"amount_refunded": 0, "refunded": false}
+  },
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {"id": "req_fake_RefundDashboard01", "idempotency_key": null},
+  "type": "charge.refunded"
+}

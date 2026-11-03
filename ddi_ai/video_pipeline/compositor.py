@@ -39,7 +39,8 @@ import os
 import re
 import shutil
 import tempfile
-from collections.abc import Iterator, Sequence
+from array import array
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -590,6 +591,203 @@ class Compositor:
         return path
 
 
+# ================================================================ visual timeline (task 18.17)
+
+#: Zoom factor of presentation-only focus frames (highlight move / zoom / pan, Req 29.5).
+FOCUS_SCALE = 1.06
+#: Extra horizontal / vertical shift (share of the frame) of every second focus frame, so
+#: consecutive motion events always change the picture.
+FOCUS_PAN = (0.02, 0.01)
+_STEP_EVENTS = frozenset({"build_step"})
+_MOTION_EVENTS = frozenset({"highlight_move", "zoom", "pan"})
+_T_EPS = 1e-6
+
+
+@dataclass(frozen=True)
+class DemoSegment:
+    """The real recording shown for a demo Visual (Req 30.5): nothing is drawn over it."""
+
+    kind: str  # "terminal" (asciicast) | "browser" (video)
+    path: Path
+    start_s: float
+    end_s: float
+    label: str = ""
+    zoom_box: Sequence[float] | None = None
+
+
+@dataclass(frozen=True)
+class VisualPiece:
+    """One encoded segment of a visual timeline (video frames ``start_frame`` .. + ``frames``)."""
+
+    start_frame: int
+    frames: int
+    kind: str  # "visual" | "demo" | "blank"
+    visual_id: str | None = None
+    keyframe: int | None = None  # Diagram_Renderer keyframe shown (Build_Step state)
+    motion: str | None = None  # presentation-only focus (highlight_move / zoom / pan)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"start_frame": self.start_frame, "frames": self.frames, "kind": self.kind,
+                "visual_id": self.visual_id, "keyframe": self.keyframe, "motion": self.motion}  # fmt: skip
+
+
+def _xywh(area: Any) -> tuple[float, float, float, float] | None:
+    if area is None:
+        return None
+    get = area.get if isinstance(area, dict) else (lambda k: getattr(area, k, None))
+    values = [get(k) for k in ("x", "y", "w", "h")]
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in values):
+        return None
+    return tuple(float(v) for v in values)  # type: ignore[return-value]
+
+
+def focus_frame(src: Path, area: Any, out: Path, *, n: int = 1, scale: float = FOCUS_SCALE) -> Path:
+    """A presentation-only focus of keyframe ``src`` on ``area`` (Req 29.5): a slight zoom, panned
+    on every second call. Only the Visual's own pixels are used, so no content is invented."""
+    with Image.open(src) as im:
+        img = im.convert("RGB")
+    width, height = img.size
+    x, y, w, h = _xywh(area) or (0.0, 0.0, float(width), float(height))
+    cx, cy = x + w / 2, y + h / 2
+    if n % 2 == 0:
+        cx, cy = cx + width * FOCUS_PAN[0], cy + height * FOCUS_PAN[1]
+    cw, ch = width / scale, height / scale
+    left = min(max(0.0, cx - cw / 2), width - cw)
+    top = min(max(0.0, cy - ch / 2), height - ch)
+    box = (int(round(left)), int(round(top)), int(round(left + cw)), int(round(top + ch)))
+    img.crop(box).resize((width, height), Image.Resampling.LANCZOS).save(out, format="PNG")
+    return out
+
+
+def compose_visual_timeline(
+    comp: Compositor,
+    schedule: Any,
+    keyframes: Mapping[str, Sequence[Path]],
+    demos: Mapping[str, DemoSegment],
+    *,
+    background: Path,
+    warnings: list[str] | None = None,
+) -> list[VisualPiece]:
+    """Encode a :class:`~ddi_ai.visuals.timeline.Schedule` as Compositor segments.
+
+    * Each ``visual`` span shows its Diagram_Renderer keyframes: keyframe 0 at
+      its appearance and keyframe *k* from Build_Step *k* on. ``zoom`` / ``pan``
+      Build_Steps and the scheduler's presentation-only motion events show a
+      :func:`focus_frame` of the current keyframe on the event's area.
+    * Each ``demo`` span shows the real recording from the plan's segment start,
+      its last frame held when the narration is longer, trimmed when shorter.
+    * Time before the first Visual and after the last one shows ``background``.
+
+    Frame boundaries are ``round(t * fps)`` of the scheduled times, so the
+    video changes on the frame nearest to each recorded RenderEvent (Req 29.10).
+    """
+    warnings = warnings if warnings is not None else []
+    fps = comp.settings.fps
+
+    def fr(t: float) -> int:
+        return max(0, int(round(float(t) * fps)))
+
+    total = max(1, fr(schedule.duration_s))
+    pieces: list[VisualPiece] = []
+    focus_dir = comp.workdir / "focus"
+    focus_dir.mkdir(parents=True, exist_ok=True)
+    motions = 0
+
+    def still(png: Path, a: int, b: int, kind: str, vid: str | None = None,
+              kf: int | None = None, motion: str | None = None) -> None:  # fmt: skip
+        if b > a:
+            comp.slide(png, b - a)
+            pieces.append(VisualPiece(a, b - a, kind, vid, kf, motion))
+
+    def focus(base: Path, area: Any) -> Path:
+        nonlocal motions
+        motions += 1
+        return focus_frame(base, area, focus_dir / f"focus_{motions:04d}.png", n=motions)
+
+    steps_done: dict[str, int] = {}
+    cursor = 0
+    events = sorted(schedule.events, key=lambda e: float(e.t))
+    for span in sorted(schedule.spans, key=lambda s: float(s.start)):
+        a, b = max(cursor, fr(span.start)), min(total, fr(span.end))
+        if a > cursor:
+            still(background, cursor, a, "blank")
+        if b <= a:
+            cursor = max(cursor, a)
+            continue
+        vid = span.visual_id
+        if span.kind == "demo":
+            seg = demos.get(vid or "")
+            if seg is None:
+                warnings.append(f"demo Visual {vid}: no recording available; background shown")
+                still(background, a, b, "blank", vid)
+            else:
+                media = max(0, fr(seg.end_s) - fr(seg.start_s))
+                fit = fit_clips([media], b - a)[0]
+                if seg.kind == "terminal":
+                    comp.terminal(seg.path, media_start=seg.start_s, frames=fit.used_frames,
+                                  freeze_frames=fit.freeze_frames, title=seg.label)  # fmt: skip
+                else:
+                    comp.media(seg.path, media_start=seg.start_s, frames=fit.used_frames,
+                               freeze_frames=fit.freeze_frames, zoom_box=seg.zoom_box)  # fmt: skip
+                pieces.append(VisualPiece(a, b - a, "demo", vid))
+            cursor = b
+            continue
+        frames = list(keyframes.get(vid or "") or ())
+        if not frames:
+            warnings.append(f"Visual {vid}: no rendered keyframes; background shown")
+            still(background, a, b, "blank", vid)
+            cursor = b
+            continue
+        k = steps_done.get(vid or "", 0)
+        current, motion, pos = frames[min(k, len(frames) - 1)], None, a
+        lo, hi = float(span.start) - _T_EPS, float(span.end) - _T_EPS
+        for e in events:
+            if e.visual_id != vid or e.kind not in _STEP_EVENTS | _MOTION_EVENTS or not lo <= float(e.t) < hi:
+                continue
+            f = min(b, max(a, fr(e.t)))
+            if f > pos:
+                still(current, pos, f, "visual", vid, k, motion)
+                pos = f
+            if e.kind in _STEP_EVENTS:
+                k += 1
+                base = frames[min(k, len(frames) - 1)]
+                if getattr(e, "action", None) in ("zoom", "pan"):
+                    current, motion = focus(base, e.area), str(e.action)
+                else:
+                    current, motion = base, None
+            else:
+                current, motion = focus(frames[min(k, len(frames) - 1)], e.area), str(e.kind)
+        still(current, pos, b, "visual", vid, k, motion)
+        steps_done[vid or ""] = k
+        cursor = b
+    if cursor < total:
+        still(background, cursor, total, "blank")
+    return pieces
+
+
+def insert_holds(samples: Sequence[int], sample_rate: int, holds: Iterable[Any]) -> array:
+    """Narration samples with ``hold.seconds`` of silence inserted at each ``hold.narration_at_s``
+    (the Slide_Dwell holds of :func:`ddi_ai.visuals.timeline.schedule`, Req 29.8)."""
+    out = array("h")
+    pos = 0
+    n = len(samples)
+    for hold in sorted(holds, key=lambda h: float(h.narration_at_s)):
+        at = min(n, max(pos, int(round(float(hold.narration_at_s) * sample_rate))))
+        out.extend(array("h", samples[pos:at]))
+        out.extend(array("h", bytes(2 * max(0, int(round(float(hold.seconds) * sample_rate))))))
+        pos = at
+    out.extend(array("h", samples[pos:]))
+    return out
+
+
+def held_time(t: float, holds: Iterable[Any], *, end: bool = False) -> float:
+    """Narration time ``t`` in video time: plus every hold inserted before it (at it, for a start)."""
+    t = float(t)
+    if end:
+        return t + sum(float(h.seconds) for h in holds if float(h.narration_at_s) < t - _T_EPS)
+    return t + sum(float(h.seconds) for h in holds if float(h.narration_at_s) <= t + _T_EPS)
+
+
 # ================================================================ atomic outputs
 
 
@@ -630,10 +828,16 @@ __all__ = [
     "CastTimeline",
     "ClipFit",
     "Compositor",
+    "DemoSegment",
     "TerminalScreen",
+    "VisualPiece",
     "atomic_render_dir",
     "cast_timeline",
+    "compose_visual_timeline",
     "fit_clips",
+    "focus_frame",
+    "held_time",
+    "insert_holds",
     "parse_cast_text",
     "render_terminal",
     "snapshot_lines",

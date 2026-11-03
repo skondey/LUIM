@@ -13,6 +13,7 @@ from ddi_ai.api import main as api_main  # noqa: E402
 from ddi_ai.config import loader  # noqa: E402
 
 APP = object()
+SECURED = object()  # what secure_asgi(APP) returns: the app main() must serve (security headers)
 
 
 @pytest.fixture
@@ -21,6 +22,12 @@ def calls(monkeypatch):
     calls: dict[str, object] = {}
     monkeypatch.setattr(loader, "load_config", lambda profile: profile)
     monkeypatch.setattr(api_main, "create_app", lambda config: APP)
+
+    def fake_secure_asgi(app):
+        calls["secured"] = app
+        return SECURED
+
+    monkeypatch.setattr(api_main, "secure_asgi", fake_secure_asgi)
     monkeypatch.setattr(uvicorn, "run", lambda app, **kw: calls.update(run=(app, kw)))
 
     class FakeConfig:
@@ -56,7 +63,8 @@ def test_windows_serves_on_selector_loop(monkeypatch, calls):
     assert api_main.main(["--profile", "dev", "--port", "8123"]) == 0
 
     assert "run" not in calls  # uvicorn.run would install a ProactorEventLoop
-    assert calls["config"] == (APP, {"host": "127.0.0.1", "port": 8123, "loop": "none"})
+    assert calls["secured"] is APP
+    assert calls["config"] == (SECURED, {"host": "127.0.0.1", "port": 8123, "loop": "none"})
     coro, kw = calls["asyncio_run"]
     assert coro == "serve-coro"
     assert kw == {"loop_factory": asyncio.SelectorEventLoop}
@@ -69,6 +77,7 @@ def test_other_platforms_use_uvicorn_run(monkeypatch, calls, platform):
 
     assert api_main.main(["--profile", "dev"]) == 0
 
-    assert calls["run"] == (APP, {"host": "127.0.0.1", "port": 8000})
+    assert calls["secured"] is APP
+    assert calls["run"] == (SECURED, {"host": "127.0.0.1", "port": 8000})
     assert "asyncio_run" not in calls
     assert "policy" not in calls

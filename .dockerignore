@@ -20,6 +20,8 @@ storage-test
 backups
 tests
 discovery
+# The frontend build imports the brand kit through the @brandkit alias.
+!discovery/brand_kit.json
 *.log
 docker-compose*.yml
 Dockerfile

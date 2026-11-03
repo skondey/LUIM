@@ -1,0 +1,31 @@
+{
+  "id": "evt_fake_1QxCheckoutExpired01",
+  "object": "event",
+  "api_version": "2024-06-20",
+  "created": "{{created}}",
+  "data": {
+    "object": {
+      "id": "{{session_id}}",
+      "object": "checkout.session",
+      "amount_subtotal": "{{amount}}",
+      "amount_total": "{{amount}}",
+      "client_reference_id": "{{purchase_id}}",
+      "created": "{{created}}",
+      "currency": "{{currency}}",
+      "customer": null,
+      "customer_details": null,
+      "livemode": false,
+      "metadata": {"plan_id": "{{plan_id}}", "purchase_id": "{{purchase_id}}", "user_id": "{{user_id}}"},
+      "mode": "payment",
+      "payment_intent": null,
+      "payment_method_types": ["card"],
+      "payment_status": "unpaid",
+      "status": "expired",
+      "subscription": null
+    }
+  },
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {"id": null, "idempotency_key": null},
+  "type": "checkout.session.expired"
+}

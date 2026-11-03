@@ -1,28 +1,48 @@
-"""FastAPI application factory (tasks 11.4, 28.1, 28.2).
+"""FastAPI application factory (tasks 11.4, 28.1, 28.2; paid-access task 7.17).
 
-Routers: auth (``/api/auth``), courses (``/api/courses``), runs (``/api/runs``
-+ WebSocket progress), voice (``/api/voice``, ``/api/voices``). Every endpoint
-except ``/api/health``, register (first user) and login/refresh needs a Bearer
-access token (``ddi_ai.api.auth``). ``create_app`` refuses to start the prod
-profile without ``JWT_SECRET`` or with ``api.auth.disabled``; elsewhere a
-missing secret gives an ephemeral key and disabled auth is logged loudly.
-CORS allows ``api.cors_origins`` (default ``http://localhost:5173``).
-TLS is not handled here: terminate HTTPS in front of the API before exposing it.
+Routers: auth (``/api/auth``), me (``/api/me``), access (``/api/access``),
+billing (``/api/billing``), media (``/api/media``), courses (``/api/courses``), runs (``/api/runs`` +
+WebSocket progress), voice (``/api/voice``, ``/api/voices``); the list is
+:data:`ddi_ai.api.routers.ROUTERS`. Every route declares exactly one access
+Policy (Req 7.8); :func:`~ddi_ai.access.registry.enforce_route_policies` fails
+the build in dev/test when one is missing, and the default-deny middleware
+refuses such routes with 403 in prod.
+
+Security layers, outermost first (Req 16.1, 19.1-19.4, 19.7, 7.8):
+
+1. :func:`secure_asgi` - :class:`~ddi_ai.security.headers.SecurityHeadersMiddleware`
+   around the whole app, so even Starlette's 500 page carries CSP, nosniff,
+   Referrer-Policy, Permissions-Policy and HSTS. Entry points (``ddi_ai.api.app:app``,
+   :func:`main`) apply it; ``create_app`` returns the bare FastAPI app for tests.
+2. CORS (:class:`ddi_ai.security.origins.CORSMiddleware`): exact origins from
+   ``security.cors_origins`` (else ``api.cors_origins``), credentials allowed,
+   never a wildcard.
+3. Body size (:class:`PlatformBodyLimits`): 1 MB (``security.max_body_mb``);
+   enrollment ``voice.enrollment.max_total_mb`` + 1 MB, consent twice the
+   signature cap + 64 KB, live verification clip 8 MB + 64 KB.
+4. CSRF (:class:`~ddi_ai.security.csrf.CSRFMiddleware`) for requests carrying the
+   ``__Host-ddi_rt`` Session cookie.
+5. Default deny (:class:`~ddi_ai.access.middleware.DefaultDenyMiddleware`),
+   auditing refusals to the Audit_Log.
+
+Errors use one envelope ``{error, message, ...}``
+(:func:`~ddi_ai.security.errors.install_error_handlers`); Access_Gate refusals
+are their bare body (``access_denied_handler``). Logs pass the
+:class:`~ddi_ai.security.redactor.RedactingFilter`. In the prod profile the
+production secret check runs first (``enforce_or_exit``) and the OpenAPI docs
+are off; elsewhere ``/docs`` gets a CSP that allows the Swagger UI assets.
+
+Database and Redis wiring (JWT keyring, AuthService, bootstrap Admin) runs at
+startup (:func:`ddi_ai.api.wiring.startup`), never at import or build time, so
+``create_app`` works offline. TLS is not handled here: terminate HTTPS in front.
 
 Run (needs ``python-multipart`` and ``uvicorn`` from requirements.txt)::
 
     python -m ddi_ai.api.main --profile dev            # http://127.0.0.1:8000
-    uvicorn --factory ddi_ai.api.main:create_app --host 127.0.0.1 --port 8000   # not on Windows
+    uvicorn ddi_ai.api.app:app --host 127.0.0.1 --port 8000   # not on Windows
 
 On Windows use ``python -m ddi_ai.api.main``: it serves on a SelectorEventLoop,
 which psycopg async needs (raw uvicorn picks the ProactorEventLoop there).
-
-Request bodies are capped per path by :class:`BodySizeLimitMiddleware`
-(enrollment: ``voice.enrollment.max_total_mb`` + 1 MB of form overhead;
-consent: twice the signature cap + 64 KB; live verification clip: 8 MB + 64 KB;
-everything else 1 MB). A declared
-``Content-Length`` over the cap gets 413 before anything is read; a chunked body
-is cut off once it passes the cap.
 """
 
 from __future__ import annotations
@@ -30,30 +50,46 @@ from __future__ import annotations
 import argparse
 import asyncio
 import ipaddress
-import json
 import logging
+import re
 import sys
-from collections.abc import Awaitable, Callable, MutableMapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, MutableMapping, Sequence
+from contextlib import asynccontextmanager
+from datetime import timedelta
 from typing import Any
 
-from datetime import timedelta
+from fastapi import Depends, FastAPI
+from starlette.requests import HTTPConnection
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-
-from ddi_ai.api import deps
+from ddi_ai.access.gate import (
+    AccessDenied,
+    Gate,
+    GateUnavailable,
+    TokenInvalid,
+    access_denied_handler,
+    get_gate,
+)
+from ddi_ai.access.middleware import DefaultDenyMiddleware
+from ddi_ai.access.registry import PUBLIC, attach_policy, enforce_route_policies, policy
+from ddi_ai.api import deps, wiring
 from ddi_ai.api.auth import SlidingWindowRateLimiter, TokenService, check_auth_config, resolve_jwt_secret
-from ddi_ai.api.routers import auth as auth_router
-from ddi_ai.api.routers import courses, runs, voice, voice_upload, voice_verification
+from ddi_ai.api.catalogue import ConfigCatalogue
+from ddi_ai.api.routers import ROUTERS, access, billing, media, voice_verification
+from ddi_ai.api.routers.auth import AuthRateLimits
 from ddi_ai.api.voice_data import install_voice_data_handler
 from ddi_ai.config.schema import AppConfig
+from ddi_ai.security.csrf import CSRFMiddleware
+from ddi_ai.security.errors import install_error_handlers, secret_values_from_config
+from ddi_ai.security.headers import SecurityHeadersMiddleware
+from ddi_ai.security.origins import CORSMiddleware, parse_origin
+from ddi_ai.security.redactor import install_redacting_filter
+from ddi_ai.security.validation import BodySizeLimitMiddleware, body_limits_from_config
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
 MB = 1024 * 1024
-DEFAULT_BODY_LIMIT = 1 * MB
 
 Scope = MutableMapping[str, Any]
 Message = MutableMapping[str, Any]
@@ -61,132 +97,237 @@ Receive = Callable[[], Awaitable[Message]]
 Send = Callable[[Message], Awaitable[None]]
 ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
-
-class _BodyTooLarge(Exception):
-    pass
-
-
-class BodySizeLimitMiddleware:
-    """Pure ASGI middleware: reject request bodies larger than ``limit_for(path)`` with 413."""
-
-    def __init__(self, app: ASGIApp, limit_for: Callable[[str], int]) -> None:
-        self.app = app
-        self.limit_for = limit_for
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
-            await self.app(scope, receive, send)
-            return
-        limit = self.limit_for(scope.get("path") or "")
-        declared = dict(scope.get("headers") or []).get(b"content-length")
-        if declared is not None:
-            try:
-                too_big = int(declared) > limit
-            except ValueError:
-                too_big = False  # let the server/framework reject a malformed header
-            if too_big:
-                await _send_413(send, limit)
-                return
-
-        received = 0
-        started = False
-
-        async def limited_receive() -> Message:
-            nonlocal received
-            message = await receive()
-            if message.get("type") == "http.request":
-                received += len(message.get("body") or b"")
-                if received > limit:
-                    raise _BodyTooLarge()
-            return message
-
-        async def tracking_send(message: Message) -> None:
-            nonlocal started
-            if message.get("type") == "http.response.start":
-                started = True
-            await send(message)
-
-        try:
-            await self.app(scope, limited_receive, tracking_send)
-        except _BodyTooLarge:
-            if not started:
-                await _send_413(send, limit)
+DOCS_URL = "/docs"
+REDOC_URL = "/redoc"
+OPENAPI_URL = "/openapi.json"
+# Development only: the Swagger UI / ReDoc pages load their assets from a CDN and use
+# inline scripts, which the platform CSP blocks. Only these paths get this policy.
+DOCS_CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com; "
+    "img-src 'self' data: https://fastapi.tiangolo.com https://cdn.redoc.ly; "
+    "worker-src 'self' blob:; "
+    "connect-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "frame-ancestors 'none'"
+)
 
 
-async def _send_413(send: Send, limit: int) -> None:
-    body = json.dumps({"detail": f"request body exceeds {limit // 1024} KB"}).encode("utf-8")
-    await send(
-        {
-            "type": "http.response.start",
-            "status": 413,
-            "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())],
-        }
-    )
-    await send({"type": "http.response.body", "body": body})
+# ================================================================ body limits
 
 
-def body_limits(config: AppConfig) -> Callable[[str], int]:
+class PlatformBodyLimits(BodySizeLimitMiddleware):
+    """:class:`~ddi_ai.security.validation.BodySizeLimitMiddleware` with per-route caps.
+
+    ``overrides`` are ``(regex, limit)`` pairs matched in full against the path,
+    checked before the default limit and the upload exemptions.
+    """
+
+    def __init__(self, app: ASGIApp, *, overrides: Iterable[tuple[str, int]] = (), **kwargs: Any) -> None:
+        super().__init__(app, **kwargs)
+        self.overrides = tuple((re.compile(pattern), int(limit)) for pattern, limit in overrides)
+
+    def limit_for(self, path: str) -> int | None:
+        for pattern, limit in self.overrides:
+            if pattern.fullmatch(path):
+                return limit
+        return super().limit_for(path)
+
+
+def body_limits(config: AppConfig) -> dict[str, Any]:
+    """``PlatformBodyLimits`` kwargs: default and upload caps plus the voice route caps."""
     enrollment = int(config.voice.enrollment.max_total_mb * MB) + MB
     consent = 2 * config.voice.enrollment.max_signature_kb * 1024 + 64 * 1024
-
     verification = voice_verification.MAX_CLIP_BYTES + 64 * 1024
+    return {
+        **body_limits_from_config(config),
+        "overrides": (
+            (r"/api/voice/enroll/.+", enrollment),
+            (r"/api/voice/profiles/[^/]+/verification", verification),
+            (r"/api/voice/consent", consent),
+            (re.escape(billing.WEBHOOK_PATH), billing.WEBHOOK_MAX_BODY_BYTES),
+        ),
+    }
 
-    def limit_for(path: str) -> int:
-        if path.startswith("/api/voice/enroll/"):
-            return enrollment
-        if path.startswith("/api/voice/profiles/") and path.endswith("/verification"):
-            return verification
-        if path == "/api/voice/consent":
-            return consent
-        return DEFAULT_BODY_LIMIT
 
-    return limit_for
+# ================================================================ security headers
+
+
+class SecureASGI:
+    """Outermost ASGI wrapper: security headers on every response (Req 16.1, 19.1).
+
+    ``docs_paths`` (development only) get :data:`DOCS_CONTENT_SECURITY_POLICY`
+    instead of the platform CSP. Attribute access falls through to the wrapped
+    app (``state``, ``dependency_overrides``, ``routes``).
+    """
+
+    def __init__(self, app: ASGIApp, *, docs_paths: Iterable[str] = ()) -> None:
+        self.app = app
+        self._secured = SecurityHeadersMiddleware(app)
+        self._docs = frozenset(docs_paths)
+
+    def __getattr__(self, name: str) -> Any:
+        if name in ("app", "_secured", "_docs"):  # not set yet (e.g. during copy): no recursion
+            raise AttributeError(name)
+        return getattr(self.app, name)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope.get("path") not in self._docs:
+            await self._secured(scope, receive, send)
+            return
+        relaxed = DOCS_CONTENT_SECURITY_POLICY.encode("latin-1")
+
+        async def docs_send(message: Message) -> None:
+            if message.get("type") == "http.response.start":
+                message["headers"] = [
+                    (k, relaxed if bytes(k).lower() == b"content-security-policy" else v)
+                    for k, v in message.get("headers") or ()
+                ]
+            await send(message)
+
+        await self._secured(scope, receive, docs_send)
+
+
+def _docs_paths(app: FastAPI) -> list[str]:
+    paths = [app.docs_url, app.redoc_url, app.openapi_url, app.swagger_ui_oauth2_redirect_url]
+    return [p for p in paths if p and app.docs_url is not None]
+
+
+def secure_asgi(app: FastAPI) -> SecureASGI:
+    """Wrap ``app`` with the security headers (use for every served app)."""
+    return SecureASGI(app, docs_paths=_docs_paths(app))
+
+
+# ================================================================ helpers
+
+
+def cors_origins(config: AppConfig) -> list[str]:
+    """Exact allowed origins: ``security.cors_origins``, else ``api.cors_origins``; wildcards dropped."""
+    configured = config.security.cors_origins
+    origins = list(configured) if configured is not None else list(config.api.cors_origins)
+    allowed: list[str] = []
+    for origin in origins:
+        if "*" in origin or parse_origin(origin) is None:
+            logger.warning("ignoring CORS origin %r: only exact scheme://host[:port] origins are allowed", origin)
+            continue
+        if origin not in allowed:
+            allowed.append(origin)
+    return allowed
+
+
+def _mark_docs_public(app: FastAPI) -> None:
+    """FastAPI's docs routes have no decoratable endpoint: declare them public on the route."""
+    docs = {app.docs_url, app.redoc_url, app.openapi_url, app.swagger_ui_oauth2_redirect_url} - {None}
+    for route in app.routes:
+        if getattr(route, "path", None) in docs:
+            attach_policy(route, PUBLIC)
+
+
+def _media_access_dependency() -> Callable[..., Awaitable[media.MediaAccess]]:
+    async def gate_media_access(conn: HTTPConnection, gate: Gate | None = Depends(get_gate)) -> media.MediaAccess:
+        """The media routes' caller from the Access_Gate (anonymous on a bad token; 503 if the Gate fails)."""
+        if gate is None:
+            return media.MediaAccess(subject=None)
+        try:
+            subject = await gate.subject_for(conn)
+        except TokenInvalid:
+            return media.MediaAccess(subject=None)
+        except GateUnavailable:
+            raise AccessDenied.unavailable() from None
+        return media.MediaAccess(subject=subject if subject.authenticated else None)
+
+    return gate_media_access
+
+
+def _lifespan(config: AppConfig) -> Callable[[FastAPI], Any]:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        await wiring.startup(app, config)
+        # Routes added after create_app (build_app's probes) are covered too.
+        enforce_route_policies(app, profile=config.profile)
+        yield
+
+    return lifespan
+
+
+# ================================================================ factory
 
 
 def create_app(config: AppConfig | None = None) -> FastAPI:
-    """Build the API. ``config`` (tests) also overrides the :func:`deps.get_config` dependency."""
+    """Build the API. ``config`` (tests) also overrides the :func:`deps.get_config` dependency.
+
+    Opens no database or Redis connection (see :mod:`ddi_ai.api.wiring`).
+    """
     if config is None:
         config = deps.get_config()
     check_auth_config(config)  # raises AuthConfigError for disabled auth in prod
+    jwt_secret = resolve_jwt_secret(config)  # raises AuthConfigError in prod without JWT_SECRET
+    if config.profile == "prod":
+        from ddi_ai.security.secrets_check import enforce_or_exit
+
+        enforce_or_exit(config)  # exits non-zero naming each failing secret (Req 16.5)
+    install_redacting_filter()  # root, Celery, uvicorn and gunicorn loggers (Req 20.3)
+
+    docs = config.profile != "prod"
     auth_cfg = config.api.auth
     app = FastAPI(
         title="DDI-Ai API",
-        version="0.2.0",
-        description="DDI-Ai course generation, runs and voice enrollment (JWT Bearer auth).",
+        version="0.3.0",
+        description="DDI-Ai course generation, runs, voice studio and accounts.",
+        docs_url=DOCS_URL if docs else None,
+        redoc_url=REDOC_URL if docs else None,
+        openapi_url=OPENAPI_URL if docs else None,
+        lifespan=_lifespan(config),
     )
+    _mark_docs_public(app)
+
+    app.state.config = config
     app.state.tokens = TokenService(
-        resolve_jwt_secret(config),  # raises AuthConfigError in prod without JWT_SECRET
+        jwt_secret,
         access_ttl=timedelta(minutes=auth_cfg.access_token_minutes),
         refresh_ttl=timedelta(days=auth_cfg.refresh_token_days),
     )
-    app.state.login_limiter = SlidingWindowRateLimiter(
-        auth_cfg.login_rate_limit, auth_cfg.login_rate_window_seconds
-    )
+    # Legacy change-password limit (task 28.2); the auth routes use auth_rate_limiter.
+    app.state.login_limiter = SlidingWindowRateLimiter(auth_cfg.login_rate_limit, auth_cfg.login_rate_window_seconds)
+    app.state.auth_limits = AuthRateLimits.from_config(config)
+    app.state.csrf_key = wiring.csrf_key_from_config(config)
+    app.state.access_gate = wiring.build_gate(config, app.state.tokens)
+    catalogue = ConfigCatalogue.from_config(config)
+    app.state.catalogue = catalogue
+
     app.dependency_overrides[deps.get_config] = lambda: config
-    app.include_router(auth_router.router)
-    app.include_router(courses.router)
-    app.include_router(runs.router)
-    app.include_router(voice.router)
-    app.include_router(voice_upload.router)  # task 31.2
-    app.include_router(voice_verification.router)  # live verification, Req 11.2
-    install_voice_data_handler(app)  # 503 voice_data_unavailable + Audit_Log entry (Req 16.9)
+    app.dependency_overrides[media.get_media_access] = _media_access_dependency()
+    app.dependency_overrides[media.get_media_catalogue] = lambda: app.state.catalogue
+    app.dependency_overrides[access.get_access_catalogue] = lambda: app.state.catalogue
+
+    for router in ROUTERS:
+        app.include_router(router)
 
     @app.get("/api/health", tags=["meta"])
+    @policy(PUBLIC)
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    origins = list(config.api.cors_origins)
-    if "*" in origins:
-        logger.warning("api.cors_origins contains '*': any website can call this API from a browser")
-    app.add_middleware(BodySizeLimitMiddleware, limit_for=body_limits(config))
-    # Added last = outermost, so even 413 responses carry CORS headers. Bearer tokens, no cookies.
+    install_error_handlers(app, secret_values=lambda: secret_values_from_config(config))
+    app.add_exception_handler(AccessDenied, access_denied_handler)  # bare {"error": ...} bodies
+    install_voice_data_handler(app)  # 503 voice_data_unavailable + Audit_Log entry (Req 16.9)
+
+    origins = cors_origins(config)
+    # add_middleware puts the last one outermost: CORS -> body size -> CSRF -> default deny.
+    app.add_middleware(DefaultDenyMiddleware, audit=wiring.access_audit_sink(app.state))
     app.add_middleware(
-        CORSMiddleware,
-        allow_origins=origins,
-        allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type"],
+        CSRFMiddleware,
+        key=app.state.csrf_key,
+        allowlist=origins,
+        resolve_session_id=wiring.session_resolver(app.state),
     )
+    app.add_middleware(PlatformBodyLimits, **body_limits(config))
+    app.add_middleware(CORSMiddleware, allowlist=origins)
+
+    enforce_route_policies(app, profile=config.profile)  # fail fast in dev/test (Req 7.8)
     return app
 
 
@@ -206,6 +347,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--profile", choices=["dev", "test", "prod"], help="config profile")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
+    install_redacting_filter()
     if not _is_loopback(args.host):
         logger.warning(
             "binding the API to %s exposes it to the network; serve it behind HTTPS (no TLS here)", args.host
@@ -215,7 +357,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     from ddi_ai.config.loader import load_config
 
-    app = create_app(load_config(args.profile))
+    app = secure_asgi(create_app(load_config(args.profile)))
     if sys.platform == "win32":
         _serve_on_selector_loop(uvicorn, app, args.host, args.port)
     else:
@@ -223,7 +365,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
-def _serve_on_selector_loop(uvicorn: Any, app: FastAPI, host: str, port: int) -> None:
+def _serve_on_selector_loop(uvicorn: Any, app: Any, host: str, port: int) -> None:
     """Windows: serve on a SelectorEventLoop, because psycopg async rejects the default ProactorEventLoop.
 
     The policy also covers ``asyncio.run`` in background threads (``ThreadRunLauncher``
@@ -237,6 +379,18 @@ def _serve_on_selector_loop(uvicorn: Any, app: FastAPI, host: str, port: int) ->
     # loop="none": uvicorn must not install its own loop policy; we pick the loop below.
     server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, loop="none"))
     asyncio.run(server.serve(), loop_factory=asyncio.SelectorEventLoop)
+
+
+__all__ = [
+    "DOCS_CONTENT_SECURITY_POLICY",
+    "PlatformBodyLimits",
+    "SecureASGI",
+    "body_limits",
+    "cors_origins",
+    "create_app",
+    "main",
+    "secure_asgi",
+]
 
 
 if __name__ == "__main__":

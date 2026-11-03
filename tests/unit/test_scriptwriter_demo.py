@@ -135,6 +135,8 @@ async def test_demo_heavy_lesson_has_one_screen_capture_shot_per_segment(docker_
     assert demos[0].narration.startswith("We type docker run hello-world")  # narration over the typing
     assert demos[0].citations == ["S1"]
     assert doc.demo_ratio >= TARGET and doc.demo_ratio_target == TARGET
+    share = doc.planned_demo_share  # recorded to 2 dp (Req 30.2)
+    assert share is not None and share == round(share, 2) and abs(share - doc.demo_ratio) <= 0.005 + 1e-9
     assert doc.demo_policy == demo_policy(TARGET) and not doc.demo_revised
     assert demo_issues(doc, TARGET) == []
     assert any("demo segment 3 dropped" in w for w in doc.warnings)
@@ -180,6 +182,7 @@ async def test_non_technical_lesson_keeps_slides() -> None:
     assert not doc.technical and all(s.shot != "screen_capture" for s in doc.sections)
     assert all(not s.samples for s in doc.sections) and "demo_id" not in json.dumps([s.attrs for s in doc.sections])
     assert doc.demo_ratio_target is None and doc.demo_policy == "" and doc.demo_ratio == 0.0
+    assert doc.planned_demo_share is None  # no Demo_Share target for non-Hands_On lessons (Req 30.8)
     assert 'leave "demo_segments" empty' in fake.calls[0]["messages"][-1]["content"]
     demo = next((s for s in doc.sections if s.section == "demo"), None)
     assert demo is None or demo.attrs.get("demo") == lesson.demo.kind  # the planned demo, not upgraded
@@ -211,7 +214,8 @@ async def test_concept_command_must_be_demonstrated(docker_map, docker_plan):
 
 
 def test_demo_emphasis_mapping():
-    assert demo_ratio_for("demo_heavy") == 0.6
+    assert demo_ratio_for("demo_heavy") == 0.7  # video.demo_ratio_target default (Req 30.1)
+    assert demo_ratio_for("demo_heavy", 0.8) == 0.8  # demo_heavy is the configured target
     assert demo_ratio_for("balanced") == 0.35
     assert demo_ratio_for("off") == 0.0
     assert demo_ratio_for(None, 0.5) == 0.5

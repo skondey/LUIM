@@ -1,0 +1,1743 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/access/check",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/alerts",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/alerts/{alert_id}/acknowledge",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/audit",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/audit/verify",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/billing-review",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/caps/{name}",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/conversations/{conversation_id}/read",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/cost-reports",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/cost-reports/{month}",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/cost-reports/{month}/download",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/credits/adjust",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/entitlements",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/entitlements/{entitlement_id}/revoke",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/security/revoke-all-sessions",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/security/rotate-jwt-key",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/users",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/users/{user_id}",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/users/{user_id}/deactivate",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/users/{user_id}/reveal-email",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/admin/users/{user_id}/role",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/assistant/messages",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/change-password",
+    "policy": {
+      "allow_mfa_pending": true,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/auth/me",
+    "policy": {
+      "allow_mfa_pending": true,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/mfa/challenge",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/mfa/disable",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/mfa/enrol",
+    "policy": {
+      "allow_mfa_pending": true,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/mfa/enrol/confirm",
+    "policy": {
+      "allow_mfa_pending": true,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/mfa/recovery-codes",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/password-reset",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/password-reset/complete",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/refresh",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/register",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/sign-in",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/sign-out",
+    "policy": {
+      "allow_mfa_pending": true,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/verify",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/verify/resend",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/billing/checkout",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/billing/plans",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/billing/portal",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/billing/purchases/{purchase_id}",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": "purchase_owner",
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/billing/webhook",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/catalogue",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/courses/generate",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{slug}",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": "course_requirement",
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/courses/{slug}",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{slug}/files/{path:path}",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": "course_requirement",
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{slug}/meta",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{slug}/status",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/health",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/legal",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/legal/accept",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/legal/pending",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/legal/{doc_type}",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/me/courses",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/me/preferences",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/me/preferences",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/me/sessions",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/me/sessions/{session_id}",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": "session_owner",
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/media/f/{path:path}",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/media/sign",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": "course_scope",
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/privacy/categories",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/privacy/cookie-consent",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/privacy/deletions",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/privacy/deletions",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/privacy/exports",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/privacy/exports",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/privacy/exports/{export_id}/download",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/privacy/reauth",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": true,
+      "allow_unverified": true,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/programs",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": "program_builder_requirement",
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/programs/estimate",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": "program_builder_requirement",
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/programs/{run_id}",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/programs/{run_id}/approve",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": "program_builder_requirement",
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/programs/{run_id}/decline",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/runs",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/runs/{run_id}",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/runs/{run_id}/approve",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "WEBSOCKET",
+    "path": "/api/runs/{run_id}/events",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/support",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/voice/consent",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/voice/consents",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/voice/enroll/microphone",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/voice/enroll/upload",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/voice/profiles/{profile_id}/attest",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/voice/profiles/{profile_id}/verification",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/voice/profiles/{profile_id}/verification/challenge",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/voice/uploads/{upload_id}/approve",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/voice/uploads/{upload_id}/clips",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/voice/uploads/{upload_id}/clips/{clip_id}/audio",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/voices",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/voices/{profile_id}",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/voices/{profile_id}",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "GET,HEAD",
+    "path": "/docs",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET,HEAD",
+    "path": "/docs/oauth2-redirect",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/health",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/metrics",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET,HEAD",
+    "path": "/openapi.json",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/ready",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  },
+  {
+    "method": "GET,HEAD",
+    "path": "/redoc",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": false,
+      "public": true,
+      "roles": [
+        "admin",
+        "lecturer",
+        "student"
+      ]
+    }
+  }
+]

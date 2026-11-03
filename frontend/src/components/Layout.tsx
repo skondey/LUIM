@@ -1,64 +1,244 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import logoWhite from '@brand/logo_white.png';
 import { useAuth } from '../auth/AuthContext';
 import { getDisplayName, getLastRunId, runIdFromPath, setLastRunId } from '../profile/preferences';
+import LegalFooter from './LegalFooter';
 import Icon from './layout/Icon';
-import { buildNavSections } from './layout/navigation';
+import MenuIcon from './layout/menuIcons/MenuIcon';
+import { ACTIVE_INDICATOR_KEY, brandColor } from './layout/menuIcons/brandTokens';
+import { buildNavSections, type NavItem } from './layout/navigation';
 
-function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
+/** localStorage key for the collapsed Sidebar preference (a UI preference, not a secret). */
+export const SIDEBAR_COLLAPSED_KEY = 'ddi.sidebar.collapsed';
+/** Delay before a collapsed-item tooltip opens on hover or focus (Req 14.6; design: within 300 ms). */
+export const TOOLTIP_OPEN_DELAY_MS = 150;
+/** Grace period so the pointer can cross from the item to its tooltip without closing it. */
+const TOOLTIP_CLOSE_GRACE_MS = 100;
+const SIDEBAR_NAV_ID = 'sidebar-nav';
+/** 4 px active-item bar colour (Req 14.7). */
+const ACTIVE_INDICATOR_COLOR = brandColor(ACTIVE_INDICATOR_KEY);
+
+function readCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeCollapsed(collapsed: boolean) {
+  try {
+    window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0');
+  } catch {
+    // Storage unavailable (private mode, quota): the preference just isn't remembered.
+  }
+}
+
+function SidebarLink({
+  item,
+  active,
+  collapsed,
+  onNavigate,
+}: {
+  item: NavItem;
+  active: boolean;
+  collapsed: boolean;
+  onNavigate: () => void;
+}) {
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  const [tip, setTip] = useState<{ top: number; left: number } | null>(null);
+  const engaged = useRef({ link: false, tip: false, focus: false });
+  const openTimer = useRef<number | undefined>(undefined);
+  const closeTimer = useRef<number | undefined>(undefined);
+
+  const clearTimers = useCallback(() => {
+    window.clearTimeout(openTimer.current);
+    window.clearTimeout(closeTimer.current);
+    openTimer.current = undefined;
+    closeTimer.current = undefined;
+  }, []);
+
+  const scheduleOpen = () => {
+    if (!collapsed) return;
+    window.clearTimeout(closeTimer.current);
+    window.clearTimeout(openTimer.current);
+    openTimer.current = window.setTimeout(() => {
+      const r = linkRef.current?.getBoundingClientRect();
+      if (r) setTip({ top: r.top + r.height / 2, left: r.right + 8 });
+    }, TOOLTIP_OPEN_DELAY_MS);
+  };
+
+  const closeIfIdle = () => {
+    const s = engaged.current;
+    if (s.link || s.tip || s.focus) return;
+    window.clearTimeout(openTimer.current);
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => {
+      const now = engaged.current;
+      if (!now.link && !now.tip && !now.focus) setTip(null);
+    }, TOOLTIP_CLOSE_GRACE_MS);
+  };
+
+  // Escape closes the tooltip; it reopens on the next hover or focus.
+  useEffect(() => {
+    if (!tip) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        clearTimers();
+        setTip(null);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [tip, clearTimers]);
+
+  useEffect(() => {
+    if (!collapsed) {
+      clearTimers();
+      setTip(null);
+    }
+  }, [collapsed, clearTimers]);
+
+  useEffect(() => clearTimers, [clearTimers]);
+
+  return (
+    <li>
+      <Link
+        ref={linkRef}
+        to={item.to}
+        onClick={onNavigate}
+        aria-current={active ? 'page' : undefined}
+        aria-label={collapsed ? item.label : undefined}
+        onMouseEnter={() => {
+          engaged.current.link = true;
+          scheduleOpen();
+        }}
+        onMouseLeave={() => {
+          engaged.current.link = false;
+          closeIfIdle();
+        }}
+        onFocus={() => {
+          engaged.current.focus = true;
+          scheduleOpen();
+        }}
+        onBlur={() => {
+          engaged.current.focus = false;
+          closeIfIdle();
+        }}
+        className={['nav-link relative', collapsed ? 'justify-center' : '', active ? 'font-semibold' : '']
+          .filter(Boolean)
+          .join(' ')}
+      >
+        {active && (
+          <span
+            aria-hidden="true"
+            data-active-indicator=""
+            className="absolute inset-y-1 left-0 w-1 rounded-r-full"
+            style={{ backgroundColor: ACTIVE_INDICATOR_COLOR }}
+          />
+        )}
+        <MenuIcon id={item.id} className="shrink-0" />
+        {!collapsed && <span>{item.label}</span>}
+      </Link>
+      {collapsed &&
+        tip &&
+        createPortal(
+          // Same text as the link's aria-label, so it is not wired as a description (no double announcement).
+          <span
+            role="tooltip"
+            onMouseEnter={() => {
+              engaged.current.tip = true;
+              window.clearTimeout(closeTimer.current);
+            }}
+            onMouseLeave={() => {
+              engaged.current.tip = false;
+              closeIfIdle();
+            }}
+            style={{ position: 'fixed', top: tip.top, left: tip.left, transform: 'translateY(-50%)' }}
+            className="z-50 whitespace-nowrap rounded-lg border border-white/10 bg-brand-night px-2.5 py-1.5 text-sm font-medium text-white shadow-glow-blue"
+          >
+            {item.label}
+          </span>,
+          document.body,
+        )}
+    </li>
+  );
+}
+
+function Sidebar({
+  pathname,
+  onNavigate,
+  collapsed,
+  onToggleCollapsed,
+}: {
+  pathname: string;
+  onNavigate: () => void;
+  collapsed: boolean;
+  /** Omitted in the mobile drawer, which is always expanded. */
+  onToggleCollapsed?: () => void;
+}) {
   const { user, signOut } = useAuth();
   const sections = buildNavSections(user ? getLastRunId(user.id) : null);
   const displayName = user ? getDisplayName(user.id) : null;
 
   return (
     <div className="on-dark flex h-full flex-col">
-      <div className="flex items-center gap-3 px-5 pb-4 pt-6">
-        <img src={logoWhite} alt="Desert Diamond" className="h-10 w-auto" />
-        <div className="leading-tight">
+      <div className={['flex items-center gap-3 pb-4 pt-6', collapsed ? 'justify-center px-3' : 'px-5'].join(' ')}>
+        <img src={logoWhite} alt="Desert Diamond" className="h-10 w-auto max-w-full" />
+        <div className={collapsed ? 'sr-only' : 'leading-tight'}>
           <p className="font-heading text-lg font-semibold text-white">DDI-Ai</p>
           <p className="text-xs text-white/70">Course Studio</p>
         </div>
       </div>
 
-      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4">
+      {onToggleCollapsed && (
+        <div className={['hidden px-3 lg:flex', collapsed ? 'justify-center' : 'justify-end'].join(' ')}>
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-expanded={!collapsed}
+            aria-controls={SIDEBAR_NAV_ID}
+            aria-label="Sidebar labels"
+            className="btn-ghost px-3"
+          >
+            <Icon name="menu" className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      <nav id={SIDEBAR_NAV_ID} aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4">
         {sections.map((section) => (
           <div key={section.id}>
-            <h2 id={`nav-${section.id}`} className="nav-heading font-sans">
+            <h2 id={`nav-${section.id}`} className={collapsed ? 'sr-only' : 'nav-heading font-sans'}>
               {section.title}
             </h2>
-            <ul aria-labelledby={`nav-${section.id}`} className="space-y-1">
-              {section.items.map((item) => {
-                const active = item.isActive(pathname);
-                return (
-                  <li key={item.label}>
-                    <Link
-                      to={item.to}
-                      onClick={onNavigate}
-                      aria-current={active ? 'page' : undefined}
-                      className="nav-link"
-                    >
-                      <Icon name={item.icon} className="h-5 w-5 shrink-0 text-white/70" />
-                      <span>{item.label}</span>
-                    </Link>
-                  </li>
-                );
-              })}
+            <ul aria-labelledby={`nav-${section.id}`} className={collapsed ? 'space-y-1 pt-3' : 'space-y-1'}>
+              {section.items.map((item) => (
+                <SidebarLink
+                  key={item.id}
+                  item={item}
+                  active={item.isActive(pathname)}
+                  collapsed={collapsed}
+                  onNavigate={onNavigate}
+                />
+              ))}
             </ul>
           </div>
         ))}
       </nav>
 
       {user && (
-        <div className="border-t border-white/10 px-5 py-4">
-          <div className="flex items-center gap-3">
+        <div className={['border-t border-white/10 py-4', collapsed ? 'px-3' : 'px-5'].join(' ')}>
+          <div className={['flex items-center gap-3', collapsed ? 'justify-center' : ''].join(' ')}>
             <span
               aria-hidden="true"
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-accent font-semibold text-brand-navy"
             >
               {(displayName || user.email).charAt(0).toUpperCase()}
             </span>
-            <div className="min-w-0">
+            <div className={collapsed ? 'sr-only' : 'min-w-0'}>
               <p className="sr-only">Signed in as</p>
               {displayName && <p className="truncate text-sm font-semibold text-white">{displayName}</p>}
               <p className="truncate text-sm text-white/80" title={user.email}>
@@ -67,9 +247,14 @@ function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate: () =>
               <span className="badge-on-dark mt-1 capitalize">{user.role}</span>
             </div>
           </div>
-          <button type="button" onClick={signOut} className="btn-ghost mt-4 w-full">
+          <button
+            type="button"
+            onClick={signOut}
+            aria-label={collapsed ? 'Sign out' : undefined}
+            className="btn-ghost mt-4 w-full"
+          >
             <Icon name="logout" className="h-4 w-4" />
-            Sign out
+            {!collapsed && 'Sign out'}
           </button>
         </div>
       )}
@@ -81,8 +266,13 @@ export default function Layout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
+  // The mobile drawer always shows labels; collapsing applies to the desktop column.
+  const sidebarCollapsed = collapsed && !open;
+
+  useEffect(() => writeCollapsed(collapsed), [collapsed]);
 
   // Remember the run being viewed so the sidebar "Runs" link can return to it.
   useEffect(() => {
@@ -151,14 +341,20 @@ export default function Layout() {
         ref={drawerRef}
         aria-label="Sidebar"
         className={[
-          'z-40 w-72 shrink-0 border-r border-white/10 bg-brand-night',
+          'z-40 shrink-0 border-r border-white/10 bg-brand-night transition-[width] duration-200 motion-reduce:transition-none',
+          sidebarCollapsed ? 'w-20' : 'w-72',
           // Mobile: off-canvas drawer, hidden (also from assistive tech) while closed.
           open ? 'fixed inset-y-0 left-0 block overflow-y-auto shadow-glow-blue' : 'hidden',
           // Desktop: always visible, sticky full-height column.
           'lg:sticky lg:top-0 lg:block lg:h-screen lg:bg-brand-night/70 lg:shadow-none lg:backdrop-blur',
         ].join(' ')}
       >
-        <Sidebar pathname={pathname} onNavigate={() => close(false)} />
+        <Sidebar
+          pathname={pathname}
+          onNavigate={() => close(false)}
+          collapsed={sidebarCollapsed}
+          onToggleCollapsed={open ? undefined : () => setCollapsed((c) => !c)}
+        />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -168,7 +364,8 @@ export default function Layout() {
           </div>
         </main>
         <footer className="px-4 pb-6 text-center text-sm text-white/70">
-          DDI-Ai Course Studio · Desert Diamond · Discovery and Pursuit
+          <LegalFooter />
+          <p>DDI-Ai Course Studio · Desert Diamond · Discovery and Pursuit</p>
         </footer>
       </div>
     </div>

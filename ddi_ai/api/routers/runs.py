@@ -17,6 +17,12 @@ Runs are read from the orchestrator's checkpoint store
   completed, failed or cancelled. Errors: ``{"type": "error"}`` then close
   code 4401 (auth), 4404 (unknown/foreign run) or 1011 (store unavailable).
   The server polls the checkpoint store every ``api.ws_poll_interval_seconds``.
+
+Access (paid-access task 7.17): list, detail and the WebSocket are
+:data:`RUN_VIEW` (signed in, verified; runs are owner-filtered here, Admins
+see all); approval is :data:`~ddi_ai.api.policies.STUDIO`. The WebSocket
+cannot use the HTTP dependency, so it authenticates the token with the
+Access_Gate itself and runs the same ``decide()``.
 """
 
 from __future__ import annotations
@@ -29,18 +35,20 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from starlette.concurrency import run_in_threadpool
 
-from ddi_ai.api.auth import AuthError, AuthUser, TokenService, UserStore, require_role
+from ddi_ai.access.decide import decide
+from ddi_ai.access.gate import Gate, GateUnavailable, TokenInvalid, get_gate
+from ddi_ai.access.model import Deny, ResourceFacts
+from ddi_ai.access.registry import policy
+from ddi_ai.api.auth import AuthUser
 from ddi_ai.api.deps import (
-    DEV_ADMIN,
-    authenticate_access_token,
     get_config,
-    get_current_user,
     get_run_launcher,
     get_state_manager,
-    get_token_service,
-    get_user_store,
+    require_user,
+    user_from_subject,
 )
 from ddi_ai.api.launcher import RunLauncher
+from ddi_ai.api.policies import SIGNED_IN, STUDIO
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.models.base import utc_now
 from ddi_ai.models.run import GenerationRun
@@ -55,6 +63,8 @@ MAX_RUNS = 200
 LOG_TAIL = 200
 WS_AUTH_TIMEOUT_SECONDS = 10.0
 WS_BACKLOG = 500
+
+RUN_VIEW = SIGNED_IN
 
 
 # ================================================================ helpers
@@ -150,7 +160,7 @@ async def visible_runs(state_manager: StateManager, user: AuthUser) -> list[Gene
 @router.get("/runs")
 async def list_runs(
     limit: int = Query(50, ge=1, le=MAX_RUNS),
-    user: AuthUser = Depends(get_current_user),
+    user: AuthUser = Depends(require_user(RUN_VIEW)),
     state_manager: StateManager = Depends(get_state_manager),
 ) -> list[dict[str, Any]]:
     return [run_summary(r) for r in (await visible_runs(state_manager, user))[:limit]]
@@ -159,7 +169,7 @@ async def list_runs(
 @router.get("/runs/{run_id}")
 async def get_run(
     run_id: UUID,
-    user: AuthUser = Depends(get_current_user),
+    user: AuthUser = Depends(require_user(RUN_VIEW)),
     state_manager: StateManager = Depends(get_state_manager),
 ) -> dict[str, Any]:
     run = await visible_run(state_manager, run_id, user)
@@ -174,7 +184,7 @@ async def get_run(
 @router.post("/runs/{run_id}/approve", status_code=status.HTTP_202_ACCEPTED)
 async def approve_run(
     run_id: UUID,
-    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    user: AuthUser = Depends(require_user(STUDIO)),
     state_manager: StateManager = Depends(get_state_manager),
     launcher: RunLauncher = Depends(get_run_launcher),
 ) -> dict[str, Any]:
@@ -211,23 +221,29 @@ async def approve_run(
 # ============================================================== websocket
 
 
-async def _ws_user(
-    websocket: WebSocket, token: str | None, config: AppConfig, tokens: TokenService, users: UserStore
-) -> AuthUser | None:
-    if config.api.auth.disabled:
-        return DEV_ADMIN
-    if not token:
-        try:
-            message = await asyncio.wait_for(websocket.receive_json(), timeout=WS_AUTH_TIMEOUT_SECONDS)
-        except (TimeoutError, ValueError, KeyError):
-            return None
-        token = message.get("token") if isinstance(message, dict) else None
-        if not isinstance(token, str):
-            return None
-    try:
-        return await authenticate_access_token(token, tokens, users)
-    except AuthError:
+async def _ws_user(websocket: WebSocket, token: str | None, gate: Gate | None) -> AuthUser | None:
+    """The caller if the Access_Gate allows :data:`RUN_VIEW`, else ``None`` (closed with 4401)."""
+    if gate is None:
+        logger.error("no access gate configured; refusing run events")
         return None
+    if gate.dev_subject is not None:  # api.auth.disabled (development only)
+        subject = gate.dev_subject
+    else:
+        if not token:
+            try:
+                message = await asyncio.wait_for(websocket.receive_json(), timeout=WS_AUTH_TIMEOUT_SECONDS)
+            except (TimeoutError, ValueError, KeyError):
+                return None
+            token = message.get("token") if isinstance(message, dict) else None
+            if not isinstance(token, str) or not token:
+                return None
+        try:
+            subject = await gate.authenticate(token)
+        except (TokenInvalid, GateUnavailable):
+            return None
+    if isinstance(decide(subject, RUN_VIEW, ResourceFacts(now=gate.clock())), Deny):
+        return None
+    return user_from_subject(subject)
 
 
 async def _close(websocket: WebSocket, code: int, detail: str) -> None:
@@ -236,18 +252,18 @@ async def _close(websocket: WebSocket, code: int, detail: str) -> None:
 
 
 @router.websocket("/runs/{run_id}/events")
+@policy(RUN_VIEW)  # declared for the registry; enforced in _ws_user (no HTTP dependency here)
 async def run_events(
     websocket: WebSocket,
     run_id: str,
     token: str | None = Query(None, max_length=4096),
     config: AppConfig = Depends(get_config),
     state_manager: StateManager = Depends(get_state_manager),
-    tokens: TokenService = Depends(get_token_service),
-    users: UserStore = Depends(get_user_store),
+    gate: Gate | None = Depends(get_gate),
 ) -> None:
     await websocket.accept()
     try:
-        user = await _ws_user(websocket, token, config, tokens, users)
+        user = await _ws_user(websocket, token, gate)
         if user is None:
             await _close(websocket, 4401, "not authenticated")
             return

@@ -18,7 +18,7 @@ pytest.importorskip("python_multipart", reason="python-multipart (requirements.t
 from fastapi.testclient import TestClient  # noqa: E402
 
 from ddi_ai.api.auth import AuthUser  # noqa: E402
-from ddi_ai.api.deps import VoiceRepos, get_current_user, get_provider, get_repos, get_storage  # noqa: E402
+from ddi_ai.api.deps import VoiceRepos, get_provider, get_repos, get_storage  # noqa: E402
 from ddi_ai.api.main import create_app  # noqa: E402
 from ddi_ai.config.loader import load_config  # noqa: E402
 from ddi_ai.models.base import utc_now  # noqa: E402
@@ -29,6 +29,7 @@ from ddi_ai.voice_engine.encryption import VoiceVault  # noqa: E402
 from ddi_ai.voice_engine.errors import ConsentRequiredError  # noqa: E402
 from ddi_ai.voice_engine.providers.base import require_consent  # noqa: E402
 from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider, wav_bytes  # noqa: E402
+from tests.unit.api_helpers import act_as  # noqa: E402
 from tests.unit.voice_helpers import make_consent, voice_envelope  # noqa: E402
 
 OWNER = AuthUser(id="user-1", email="jane@example.com", role="lecturer")  # speaker of make_consent()
@@ -90,7 +91,7 @@ def make_env(tmp_path):
         app.dependency_overrides[get_storage] = lambda: storage
         app.dependency_overrides[get_repos] = lambda: repos
         app.dependency_overrides[get_provider] = lambda: provider
-        app.dependency_overrides[get_current_user] = lambda: caller["user"]
+        act_as(app, lambda: caller["user"])
         return Env(TestClient(app), storage, repos, provider, profile_id, stored.id, caller)
 
     return build
@@ -143,7 +144,8 @@ def test_attest_own_voice_activates_clones_once_and_records_attestation(make_env
 def test_attest_requires_confirm_true(make_env):
     env = make_env()
     r = env.attest({"confirm": False})
-    assert r.status_code == 422 and ATTESTATION_TEXT in r.json()["detail"]
+    assert r.status_code == 422 and r.json()["error"] == "invalid_input"  # error envelope (Req 19.4)
+    assert ATTESTATION_TEXT in r.json()["message"]
     assert env.client.post(f"/api/voice/profiles/{env.profile_id}/attest", json={}).status_code == 422
     assert env.clones() == 0 and env.profile().status == "pending_verification"
     assert env.profile().consent.attestation is None
@@ -154,7 +156,9 @@ def test_admin_cannot_attest_for_another_speaker(make_env):
     env.caller["user"] = ADMIN
     r = env.attest()
     assert r.status_code == 403
-    assert r.json()["detail"] == "enrolling another person's voice requires live verification"
+    assert r.json() == {
+        "error": "forbidden", "message": "enrolling another person's voice requires live verification",
+    }
     assert env.clones() == 0 and env.profile().status == "pending_verification"
     assert env.repos.consents.get(env.consent_id).record.attestation is None
 
@@ -162,7 +166,8 @@ def test_admin_cannot_attest_for_another_speaker(make_env):
 def test_live_mode_refuses_attestation(make_env):
     env = make_env(mode="live")
     r = env.attest()
-    assert r.status_code == 409 and r.json()["detail"] == "attestation disabled; use live verification"
+    assert r.status_code == 409
+    assert r.json() == {"error": "conflict", "message": "attestation disabled; use live verification"}
     assert env.client.get(f"/api/voices/{env.profile_id}").json()["verification_mode"] == "live"
     assert env.clones() == 0 and env.profile().status == "pending_verification"
 
@@ -177,7 +182,7 @@ def test_live_mode_refuses_attestation(make_env):
 def test_revoked_or_expired_consent_is_refused_without_cloning(make_env, overrides, reason):
     env = make_env(**overrides)
     r = env.attest()
-    assert r.status_code == 403 and reason in r.json()["detail"]
+    assert r.status_code == 403 and r.json()["error"] == "forbidden" and reason in r.json()["message"]
     assert env.clones() == 0 and env.profile().status == "pending_verification"
 
 

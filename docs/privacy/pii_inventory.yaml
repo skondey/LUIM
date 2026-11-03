@@ -1,0 +1,347 @@
+# PII_Inventory (Req 15.1, 15.3, 15.4). One entry per Glossary PII category.
+#
+# Keys under `categories` are the category ids of ddi_ai.security.egress
+# (the values used in `info={"pii": <category>}` on SQLAlchemy columns).
+#
+# Per entry:
+#   label            Glossary wording.
+#   purpose          Why the Platform holds the category.
+#   required         true when the Platform needs it for the purpose (Req 15.3);
+#                    false means every field of the category is optional.
+#   legal_basis      Neutral wording only (contract, legitimate interests,
+#                    consent, legal obligation). Not legal advice.
+#   operator_confirm true when the operator (controller) must confirm the legal
+#                    basis, retention or another statement before go-live.
+#   operator_notes   What exactly the operator has to confirm.
+#   locations        Database columns as `table.column` (every column declared
+#                    with info={"pii": ...} in ddi_ai/db/tables.py), plus the ids
+#                    of logs, file stores, caches and backups from
+#                    ddi_ai/security/locations.py.
+#   recipients       Ids of ddi_ai/security/egress.py clients that receive the
+#                    category. Empty list: no transfer out of the Platform.
+#   encryption       Protection applied at rest (Envelope DEK category, blind
+#                    index, LUKS2 volume, restic repository encryption).
+#   roles            Platform roles (users.role: student = Learner,
+#                    lecturer = Author, admin = Admin) and the access each has.
+#   retention_key    The retention.* config key (ddi_ai/config/schema.py,
+#                    RetentionSection) that bounds the category, or null when no
+#                    key exists yet (then operator_confirm is true).
+#   additional_retention_keys  Other retention.* keys that apply to part of it.
+#   retention        The period in words and the event that starts it.
+#
+# Checked by tests/unit/test_pii_inventory.py; scripts/check_pii_inventory.py
+# (task 25.3) runs the same checks in CI.
+
+version: 1
+
+categories:
+  email_addresses:
+    label: Email addresses
+    purpose: >-
+      Account identifier for sign-up and sign-in, email verification, password
+      reset, security notices, billing and privacy notices, and the reply
+      address of a Support_Handoff request.
+    required: true
+    required_for: sign-up (Req 5.6) and Support_Handoff contact form
+    legal_basis: contract
+    operator_confirm: true
+    operator_notes: Confirm the legal basis for account email and for the support contact address.
+    locations:
+      - users.email_ct       # the plaintext users.email column is dropped by migration 0011
+      - users.email_hmac
+      - support_requests.contact_email_ct
+      - log_api              # masked (first character + domain) by the Log_Redactor
+      - log_worker
+      - log_assistant
+      - redis                # Celery broker messages of mail jobs
+      - store_privacy_exports
+      - backup_staging
+      - backup_restic
+    recipients:
+      - stripe               # entered by the user on hosted Checkout
+      - smtp
+    encryption: >-
+      users.email_ct: Envelope AES-256-GCM, DEK category "email".
+      users.email_hmac: blind index HMAC-SHA256 under the index key, exact-match
+      lookup only. support_requests.contact_email_ct: Envelope AES-256-GCM.
+      No plaintext address column remains (migration 0011). Logs hold masked
+      addresses only. Database, storage and backup staging sit on the LUKS2
+      volume; off-host backups use restic repository encryption.
+    roles:
+      student: own address (profile, privacy settings, export)
+      lecturer: own address (profile, privacy settings, export)
+      admin: exact-match search by blind index; lists and results show masked addresses (Req 13.3)
+    retention_key: retention.unverified_accounts
+    retention: >-
+      Unverified accounts: retention.unverified_accounts from account creation
+      (default 7 days). Verified accounts: until account deletion; the address
+      is erased after the deletion confirmation is sent (Req 21.4).
+      Support contact addresses: until the account or the support request is
+      deleted.
+
+  names:
+    label: Names
+    purpose: >-
+      Optional display name used in greetings and the profile; speaker name on
+      signed voice consent records; voice profile names sent to the voice
+      provider.
+    required: false
+    required_for: none (display name is optional, Req 5.6)
+    legal_basis: contract
+    operator_confirm: true
+    operator_notes: >-
+      Confirm the legal basis for the display name and for the speaker name on
+      voice consent records, and how long consent evidence must be kept.
+    locations:
+      - users.display_name_ct
+      - voice_profiles.name  # not declared with info={"pii"}; may hold a person's name
+      - store_voice_consents
+      - store_privacy_exports
+      - backup_staging
+      - backup_restic
+    recipients:
+      - elevenlabs           # voice profile name sent as the voice name
+      - stripe               # entered by the user on hosted Checkout
+      - smtp
+    encryption: >-
+      users.display_name_ct: Envelope AES-256-GCM, DEK category "profile".
+      voice_profiles.name and voice consent files: LUKS2 volume only.
+      Off-host backups: restic repository encryption.
+    roles:
+      student: own display name
+      lecturer: own display name, own voice profiles and consent records
+      admin: all functions (Req 12.1)
+    retention_key: retention.unverified_accounts
+    retention: >-
+      Unverified accounts: retention.unverified_accounts from account creation
+      (default 7 days). Otherwise until account deletion (Req 21.2) or, for
+      voice consent records and profile names, until the voice profile is
+      deleted.
+
+  ip_addresses:
+    label: IP addresses
+    purpose: >-
+      Security: Audit_Log source address, rate limiting and abuse protection,
+      and the anonymous-visitor Assistant cost cap.
+    required: true
+    required_for: Audit_Log entries and rate-limit state (Req 15.4)
+    legal_basis: legitimate interests
+    operator_confirm: true
+    operator_notes: >-
+      Confirm legitimate interests for security logging. cost_usage.scope_id
+      (per_ip Assistant cost scope) and the access logs hold IPs outside the
+      Audit_Log and rate-limit state that Req 15.4 allows; confirm or remove.
+    locations:
+      - audit_log.source_ip
+      - cost_usage.scope_id  # per_ip scope of the Assistant cost cap
+      - log_api_access       # the Log_Redactor must mask IPs here (Req 15.7)
+      - log_caddy_access
+      - redis                # rate-limit keys
+      - store_privacy_exports
+      - backup_staging
+      - backup_restic
+    recipients: []
+    encryption: >-
+      Plaintext in Postgres (INET) and Redis keys, on the LUKS2 volume.
+      Off-host backups: restic repository encryption.
+    roles:
+      admin: Audit_Log entries (only Admins read the Audit_Log, Req 20.4)
+    retention_key: retention.audit_log
+    additional_retention_keys:
+      - retention.ratelimit_ip
+    retention: >-
+      Audit_Log: retention.audit_log from the entry timestamp (default 1 year).
+      Rate-limit state: retention.ratelimit_ip from when the address was
+      recorded (default 24 hours).
+
+  payment_provider_ids:
+    label: Payment_Provider customer and subscription ids
+    purpose: >-
+      Link Payment_Provider checkouts, subscriptions and webhook events to the
+      account; open the billing portal; cancel subscriptions on account
+      deletion.
+    required: true
+    required_for: paid purchases and subscriptions (Req 8, 9)
+    legal_basis: contract
+    operator_confirm: true
+    operator_notes: >-
+      No retention.* key covers these ids. Confirm the period for purchases and
+      webhook_events rows while the account exists; pseudonym_financial copies
+      no provider id (retention.financial_records).
+    locations:
+      - users.stripe_customer_ct
+      - purchases.customer_ct
+      - purchases.subscription_ct
+      - subscriptions.stripe_sub_hmac
+      - webhook_events.payload_ct
+      - store_privacy_exports
+      - backup_staging
+      - backup_restic
+    recipients:
+      - stripe
+    encryption: >-
+      purchases.customer_ct, purchases.subscription_ct, users.stripe_customer_ct:
+      Envelope AES-256-GCM, DEK category "payment". webhook_events.payload_ct:
+      Envelope AES-256-GCM, DEK category "billing". subscriptions.stripe_sub_hmac:
+      blind index. Off-host backups: restic repository encryption.
+    roles:
+      student: own billing portal session only (Req 9.8)
+      lecturer: own billing portal session only (Req 9.8)
+      admin: billing review items and user billing state in the Admin_Console
+    retention_key: null
+    retention: >-
+      Until account deletion: the deletion steps cancel subscriptions and move
+      purchases to pseudonym_financial without provider ids (Req 21.2, 21.3).
+      No configured period for webhook_events yet.
+
+  voice_recordings:
+    label: Voice recordings
+    purpose: >-
+      Author voice enrolment, live verification and voice cloning for course
+      narration.
+    required: true
+    required_for: Author voice enrolment (parent Req 11)
+    legal_basis: consent
+    operator_confirm: true
+    operator_notes: Confirm consent as the basis for voice recordings and the wording of the consent form.
+    locations:
+      - store_voice_uploads
+      - store_voice_profiles
+      - store_privacy_exports
+      - backup_staging
+      - backup_restic
+    recipients:
+      - elevenlabs
+      - xtts_server
+    encryption: >-
+      Envelope AES-256-GCM files (*.enc), DEK category "voice"
+      (ddi_ai.voice_engine.encryption); legacy plaintext *.wav are read until
+      migrate-pii runs. LUKS2 volume; restic repository encryption off-host.
+    roles:
+      lecturer: own voice profiles only
+      admin: all functions (Req 12.1)
+    retention_key: retention.raw_voice_uploads
+    retention: >-
+      Raw uploads: deleted once the voice model is built, or after the
+      configured whole number of hours (retention.raw_voice_uploads, parent
+      Req 11.15). Enrolment and verification clips: until the profile is revoked
+      or the account is deleted.
+
+  voice_embeddings:
+    label: Voice embeddings (biometric data)
+    purpose: Speaker verification and synthesis with the Author's cloned voice.
+    required: true
+    required_for: Author voice enrolment (parent Req 11)
+    legal_basis: consent
+    operator_confirm: true
+    operator_notes: >-
+      Biometric data. Confirm the consent basis and the retention period; no
+      retention.* key exists for embeddings.
+    locations:
+      - voice_profiles.embedding     # plaintext legacy column until migration 0010 drops it
+      - voice_profiles.embedding_ct
+      - store_xtts_latents
+      - store_privacy_exports
+      - backup_staging
+      - backup_restic
+    recipients:
+      - xtts_server
+    encryption: >-
+      voice_profiles.embedding_ct: Envelope AES-256-GCM, DEK category "voice".
+      voice_profiles.embedding is plaintext until migration 0010 drops it. XTTS
+      latents cache: LUKS2 volume only. Off-host backups: restic repository
+      encryption.
+    roles:
+      lecturer: own voice profiles only
+      admin: all functions (Req 12.1)
+    retention_key: null
+    retention: Until the voice profile is revoked or the account is deleted (Req 21.2).
+
+  consent_records:
+    label: Consent records
+    purpose: >-
+      Evidence of voice consent, of the transcript consent on Support_Handoff
+      and of cookie consent choices.
+    required: true
+    required_for: voice enrolment, Support_Handoff with transcript, non-essential cookies (Req 22.5)
+    legal_basis: legal obligation
+    operator_confirm: true
+    operator_notes: Confirm the basis and how long consent evidence must be kept after withdrawal or deletion.
+    locations:
+      - support_requests.transcript_consent
+      - voice_profiles.consent   # JSONB consent snapshot, not declared with info={"pii"}
+      - audit_log.details        # consent choice entries (Req 22.5)
+      - store_voice_consents
+      - store_privacy_exports
+      - backup_staging
+      - backup_restic
+    recipients: []
+    encryption: >-
+      Plaintext columns and consent files on the LUKS2 volume. Off-host
+      backups: restic repository encryption.
+    roles:
+      student: own consent choices
+      lecturer: own consent choices and own voice consent records
+      admin: Audit_Log entries and all functions (Req 12.1, 20.4)
+    retention_key: retention.audit_log
+    retention: >-
+      Audit_Log consent entries: retention.audit_log (default 1 year). Voice
+      consent records: until the voice profile is deleted. Transcript consent:
+      with its support request.
+
+  assistant_conversations:
+    label: Assistant conversations
+    purpose: Answer platform questions and continue a conversation; optional transcript for support.
+    required: false
+    required_for: none (the Assistant is optional to use)
+    legal_basis: legitimate interests
+    operator_confirm: true
+    operator_notes: Confirm the basis for storing conversations and for transcripts attached with consent.
+    locations:
+      - assistant_conversations.anon_key
+      - assistant_messages.content_ct
+      - support_requests.transcript_ct
+      - log_assistant          # redacted message text
+      - store_privacy_exports
+      - backup_staging
+      - backup_restic
+    recipients:
+      - llm_assistant
+      - smtp                   # transcript only with the consent box ticked (Req 27.8)
+    encryption: >-
+      assistant_messages.content_ct and support_requests.transcript_ct: Envelope
+      AES-256-GCM of the redacted text. anon_key: SHA-256 of a random browser
+      token. Off-host backups: restic repository encryption.
+    roles:
+      student: own conversations
+      lecturer: own conversations
+      admin: read only with a non-empty reason, each read audited (Req 27.6)
+    retention_key: retention.assistant_conversations
+    retention: >-
+      retention.assistant_conversations from the last message (default 30
+      days). Attached transcripts: with their support request.
+
+  support_messages:
+    label: Support messages
+    purpose: Route a user's request to human support (Support_Handoff).
+    required: true
+    required_for: Support_Handoff contact form
+    legal_basis: legitimate interests
+    operator_confirm: true
+    operator_notes: Confirm the basis and a retention period; no retention.* key exists for support messages.
+    locations:
+      - support_requests.message_ct
+      - store_privacy_exports
+      - backup_staging
+      - backup_restic
+    recipients:
+      - smtp
+    encryption: >-
+      support_requests.message_ct: Envelope AES-256-GCM. Off-host backups:
+      restic repository encryption.
+    roles:
+      student: own requests
+      lecturer: own requests
+      admin: all functions (Req 12.1)
+    retention_key: null
+    retention: Until the account is deleted (Req 21.2); anonymous requests have no configured period.

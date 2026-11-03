@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAuthTokenGetter } from './client';
+import { setAccessToken } from './client';
 import {
   approveRun,
   diffCourseMeta,
@@ -56,7 +56,7 @@ describe('run API calls', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
-    setAuthTokenGetter(() => 'tok');
+    setAccessToken('tok');
   });
 
   afterEach(() => {

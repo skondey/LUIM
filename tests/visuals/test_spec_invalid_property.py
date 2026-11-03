@@ -159,6 +159,15 @@ def _step_line(m: DiagramModel, s: int) -> int:
     return 2 + len(m.categories) + len(m.elements) + len(m.connections) + len(m.code_blocks) + s
 
 
+def _printed_lines(m: DiagramModel) -> list[str]:
+    """The printed spec's lines, split only at ``\\n`` like the parser.
+
+    ``str.splitlines`` would also split inside quoted labels at characters such as
+    ``\\x1c``, ``\\x85`` or ``\\u2028``, which the grammar keeps verbatim in strings.
+    """
+    return print_spec(m).split("\n")[:-1]
+
+
 def _insert(items: tuple, pos: int, item: object) -> tuple:
     return (*items[:pos], item, *items[pos:])
 
@@ -186,7 +195,7 @@ def _cases(draw: st.DrawFn) -> tuple[DiagramModel, dict[str, str], Defect]:
     all_ids = set(element_ids) | {b.id for b in model.code_blocks}
 
     if kind == "syntax":
-        lines = print_spec(model).splitlines()
+        lines = _printed_lines(model)
         a, b = draw(_IDENT), draw(_IDENT)
         bad, rule = draw(
             st.sampled_from(
@@ -202,7 +211,7 @@ def _cases(draw: st.DrawFn) -> tuple[DiagramModel, dict[str, str], Defect]:
         return model, beats, Defect(kind, rule, line, None, "text", text="\n".join(lines) + "\n")
 
     if kind == "vtype_text":
-        lines = print_spec(model).splitlines()
+        lines = _printed_lines(model)
         lines[0] = f"visual {_fresh(draw, frozenset(VISUAL_TYPES))} {model.visual_id}"
         return model, beats, Defect(kind, "vtype", 1, None, "text", text="\n".join(lines) + "\n")
 

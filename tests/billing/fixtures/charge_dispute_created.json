@@ -1,0 +1,35 @@
+{
+  "id": "evt_fake_4DsDisputeCreated01",
+  "object": "event",
+  "api_version": "2024-06-20",
+  "created": "{{created}}",
+  "data": {
+    "object": {
+      "id": "dp_fake_1DsChargeback01",
+      "object": "dispute",
+      "amount": "{{amount}}",
+      "charge": {
+        "id": "ch_fake_3PqLkCharge01",
+        "object": "charge",
+        "amount": "{{amount}}",
+        "currency": "{{currency}}",
+        "customer": "cus_fake_N8sQ2xLmBuyer",
+        "metadata": {"plan_id": "{{plan_id}}", "purchase_id": "{{purchase_id}}", "user_id": "{{user_id}}"},
+        "payment_intent": "pi_fake_3PqLkCheckout01"
+      },
+      "created": "{{created}}",
+      "currency": "{{currency}}",
+      "evidence_details": {"due_by": "{{created}}", "has_evidence": false, "past_due": false, "submission_count": 0},
+      "is_charge_refundable": false,
+      "livemode": false,
+      "metadata": {},
+      "payment_intent": "pi_fake_3PqLkCheckout01",
+      "reason": "fraudulent",
+      "status": "needs_response"
+    }
+  },
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {"id": null, "idempotency_key": null},
+  "type": "charge.dispute.created"
+}

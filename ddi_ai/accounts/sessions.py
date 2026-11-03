@@ -115,6 +115,7 @@ REASON_SIGN_OUT = "sign_out"
 REASON_USER_REVOKED = "user_revoked"
 REASON_REFRESH_REUSE = "refresh_reuse"
 REASON_SECURITY_EVENT = "security_event"
+REASON_EMERGENCY_REVOKE_ALL = "emergency_revoke_all"
 _REASON_RE = re.compile(r"^[a-z][a-z0-9_.]{0,63}$")  # auth_sessions.revoke_reason is VARCHAR(64)
 
 ACTION_REFRESH_REUSE = "session.refresh_reuse"
@@ -404,6 +405,13 @@ class SessionStore(Protocol):
         """Bump ``security_epoch`` and revoke every Session of the user; (new epoch, revoked ids) or None."""
         ...
 
+    async def revoke_everything(self, *, now: datetime, reason: str) -> tuple[int, list[uuid.UUID]]:
+        """Emergency revoke-all (Req 23.2): bump every user's epoch and revoke every Session.
+
+        Returns (users whose epoch was bumped, Session ids revoked now), in one transaction.
+        """
+        ...
+
 
 @dataclass
 class _TokenRow:
@@ -489,6 +497,13 @@ class InMemorySessionStore:
             self.epochs[user_id] = epoch
             ids = [s.id for s in self.sessions.values() if s.user_id == user_id]
             return epoch, self._revoke_locked(ids, now, reason)
+
+    async def revoke_everything(self, *, now: datetime, reason: str) -> tuple[int, list[uuid.UUID]]:
+        with self._lock:
+            users = set(self.epochs) | {s.user_id for s in self.sessions.values()}
+            for uid in users:
+                self.epochs[uid] = self.epochs.get(uid, 0) + 1
+            return len(users), self._revoke_locked(list(self.sessions), now, reason)
 
 
 _SESSION_COLUMNS = (
@@ -709,6 +724,23 @@ class SqlSessionStore:
             ids = list(result.scalars())
             await session.commit()
         return int(epoch), ids
+
+    async def revoke_everything(self, *, now: datetime, reason: str) -> tuple[int, list[uuid.UUID]]:
+        from sqlalchemy import update
+
+        sess, _, users = self._tables()
+        async with self._maker()() as session:
+            # Same lock order as revoke_all: users first, then auth_sessions.
+            bumped = await session.execute(update(users).values(security_epoch=users.c.security_epoch + 1))
+            result = await session.execute(
+                update(sess)
+                .where(sess.c.revoked_at.is_(None))
+                .values(revoked_at=now, revoke_reason=reason)
+                .returning(sess.c.id)
+            )
+            ids = list(result.scalars())
+            await session.commit()
+        return int(bumped.rowcount or 0), ids
 
 
 # ================================================================== service
@@ -974,6 +1006,23 @@ class SessionManager:
             details={"reason": reason, "security_epoch": epoch, "revoked_session_ids": list(sids)}, now=now,
         )
         return RevocationResult(sids, epoch=epoch, propagated=propagated)
+
+    async def revoke_platform_wide(self) -> RevocationResult:
+        """Emergency action (Req 23.2): revoke every Session, the caller's included.
+
+        Every user's ``security_epoch`` is bumped in the same transaction, and the
+        Access_Gate compares the token's ``ep`` with the database row on every
+        request, so every access token issued before the action is rejected on
+        its next request even when Redis is not updated. Revoked Session ids are
+        also published to Redis (best effort). The caller (the Admin route)
+        writes the audit entry with the count.
+        """
+        now = self._now()
+        _users, ids = await self.store.revoke_everything(now=now, reason=REASON_EMERGENCY_REVOKE_ALL)
+        sids = tuple(sorted(str(s) for s in ids))
+        propagated = await self._publish(sids)
+        logger.warning("emergency revoke-all: %d sessions revoked", len(sids))
+        return RevocationResult(sids, propagated=propagated)
 
     # ---------------------------------------------------------------- listing
 

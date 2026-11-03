@@ -446,7 +446,12 @@ class VoiceProducer:
         crossfade: bool | None = None,
         language: str | None = None,
         pace: Any | None = None,
+        paced_assembly: bool = False,
     ) -> None:
+        """``paced_assembly`` (with a ``pace``): synthesise sentence by sentence through
+        :func:`ddi_ai.voice_engine.narration.assemble_narration` (exact paced pauses, word
+        timings) and store its ``NarrationTimeline`` in the timing file, for the visual
+        timeline (task 18.17). Off: the chunked narration below, unchanged."""
         if concurrency < 1:
             raise ValueError("concurrency must be at least 1")
         self.provider = provider
@@ -461,6 +466,7 @@ class VoiceProducer:
         # ResolvedPace (Req 1.7): its fingerprint for this engine is part of the narration
         # fingerprint. None keeps the pre-pacing fingerprint.
         self.pace = pace
+        self.paced_assembly = bool(paced_assembly) and pace is not None
         self._verified_stock: set[str] = set()
 
     @classmethod
@@ -473,6 +479,8 @@ class VoiceProducer:
             "gap_ms": n.gap_ms,
             "output_format": n.output_format,
             "pace": _config_pace(config),
+            # Visual-rich lectures need sentence / word timings (Req 29.4, 29.7).
+            "paced_assembly": bool(getattr(getattr(config, "visuals", None), "enabled", False)),
         }
         values.update(overrides)
         return cls(provider, storage, **values)
@@ -541,6 +549,8 @@ class VoiceProducer:
             language=self.language,
             model_id=stock.model_id if stock is not None else None,
         )
+        if self.paced_assembly:
+            return await self._produce_paced(document, profile, consent, stock, voice_id, options, dictionary)
         semaphore = asyncio.Semaphore(self.concurrency)
 
         async def one(chunk: NarrationChunk) -> tuple[array, int]:
@@ -596,6 +606,108 @@ class VoiceProducer:
             sample_rate=rate,
             chunk_count=len(chunks),
             characters=sum(len(c.text) for c in chunks),
+            fingerprint=timing["script_fingerprint"],
+            timing=timing,
+            warnings=warnings,
+        )
+
+    async def _produce_paced(
+        self,
+        document: LessonScriptDocument,
+        profile: NarrationVoice,
+        consent: ConsentRecord | None,
+        stock: StockVoice | None,
+        voice_id: str,
+        options: SynthesisOptions,
+        dictionary: PronunciationDictionary,
+    ) -> NarrationResult:
+        """Sentence-by-sentence paced narration (Req 1.3-1.5, 2.2, 29.7) with the classic timing file.
+
+        The timing file keeps the chunked layout (``sections`` with audio spans, one
+        ``chunks`` row per sentence), so the Video Producer, reuse and selective
+        re-synthesis (``cache.reuse.narrated_sections``) read it as before, and adds
+        ``narration_timeline`` (:meth:`NarrationTimeline.to_dict`).
+        """
+        from ddi_ai.visuals.beats import narrated_sentences
+        from ddi_ai.voice_engine.narration import assemble_narration
+
+        slug, lesson_id = document.course_slug, document.lesson_id
+
+        async def synth(text: str, opts: SynthesisOptions) -> AudioResult:
+            if stock is not None:
+                return await self.provider.synthesize_stock(text, stock, opts)
+            return await self.provider.synthesize(text, voice_id, opts, consent=consent)
+
+        audio = await assemble_narration(
+            document, synth, self.pace, engine=self.provider.name, options=options,
+            transform=dictionary.apply, concurrency=self.concurrency,
+        )  # fmt: skip
+        tl = audio.timeline
+        rate = audio.sample_rate
+
+        def sec(n: int) -> float:
+            return round(n / rate, 3)
+
+        engine = self.provider.name
+        pace_fp = pace_fingerprint(self.pace, engine)
+        warnings: list[str] = []
+        by_section = {s.section_id: s for s in tl.sections}
+        sections: list[dict[str, Any]] = []
+        for section in document.sections:
+            st = by_section.get(section.id)
+            start, end = (st.start_sample, st.end_sample) if st is not None else (0, 0)
+            if st is None or st.words == 0:
+                warnings.append(f"section {section.id} has no narration")
+            sections.append({
+                "id": section.id, "section": section.section, "shot": section.shot,
+                "planned_start_seconds": section.start_seconds, "planned_end_seconds": section.end_seconds,
+                "start_seconds": sec(start), "end_seconds": sec(end), "duration_seconds": sec(end - start),
+                "chunks": sum(1 for s in tl.sentences if s.section_id == section.id),
+                "silent": st is None or st.words == 0,
+                "pace_fingerprint": pace_fp,
+            })  # fmt: skip
+        spoken = {s.index: dictionary.apply(s.text) for s in narrated_sentences(document)}
+        chunk_rows = [
+            {"index": i, "section_id": s.section_id, "characters": len(spoken.get(s.index, s.text)),
+             "start_seconds": sec(s.start_sample), "end_seconds": sec(s.end_sample)}
+            for i, s in enumerate(tl.sentences)
+        ]  # fmt: skip
+        timing: dict[str, Any] = {
+            "schema_version": TIMING_SCHEMA_VERSION,
+            "course_slug": slug,
+            "lesson_id": lesson_id,
+            "voice_profile_id": None if isinstance(profile, StockVoice) else str(profile.id),
+            "voice": voice_descriptor(profile),
+            "provider": engine,
+            "sample_rate": rate,
+            "duration_seconds": sec(tl.total_samples),
+            "planned_seconds": document.estimated_seconds,
+            "join": "paced",
+            "crossfade_ms": 0,
+            "gap_ms": 0,
+            "script_fingerprint": self._fingerprint(document, profile, dictionary),
+            "pace": pace_inputs(self.pace, engine),
+            "pace_fingerprint": pace_fp,
+            "lesson_fingerprint": document.lesson_fingerprint,
+            "sections": sections,
+            "chunks": chunk_rows,
+            "narration_timeline": tl.to_dict(),
+            "generated_at": utc_now().isoformat(),
+            "warnings": warnings,
+        }
+        wav_key, timing_key = narration_keys(slug, lesson_id)
+        self.storage.save(wav_key, audio.wav_bytes())
+        self.storage.save(timing_key, (json.dumps(timing, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+        logger.info("narration %s/%s: %d sentences, %.1fs (paced)", slug, lesson_id, len(tl.sentences), tl.duration_s)
+        return NarrationResult(
+            course_slug=slug,
+            lesson_id=lesson_id,
+            wav_key=wav_key,
+            timing_key=timing_key,
+            duration_seconds=timing["duration_seconds"],
+            sample_rate=rate,
+            chunk_count=len(tl.sentences),
+            characters=sum(len(t) for t in spoken.values()),
             fingerprint=timing["script_fingerprint"],
             timing=timing,
             warnings=warnings,

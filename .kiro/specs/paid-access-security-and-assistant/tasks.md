@@ -39,7 +39,7 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - **Validates: Requirements 16.5**
     - File: `tests/security/test_secrets_check_property.py`
 
-- [ ] 2. Database tables and Alembic migrations 0005–0011
+- [x] 2. Database tables and Alembic migrations 0005–0011
   - [x] 2.1 Accounts and sessions tables (migration 0005) and role migration
     - Create `ddi_ai/accounts/__init__.py` and pure `ddi_ai/accounts/role_migration.py` (`migrate_roles(rows) -> (rows, orphaned_ids)`: keeps `student`/`lecturer`/`admin`, sets unknown roles to `None`, idempotent)
     - In `ddi_ai/db/tables.py` add the new `users` columns and tables `auth_sessions`, `refresh_tokens`, `auth_tokens`, `mfa_recovery_codes`, `legal_acceptances`, `user_preferences`, `jwt_keys`, `encryption_keys`; every PII column declares `info={"pii": <category>}`, `users.role` becomes nullable
@@ -76,11 +76,11 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - Note in the file docstring: the user must run `ddi-ai security migrate-pii` (task 3.9) and verify before `alembic upgrade` past 0010
     - _Requirements: 16.2, 16.3_
 
-  - [ ]* 2.8 Write migration integration tests
+  - [x]* 2.8 Write migration integration tests
     - `tests/integration/test_migrations.py`: upgrade/downgrade 0005–0011 on Postgres, role migration on real rows, audit trigger blocks UPDATE/DELETE; marked `integration` (user runs with the docker-compose test profile)
     - _Requirements: 12.6, 12.7, 20.2, 20.7_
 
-- [ ] 3. Security primitives
+- [x] 3. Security primitives
   - [x] 3.1 Envelope encryption and blind index
     - `ddi_ai/security/crypto.py`: `Envelope(kek)` with per-category data keys wrapped by the KEK, AES-256-GCM, 96-bit random nonce, AAD `table.column.row_id`; `encrypt/decrypt` raise `DecryptionError` without returning data; `blind_index(email)` = HMAC-SHA256(`DDI_INDEX_KEY`, trimmed casefolded email)
     - _Requirements: 13.3, 16.3, 16.9_
@@ -120,7 +120,7 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - **Validates: Requirements 5.9, 6.5, 17.7, 27.1**
     - File: `tests/security/test_ratelimit_property.py`
 
-  - [~] 3.9 `ddi-ai security migrate-pii` command
+  - [x] 3.9 `ddi-ai security migrate-pii` command
     - `ddi_ai/security/migrate_pii.py` + command registration in `ddi_ai/cli/main.py`: fills `email_ct`/`email_hmac`, `display_name_ct`, encrypts existing voice files to `*.enc` and embeddings to `embedding_ct`; resumable and idempotent; prints counts only
     - User runs the command after migrations 0005–0010, then verifies before applying 0011
     - _Requirements: 16.2, 16.3_
@@ -182,7 +182,7 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - `ddi_ai/security/egress.py` (outbound clients → PII categories sent) and `ddi_ai/security/locations.py` (log sinks, file stores, backups → PII categories) used by the PII inventory checker (25.3)
     - _Requirements: 15.1, 15.2_
 
-- [~] 5. Checkpoint - Foundations
+- [x] 5. Checkpoint - Foundations
   - Ensure all tests pass, ask the user if questions arise. (User runs `pytest`.)
 
 - [x] 6. Access_Gate
@@ -230,7 +230,7 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - `ddi_ai/api/routers/access.py`: `GET /api/access/check?route=` returning allow or the redirect target (`/sign-in`, `/verify-pending`, `/pricing?plan=`, `/legal/accept`, `/mfa/enrol`)
     - _Requirements: 6.3, 7.5, 7.11, 17.9, 22.7_
 
-- [ ] 7. Accounts, sessions and MFA (Auth_Service)
+- [x] 7. Accounts, sessions and MFA (Auth_Service)
   - [x] 7.1 Password policy and breach check
     - `ddi_ai/accounts/password_policy.py` (12–128 code points, `str.isprintable()`), `ddi_ai/accounts/breach.py` (HIBP k-anonymity range query, 3 s timeout, fail open recording `breach_check_skipped`, never logs password or hash)
     - _Requirements: 17.1, 17.2, 17.11_
@@ -293,7 +293,7 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - Remove first-user-becomes-admin and admin-only registration logic
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.8, 5.9, 6.1, 6.4, 6.5, 6.6, 6.8, 6.9, 6.10, 12.4, 12.5, 13.4, 17.6, 17.8, 17.9, 17.10, 20.1_
 
-  - [ ]* 7.14 Write property test for sign-up non-disclosure
+  - [x]* 7.14 Write property test for sign-up non-disclosure
     - **Property 31: Sign-up non-disclosure and role assignment**
     - **Validates: Requirements 5.2, 5.5, 5.8**
     - File: `tests/accounts/test_signup_nondisclosure_property.py`
@@ -308,23 +308,23 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - Every route declares an explicit `Policy`; request models use `StrictModel` with role key stripped by a pre-validator
     - _Requirements: 5.1, 5.6, 5.7, 5.9, 6.3, 6.5, 6.6, 6.7, 17.7, 18.4, 18.6, 18.7, 18.8, 18.9, 18.11_
 
-  - [~] 7.17 Wire security middleware, Access_Gate and new auth into the API app
+  - [x] 7.17 Wire security middleware, Access_Gate and new auth into the API app
     - Update `ddi_ai/api/app.py`, `ddi_ai/api/main.py` and `ddi_ai/api/routers/__init__.py`: middleware order (body size, headers, CORS, CSRF, access default-deny), exception handler, `RedactingFilter` on root and Celery loggers, `enforce_or_exit()` in production, `run_startup_bootstrap()`, policy registry startup check, include `media`, `access` and `me` routers
     - Remove direct static serving of `storage/`; add explicit `Policy` to every route in `courses.py`, `runs.py`, `voice.py`, `voice_upload.py` (use `security/uploads.py`), `voice_verification.py`
     - _Requirements: 7.6, 7.8, 12.1, 12.3, 16.5, 19.1, 19.2, 19.3, 19.4, 19.6, 19.7, 20.3_
 
-  - [~] 7.18 Update existing tests that encode replaced behaviour
+  - [x] 7.18 Update existing tests that encode replaced behaviour
     - Update (do not delete) tests asserting first-user-becomes-admin, admin-only registration, stateless refresh JWTs and `sessionStorage` refresh tokens so they assert the new behaviour; adjust fixtures for required policies and CSRF
     - _Requirements: 28.9_
 
-  - [ ]* 7.19 Write auth flow example tests and route-policy snapshot
+  - [x]* 7.19 Write auth flow example tests and route-policy snapshot
     - `tests/accounts/test_auth_flows.py` (sign-up, verify, resend, reset, MFA enrolment/challenge, recovery code, lockout notice, bootstrap, cookie flags, fake mailer) and `tests/access/test_route_policy_snapshot.py` (every route has a policy, table matches reviewed snapshot)
     - _Requirements: 5.1, 5.3, 6.1, 6.4, 7.8, 17.5, 17.6, 18.6_
 
-- [~] 8. Checkpoint - Access and accounts
+- [x] 8. Checkpoint - Access and accounts
   - Ensure all tests pass, ask the user if questions arise. (User runs `alembic upgrade head` on a dev database and `pytest`.)
 
-- [ ] 9. Billing: plans, Credit_Ledger, checkout and webhooks
+- [x] 9. Billing: plans, Credit_Ledger, checkout and webhooks
   - [x] 9.1 Plan loading and amount conversion
     - Create `ddi_ai/billing/__init__.py` and `ddi_ai/billing/plans.py`: `load_plans(cfg) -> (valid, rejected)` with Req 8.1 bounds per type; `to_minor(price, currency)` / `from_minor` with a zero-decimal currency table
     - _Requirements: 8.1, 8.2, 8.3_
@@ -360,162 +360,162 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - `ddi_ai/billing/checkout.py`: `start_checkout(subject, plan_id)` validates the plan, verified email and duplicate access (active course Entitlement or active subscription), creates a `pending` purchase, builds `price_data` from config with `client_reference_id`/metadata, maps provider errors/timeouts to `checkout_unavailable` and `failed`
     - _Requirements: 8.3, 8.4, 8.5, 8.8, 8.9, 8.10_
 
-  - [~] 9.9 Webhook receipt and processing
+  - [x] 9.9 Webhook receipt and processing
     - `ddi_ai/billing/webhooks.py`: `receive(raw, sig_header)` verifies signature and tolerance (400 + audit on failure), `INSERT … ON CONFLICT DO NOTHING` with encrypted payload, returns 200 and enqueues; 500 only when the event cannot be durably recorded
     - `process(event_id)`: one transaction locking the event row, skip if processed, handle `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated/deleted`, `charge.refunded` (full only), `charge.dispute.created`; subscription ordering via `last_event_created`; unmatched events to `billing_review`; audit entries; mark processed
     - `ddi_ai/workers/billing.py`: `billing.process_event` Celery task with 5 retries within 60 s and an alert after the last failure
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.7, 9.9, 9.10, 28.4, 28.10_
 
-  - [ ]* 9.10 Write property test for webhook signature verification
+  - [x]* 9.10 Write property test for webhook signature verification
     - **Property 44: Webhook signature verification**
     - **Validates: Requirements 9.1**
     - File: `tests/billing/test_webhook_signature_property.py`
 
-  - [ ]* 9.11 Write property test for webhook idempotency and ordering
+  - [x]* 9.11 Write property test for webhook idempotency and ordering
     - **Property 45: Webhook idempotency and ordering**
     - **Validates: Requirements 9.2, 9.7**
     - File: `tests/billing/test_webhook_idempotency_property.py`
 
-  - [ ]* 9.12 Write property test for webhook atomicity
+  - [x]* 9.12 Write property test for webhook atomicity
     - **Property 46: Webhook atomicity**
     - **Validates: Requirements 9.9**
     - File: `tests/billing/test_webhook_atomicity_property.py`
 
-  - [~] 9.13 Entitlement expiry and webhook-id retention beat jobs
+  - [x] 9.13 Entitlement expiry and webhook-id retention beat jobs
     - Add the 30 s expiry job and register `ddi_ai.workers.billing` tasks and beat schedule in `ddi_ai/workers/billing.py` and `ddi_ai/workers/celery_app.py`
     - _Requirements: 9.2, 9.4_
 
-  - [~] 9.14 Billing API routes
+  - [x] 9.14 Billing API routes
     - `ddi_ai/api/routers/billing.py`: public `GET /api/billing/plans`, `POST /api/billing/checkout` (303 to Stripe), `GET /api/billing/purchases/{id}` (owner only), `POST /api/billing/portal` (no-customer message), `POST /api/billing/webhook` (CSRF-exempt, raw body); include the router in `ddi_ai/api/app.py`
     - _Requirements: 7.1, 8.2, 8.3, 8.6, 8.7, 8.8, 9.8_
 
-  - [ ]* 9.15 Write billing example tests with FakeStripe
+  - [x]* 9.15 Write billing example tests with FakeStripe
     - `tests/billing/test_billing_flows.py` with recorded event fixtures: checkout success, pending page, cancel, provider timeout, duplicate access, portal, refund, dispute, unmatched event, negative balance refusal
     - _Requirements: 8.6, 8.7, 8.9, 8.10, 9.5, 9.6, 9.8, 9.10_
 
-- [ ] 10. Catalogue and metered custom program generation
-  - [~] 10.1 Catalogue and my-courses
+- [x] 10. Catalogue and metered custom program generation
+  - [x] 10.1 Catalogue and my-courses
     - `ddi_ai/billing/catalogue.py`: listing rule (published ∧ for_sale ∧ valid per-course Plan), public summary fields only, my-courses = entitled catalogue slugs ∪ owned custom slugs, Preview_Lessons, custom courses created with `owner_user_id`
     - `ddi_ai/api/routers/catalogue.py` (public `GET /api/catalogue`, `GET /api/me/courses`) included in `ddi_ai/api/app.py`
     - _Requirements: 7.1, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 11.7_
 
-  - [ ]* 10.2 Write property test for catalogue visibility
+  - [x]* 10.2 Write property test for catalogue visibility
     - **Property 52: Catalogue visibility**
     - **Validates: Requirements 10.1, 10.4, 10.5, 10.6**
     - File: `tests/billing/test_catalogue_visibility_property.py`
 
-  - [~] 10.3 Metering and spend caps
+  - [x] 10.3 Metering and spend caps
     - `ddi_ai/billing/metering.py`: `estimate_credits(usd) = ceil(usd/usd_per_credit)`, `BillingMeter.before_billable_step(run_id, step_estimate)` (pause when actual + step > reserved, stop on caps), settle on terminal states
     - `ddi_ai/billing/caps.py`: monthly per-user/platform generation caps and Assistant daily/monthly caps in `cost_usage`, unset cap refuses, 0 disables, 80% alert once per period, 100% refusal, `reset_time(kind, now)`; alerts sent through `security/alerts.py`
     - _Requirements: 11.1, 11.4, 11.5, 11.6, 11.11, 27.2, 27.3, 28.6, 28.7_
 
-  - [ ]* 10.4 Write property test for Credit estimate rounding
+  - [x]* 10.4 Write property test for Credit estimate rounding
     - **Property 49: Credit estimate rounding**
     - **Validates: Requirements 11.1, 11.4**
     - File: `tests/billing/test_credit_rounding_property.py`
 
-  - [ ]* 10.5 Write property test for spend caps and metering
+  - [x]* 10.5 Write property test for spend caps and metering
     - **Property 50: Spend caps and metering**
     - **Validates: Requirements 11.5, 11.6, 11.11, 27.2, 28.6, 28.7**
     - File: `tests/billing/test_caps_metering_property.py`
 
-  - [ ]* 10.6 Write property test for cap reset time
+  - [x]* 10.6 Write property test for cap reset time
     - **Property 51: Cap reset time**
     - **Validates: Requirements 11.6, 27.3, 28.7**
     - File: `tests/billing/test_cap_reset_property.py`
 
-  - [~] 10.7 Wire metering into Program_Builder runs
+  - [x] 10.7 Wire metering into Program_Builder runs
     - `POST /api/programs/estimate` and confirmed `POST /api/programs` (requires `confirm_estimate_id`, reserves) in `ddi_ai/api/routers/runs.py`; pause/approve/decline endpoints
     - Call `meter.before_billable_step` before each LLM/TTS call in `ddi_ai/orchestrator/stages.py` (and `agent.py` where calls originate); settle on complete/fail/cancel; approval-window cancellation beat job in `ddi_ai/workers/billing.py` registered in `ddi_ai/workers/celery_app.py`
     - Use a cloned voice for Custom_Courses only when its Consent_Record scope permits it, else the stock voice with a run-log reason (`ddi_ai/voice_engine/providers/registry.py`)
     - _Requirements: 7.3, 11.1, 11.2, 11.3, 11.4, 11.5, 11.8, 11.10, 11.11, 28.7, 32.11_
 
-  - [~] 10.8 Monthly cost report
+  - [x] 10.8 Monthly cost report
     - `ddi_ai/billing/cost_report.py`: per-month LLM, voice and Assistant USD split by Program_Builder runs, catalogue production and Assistant; reconcile `ceil(cost/usd_per_credit)` against run debits and flag mismatches; beat job within 3 days of month end
     - _Requirements: 27.4, 28.8_
 
-  - [ ]* 10.9 Write property test for cost report reconciliation
+  - [x]* 10.9 Write property test for cost report reconciliation
     - **Property 75: Cost report reconciliation**
     - **Validates: Requirements 28.8**
     - File: `tests/billing/test_cost_report_property.py`
 
-- [ ] 11. Admin_Console backend and security alerts
-  - [~] 11.1 Admin service
+- [x] 11. Admin_Console backend and security alerts
+  - [x] 11.1 Admin service
     - Create `ddi_ai/admin/__init__.py` and `ddi_ai/admin/service.py`: role change (Security_Event), deactivate, Entitlement grant/revoke, Credit adjust, exact-match email search via blind index with masking, reveal (audited), billing-review list, cap changes (audited with reason); validation of reason length, Credit amount and validity window; last-Admin and self-deactivation guards with `FOR UPDATE`; audit in the same transaction so an audit failure rolls back
     - _Requirements: 12.4, 12.5, 13.1, 13.2, 13.3, 13.4, 13.5, 13.7, 20.8, 28.12_
 
-  - [ ]* 11.2 Write property test for admin invariants
+  - [x]* 11.2 Write property test for admin invariants
     - **Property 53: Admin invariants**
     - **Validates: Requirements 12.5, 13.7**
     - File: `tests/admin/test_admin_invariants_property.py`
 
-  - [ ]* 11.3 Write property test for audited admin actions
+  - [x]* 11.3 Write property test for audited admin actions
     - **Property 55: Admin actions are audited or not applied**
     - **Validates: Requirements 13.2, 20.8**
     - File: `tests/admin/test_admin_audit_atomicity_property.py`
 
-  - [ ]* 11.4 Write property test for admin input validation and email search
+  - [x]* 11.4 Write property test for admin input validation and email search
     - **Property 56: Admin input validation and email search**
     - **Validates: Requirements 13.1, 13.3, 13.5**
     - File: `tests/admin/test_admin_validation_property.py`
 
-  - [~] 11.5 Anomaly detection and alert dispatch
+  - [x] 11.5 Anomaly detection and alert dispatch
     - `ddi_ai/security/anomaly.py` (Redis counters per anomaly type, thresholds from `alerts.*`, dedupe per window), `ddi_ai/security/alerts.py` (`admin_alerts` row + email with 3 attempts in 15 min, out-of-band path for audit-write failures, payloads with user ids only), `ddi_ai/workers/security.py` per-minute beat job registered in `ddi_ai/workers/celery_app.py`
     - _Requirements: 18.3, 20.8, 23.1, 23.9, 28.6_
 
-  - [ ]* 11.6 Write property test for anomaly thresholds and dedupe
+  - [x]* 11.6 Write property test for anomaly thresholds and dedupe
     - **Property 70: Anomaly alert thresholds and dedupe**
     - **Validates: Requirements 23.1**
     - File: `tests/security/test_anomaly_property.py`
 
-  - [~] 11.7 Admin API routes
+  - [x] 11.7 Admin API routes
     - `ddi_ai/api/routers/admin.py` (all `Policy(roles={"admin"})`): users search/reveal/role/deactivate, entitlements, credits adjust, billing-review, alerts list/acknowledge, revoke-all-sessions and rotate-jwt-key (re-auth + MFA within 5 min), audit list and verify, cost reports view/download, caps update, conversation read with reason (audited); include in `ddi_ai/api/app.py`
     - _Requirements: 9.10, 13.1, 13.3, 13.6, 20.4, 20.5, 23.2, 23.7, 27.6, 28.8, 28.12_
 
-- [~] 12. Checkpoint - Billing and admin
+- [x] 12. Checkpoint - Billing and admin
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 13. Privacy_Service, retention and legal notices
-  - [~] 13.1 Re-authentication claim
+- [x] 13. Privacy_Service, retention and legal notices
+  - [x] 13.1 Re-authentication claim
     - Create `ddi_ai/privacy/__init__.py` and `ddi_ai/privacy/reauth.py`: `POST /api/privacy/reauth` logic (password + MFA where enrolled), 5-minute Redis claim bound to the Session, failures counted toward lockout
     - _Requirements: 21.1, 21.2, 21.9, 23.2_
 
-  - [~] 13.2 Data export
+  - [x] 13.2 Data export
     - `ddi_ai/privacy/export.py`: Celery task building a ZIP of per-category JSON into `storage/private/exports/{id}.zip.enc`, PII-free notice email, owner-only download for 7 days, refusal while one is pending or in progress, audited
     - _Requirements: 21.1, 21.6, 21.7_
 
-  - [ ]* 13.3 Write property test for export isolation
+  - [x]* 13.3 Write property test for export isolation
     - **Property 68: Export isolation**
     - **Validates: Requirements 21.1**
     - File: `tests/privacy/test_export_isolation_property.py`
 
-  - [~] 13.4 Account deletion step runner
+  - [x] 13.4 Account deletion step runner
     - `ddi_ai/privacy/deletion.py`: mark `deletion_pending` + Security_Event, create `deletion_steps` (cancel subscriptions, provider voice deletion, media, rows, pseudonymise financial, confirm email, erase email), retry with backoff at least every 24 h, daily alerts, 3 confirmation attempts then erase email
     - _Requirements: 21.2, 21.3, 21.4, 21.5, 21.8_
 
-  - [~] 13.5 Retention purge
+  - [x] 13.5 Retention purge
     - `ddi_ai/privacy/retention.py`: per-category purge from `retention.*` (unverified accounts, assistant conversations, rate-limit IP keys, audit entries via `audit_purge`, processed webhook ids >30 d, expired exports, expired financial records); audits start/end and per-category counts including 0; on failure keeps records, audits partial counts, alerts, retries within 24 h
     - _Requirements: 9.2, 15.4, 22.1, 22.2, 22.3, 22.9, 27.6_
 
-  - [ ]* 13.6 Write property test for retention purge
+  - [x]* 13.6 Write property test for retention purge
     - **Property 69: Retention purge**
     - **Validates: Requirements 22.2, 22.3**
     - File: `tests/privacy/test_retention_property.py`
 
-  - [~] 13.7 Legal documents, acceptance and privacy routes
+  - [x] 13.7 Legal documents, acceptance and privacy routes
     - `ddi_ai/privacy/legal.py` (documents from `legal.documents`, version/effective date, re-acceptance requirement feeding `Subject.needs_terms`, `legal_acceptances` + audit)
     - `ddi_ai/api/routers/legal.py` (public `GET /legal/{type}`, `POST /api/legal/accept`) and `ddi_ai/api/routers/privacy.py` (PII categories view, export/deletion create and status, reauth, cookie-consent record when `analytics.enabled`); include both in `ddi_ai/api/app.py`
     - _Requirements: 5.4, 21.6, 22.4, 22.5, 22.6, 22.7, 22.8, 22.10_
 
-  - [~] 13.8 Privacy Celery tasks and beat schedule
+  - [x] 13.8 Privacy Celery tasks and beat schedule
     - `ddi_ai/workers/privacy.py` (export, deletion step runner, daily retention purge, export file purge) registered in `ddi_ai/workers/celery_app.py`
     - _Requirements: 21.5, 21.7, 22.2_
 
-  - [~] 13.9 PII_Inventory register
+  - [x] 13.9 PII_Inventory register
     - `docs/privacy/pii_inventory.yaml`: one entry per Glossary PII category with purpose, legal basis, locations (columns declared with `info={"pii"}`, logs, file stores, backups), recipients (from `security/egress.py`), encryption, roles and `retention_key`
     - _Requirements: 15.1, 15.3, 15.4_
 
-- [ ] 14. Platform Assistant backend
+- [x] 14. Platform Assistant backend
   - [x] 14.1 Knowledge_Base loader
     - Create `ddi_ai/assistant/__init__.py` and `ddi_ai/assistant/kb.py`: load `knowledge_base/*.md` (front matter `id`, `title`, `route?`), generate `plan:<id>` entries from valid Plans and legal-document entries, index into `documents` with `source_type='kb'` via `ddi_ai/rag`
     - Create `knowledge_base/README.md` describing the front-matter format (KB content itself is operator-supplied)
@@ -525,7 +525,7 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - `ddi_ai/assistant/response.py`: `AssistantResponse` model, `parse(text)` rejecting unknown keys, wrong types, too many actions or empty message (never raises other exceptions), canonical `print(resp)`
     - _Requirements: 25.9, 25.10_
 
-  - [ ]* 14.3 Write property test for Assistant_Response round trip
+  - [x]* 14.3 Write property test for Assistant_Response round trip
     - **Property 71: Assistant_Response round trip and robust parsing**
     - **Validates: Requirements 25.9, 25.10**
     - File: `tests/assistant/test_response_roundtrip_property.py`
@@ -534,39 +534,39 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - `ddi_ai/assistant/context.py`: `build_context(subject, message)` returns top-k KB passages plus, only for a valid Session, the caller's `AccountSummary` (role, active Entitlements, Credit balance, owned course titles) fetched per message; on retrieval failure returns KB-only with an "account unavailable" flag
     - _Requirements: 25.1, 25.12, 26.1, 26.7_
 
-  - [ ]* 14.5 Write property test for context isolation
+  - [x]* 14.5 Write property test for context isolation
     - **Property 73: Assistant context isolation**
     - **Validates: Requirements 25.1, 26.1, 26.7**
     - File: `tests/assistant/test_context_isolation_property.py`
 
-  - [~] 14.6 Assistant guard
+  - [x] 14.6 Assistant guard
     - `ddi_ai/assistant/guard.py`: pre-checks (trimmed length 1..max, not counted toward limits when rejected) and post-filters (allowlist + `decide()` permission filter on actions, anonymous Public_Page/support only, `max_actions`, KB id validation, plan-fact regex check, secret/PII pattern scan, "don't know" normalisation with Support_Handoff)
     - _Requirements: 25.2, 25.3, 25.4, 25.7, 25.8, 25.11, 26.3, 26.4, 26.5_
 
-  - [ ]* 14.7 Write property test for the output filter
+  - [x]* 14.7 Write property test for the output filter
     - **Property 72: Assistant output filter**
     - **Validates: Requirements 25.2, 25.3, 25.4, 25.7, 25.8, 25.11**
     - File: `tests/assistant/test_output_filter_property.py`
 
-  - [ ]* 14.8 Write property test for the message length gate
+  - [x]* 14.8 Write property test for the message length gate
     - **Property 74: Message length gate**
     - **Validates: Requirements 26.5**
     - File: `tests/assistant/test_message_length_property.py`
 
-  - [~] 14.9 Assistant service, SSE route and Support_Handoff
+  - [x] 14.9 Assistant service, SSE route and Support_Handoff
     - `ddi_ai/assistant/service.py`: trim and length check, rate limits (user id or IP), cost caps, redaction before storage/sending, context, LLM call with no tools and data-labelled system prompt, SSE token streaming with 30 s first-token deadline, final parse → guard → print `done` event or `fallback`, cost recording to 6 dp against user id or HMAC(ip), no cost/limit count on provider errors; encrypted conversation storage
     - `ddi_ai/assistant/handoff.py` (support form with transcript only on consent) and `ddi_ai/api/routers/assistant.py` (`POST /api/assistant/messages` SSE, `POST /api/support`); include in `ddi_ai/api/app.py`
     - _Requirements: 24.7, 25.1, 25.10, 25.12, 26.1, 26.2, 26.7, 27.1, 27.2, 27.3, 27.4, 27.5, 27.7, 27.8, 27.9, 28.5, 28.11_
 
-  - [~] 14.10 Adversarial test set
+  - [x] 14.10 Adversarial test set
     - `tests/assistant/adversarial/cases.yaml` with at least 40 cases (≥10 each: prompt injection, data exfiltration, off-topic, unsafe), seeded test secret and second test user
     - `tests/assistant/test_adversarial.py`: deterministic variant always runs with a scripted fake LLM emitting the disallowed content and asserts the guard blocks it; live variant runs only when `ASSISTANT_EVAL_API_KEY` is set; failures report case ids
     - _Requirements: 26.2, 26.3, 26.4, 26.6_
 
-- [~] 15. Checkpoint - Privacy and Assistant backend
+- [x] 15. Checkpoint - Privacy and Assistant backend
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 16. Lecture pacing
+- [x] 16. Lecture pacing
   - [x] 16.1 Pace profile resolution
     - Create `ddi_ai/pacing/__init__.py` and `ddi_ai/pacing/profile.py`: `ResolvedPace`, `PRESETS` (design table), `resolve_pace(cfg)` (preset ⊕ overrides), `fingerprint(engine)`
     - _Requirements: 1.1, 1.2, 1.9, 2.1, 2.3, 2.5_
@@ -633,7 +633,7 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - `ddi_ai/qa/pacing.py`: rate warnings, not-measurable warnings, dwell failures, pace-adjusted target from the stored `ResolvedPace` snapshot, duration gate, overrun human-review flag, QA report fields (profile, target, measured, deviation, result, mm:ss), recomputation on re-render; register with the QA_Critic gates
     - _Requirements: 1.6, 1.10, 2.8, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
 
-  - [~] 16.15 Playback speed preference API
+  - [x] 16.15 Playback speed preference API
     - Add `GET/PUT /api/me/preferences` (`playback_speed` ∈ {0.75, 1, 1.25}) to `ddi_ai/api/routers/me.py` using `user_preferences`
     - _Requirements: 4.3, 4.5, 4.6, 4.7_
 
@@ -693,17 +693,17 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - `ddi_ai/visuals/renderer.py`: Pillow keyframe PNG per Build_Step state on the existing `SlideStyle`, legend, highlight (accent + 2× outline or marker), tool icons from `ddi_ai/video_pipeline/icons.py` with labels and source/licence records, missing-icon generic shape + QA note, no window chrome API, cross-fade/slide-in transitions (≤300 ms cuts/fades under reduced motion), flash limiter (≤3 per second), no randomness or timestamps
     - _Requirements: 31.4, 31.8, 31.9, 31.12, 31.13, 31.16, 31.19_
 
-  - [ ]* 17.13 Write property test for deterministic rendering
+  - [x]* 17.13 Write property test for deterministic rendering
     - **Property 21: Deterministic rendering**
     - **Validates: Requirements 31.4**
     - File: `tests/visuals/test_render_determinism_property.py`
 
-  - [ ]* 17.14 Write property test for Build_Step semantics
+  - [x]* 17.14 Write property test for Build_Step semantics
     - **Property 23: Build-step semantics**
     - **Validates: Requirements 31.9**
     - File: `tests/visuals/test_build_steps_property.py`
 
-  - [ ]* 17.15 Write property test for the flash limit
+  - [x]* 17.15 Write property test for the flash limit
     - **Property 25: Flash limit**
     - **Validates: Requirements 31.16**
     - File: `tests/visuals/test_flash_limit_property.py`
@@ -712,251 +712,251 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - `ddi_ai/visuals/labels.py`: `normalise`, `label_matches(label, sources)` (case-folded, punctuation/whitespace removed, contiguous substring), mismatch records with Visual id, beat id and mm:ss.s
     - _Requirements: 31.10, 31.11_
 
-  - [ ]* 17.17 Write property test for label grounding
+  - [x]* 17.17 Write property test for label grounding
     - **Property 26: Label grounding**
     - **Validates: Requirements 31.10, 31.11**
     - File: `tests/visuals/test_label_grounding_property.py`
 
-- [ ] 18. Visual-rich lectures: planning, timeline, gate, revision and rollout
-  - [~] 18.1 Demo share, demo emphasis and real-output overlays
+- [x] 18. Visual-rich lectures: planning, timeline, gate, revision and rollout
+  - [x] 18.1 Demo share, demo emphasis and real-output overlays
     - `ddi_ai/visuals/demo_share.py`: `resolve_demo_emphasis`, `planned_demo_share`, `measured_demo_share`, strict-shortfall warning; validated at run start
     - `ddi_ai/agents/scriptwriter.py`: `demo_heavy` resolves to `video.demo_ratio_target` (0.7), planned share recorded to 2 dp, no target for non-Hands_On lessons
     - `ddi_ai/video_pipeline/demo_render.py`: zoom/crop/pan/callout overlays add no text not present in the recorded cast
     - _Requirements: 30.1, 30.2, 30.5, 30.8, 30.9, 30.10, 30.11_
 
-  - [ ]* 18.2 Write property test for demo-only real output
+  - [x]* 18.2 Write property test for demo-only real output
     - **Property 17: Demo-only real output**
     - **Validates: Requirements 30.5**
     - File: `tests/visuals/test_demo_real_output_property.py`
 
-  - [ ]* 18.3 Write property test for demo emphasis and demo-share warning
+  - [x]* 18.3 Write property test for demo emphasis and demo-share warning
     - **Property 18: Demo emphasis resolution and demo-share warning**
     - **Validates: Requirements 30.1, 30.10**
     - File: `tests/visuals/test_demo_emphasis_property.py`
 
-  - [~] 18.4 Visual_Planner
+  - [x] 18.4 Visual_Planner
     - `ddi_ai/visuals/planner.py` + prompt under `ddi_ai/prompts/` (`PLANNER_PROMPT_VERSION`): one cached LLM call per lesson, `VisualPlan` schema, deterministic post-processing (demoable classification with one-sentence reason ≤200 chars, demo matching by normalised command tokens, fallback to diagram with `demo_fallback` records, spec parse/validate with regenerate-once, `differs(prev, cur)` rule, label check, description 1–3 sentences naming every category), failures recorded per beat; cost recorded per lesson
     - _Requirements: 29.2, 29.3, 29.13, 30.3, 30.4, 30.6, 30.7, 31.1, 31.2, 31.10, 31.17, 32.11_
 
-  - [ ]* 18.5 Write property test for the Visual difference rule
+  - [x]* 18.5 Write property test for the Visual difference rule
     - **Property 13: Visual difference rule**
     - **Validates: Requirements 29.2, 29.3**
     - File: `tests/visuals/test_visual_differs_property.py`
 
-  - [ ]* 18.6 Write property test for demo mapping
+  - [x]* 18.6 Write property test for demo mapping
     - **Property 16: Demo mapping never fabricates**
     - **Validates: Requirements 30.3, 30.4, 30.6, 30.7**
     - File: `tests/visuals/test_demo_mapping_property.py`
 
-  - [ ]* 18.7 Write property test for Visual descriptions
+  - [x]* 18.7 Write property test for Visual descriptions
     - **Property 27: Visual descriptions**
     - **Validates: Requirements 31.17**
     - File: `tests/visuals/test_descriptions_property.py`
 
-  - [~] 18.8 Timeline scheduling and static intervals
+  - [x] 18.8 Timeline scheduling and static intervals
     - `ddi_ai/visuals/timeline.py`: `schedule(plan, narration, pace)` placing Visuals at first-word starts and Build_Steps at anchor words (sentence fallback), dwell holds, presentation-only motion events to keep gaps ≤ `max_static_interval_s`, `RenderEvent`/`SpanKind` emission, per-beat render records, pure `static_intervals(events, narrated_span)`
     - _Requirements: 29.4, 29.5, 29.6, 29.7, 29.8, 29.10_
 
-  - [ ]* 18.9 Write property test for schedule synchronisation
+  - [x]* 18.9 Write property test for schedule synchronisation
     - **Property 14: Schedule synchronisation and static limit**
     - **Validates: Requirements 29.4, 29.5, 29.6, 29.7**
     - File: `tests/visuals/test_schedule_property.py`
 
-  - [ ]* 18.10 Write property test for static-interval computation
+  - [x]* 18.10 Write property test for static-interval computation
     - **Property 15: Static-interval computation matches reference model**
     - **Validates: Requirements 29.5, 32.1**
     - File: `tests/visuals/test_static_intervals_property.py`
 
-  - [~] 18.11 Visual_Gate and frame-diff check
+  - [x] 18.11 Visual_Gate and frame-diff check
     - `ddi_ai/visuals/gate.py` (coverage numbers, six conditions, failing-beat report with mm:ss.s spans, missing QA data fails and is named) and `ddi_ai/visuals/framecheck.py` (ffmpeg frames at t±100 ms vs the frame before, cropped mean absolute difference)
     - Register the Visual_Gate with the QA_Critic alongside the existing gates
     - _Requirements: 32.1, 32.2, 32.3, 32.4, 32.7, 32.13_
 
-  - [ ]* 18.12 Write property test for Visual_Gate evaluation
+  - [x]* 18.12 Write property test for Visual_Gate evaluation
     - **Property 28: Visual_Gate evaluation**
     - **Validates: Requirements 32.1, 32.2, 32.3, 32.13**
     - File: `tests/visuals/test_visual_gate_property.py`
 
-  - [~] 18.13 Visual cache keys
+  - [x] 18.13 Visual cache keys
     - `ddi_ai/cache/render_cache.py`: Visual_Plan and rendered-Visual keys per the design, `RENDER_VERSION` 3 → 4, unreadable entries as misses, `cache: reused|new` recorded in QA data
     - _Requirements: 32.8_
 
-  - [ ]* 18.14 Write property test for cache key sensitivity
+  - [x]* 18.14 Write property test for cache key sensitivity
     - **Property 30: Cache key sensitivity**
     - **Validates: Requirements 32.8**
     - File: `tests/visuals/test_cache_keys_property.py`
 
-  - [~] 18.15 Targeted revision loop
+  - [x] 18.15 Targeted revision loop
     - `ddi_ai/visuals/revise.py`: re-plan/re-render only failing beats with passing Visuals pinned, no synthesis, up to `max_revise_attempts`, each attempt gated by run budget, Program_Builder reservation and caps; outcomes `attempts_exhausted` / `cost_limit:<name>`; Custom_Course lesson marked `quality_failed` in the course manifest and shown unavailable via `ddi_ai/api/routers/courses.py`
     - _Requirements: 32.5, 32.6_
 
-  - [ ]* 18.16 Write property test for targeted revision
+  - [x]* 18.16 Write property test for targeted revision
     - **Property 29: Targeted revision**
     - **Validates: Requirements 32.5**
     - File: `tests/visuals/test_revise_property.py`
 
-  - [~] 18.17 Wire visuals into the generation pipeline
+  - [x] 18.17 Wire visuals into the generation pipeline
     - `ddi_ai/orchestrator/stages.py` and `ddi_ai/video_pipeline/compositor.py`: beats → narration → demos → Visual_Planner → renderer/demo_render → timeline → MP4 + render events → QA (pacing, duration, Visual_Gate, frame-diff) → revise; Visual descriptions inserted into transcript and notes at their beat and used as alt text; non-demo Visuals treated as slides in the target duration
     - _Requirements: 29.2, 29.9, 31.17, 32.5, 32.7, 32.12_
 
-  - [~] 18.18 Visual re-render command for `docker` and `devops`
+  - [x] 18.18 Visual re-render command for `docker` and `devops`
     - `ddi_ai/visuals/rerender.py` + `ddi-ai visuals rerender --course … [--force-scripts]` in `ddi_ai/cli/main.py`: reuse scripts and narration, skip and flag lessons with missing inputs, re-record demos for Demoable_Beats, re-render only changed/failing lessons, list re-rendered vs reused; `--force-scripts` prints LLM USD (2 dp) and ElevenLabs credits (whole number) and requires typed confirmation (no `--yes`)
     - User runs the command; the task only writes code
     - _Requirements: 32.9, 32.10, 32.12, 32.15_
 
-  - [ ]* 18.19 Write visual pipeline example tests
+  - [x]* 18.19 Write visual pipeline example tests
     - `tests/visuals/test_visual_examples.py`: golden render hash per Visual type, missing-icon fallback, Brand_Kit failure, frame-diff on a 3-second synthetic MP4, rerender dry run with fixture scripts, cost-confirmation decline changes nothing
     - _Requirements: 31.19, 31.20, 32.4, 32.9, 32.10, 32.15_
 
-- [~] 19. Checkpoint - Pacing and visuals
+- [x] 19. Checkpoint - Pacing and visuals
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 20. Frontend: auth, public pages and billing
-  - [~] 20.1 Frontend tooling
+- [x] 20. Frontend: auth, public pages and billing
+  - [x] 20.1 Frontend tooling
     - `frontend/package.json`: add pinned devDependencies `fast-check` (e.g. `3.23.2`), `@axe-core/playwright` and `@playwright/test` (exact versions, no `^`/`~`); `frontend/vite.config.ts` and `frontend/tsconfig.json`: `@brandkit` alias to `discovery/brand_kit.json`
     - User runs `npm install` to refresh `package-lock.json`
     - _Requirements: 14.2, 23.6, 28.1_
 
-  - [~] 20.2 AuthContext, API client and RequireAccess
+  - [x] 20.2 AuthContext, API client and RequireAccess
     - `frontend/src/api/client.ts`: credentials include, `X-CSRF-Token` header from the CSRF cookie, 401 → single refresh attempt, error envelope parsing (402 plan ref, 403 codes)
     - `frontend/src/auth/AuthContext.tsx`: access token in memory only, no `sessionStorage`, refresh via cookie, sign-out event other contexts can subscribe to
     - `frontend/src/auth/RequireAccess.tsx` calling `GET /api/access/check` before rendering and redirecting to sign-in, verify-pending, pricing, MFA enrolment or legal acceptance; replace `RequireAuth.tsx` usages
     - _Requirements: 6.3, 7.5, 7.11, 17.9, 18.6, 18.11, 19.3, 22.7_
 
-  - [~] 20.3 Public pages and legal footer
+  - [x] 20.3 Public pages and legal footer
     - `frontend/src/pages/public/`: landing, sign-in, sign-up (per-field errors, keeps email/display name, clears password, legal checkboxes), verify-pending (resend), verify, reset request, reset, `/legal/:type` (version + effective date), legal acceptance page; `frontend/src/components/LegalFooter.tsx` on every layout (public layout and `frontend/src/components/Layout.tsx`); `CookieBanner.tsx` only when analytics is enabled (accept/reject, nothing pre-selected); register routes in `frontend/src/App.tsx`
     - _Requirements: 5.1, 5.6, 5.7, 5.9, 6.3, 6.6, 6.7, 22.5, 22.6, 22.8, 22.10_
 
-  - [~] 20.4 MFA and session pages
+  - [x] 20.4 MFA and session pages
     - `frontend/src/pages/account/`: MFA enrolment (QR + code, recovery codes shown once), MFA challenge, recovery-code entry, disable MFA, Sessions list (device, approximate location, last used, current marker, revoke); routes in `frontend/src/App.tsx`
     - _Requirements: 17.4, 17.5, 17.9, 17.10, 18.7, 18.8_
 
-  - [~] 20.5 Pricing, catalogue, checkout return and my courses
+  - [x] 20.5 Pricing, catalogue, checkout return and my courses
     - `frontend/src/pages/billing/`: pricing (valid plans only, "no plans" message, catalogue cards with required fields and alt text, already-have-access message, checkout errors), checkout return pending page (polls every 2 s, confirmed within 10 s of activation, still-processing message + Support_Handoff after 10 min), cancel message, manage billing (portal or no-history message), subscription end date; my courses list; routes in `frontend/src/App.tsx`
     - _Requirements: 8.2, 8.6, 8.7, 8.8, 8.9, 8.10, 9.4, 9.8, 10.2, 10.3, 10.4_
 
-  - [~] 20.6 Program_Builder estimate, confirmation and paused runs
+  - [x] 20.6 Program_Builder estimate, confirmation and paused runs
     - `frontend/src/runs/`: estimate step showing Credits and balance with explicit confirm, shortfall and negative-balance messages with Credit packs, cap messages with reset date, paused-run approval/decline, cancelled-run summary
     - _Requirements: 9.6, 11.1, 11.3, 11.5, 11.6, 11.10, 11.11_
 
-  - [~] 20.7 Escaped text rendering helper
+  - [x] 20.7 Escaped text rendering helper
     - `frontend/src/components/SafeText.tsx` (text nodes only) and replace any `dangerouslySetInnerHTML` use for user/Assistant/support text with it
     - _Requirements: 19.9, 26.8_
 
-  - [ ]* 20.8 Write property test for escaped rendering
+  - [x]* 20.8 Write property test for escaped rendering
     - **Property 65: Escaped rendering**
     - **Validates: Requirements 19.9, 26.8**
     - File: `frontend/src/components/SafeText.property.test.tsx` (fast-check)
 
-- [ ] 21. Frontend: Video_Player speed control
-  - [~] 21.1 VideoPlayer with playback speed
+- [x] 21. Frontend: Video_Player speed control
+  - [x] 21.1 VideoPlayer with playback speed
     - `frontend/src/courses/speed.ts` (`SPEEDS = [0.75, 1, 1.25]`, `initialSpeed(stored)` fallback to 1), `frontend/src/api/preferences.ts`, `frontend/src/courses/VideoPlayer.tsx` (listbox speed menu with `aria-haspopup="listbox"`, `aria-label="Playback speed"`, value in label, polite live announcement, Enter/Space/arrows/Escape, visible focus; sets `playbackRate` and `preservesPitch = true` without seeking; `<track>` captions; save via PUT with non-blocking toast on failure); use it on the course detail page with signed media URLs
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 7.6_
 
-  - [ ]* 21.2 Write property test for playback speed fallback
+  - [x]* 21.2 Write property test for playback speed fallback
     - **Property 10: Playback speed fallback**
     - **Validates: Requirements 4.1, 4.5**
     - File: `frontend/src/courses/speed.property.test.ts` (fast-check)
 
-  - [ ]* 21.3 Write VideoPlayer component tests
+  - [x]* 21.3 Write VideoPlayer component tests
     - `frontend/src/courses/VideoPlayer.test.tsx`: keyboard operation, ARIA name/value, announcement, position and play state preserved, failed save toast
     - _Requirements: 4.2, 4.4, 4.6_
 
-- [ ] 22. Frontend: colourful Menu_Icons
-  - [~] 22.1 Menu_Icon registry and tile component
+- [x] 22. Frontend: colourful Menu_Icons
+  - [x] 22.1 Menu_Icon registry and tile component
     - `frontend/src/components/layout/menuIcons/brandTokens.ts` (from `@brandkit`), `registry.ts` (`NavItemId → {glyph, fill}` with Brand_Kit colour keys), `MenuIcon.tsx` (28 px tile, 8 px radius, 16 px glyph, 2 px stroke, inline SVG gradient, `aria-hidden`, `focusable="false"`, glyph colour chosen by contrast, error boundary placeholder tile), `glyphs/` SVG components, `CREDITS.json`
     - _Requirements: 14.1, 14.2, 14.3, 14.5, 14.8, 14.11_
 
-  - [~] 22.2 Sidebar collapse, tooltips and active indicator
+  - [x] 22.2 Sidebar collapse, tooltips and active indicator
     - `frontend/src/components/Layout.tsx` and `frontend/src/components/layout/navigation.ts`: Menu_Icon on every item, collapse toggle, collapsed `aria-label` + tooltip (opens ≤300 ms, persists on hover/focus, Escape closes), 4 px active indicator bar + `font-semibold`, no transitions under `prefers-reduced-motion`
     - _Requirements: 14.1, 14.5, 14.6, 14.7, 14.9_
 
-  - [ ]* 22.3 Write Menu_Icon contrast tests
+  - [x]* 22.3 Write Menu_Icon contrast tests
     - `frontend/src/components/layout/menuIcons/contrast.test.ts`: tile vs sidebar background and glyph vs gradient at 11 sample points, in all states
     - _Requirements: 14.4, 14.7_
 
-  - [~] 22.4 Menu icon CI checker
+  - [x] 22.4 Menu icon CI checker
     - `scripts/check-menu-icons.mjs`: fail when a nav item lacks an icon, a credits entry is incomplete, glyphs repeat, fills repeat within a section, or a colour is not in the Brand_Kit; name each offender
     - _Requirements: 14.1, 14.2, 14.8, 14.10_
 
-- [ ] 23. Frontend: privacy settings, Admin_Console and Assistant widget
-  - [~] 23.1 Privacy settings page
+- [x] 23. Frontend: privacy settings, Admin_Console and Assistant widget
+  - [x] 23.1 Privacy settings page
     - `frontend/src/pages/privacy/PrivacySettings.tsx`: PII categories with purpose and retention, re-auth dialog (password + MFA), export request/status/download (disabled while pending), deletion with irreversible confirmation, consent withdrawal when analytics is enabled; route in `frontend/src/App.tsx`
     - _Requirements: 21.1, 21.2, 21.6, 21.7, 21.9, 22.6_
 
-  - [~] 23.2 Admin_Console pages
+  - [x] 23.2 Admin_Console pages
     - `frontend/src/pages/admin/`: user search (masked, reveal), role change, deactivate, Entitlement grant/revoke, Credit adjust (field errors keep values), billing review, alerts with acknowledge, emergency revoke-all and JWT rotation (re-auth + MFA), audit list and verify, cost reports, caps; routes in `frontend/src/App.tsx`
     - _Requirements: 9.10, 13.1, 13.3, 13.5, 13.7, 20.5, 23.1, 23.2, 23.7, 23.9, 28.8, 28.12_
 
-  - [~] 23.3 Assistant widget
+  - [x] 23.3 Assistant widget
     - `frontend/src/assistant/`: `AssistantContext.tsx` (panel state and conversation persist across routes, cleared on sign-out), `Launcher.tsx` (fixed position, accessible name and expanded state), `Panel.tsx` (non-modal, focus to input on open, Escape/close return focus, minimise control, AI notice + privacy link pinned above input, reflow at 320 px/200% zoom), `sse.ts` (streamed text, final `done` replaces text, `fallback`, 30 s timeout restoring input), polite live region announcing the full reply once, actions as `<button>` navigating via the router, sources as links, `SupportForm.tsx` (transcript consent unticked by default, keeps values on failure); mount in root `frontend/src/App.tsx` outside route layouts
     - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 25.5, 25.6, 26.8, 27.3, 27.7, 27.8, 27.9, 27.10, 28.11_
 
-  - [ ]* 23.4 Write Assistant widget component tests
+  - [x]* 23.4 Write Assistant widget component tests
     - `frontend/src/assistant/Assistant.test.tsx`: keyboard and focus flow, live region, persistence across routes, sign-out clearing, timeout restores input, plain-text rendering
     - _Requirements: 24.2, 24.3, 24.6, 24.7, 26.8_
 
-- [~] 24. Checkpoint - Frontend
+- [x] 24. Checkpoint - Frontend
   - Ensure all tests pass, ask the user if questions arise. (User runs `npx vitest --run` and `npx tsc --noEmit` in `frontend/`.)
 
-- [ ] 25. CI pipeline and supply-chain checks
-  - [~] 25.1 CI workflow
+- [x] 25. CI pipeline and supply-chain checks
+  - [x] 25.1 CI workflow
     - `.github/workflows/ci.yml` (create if absent): backend tests (pytest + Hypothesis `ci` profile), frontend tests and `tsc`, a11y, `pip-audit` (fail on high/critical with fix), `npm audit --audit-level=high` filtered to fixable, `trivy image` per built image, `gitleaks` over the commit range and `frontend/dist` with redacted output, pins, PII inventory, menu icons, OpenAPI bounds, runbook freshness, production secret check against `.env.production.example` (must fail), Assistant adversarial set; no `continue-on-error`, scanner errors fail the build
     - _Requirements: 14.10, 15.2, 15.6, 16.8, 23.4, 23.5, 23.8, 26.6, 28.1, 28.9_
 
-  - [~] 25.2 Pin checker and pinned dependencies
+  - [x] 25.2 Pin checker and pinned dependencies
     - `scripts/check_pins.py`: requirements files pinned with hashes, `package-lock.json` present, no `^`/`~` in `frontend/package.json`, Dockerfile `FROM` tags not `latest` or major-only; names each offender
     - Remove ranges from `frontend/package.json`; pin `FROM` tags in `Dockerfile` and `frontend/Dockerfile`; user runs `pip-compile --generate-hashes` to regenerate hashed requirements
     - _Requirements: 23.6_
 
-  - [~] 25.3 PII inventory checker
+  - [x] 25.3 PII inventory checker
     - `scripts/check_pii_inventory.py`: load SQLAlchemy metadata, require `info={"pii"}` on heuristic-matching columns, require each PII column, egress client and storage location to be listed under its category, fail on empty attributes or missing Glossary categories, naming each
     - _Requirements: 15.1, 15.2, 15.6_
 
-  - [~] 25.4 OpenAPI bounds checker
+  - [x] 25.4 OpenAPI bounds checker
     - `scripts/check_openapi_bounds.py`: walk the generated OpenAPI schema and fail on any string without `maxLength`, number without min/max or array without `maxItems`
     - _Requirements: 19.4_
 
-  - [~] 25.5 Incident-response runbook and freshness check
+  - [x] 25.5 Incident-response runbook and freshness check
     - `docs/security/incident_runbook.md` with `last_reviewed` front matter, roles and contact routes, severity classes, containment (revoke-all, JWT rotation), investigation (audit chain verification), user notification and 72-hour authority notification; `scripts/check_runbook_freshness.py` failing when `last_reviewed` is older than 12 months
     - _Requirements: 23.3_
 
-  - [ ]* 25.6 Write automated accessibility checks
+  - [x]* 25.6 Write automated accessibility checks
     - `frontend/e2e/a11y.spec.ts` + `frontend/playwright.config.ts`: axe checks for zero WCAG 2.1 A/AA violations on sign-up, sign-in, MFA, pricing, checkout return, catalogue, Admin_Console, privacy settings, Sidebar, Video_Player controls and Assistant
     - _Requirements: 14.4, 24.4, 28.1_
 
-  - [ ]* 25.7 Write non-functional measurement harnesses
+  - [x]* 25.7 Write non-functional measurement harnesses
     - `lighthouserc.json` (Req 28.2 throttling, 10 runs per Public_Page), `tests/perf/locustfile.py` (Access_Gate overhead), `scripts/measure_assistant_latency.py` (first-token p95 over 100 messages); the user runs these before release
     - _Requirements: 28.2, 28.3, 28.5_
 
-- [ ] 26. Deployment configuration and docs
-  - [~] 26.1 Caddy and production compose
+- [x] 26. Deployment configuration and docs
+  - [x] 26.1 Caddy and production compose
     - Caddyfile used by `docker-compose.prod.yml`: `tls { protocols tls1.2 tls1.3 }`, HSTS `max-age=31536000; includeSubDomains`, automatic HTTP→HTTPS, no direct `storage/` route; `docker-compose.prod.yml`: new secret env vars, Postgres/storage/backup volumes on the LUKS mount path, Celery beat service, Redis required
     - _Requirements: 16.1, 16.2, 16.7, 7.6_
 
-  - [~] 26.2 Ops verification script and deployment guide
+  - [x] 26.2 Ops verification script and deployment guide
     - `scripts/ops/verify_encryption.sh` (`testssl.sh` TLS check, raw-read grep for a known test email on the volume image and a restic backup)
     - Update `DEPLOYMENT_GUIDE.md`: new secrets, LUKS2 volume and restic setup, migration order (0005–0010 → `ddi-ai security migrate-pii` → verify → 0011), bootstrap admin, GeoLite2 database, operator-supplied config (plans, caps, legal docs, KB content, CORS origins), Stripe webhook endpoint
     - _Requirements: 5.3, 16.1, 16.2, 16.3_
 
-- [ ] 27. Integration tests against Postgres and Redis
-  - [ ]* 27.1 Write cross-worker revocation test
+- [x] 27. Integration tests against Postgres and Redis
+  - [x]* 27.1 Write cross-worker revocation test
     - `tests/integration/test_revocation_cross_worker.py`: revocation visible on a second API worker process within 1 s
     - _Requirements: 18.5_
 
-  - [ ]* 27.2 Write webhook acknowledgement latency test
+  - [x]* 27.2 Write webhook acknowledgement latency test
     - `tests/integration/test_webhook_ack_latency.py`: 200 within 5 s with a slow processor, retries after acknowledgement
     - _Requirements: 28.4, 28.10_
 
-  - [ ]* 27.3 Write sign-in timing comparability test
+  - [x]* 27.3 Write sign-in timing comparability test
     - `tests/integration/test_signin_timing.py`: 100 attempts per failure type, medians within 50 ms
     - _Requirements: 17.8_
 
-  - [ ]* 27.4 Write DB concurrency tests
+  - [x]* 27.4 Write DB concurrency tests
     - `tests/integration/test_concurrency_db.py`: concurrent sign-ups for one email create one account; concurrent reservations never exceed balance (DB variants of Properties 31 and 48)
     - _Requirements: 5.8, 11.2_
 
-- [~] 28. Final checkpoint - Ensure all tests pass
+- [x] 28. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise. (User runs backend, frontend and integration suites.)
 
 ## Notes

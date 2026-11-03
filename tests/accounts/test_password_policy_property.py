@@ -10,11 +10,19 @@ categories, independently of ``str.isprintable()`` used by the policy.
 from __future__ import annotations
 
 import unicodedata
+from dataclasses import fields
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.accounts.password_policy import MAX_LENGTH, MIN_LENGTH, POLICY_MESSAGE, check, is_valid
+from ddi_ai.accounts.password_policy import (
+    MAX_LENGTH,
+    MIN_LENGTH,
+    POLICY_MESSAGE,
+    PasswordProblem,
+    check,
+    is_valid,
+)
 
 # Unicode categories Python treats as non-printable ("Other" and "Separator").
 NON_PRINTABLE_CATEGORIES = ("Cc", "Cf", "Co", "Cn", "Zl", "Zp", "Zs")
@@ -66,6 +74,8 @@ def test_password_rule_property(password):
         assert problem.reason == ("length" if not length_ok else "characters")
         assert problem.code == "password_policy"
         assert problem.message == POLICY_MESSAGE
-        # The refusal never echoes the password.
-        if password.strip():
-            assert password not in repr(problem)
+        # The refusal never echoes the password: it is exactly the constant problem
+        # for that reason. (A substring check would misfire on short passwords such
+        # as "a" or "1", which occur in the fixed message text.)
+        assert problem == PasswordProblem(reason=problem.reason)
+        assert len(fields(problem)) == 3

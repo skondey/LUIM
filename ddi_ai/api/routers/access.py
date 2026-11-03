@@ -42,11 +42,11 @@ makes is still enforced by the Gate.
 The endpoint is public (``require(PUBLIC)``, declared in the policy registry):
 a missing, invalid or revoked token makes the caller anonymous.
 
-Integration hook (task 7.17): :func:`get_access_catalogue` answers course and
+Integration hook: :func:`get_access_catalogue` answers course and
 Program_Builder lookups. The default is fail-closed: every slug is a catalogue
 course that needs its own Entitlement, and no Plan refs are known.
-
-This router is not included in the app yet (task 7.17).
+:func:`ddi_ai.api.main.create_app` overrides it with
+:class:`ddi_ai.api.catalogue.ConfigCatalogue` (Plan refs from ``billing.plans``).
 """
 
 from __future__ import annotations
@@ -256,8 +256,11 @@ SPA_ROUTES: tuple[SpaRoute, ...] = build_route_table(
         SpaRoute("/login", PUBLIC_PAGE),
         SpaRoute("/sign-up", PUBLIC_PAGE),
         SpaRoute("/verify", PUBLIC_PAGE),
-        SpaRoute("/reset-password", PUBLIC_PAGE),
+        SpaRoute("/reset", PUBLIC_PAGE),
+        SpaRoute("/reset/complete", PUBLIC_PAGE),
+        SpaRoute("/reset-password", PUBLIC_PAGE),  # old path; the SPA redirects it to /reset
         SpaRoute("/pricing", PUBLIC_PAGE),
+        SpaRoute("/catalogue", PUBLIC_PAGE),
         SpaRoute("/legal/:type", PUBLIC_PAGE),
         # Account-state pages (redirect targets).
         SpaRoute(VERIFY_PENDING_PATH, VERIFY_PENDING_PAGE),
@@ -269,6 +272,13 @@ SPA_ROUTES: tuple[SpaRoute, ...] = build_route_table(
         SpaRoute("/profile", SIGNED_IN_PAGE),
         SpaRoute("/account", SIGNED_IN_PAGE),
         SpaRoute("/account/*", SIGNED_IN_PAGE),
+        SpaRoute("/account/mfa/disable", SIGNED_IN_PAGE),
+        SpaRoute("/account/recovery-codes", SIGNED_IN_PAGE),
+        SpaRoute("/account/sessions", SIGNED_IN_PAGE),
+        SpaRoute("/billing", SIGNED_IN_PAGE),
+        SpaRoute("/billing/return", SIGNED_IN_PAGE),
+        SpaRoute("/my-courses", SIGNED_IN_PAGE),
+        SpaRoute("/settings/privacy", SIGNED_IN_PAGE),
         # Entitlement-scoped pages.
         SpaRoute("/courses/:slug", COURSE_PAGE),
         SpaRoute("/courses/new", PROGRAM_BUILDER_PAGE),
@@ -283,6 +293,7 @@ SPA_ROUTES: tuple[SpaRoute, ...] = build_route_table(
         SpaRoute("/programs/edit", STUDIO_PAGE),
         SpaRoute("/courses/:slug/edit", STUDIO_PAGE),
         # Admin_Console.
+        SpaRoute("/admin/users", ADMIN_PAGE),
         SpaRoute("/admin/*", ADMIN_PAGE),
     ]
 )

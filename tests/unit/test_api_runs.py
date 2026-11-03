@@ -83,7 +83,8 @@ def test_review_run_pauses_until_approved(env):
 
     auto = generate(env, a, mode="auto").json()["run_id"]
     r = env.client.post(f"/api/runs/{auto}/approve", headers=env.auth(a))
-    assert r.status_code == 409 and "review" in r.json()["detail"]
+    assert r.status_code == 409 and r.json()["error"] == "conflict"  # error envelope (Req 19.4)
+    assert "review" in r.json()["message"]
 
 
 def _drain(ws) -> list[dict]:
@@ -140,8 +141,12 @@ def test_courses_list_detail_and_traversal(env, tmp_path):
     from ddi_ai.agents.research_models import TopicMap
     from ddi_ai.curriculum.engine import CurriculumEngine
 
-    a = env.add_user("a@example.com", "student")
-    h = env.auth(a, "student")
+    # The course list and status are studio pages (Authors/Admins, Req 7.9); the course
+    # document needs an Entitlement, which Authors bypass by role. Students used to pass here.
+    a = env.add_user("a@example.com", "lecturer")
+    h = env.auth(a)
+    learner = env.add_user("s@example.com", "student")
+    hs = env.auth(learner, "student")
     course = CurriculumEngine().generate_curriculum(TopicMap.from_json(FIXTURE.read_bytes())).course
     env.storage.save(f"courses/{course.slug}/spec/course.json", course.to_json().encode())
     env.storage.save(f"courses/{course.slug}/thumbnails/s01e01.png", b"png")
@@ -168,3 +173,14 @@ def test_courses_list_detail_and_traversal(env, tmp_path):
         assert r.status_code in (404, 422), bad
     assert env.client.get("/api/courses/a..b", headers=h).status_code == 422
     assert env.client.get("/api/courses", headers={}).status_code == 401
+
+    # A Learner without an Entitlement: no studio list or status, 402 for the course document.
+    r = env.client.get("/api/courses", headers=hs)
+    assert r.status_code == 403 and r.json() == {"error": "forbidden"}
+    assert env.client.get(f"/api/courses/{course.slug}/status", headers=hs).status_code == 403
+    r = env.client.get(f"/api/courses/{course.slug}", headers=hs)
+    assert r.status_code == 402 and r.json()["error"] == "payment_required"
+    assert "assets" not in r.json()
+    # An invalid slug resolves no scope, so the Gate refuses the Learner (fail closed).
+    r = env.client.get("/api/courses/a..b", headers=hs)
+    assert r.status_code == 403 and "top secret" not in r.text

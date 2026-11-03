@@ -20,7 +20,7 @@ from hypothesis import given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 from ddi_ai.api.auth import AuthUser  # noqa: E402
-from ddi_ai.api.deps import VoiceRepos, get_current_user, get_provider, get_repos, get_storage  # noqa: E402
+from ddi_ai.api.deps import VoiceRepos, get_provider, get_repos, get_storage  # noqa: E402
 from ddi_ai.api.main import create_app  # noqa: E402
 from ddi_ai.config.loader import load_config  # noqa: E402
 from ddi_ai.models.base import utc_now  # noqa: E402
@@ -34,6 +34,7 @@ from ddi_ai.storage.voice_stores import (  # noqa: E402
 from ddi_ai.voice_engine import verification as live  # noqa: E402
 from ddi_ai.voice_engine.encryption import VoiceVault  # noqa: E402
 from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider, wav_bytes  # noqa: E402
+from tests.unit.api_helpers import act_as  # noqa: E402
 from tests.unit.voice_helpers import make_consent, voice_envelope  # noqa: E402
 
 OWNER = AuthUser(id="user-1", email="jane@example.com", role="lecturer")  # speaker of make_consent()
@@ -126,7 +127,7 @@ def env(tmp_path, monkeypatch) -> Env:
     app.dependency_overrides[get_storage] = lambda: storage
     app.dependency_overrides[get_repos] = lambda: repos
     app.dependency_overrides[get_provider] = lambda: provider
-    app.dependency_overrides[get_current_user] = lambda: caller["user"]
+    act_as(app, lambda: caller["user"])
     return Env(TestClient(app), storage, repos, provider, fakes, profile_id, caller)
 
 
@@ -187,7 +188,8 @@ def test_bad_audio_does_not_cost_an_attempt(env):
     r = env.verify(cid, audio=b"not audio at all, just bytes", filename="clip.bin")
     assert r.status_code == 415
     r = env.verify(cid, audio=wav_bytes(45.0, sample_rate=16_000))
-    assert r.status_code == 422 and "at most 30s" in r.json()["detail"]
+    assert r.status_code == 422 and r.json()["error"] == "invalid_input"  # error envelope (Req 19.4)
+    assert "at most 30s" in r.json()["message"]
     assert env.repos.challenges.challenges[uuid.UUID(cid)].attempts == 0  # type: ignore[attr-defined]
 
 
@@ -255,7 +257,8 @@ def test_missing_dependencies_fail_closed(env, monkeypatch):
     monkeypatch.setattr(live, "missing_dependencies", lambda: ["faster-whisper", "resemblyzer"])
     for r in (env.challenge(), env.verify(cid)):
         assert r.status_code == 503
-        assert "verification requires requirements-voice.txt (faster-whisper, resemblyzer)" in r.json()["detail"]
+        assert r.json()["error"] == "service_unavailable"  # error envelope (Req 19.4)
+        assert "verification requires requirements-voice.txt (faster-whisper, resemblyzer)" in r.json()["message"]
     assert env.fakes.asr_calls == 0 and env.clones() == 0
     assert env.profile().status == "pending_verification"
 

@@ -13,6 +13,8 @@ Usage::
     ddi status RUN_ID
     ddi list courses|voices|runs
     ddi admin bootstrap --email ADDRESS [--profile ...]   # first Admin; hidden password prompt
+    ddi security migrate-pii [--dry-run] [--batch-size N]  # after 0005-0010, before 0011
+    ddi visuals rerender --course docker --course devops [--force-scripts]  # typed confirmation, no --yes
 
 ``--voice-profile`` / ``--voice`` take a profile id, ``stock``, or a profile
 *name* (case-insensitive): a name is looked up in the database (the same query
@@ -968,6 +970,211 @@ def admin_bootstrap(
         err.print(f"bootstrap failed ({type(exc).__name__}); check the database, migrations and DDI_* keys")
         raise typer.Exit(EXIT_FAILURE) from None
     out.print(f"Admin created: {result.user_id}. Enrol MFA at first sign-in.", highlight=False)
+
+
+# --------------------------------------------------------------- security
+
+security_app = typer.Typer(help="Security maintenance.", no_args_is_help=True)
+app.add_typer(security_app, name="security")
+
+
+async def _migrate_pii(config: Any, *, dry_run: bool, batch_size: int) -> Any:
+    from ddi_ai.db.session import get_async_engine
+    from ddi_ai.security.migrate_pii import run_from_config
+
+    try:
+        return await run_from_config(config, dry_run=dry_run, batch_size=batch_size)
+    finally:
+        await get_async_engine().dispose()
+
+
+@security_app.command("migrate-pii")
+def security_migrate_pii(
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="only count what would be migrated")] = False,
+    batch_size: Annotated[int, typer.Option("--batch-size", min=1, max=10000, help="rows per committed batch")] = 500,
+    profile: ProfileOpt = None,
+) -> None:
+    """Encrypt legacy plaintext PII (emails, voice files, embeddings); prints counts only.
+
+    Run after migrations 0005-0010, verify, then apply 0011. Safe to re-run.
+    """
+    from ddi_ai.config.loader import ConfigError, load_config
+    from ddi_ai.security.crypto import DecryptionError, KeyUnavailableError
+    from ddi_ai.security.migrate_pii import PiiMigrationError, format_report
+
+    try:
+        config = load_config(profile.value if profile else None)
+    except ConfigError as exc:
+        err.print(f"error: {exc}")
+        raise typer.Exit(EXIT_USAGE) from None
+    try:
+        report = asyncio.run(_migrate_pii(config, dry_run=dry_run, batch_size=batch_size))
+    except (KeyUnavailableError, PiiMigrationError) as exc:  # messages name settings/columns, never values
+        err.print(f"refused: {exc}", markup=False)
+        raise typer.Exit(EXIT_FAILURE) from None
+    except DecryptionError:
+        err.print("refused: a stored data key does not unwrap under DDI_DATA_KEK (wrong KEK?)", markup=False)
+        raise typer.Exit(EXIT_FAILURE) from None
+    except Exception as exc:  # noqa: BLE001 - messages may embed the DB URL, keys or PII; print the type only
+        err.print(
+            f"migrate-pii failed ({type(exc).__name__}); finished batches are kept, run it again to resume",
+            markup=False,
+        )
+        raise typer.Exit(EXIT_FAILURE) from None
+    for line in format_report(report):
+        out.print(line, markup=False, highlight=False, soft_wrap=True)
+    if not report.dry_run and not report.complete:
+        raise typer.Exit(EXIT_FAILURE)
+
+
+# --------------------------------------------------------------- visuals
+
+visuals_app = typer.Typer(help="Visual-rich lectures.", no_args_is_help=True)
+app.add_typer(visuals_app, name="visuals")
+
+
+def _load_config(profile: Profile | None) -> Any:
+    """The app config (monkeypatched in tests)."""
+    from ddi_ai.config.loader import load_config
+
+    return load_config(profile.value if profile else None)
+
+
+def _rerender_pipeline(config: Any, storage: Any) -> Any:
+    """The real :class:`~ddi_ai.visuals.rerender.LessonPipeline` (monkeypatched in tests).
+
+    The lesson stages (Diagram_Renderer call, demo recording, MP4 composition under the
+    existing narration) come from the generation pipeline's ``visual_rerender_hooks``.
+    """
+    from ddi_ai.visuals.rerender import RerenderError, build_default_pipeline
+
+    try:
+        from ddi_ai.orchestrator.stages import visual_rerender_hooks  # type: ignore[attr-defined]
+    except ImportError:
+        raise RerenderError(
+            "the generation pipeline does not provide visual_rerender_hooks (ddi_ai.orchestrator.stages)"
+        ) from None
+    return build_default_pipeline(config, storage, visual_rerender_hooks(config, storage))
+
+
+def _rerender_price(config: Any) -> Any:
+    """``(role, prompt tokens, completion tokens) -> USD`` for the --force-scripts estimate."""
+    from ddi_ai.visuals.rerender import config_price_fn
+
+    return config_price_fn(config)
+
+
+def _prompt_confirmation(phrase: str) -> str:
+    """Typed confirmation for --force-scripts (EOF / Ctrl+C: nothing typed)."""
+    try:
+        return str(typer.prompt(f"Type '{phrase}' to start", default="", show_default=False, err=True))
+    except typer.Abort:
+        return ""
+
+
+def _rewrite_scripts(slug: str, lesson_ids: Sequence[str], *, profile: Profile | None, state: Store | None) -> int:
+    """Rewrite stale scripts through the course's latest run (``resume --from execute --force-scripts``).
+
+    The orchestrator re-synthesises only narration whose text or pacing changed (Req 1.7)
+    and enforces the ElevenLabs credit cap (bugfix 2.19).
+    """
+    chosen = select_course_run(_load_all_runs(state, profile), slug)
+    if chosen is None:
+        err.print(f"error: no run with a completed SPEC phase for {slug} (see ddi list runs)", markup=False)
+        return EXIT_FAILURE
+    err.print(f"{slug}: rewriting {len(lesson_ids)} script(s) via run {chosen.id}", markup=False, soft_wrap=True)
+    argv = build_resume_argv(
+        str(chosen.id), from_phase="execute", lessons=",".join(lesson_ids),
+        profile=profile, state=state, force_scripts=True,
+    )
+    code, _ = _run_orchestrator(argv, yes=False)
+    return code
+
+
+@visuals_app.command("rerender")
+def visuals_rerender(
+    course: Annotated[list[str], typer.Option(
+        "--course", help="course slug, e.g. docker; repeat for several courses")],
+    force_scripts: Annotated[bool, typer.Option(
+        "--force-scripts",
+        help="first rewrite scripts not written under the current demo policy "
+        "(shows the cost estimate and asks you to type the course slug(s))")] = False,
+    profile: ProfileOpt = None,
+    state: StoreOpt = None,
+) -> None:
+    """Re-render lesson Visuals of existing courses, reusing scripts and narration.
+
+    Lessons with a missing or unreadable script or narration are skipped and flagged
+    for human review. Only lessons whose Visual_Plan or render inputs changed, or that
+    fail the Visual_Gate, are re-rendered; the rest are reused.
+    """
+    from ddi_ai.config.loader import ConfigError
+    from ddi_ai.llm.errors import LLMAccountError
+    from ddi_ai.visuals import rerender as rr
+
+    slugs = list(dict.fromkeys(slugify(c) for c in course))
+    try:
+        for slug in slugs:
+            rr.check_slug(slug)
+    except rr.RerenderError as exc:
+        err.print(f"error: {exc}", markup=False)
+        raise typer.Exit(EXIT_USAGE) from None
+    try:
+        config = _load_config(profile)
+    except ConfigError as exc:
+        err.print(f"error: {exc}")
+        raise typer.Exit(EXIT_USAGE) from None
+    try:
+        storage = _get_storage()
+        unknown = [s for s in slugs if not rr.course_exists(storage, s)]
+    except Exception as exc:  # noqa: BLE001 - storage misconfiguration is reported, not raised
+        err.print(f"course storage unavailable ({type(exc).__name__})")
+        raise typer.Exit(EXIT_FAILURE) from None
+    if unknown:
+        err.print(f"error: no such course: {', '.join(unknown)} (see ddi list courses)", markup=False)
+        raise typer.Exit(EXIT_FAILURE)
+    try:
+        pipeline = _rerender_pipeline(config, storage)
+    except rr.RerenderError as exc:
+        err.print(f"error: {exc}; nothing was changed", markup=False, soft_wrap=True)
+        raise typer.Exit(EXIT_FAILURE) from None
+
+    if force_scripts:
+        estimate = rr.estimate_force_scripts(
+            storage, slugs, demo_target=float(config.video.demo_ratio_target), price=_rerender_price(config),
+        )
+        for line in estimate.lines():
+            out.print(line, markup=False, highlight=False, soft_wrap=True)
+        phrase = rr.confirmation_phrase(slugs)
+        if not rr.confirmed(_prompt_confirmation(phrase), phrase):
+            err.print(
+                "aborted: confirmation did not match; no scripts, audio or videos were changed",
+                markup=False, soft_wrap=True,
+            )
+            raise typer.Exit(EXIT_ABORTED)
+        for slug, ids in estimate.scripts.items():
+            if not ids:
+                continue
+            code = _rewrite_scripts(slug, list(ids), profile=profile, state=state)
+            if code != EXIT_OK:
+                err.print(f"{slug}: script rewrite stopped (exit {code}); visual re-render not started", markup=False)
+                raise typer.Exit(code)
+
+    max_per_beat = int(config.visuals.max_sentences_per_beat)
+    worst = EXIT_OK
+    for slug in slugs:
+        err.print(f"{slug}: re-rendering Visuals", markup=False)
+        try:
+            result = asyncio.run(rr.rerender_course(storage, slug, pipeline, max_per_beat=max_per_beat))
+        except LLMAccountError as exc:
+            err.print(f"[bold red]LLM provider account problem: the re-render stopped.[/bold red] {escape(str(exc))}")
+            raise typer.Exit(EXIT_FAILURE) from None
+        for line in result.lines():
+            out.print(line, markup=False, highlight=False, soft_wrap=True)
+        out.print(f"  QA report: {rr.report_key(slug)}", markup=False, highlight=False, soft_wrap=True)
+        if result.needs_human_review:
+            worst = EXIT_FAILURE
+    raise typer.Exit(worst)
 
 
 def run(argv: Sequence[str] | None = None) -> None:

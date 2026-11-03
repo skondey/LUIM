@@ -7,20 +7,24 @@ import { isSafeAppPath } from '../routes/safePath';
 
 function safeRedirect(from: unknown): string {
   // Only allow in-app paths (no '//' or '/\' prefixes) so the redirect cannot leave the site.
-  if (isSafeAppPath(from) && from !== '/login') {
+  if (isSafeAppPath(from) && !/^\/(login|sign-in)(?:[?#]|$)/.test(from)) {
     return from;
   }
   return '/courses/new';
 }
 
 export default function LoginPage() {
-  const { login, isAuthenticated } = useAuth();
+  const { signIn, completeMfa, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const target = safeRedirect((location.state as { from?: unknown } | null)?.from);
+  const target = safeRedirect(
+    new URLSearchParams(location.search).get('next') ?? (location.state as { from?: unknown } | null)?.from,
+  );
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [challengeId, setChallengeId] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -28,19 +32,26 @@ export default function LoginPage() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!email.trim() || !password) {
-      setError('Enter your email and password.');
+    if (challengeId ? !code.trim() : !email.trim() || !password) {
+      setError(challengeId ? 'Enter your authentication code.' : 'Enter your email and password.');
       return;
     }
     setSubmitting(true);
     setError(null);
     try {
-      await login(email.trim(), password);
-      navigate(target, { replace: true });
+      const result = challengeId ? await completeMfa(challengeId, code.trim()) : await signIn(email.trim(), password);
+      if (result.status === 'mfa_required') {
+        setChallengeId(result.challengeId);
+        setPassword('');
+      } else {
+        navigate(result.status === 'mfa_enrolment_required' ? '/mfa/enrol' : target, { replace: true });
+      }
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401
-          ? 'Email or password is incorrect.'
+          ? challengeId
+            ? 'That code is not valid.'
+            : 'Email or password is incorrect.'
           : err instanceof Error
             ? err.message
             : 'Sign-in failed.',
@@ -56,6 +67,24 @@ export default function LoginPage() {
         <img src={logo} alt="Desert Diamond" className="mx-auto mb-6 h-12 w-auto" />
         <h1 className="mb-6 text-center font-heading text-2xl font-semibold text-brand-navy">Sign in to DDI-Ai</h1>
         <form onSubmit={onSubmit} noValidate className="space-y-4">
+          {challengeId ? (
+            <div>
+              <label htmlFor="login-mfa-code" className="mb-1 block text-sm font-medium text-slate-800">
+                Authentication code or recovery code
+              </label>
+              <input
+                id="login-mfa-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                required
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                className="w-full rounded border border-slate-300 px-3 py-2 focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-gold"
+              />
+            </div>
+          ) : (
+          <>
           <div>
             <label htmlFor="login-email" className="mb-1 block text-sm font-medium text-slate-800">
               Email
@@ -84,6 +113,8 @@ export default function LoginPage() {
               className="w-full rounded border border-slate-300 px-3 py-2 focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-gold"
             />
           </div>
+          </>
+          )}
           {error && (
             <p role="alert" className="text-sm text-red-700">
               {error}

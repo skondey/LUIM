@@ -14,15 +14,14 @@
   with no content (Req 7.7). Local storage is served with ``FileResponse``, which
   handles ``Range``; other backends use :func:`parse_byte_range`.
 
-Integration hooks (wired in task 7.17, not here):
+Integration hooks (overridden by :func:`ddi_ai.api.main.create_app`):
 
-* :func:`get_media_access` returns the caller's :class:`MediaAccess`. Until the
-  gate is wired it returns no Subject, so ``decide()`` answers 401 (fail closed).
-  Task 7.17 overrides it with one built from the gate's ``Subject``.
+* :func:`get_media_access` returns the caller's :class:`MediaAccess`. The
+  default has no Subject, so ``decide()`` answers 401 (fail closed); the app
+  builds it from the Access_Gate's ``Subject``.
 * :func:`get_media_catalogue` answers Preview_Lesson and Plan-ref lookups. The
-  default has no previews and no Plan refs.
-
-This router is not included in the app yet (task 7.17).
+  default has no previews and no Plan refs; the app uses
+  :class:`ddi_ai.api.catalogue.ConfigCatalogue`.
 """
 
 from __future__ import annotations

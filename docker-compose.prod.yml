@@ -1,12 +1,21 @@
 # DDI-Ai production stack (tasks 33.1 / 35.3) for a single VPS (e.g. Hostinger KVM 4: 4 vCPU, 16 GB).
 #
 #   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
-#   docker compose --env-file .env.production -f docker-compose.prod.yml exec api alembic upgrade head
+#   then run the migrations in the order of DEPLOYMENT_GUIDE.md "Database migrations"
+#   (alembic upgrade 0010, ddi security migrate-pii and verify, then alembic upgrade head)
 #
 # `--env-file` is required: it feeds ${...} interpolation below (passwords, domain).
 # `env_file` additionally passes every key to the app containers.
 # Only Caddy publishes ports (80/443). Postgres, Redis, the API and the frontend are internal.
 # See docs/DEPLOY_HOSTINGER.md.
+#
+# Encryption at rest (Req 16.2, 16.7): Postgres, Redis, storage/ and backups are bind mounts
+# under DDI_SECURE_ROOT, which must be an opened and mounted LUKS2 volume
+# (default /srv/ddi-secure). Create the directories before the first start:
+#   mkdir -p $DDI_SECURE_ROOT/{postgres,redis,storage,backups}
+#   chown 10001:10001 $DDI_SECURE_ROOT/storage        # the app image runs as uid 10001
+#   chown 999:999 $DDI_SECURE_ROOT/backups && chmod 700 $DDI_SECURE_ROOT/backups   # postgres uid
+# Keep DDI_DATA_KEK / DDI_INDEX_KEY (in .env.production) OFF that volume and out of backups.
 
 x-logging: &logging
   driver: json-file
@@ -26,8 +35,19 @@ x-app: &app
     REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
     STORAGE_BACKEND: local
     STORAGE_PATH: /app/storage
+    # Secrets required by the prod profile: the values come from .env.production
+    # (--env-file interpolation); compose refuses to start when one is missing.
+    JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+    SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
+    DDI_SIGNING_KEY: ${DDI_SIGNING_KEY:?set DDI_SIGNING_KEY}
+    DDI_DATA_KEK: ${DDI_DATA_KEK:?set DDI_DATA_KEK}
+    DDI_INDEX_KEY: ${DDI_INDEX_KEY:?set DDI_INDEX_KEY}
+    STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?set STRIPE_SECRET_KEY}
+    STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:?set STRIPE_WEBHOOK_SECRET}
+    # Optional keys (SMTP_USERNAME/SMTP_PASSWORD, provider API keys incl. the Assistant's LLM
+    # key, BOOTSTRAP_ADMIN_PASSWORD, ...) reach the containers through env_file only.
   volumes:
-    - ddi_storage:/app/storage
+    - ${DDI_SECURE_ROOT:-/srv/ddi-secure}/storage:/app/storage
   depends_on:
     postgres:
       condition: service_healthy
@@ -73,7 +93,7 @@ services:
     # (remove the socket mount and group_add, mount the client certs read-only).
     # If sandboxes are not needed, delete the two lines below.
     volumes:
-      - ddi_storage:/app/storage
+      - ${DDI_SECURE_ROOT:-/srv/ddi-secure}/storage:/app/storage
       - /var/run/docker.sock:/var/run/docker.sock
     group_add:
       - "${DOCKER_GID:-999}"   # gid of /var/run/docker.sock on the host: stat -c %g /var/run/docker.sock
@@ -86,6 +106,25 @@ services:
     deploy:
       resources:
         limits: { cpus: "2.0", memory: 6g }
+
+  # Periodic jobs (Entitlement expiry, webhook-id purge, security alerts, privacy deletions
+  # and retention, cost report). Run exactly ONE beat instance; it only enqueues, the
+  # worker executes. No docker.sock here.
+  beat:
+    <<: *app
+    command: ["celery", "-A", "ddi_ai.workers.celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+    networks: [backend]
+    volumes: []   # enqueues only; no access to storage/
+    healthcheck:
+      # beat writes its schedule file (shelve: maybe .db/.dat suffixes) once it is running.
+      test: ["CMD-SHELL", "ls /tmp/celerybeat-schedule* >/dev/null 2>&1"]
+      interval: 60s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 512m }
 
   frontend:
     build:
@@ -108,7 +147,9 @@ services:
       POSTGRES_USER: ddi_ai
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - ${DDI_SECURE_ROOT:-/srv/ddi-secure}/postgres:/var/lib/postgresql/data
+      # Dump target for backups (scripts/backup.sh, restic); on the LUKS volume too.
+      - ${DDI_SECURE_ROOT:-/srv/ddi-secure}/backups:/backups
     networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ddi_ai -d ddi_ai"]
@@ -121,13 +162,14 @@ services:
       resources:
         limits: { cpus: "1.0", memory: 2g }
 
+  # Required (no profile): sessions/revocation, rate limits, cost caps and the Celery broker.
   redis:
     image: redis:7-alpine
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
     command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
     volumes:
-      - redis_data:/data
+      - ${DDI_SECURE_ROOT:-/srv/ddi-secure}/redis:/data
     networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
@@ -172,9 +214,7 @@ networks:
     name: ddi-backend
     internal: true   # no outbound internet from postgres/redis
 
+# Postgres, Redis, storage and backups are bind mounts under DDI_SECURE_ROOT (see top).
 volumes:
-  postgres_data:
-  redis_data:
-  ddi_storage:
   caddy_data:
   caddy_config:

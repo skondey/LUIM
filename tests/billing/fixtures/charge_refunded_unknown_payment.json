@@ -1,0 +1,32 @@
+{
+  "id": "evt_fake_3RrChargeRefundedManual01",
+  "object": "event",
+  "api_version": "2024-06-20",
+  "created": "{{created}}",
+  "data": {
+    "object": {
+      "id": "ch_fake_3PqLkManualInvoice01",
+      "object": "charge",
+      "amount": 1500,
+      "amount_captured": 1500,
+      "amount_refunded": 1500,
+      "captured": true,
+      "created": "{{created}}",
+      "currency": "usd",
+      "customer": "cus_fake_Q2wOtherCustomer",
+      "description": "Manual invoice created in the dashboard",
+      "disputed": false,
+      "livemode": false,
+      "metadata": {},
+      "paid": true,
+      "payment_intent": "pi_fake_3PqLkManualInvoice01",
+      "refunded": true,
+      "status": "succeeded"
+    },
+    "previous_attributes": {"amount_refunded": 0, "refunded": false}
+  },
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {"id": "req_fake_RefundDashboard02", "idempotency_key": null},
+  "type": "charge.refunded"
+}

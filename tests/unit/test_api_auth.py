@@ -3,9 +3,9 @@
 Offline: in-memory users, fast argon2. Sign-up, sign-in and refresh run on the
 paid-access routes (task 7.16) over the in-memory Auth_Service stack of
 ``tests/api/auth_stack.py``: ``POST /api/auth/login`` and refresh tokens in JSON
-bodies are gone (refresh is cookie-only, sign-up answers 202). The legacy
-``GET /api/auth/me`` / Bearer checks below still use ``create_app`` until task
-7.17 moves them to the Access_Gate.
+bodies are gone (refresh is cookie-only, sign-up answers 202). The other checks
+use ``create_app`` with the Access_Gate (task 7.17): errors are the
+``{"error", "message"}`` envelope, Gate refusals the bare ``{"error"}`` body.
 """
 
 from __future__ import annotations
@@ -114,7 +114,9 @@ def test_expired_tampered_and_foreign_tokens_rejected(env):
     past = TokenService(SECRET, clock=lambda: datetime.now(UTC) - timedelta(hours=1))
     expired = past.issue(uid, "lecturer", "access")
     r = c.get("/api/auth/me", headers={"Authorization": f"Bearer {expired}"})
-    assert r.status_code == 401 and "expired" in r.json()["detail"]
+    # Error envelope (Req 19.4) instead of FastAPI's {"detail": ...}.
+    assert r.status_code == 401 and r.json()["error"] == "authentication_required"
+    assert "expired" in r.json()["message"] and "detail" not in r.json()
 
     good = env.token(uid)
     header, payload, sig = good.split(".")
@@ -183,7 +185,10 @@ def test_role_checks(env):
     assert c.post("/api/courses/generate", json=body, headers=env.auth(lecturer)).status_code == 202
     # Role comes from the store, not the token claim.
     assert c.post("/api/courses/generate", json=body, headers=env.auth(student, "admin")).status_code == 403
-    assert c.get("/api/courses", headers=env.auth(student, "student")).status_code == 200
+    # The course list is a studio page now (Authors/Admins, Req 7.9); Learners used to see it.
+    r = c.get("/api/courses", headers=env.auth(student, "student"))
+    assert r.status_code == 403 and r.json() == {"error": "forbidden"}
+    assert c.get("/api/courses", headers=env.auth(lecturer)).status_code == 200
 
 
 def test_auth_disabled_flag_acts_as_dev_admin(tmp_path):
@@ -235,8 +240,8 @@ def test_enrollment_refuses_another_users_consent(env):
     files = [("files", ("p00.wav", wav_bytes(0.6, sample_rate=16_000), "audio/wav"))]
     data = {"profile_name": "Mine", "consent_id": str(stored.id), "prompt_ids": ["p00"], "durations": ["0.6"]}
     r = env.client.post("/api/voice/enroll/microphone", data=data, files=files, headers=env.auth(a))
-    assert r.status_code == 403
-    assert "no signed consent" in r.json()["detail"]
+    assert r.status_code == 403 and r.json()["error"] == "forbidden"  # error envelope (Req 19.4)
+    assert "no signed consent" in r.json()["message"]
 
 
 def test_slug_validation_rejects_traversal():

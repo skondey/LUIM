@@ -22,8 +22,8 @@ describe('sidebar navigation', () => {
   });
 
   it('links Runs to the last run when known, else to the courses list', () => {
-    expect(items().find((i) => i.icon === 'activity')?.to).toBe('/courses');
-    expect(items('r 1').find((i) => i.icon === 'activity')?.to).toBe('/runs/r%201');
+    expect(items().find((i) => i.id === 'runs')?.to).toBe('/courses');
+    expect(items('r 1').find((i) => i.id === 'runs')?.to).toBe('/runs/r%201');
   });
 
   it('encodes slugs in edit links', () => {

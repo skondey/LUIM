@@ -80,6 +80,7 @@ from ddi_ai.security.crypto import Envelope, aad, blind_index, normalise_email
 if TYPE_CHECKING:  # pragma: no cover
     from ddi_ai.accounts.breach import BreachChecker
     from ddi_ai.config.schema import AppConfig
+    from ddi_ai.security.anomaly import AnomalyDetector
 
 __all__ = [
     "ACTIVE_ADMIN_ROLE",
@@ -293,13 +294,13 @@ class Account:
     email_verified_at: datetime | None = None
     is_active: bool = True
     deletion_state: str | None = None
+    # The address: AES-256-GCM under the "email" DEK (there is no plaintext column, migration 0011).
     email_ct: bytes | None = field(default=None, repr=False)
-    # Plaintext ``users.email`` until migration 0011 drops it.
-    legacy_email: str | None = field(default=None, repr=False)
 
     @property
     def can_sign_in(self) -> bool:
-        return self.is_active and self.deletion_state != "completed"
+        # Pending deletion refuses sign-in too (Req 21.8), not only a completed one.
+        return self.is_active and self.deletion_state is None
 
 
 @dataclass(frozen=True)
@@ -309,7 +310,6 @@ class NewAccount:
     id: uuid.UUID
     email_hmac: str = field(repr=False)
     email_ct: bytes = field(repr=False)
-    legacy_email: str = field(repr=False)
     password_hash: str = field(repr=False)
     display_name_ct: bytes | None = field(default=None, repr=False)
     role: str = ROLE_LEARNER
@@ -325,10 +325,10 @@ class AdminChangeResult:
 
 
 def account_email(account: Account, envelope: Envelope) -> str | None:
-    """The account's address: ``email_ct`` decrypted, else the legacy plaintext column."""
-    if account.email_ct is not None:
-        return envelope.decrypt_text(EMAIL_CATEGORY, account.email_ct, aad("users", "email_ct", account.id))
-    return account.legacy_email
+    """The account's address (``email_ct`` decrypted); None when it has none (e.g. erased)."""
+    if account.email_ct is None:
+        return None
+    return envelope.decrypt_text(EMAIL_CATEGORY, account.email_ct, aad("users", "email_ct", account.id))
 
 
 def current_legal_versions(config: AppConfig, today: date | None = None) -> LegalVersions | None:
@@ -461,7 +461,6 @@ class InMemoryAccountStore:
                 password_hash=account.password_hash,
                 role=account.role,
                 email_ct=account.email_ct,
-                legacy_email=account.legacy_email,
             )
             self.display_names[account.id] = account.display_name_ct
             for doc_type, version in legal:
@@ -564,7 +563,7 @@ class SqlAccountStore:
     def _columns(users: Any) -> list[Any]:
         return [
             users.c.id, users.c.email_hmac, users.c.password_hash, users.c.role, users.c.email_verified_at,
-            users.c.is_active, users.c.deletion_state, users.c.email_ct, users.c.email,
+            users.c.is_active, users.c.deletion_state, users.c.email_ct,
         ]
 
     @staticmethod
@@ -579,22 +578,19 @@ class SqlAccountStore:
             is_active=bool(m["is_active"]),
             deletion_state=m["deletion_state"],
             email_ct=bytes(m["email_ct"]) if m["email_ct"] is not None else None,
-            legacy_email=m["email"],
         )
 
     async def insert_if_absent(
         self, account: NewAccount, *, legal: Sequence[tuple[str, str]], now: datetime
     ) -> tuple[uuid.UUID, bool]:
-        from sqlalchemy import insert, or_, select
+        from sqlalchemy import insert, select
         from sqlalchemy.dialects.postgresql import insert as pg_insert
-        from sqlalchemy.exc import IntegrityError
 
         users, acceptances = self._tables()
         stmt = (
             pg_insert(users)
             .values(
                 id=account.id,
-                email=account.legacy_email,
                 email_ct=account.email_ct,
                 email_hmac=account.email_hmac,
                 display_name_ct=account.display_name_ct,
@@ -604,29 +600,21 @@ class SqlAccountStore:
             .on_conflict_do_nothing(index_elements=[users.c.email_hmac])
             .returning(users.c.id)
         )
-        try:
-            async with self._maker()() as session:
-                row = (await session.execute(stmt)).first()
-                if row is not None:
-                    for doc_type, version in legal:
-                        await session.execute(
-                            insert(acceptances).values(
-                                id=uuid.uuid4(), user_id=row[0], doc_type=doc_type, version=version, accepted_at=now
-                            )
+        async with self._maker()() as session:
+            row = (await session.execute(stmt)).first()
+            if row is not None:
+                for doc_type, version in legal:
+                    await session.execute(
+                        insert(acceptances).values(
+                            id=uuid.uuid4(), user_id=row[0], doc_type=doc_type, version=version, accepted_at=now
                         )
-                    await session.commit()
-                    return row[0], True
-                await session.rollback()
-        except IntegrityError:
-            # The legacy unique users.email (rows not yet given an email_hmac): same outcome.
-            pass
+                    )
+                await session.commit()
+                return row[0], True
+            await session.rollback()
         async with self._maker()() as session:
             existing = (
-                await session.execute(
-                    select(users.c.id).where(
-                        or_(users.c.email_hmac == account.email_hmac, users.c.email == account.legacy_email)
-                    )
-                )
+                await session.execute(select(users.c.id).where(users.c.email_hmac == account.email_hmac))
             ).first()
         if existing is None:  # pragma: no cover - conflict without a matching row
             raise RuntimeError("account insert conflicted but no matching account was found")
@@ -817,8 +805,10 @@ class AuthService:
         index_key: object | None = None,
         legal_versions: LegalVersions | Callable[[], LegalVersions | None] | None = None,
         clock: Clock = _utc_now,
+        detector: AnomalyDetector | None = None,
     ) -> None:
         self.accounts = accounts
+        self.detector = detector  # failed sign-in counters (Req 23.1); optional
         self.hasher = hasher
         self.tokens = tokens
         self.sessions = sessions
@@ -914,6 +904,15 @@ class AuthService:
         await self._enqueue("lockout", user_id, lock_minutes=LOCK_SECONDS // 60)
         await self._audit(ACTION_LOCKOUT, "success", target_id=user_id, ip=ip, details={"notice": True})
 
+    def _note_failed_signin(self, user_id: uuid.UUID | None) -> None:
+        """Count one failed sign-in for anomaly detection (user id only). Never raises."""
+        if self.detector is None:
+            return
+        try:
+            self.detector.record_failed_signin(None if user_id is None else str(user_id))
+        except Exception as exc:  # noqa: BLE001 - detection must not change the sign-in outcome
+            logger.warning("failed sign-in not counted (%s)", type(exc).__name__)
+
     async def _count_failure(self, user_id: uuid.UUID, ip: str | None) -> bool:
         """Record a failed attempt toward the lockout; True when the account is now locked."""
         outcome = self.lockout.record_failure(user_id)
@@ -964,7 +963,6 @@ class AuthService:
             id=user_id,
             email_hmac=self._email_hmac(normalised),
             email_ct=self.envelope.encrypt(EMAIL_CATEGORY, normalised, aad("users", "email_ct", user_id)),
-            legacy_email=normalised,
             password_hash=password_hash,
             display_name_ct=(
                 self.envelope.encrypt(PROFILE_CATEGORY, name, aad("users", "display_name_ct", user_id))
@@ -1058,18 +1056,22 @@ class AuthService:
         account = await self._lookup(email)
         if account is None:
             await self._verify(await self._dummy(), submitted)  # same argon2 cost as a known address
+            self._note_failed_signin(None)
             await self._audit(ACTION_SIGN_IN, "failure", ip=ip, details={"reason": "unknown_account"})
             raise SignInFailed()
 
         uid = account.id
         password_ok = await self._verify(account.password_hash, submitted)
         if self.lockout.is_locked(uid):
+            self._note_failed_signin(uid)
             await self._audit(ACTION_SIGN_IN, "failure", target_id=uid, ip=ip, details={"reason": "locked"})
             raise SignInFailed()
         if not account.can_sign_in:
+            self._note_failed_signin(uid)
             await self._audit(ACTION_SIGN_IN, "failure", target_id=uid, ip=ip, details={"reason": "deactivated"})
             raise SignInFailed()
         if not password_ok:
+            self._note_failed_signin(uid)
             locked = await self._count_failure(uid, ip)
             await self._audit(
                 ACTION_SIGN_IN, "failure", target_id=uid, ip=ip,
@@ -1107,6 +1109,7 @@ class AuthService:
         try:
             challenge, method = await self.mfa.complete_challenge(challenge_id, code)
         except MfaCodeInvalid as exc:
+            self._note_failed_signin(exc.user_id)
             if exc.user_id is None:
                 await self._audit(ACTION_MFA_CHALLENGE, "failure", ip=ip, details={"reason": "unknown_challenge"})
             else:
@@ -1237,11 +1240,19 @@ class AuthService:
     async def deactivate(
         self, admin: object, user_id: object, reason: object, ip: str | None = None
     ) -> AdminChangeResult:
-        """Deactivate an account (Req 13.4): audited atomically, then a Security_Event. Data is kept."""
+        """Deactivate an account (Req 13.4, 13.7): audited atomically, then a Security_Event. Data is kept.
+
+        Refused for the Admin's own account and for the last active Admin.
+        """
         target = _as_uuid(user_id)
         admin_id = await self._require_admin(admin, ACTION_DEACTIVATE, target, ip)
         if target is None:
             raise await self._reject(ACTION_DEACTIVATE, admin_id, None, ip, "not_found", "User not found.", 404)
+        if target == admin_id:  # Req 13.7: an Admin cannot deactivate their own account
+            raise await self._reject(
+                ACTION_DEACTIVATE, admin_id, target, ip, "self_deactivation",
+                "You cannot deactivate your own account.", 409,
+            )
         text = _check_reason(reason)
         if text is None:
             raise await self._reject(

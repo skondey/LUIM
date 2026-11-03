@@ -204,25 +204,27 @@ def test_unknown_visual_type_names_line_and_rule() -> None:
 
 
 @pytest.mark.parametrize(
-    ("bad_line", "rule"),
+    ("bad_line", "rule", "element"),
     [
-        ("node a : c", "element"),
-        ('node a : c "A" icon=', "element"),
-        ('edge a => b "x"', "connection"),
-        ('category c Label', "category"),
-        ("code k lines=3", "code"),
-        ("code k lines=5-2", "code"),
-        ("step show a at intro.b1", "step"),
-        ("step fade a at intro.b1:0", "step"),
-        ('box a "A"', "line"),
-        ('category c "bad \\q"', "string"),
-        ("visual flow again", "header"),
+        ("node a : c", "element", None),
+        ('node a : c "A" icon=', "element", None),
+        ('edge a => b "x"', "connection", None),
+        ('category c Label', "category", None),
+        ("code k lines=3", "code", None),
+        # The line parses, so the bad range also names its code block (Req 31.2: line and/or element).
+        ("code k lines=5-2", "code", "k"),
+        ("step show a at intro.b1", "step", None),
+        ("step fade a at intro.b1:0", "step", None),
+        ('box a "A"', "line", None),
+        ('category c "bad \\q"', "string", None),
+        ("visual flow again", "header", None),
     ],
 )
-def test_syntax_errors_name_line_and_rule(bad_line: str, rule: str) -> None:
+def test_syntax_errors_name_line_and_rule(bad_line: str, rule: str, element: str | None) -> None:
     err = _issue_of(f'visual flow f1\ncategory ok "OK"\n{bad_line}\n')
-    assert (err.line, err.rule) == (3, rule)
-    assert str(err).startswith("invalid Diagram_Spec: line 3: [" + rule + "]")
+    assert (err.line, err.rule, err.element) == (3, rule, element)
+    where = "line 3" if element is None else f"line 3, element {element!r}"
+    assert str(err).startswith(f"invalid Diagram_Spec: {where}: [{rule}]")
 
 
 def test_missing_or_empty_header() -> None:

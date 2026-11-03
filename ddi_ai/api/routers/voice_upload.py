@@ -3,8 +3,11 @@
 Endpoints:
 
 * ``POST /api/voice/enroll/upload`` (multipart: ``file``, ``consent_id``, ``profile_name``):
-  consent check first, magic-byte format sniffing (WAV/MP3/M4A/FLAC/OGG/MP4),
-  size cap (``voice.enrollment.max_total_mb``), then
+  consent check first, size cap (the smaller of ``voice.enrollment.max_total_mb``
+  and ``security.voice_upload_max_mb``, 413), then the content type is decided
+  from the bytes by :func:`ddi_ai.security.uploads.check_type` (WAV/MP3/M4A/FLAC/
+  OGG/MP4 family; the client file name and ``Content-Type`` are ignored, 415
+  naming the allowed types; Req 19.6), then
   :func:`ddi_ai.voice_engine.upload.process_upload` cuts 5-15 s scored clips.
   Clips go to ``voice/uploads/<id>/clips/<clip_id>.wav.enc`` (encrypted with the
   voice key, :class:`~ddi_ai.voice_engine.encryption.VoiceVault`, Req 16.3),
@@ -26,7 +29,8 @@ Endpoints:
   the provider accepts per clone (ElevenLabs: 25) are merged, not dropped.
 
 Uploads are visible to the speaker, the uploader and admins only; anyone else
-gets 404 (no enumeration).
+gets 404 (no enumeration). Every route declares :data:`~ddi_ai.api.policies.STUDIO`
+(:data:`ddi_ai.api.routers.voice.studio_user`).
 """
 
 from __future__ import annotations
@@ -41,7 +45,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Respons
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from ddi_ai.api.auth import AuthUser, require_role
+from ddi_ai.api.auth import AuthUser
 from ddi_ai.api.deps import VoiceRepos, get_config, get_provider, get_repos, get_storage, get_voice_vault
 from ddi_ai.api.routers.voice import (
     HTTP_413,
@@ -51,16 +55,17 @@ from ddi_ai.api.routers.voice import (
     _check_consent_for_enrollment,
     _discard,
     _provider_label,
-    _read_capped,
     clone_verified_voice,
     pending_warning,
     record_self_attestation,
     require_self_attestation,
+    studio_user,
     with_self_attestation,
 )
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.models.base import utc_now
 from ddi_ai.models.voice import ConsentRecord, VoiceProfile
+from ddi_ai.security import uploads as secure_uploads
 from ddi_ai.storage.errors import ConflictError
 from ddi_ai.storage.files import FileStorage
 from ddi_ai.voice_engine import upload as upload_engine
@@ -195,6 +200,33 @@ def _save_meta(storage: FileStorage, meta: dict[str, Any]) -> None:
     storage.save(_meta_key(meta["upload_id"]), json.dumps(meta, indent=2).encode("utf-8"))
 
 
+def upload_limit(config: AppConfig) -> int:
+    """Byte cap: the smaller of ``voice.enrollment.max_total_mb`` and ``security.voice_upload_max_mb``."""
+    enrollment = int(config.voice.enrollment.max_total_mb * MB)
+    return min(enrollment, secure_uploads.upload_limit_bytes("voice", config))
+
+
+async def _read_checked_upload(file: UploadFile, config: AppConfig) -> tuple[bytes, str]:
+    """Read at most the cap and decide the type from the bytes (Req 19.6).
+
+    The original upload stays in memory only (it is never stored, data
+    minimisation), so :func:`~ddi_ai.security.uploads.store_upload` is not used;
+    the type and size rules are the same. Returns ``(data, decoder format)``.
+    """
+    limit = upload_limit(config)
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(HTTP_413, f"The file is larger than the {limit / MB:g} MB limit for voice uploads.")
+    try:
+        allowed = secure_uploads.check_type("voice", data)
+    except secure_uploads.UploadRejected as exc:
+        raise HTTPException(exc.status_code, exc.message) from exc
+    except secure_uploads.UploadSniffUnavailable as exc:
+        logger.error("voice upload refused: %s", exc)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "upload checks are unavailable") from exc
+    return data, allowed.format
+
+
 def _consent_for(repos: VoiceRepos, consent_id: str, user: AuthUser) -> Any:
     stored = repos.consents.get(consent_id)
     if stored is None or (stored.record.speaker_id != user.id and not user.is_admin):
@@ -217,7 +249,7 @@ async def enroll_upload(
     repos: VoiceRepos = Depends(get_repos),
     storage: FileStorage = Depends(get_storage),
     vault: VoiceVault = Depends(get_voice_vault),
-    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    user: AuthUser = Depends(studio_user),
 ) -> UploadResponse:
     vault.bind(user.id)
     name = " ".join(profile_name.split())
@@ -228,13 +260,7 @@ async def enroll_upload(
     # Clips are stored encrypted only: without the voice key refuse before processing (Req 16.9).
     vault.require_key("store_recording")
 
-    data = await _read_capped(file, int(config.voice.enrollment.max_total_mb * MB))
-    fmt = upload_engine.sniff_format(data)
-    if fmt is None:
-        raise HTTPException(
-            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            f"file {file.filename!r} is not WAV, MP3, M4A, FLAC, OGG or MP4 audio",
-        )
+    data, fmt = await _read_checked_upload(file, config)
     try:
         analysis = await run_in_threadpool(
             upload_engine.process_upload, data, fmt, ffmpeg_path=config.video.ffmpeg_path
@@ -258,7 +284,6 @@ async def enroll_upload(
         "profile_name": name,
         "status": "pending_review",
         "created_at": utc_now().isoformat(),
-        "filename": (file.filename or "")[:255],
         "format": analysis.format,
         "decoder": analysis.decoder,
         "duration_seconds": analysis.duration_seconds,
@@ -277,7 +302,7 @@ async def enroll_upload(
 async def list_upload_clips(
     upload_id: UploadId,
     storage: FileStorage = Depends(get_storage),
-    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    user: AuthUser = Depends(studio_user),
 ) -> UploadResponse:
     return _response(_load_meta(storage, upload_id, user))
 
@@ -288,7 +313,7 @@ async def get_upload_clip_audio(
     clip_id: Annotated[str, Path(pattern=CLIP_ID_PATTERN)],
     storage: FileStorage = Depends(get_storage),
     vault: VoiceVault = Depends(get_voice_vault),
-    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    user: AuthUser = Depends(studio_user),
 ) -> Response:
     vault.bind(user.id)
     _load_meta(storage, upload_id, user)
@@ -310,7 +335,7 @@ async def approve_upload_clips(
     storage: FileStorage = Depends(get_storage),
     provider: VoiceProvider = Depends(get_provider),
     vault: VoiceVault = Depends(get_voice_vault),
-    user: AuthUser = Depends(require_role("admin", "lecturer")),
+    user: AuthUser = Depends(studio_user),
 ) -> EnrollmentResponse:
     vault.bind(user.id)
     meta = _load_meta(storage, upload_id, user)

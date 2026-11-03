@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { approveClips } from '../components/upload/uploadApi';
-import { setAuthTokenGetter } from './client';
+import { setAccessToken } from './client';
 import {
   attestOwnVoice,
   createVerificationChallenge,
@@ -24,7 +24,7 @@ describe('live verification API calls', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
-    setAuthTokenGetter(() => 'tok');
+    setAccessToken('tok');
   });
 
   afterEach(() => {
@@ -168,7 +168,7 @@ describe('listConsents', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
-    setAuthTokenGetter(() => 'tok');
+    setAccessToken('tok');
   });
 
   afterEach(() => {

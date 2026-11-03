@@ -35,7 +35,7 @@ from ddi_ai.accounts.tokens import AuthTokens, InMemoryAuthTokenStore
 from ddi_ai.api.routers import auth as auth_routes
 from ddi_ai.api.routers import me as me_routes
 from ddi_ai.security.audit import InMemoryAuditStore
-from ddi_ai.security.crypto import Envelope, blind_index
+from ddi_ai.security.crypto import Envelope, aad, blind_index, normalise_email
 from ddi_ai.security.errors import install_error_handlers
 from ddi_ai.security.ratelimit import InMemoryRateLimiter
 from ddi_ai.workers.auth_mail import AuthMailJobs, InlineMailQueue
@@ -139,7 +139,8 @@ class AuthStack:
         self.accounts.add(
             Account(
                 id=uid, email_hmac=blind_index(email, INDEX_KEY), password_hash=self.service.hasher.hash(password),
-                role=role, email_verified_at=self.clock() if verified else None, legacy_email=email,
+                role=role, email_verified_at=self.clock() if verified else None,
+                email_ct=self.service.envelope.encrypt("email", normalise_email(email), aad("users", "email_ct", uid)),
             )
         )
         self.mfa_store.add_user(uid, self.accounts.accounts[uid].password_hash)

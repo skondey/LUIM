@@ -147,6 +147,9 @@ def test_invalid_max_actions_argument_is_a_caller_error(bad: object) -> None:
         '{"message":"x","actions":' + "[" * 30_000 + "]" * 30_000 + "}",
         '{"message":"x","sources":[' + '{"a":' * 10_000 + "1" + "}" * 10_000 + "]}",
     ],
+    # Short ids: the default id embeds the whole string, and pytest copies the test
+    # id into PYTEST_CURRENT_TEST, which Windows caps at 32,767 characters.
+    ids=["nested-arrays", "nested-actions", "nested-source-objects"],
 )
 def test_deeply_nested_json_raises_only_parse_error(text: str) -> None:
     with pytest.raises(ResponseParseError):
@@ -156,6 +159,7 @@ def test_deeply_nested_json_raises_only_parse_error(text: str) -> None:
 @pytest.mark.parametrize(
     "value",
     [None, 42, ["{}"], {"message": "hi"}, b"\xff\xfe", "\ufeff" + '{"message":"x"}', "x" * (TEXT_MAX_CHARS + 1)],
+    ids=["none", "int", "list", "dict", "bytes", "bom-prefixed", "oversized"],
 )
 def test_non_text_and_oversized_input_raise_only_parse_error(value: object) -> None:
     with pytest.raises(ResponseParseError):

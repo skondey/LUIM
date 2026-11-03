@@ -1,0 +1,399 @@
+# DDI-Ai CI (paid-access task 25.1; Req 14.10, 15.2, 15.6, 16.8, 23.4, 23.5, 23.8, 26.6, 28.1, 28.9).
+#
+# Every job must pass. There is no `continue-on-error` anywhere: a scanner that cannot run
+# (download, database or network failure, unparseable report) fails its job, the same as a finding.
+# Third-party actions and tool binaries are pinned to exact versions; binaries are checked
+# against the release checksum file before use.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "20.18.1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  GITLEAKS_VERSION: "8.21.2"
+  TRIVY_VERSION: "0.57.1"
+  PIP_AUDIT_VERSION: "2.7.3"
+
+jobs:
+  # ------------------------------------------------------------------ backend
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      HYPOTHESIS_PROFILE: ci
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.3.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install Python dependencies
+        run: |
+          python -m pip install -r requirements.txt -r requirements-dev.txt -r requirements-prod.txt -r requirements-voice.txt
+          # resemblyzer pulls the old `webrtcvad`, which overwrites the module from webrtcvad-wheels
+          # (see requirements-voice.txt); restore it.
+          python -m pip install --force-reinstall --no-deps webrtcvad-wheels==2.0.14
+      - name: pytest (Hypothesis ci profile, no integration tests)
+        run: python -m pytest -m "not integration"
+
+  # Assistant adversarial set (Req 26.6). The deterministic variant always runs; the live
+  # variant runs only when the ASSISTANT_EVAL_API_KEY repository secret is configured.
+  assistant-adversarial:
+    name: Assistant adversarial set
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      HYPOTHESIS_PROFILE: ci
+      ASSISTANT_EVAL_API_KEY: ${{ secrets.ASSISTANT_EVAL_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.3.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt
+      - name: pytest tests/assistant/test_adversarial.py
+        run: python -m pytest tests/assistant/test_adversarial.py
+
+  # ----------------------------------------------------------------- frontend
+  frontend:
+    name: Frontend tests, typecheck and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-node@v4.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: vitest
+        run: npx vitest --run
+      - name: tsc
+        run: npx tsc --noEmit
+      - name: build
+        run: npx vite build
+      - name: Upload dist for the secret scan
+        uses: actions/upload-artifact@v4.4.3
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          if-no-files-found: error
+          retention-days: 3
+
+  # Accessibility (Req 28.1): Playwright + axe specs from frontend/e2e (task 25.6).
+  # The steps are skipped while frontend/e2e does not exist yet.
+  a11y:
+    name: Accessibility (Playwright + axe)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: No accessibility specs yet
+        if: hashFiles('frontend/e2e/**') == ''
+        run: echo "::notice::frontend/e2e not found; accessibility checks skipped (task 25.6)"
+      - uses: actions/setup-node@v4.1.0
+        if: hashFiles('frontend/e2e/**') != ''
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - if: hashFiles('frontend/e2e/**') != ''
+        run: npm ci
+      - name: Install Playwright browser
+        if: hashFiles('frontend/e2e/**') != ''
+        run: npx playwright install --with-deps chromium
+      - name: playwright test e2e
+        if: hashFiles('frontend/e2e/**') != ''
+        run: npx playwright test e2e
+
+  # ------------------------------------------------------- dependency audits
+  # pip-audit (Req 23.4): fail on a HIGH or CRITICAL vulnerability that has a fixed version.
+  # pip-audit reports vulnerabilities and fix versions but no severity, so:
+  #   1. pip-audit --strict audits every requirements file (transitive deps resolved) against
+  #      OSV and writes JSON. --strict makes an unauditable dependency an error.
+  #   2. An inline filter keeps vulnerabilities with non-empty `fix_versions`, looks up each
+  #      one's GHSA record on api.osv.dev and reads `database_specific.severity`.
+  #   3. HIGH/CRITICAL fails the job. A fixable vulnerability whose severity cannot be found
+  #      (no GHSA alias) also fails (fail closed). Lookup errors fail the job.
+  pip-audit:
+    name: pip-audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.3.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install pip-audit
+        run: python -m pip install "pip-audit==${PIP_AUDIT_VERSION}"
+      - name: Audit requirements
+        run: |
+          rm -f pip-audit.json
+          status=0
+          pip-audit --strict --vulnerability-service osv --progress-spinner off \
+            -r requirements.txt -r requirements-dev.txt -r requirements-prod.txt -r requirements-voice.txt \
+            --format json --output pip-audit.json || status=$?
+          echo "pip-audit exit status: ${status} (1 = vulnerabilities found or error; the report decides)"
+          if [ ! -s pip-audit.json ]; then
+            echo "::error::pip-audit produced no report"
+            exit 1
+          fi
+      - name: Fail on fixable HIGH/CRITICAL
+        run: |
+          python - <<'PY'
+          import json
+          import sys
+          import urllib.request
+
+          with open("pip-audit.json", encoding="utf-8") as fh:
+              report = json.load(fh)
+          deps = report.get("dependencies") if isinstance(report, dict) else None
+          if not isinstance(deps, list):
+              sys.exit("::error::unexpected pip-audit report format")
+
+          cache = {}
+
+          def ghsa_severity(vuln_id):
+              if vuln_id not in cache:
+                  url = f"https://api.osv.dev/v1/vulns/{vuln_id}"
+                  with urllib.request.urlopen(url, timeout=30) as resp:  # errors fail the job
+                      record = json.load(resp)
+                  cache[vuln_id] = str((record.get("database_specific") or {}).get("severity") or "").upper()
+              return cache[vuln_id]
+
+          failures = []
+          for dep in deps:
+              if dep.get("skip_reason"):
+                  sys.exit(f"::error::{dep.get('name')} was not audited: {dep['skip_reason']}")
+              for vuln in dep.get("vulns", []):
+                  if not vuln.get("fix_versions"):
+                      continue  # no fix available: reported by pip-audit above, not a failure
+                  ids = [vuln["id"], *vuln.get("aliases", [])]
+                  severities = [ghsa_severity(i) for i in ids if i.startswith("GHSA-")]
+                  severity = next((s for s in severities if s), "UNKNOWN")
+                  if severity in {"HIGH", "CRITICAL", "UNKNOWN"}:
+                      failures.append(
+                          f"{dep['name']}=={dep['version']} {vuln['id']} severity={severity} "
+                          f"fix={','.join(vuln['fix_versions'])}"
+                      )
+
+          for line in failures:
+              print(f"::error::{line}")
+          if failures:
+              sys.exit(1)
+          print("pip-audit: no fixable HIGH/CRITICAL vulnerabilities")
+          PY
+
+  # npm audit (Req 23.4): fail on HIGH/CRITICAL advisories that have a fix (`fixAvailable`).
+  npm-audit:
+    name: npm audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-node@v4.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: npm audit --audit-level=high (fixable only)
+        run: |
+          status=0
+          npm audit --audit-level=high --json > npm-audit.json || status=$?
+          echo "npm audit exit status: ${status} (non-zero = advisories at/above high or error; the report decides)"
+          node - <<'JS'
+          const fs = require('node:fs');
+          let report;
+          try {
+            report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
+          } catch (err) {
+            console.log(`::error::npm audit report unreadable: ${err.message}`);
+            process.exit(1);
+          }
+          if (report.error || typeof report.vulnerabilities !== 'object' || report.vulnerabilities === null) {
+            console.log(`::error::npm audit failed: ${JSON.stringify(report.error ?? report).slice(0, 500)}`);
+            process.exit(1);
+          }
+          const failing = Object.entries(report.vulnerabilities)
+            .filter(([, v]) => ['high', 'critical'].includes(v.severity) && v.fixAvailable);
+          for (const [name, v] of failing) {
+            const fix = typeof v.fixAvailable === 'object' ? `${v.fixAvailable.name}@${v.fixAvailable.version}` : 'npm audit fix';
+            console.log(`::error::${name} ${v.severity} (range ${v.range}); fix: ${fix}`);
+          }
+          if (failing.length) process.exit(1);
+          console.log('npm audit: no fixable high/critical advisories');
+          JS
+
+  # ------------------------------------------------------------- image scan
+  # trivy (Req 23.5): every built image, HIGH/CRITICAL with a fixed version fails.
+  trivy:
+    name: trivy image (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            dockerfile: Dockerfile
+            image: ddi-ai:ci
+          - name: frontend
+            dockerfile: frontend/Dockerfile
+            image: ddi-ai-frontend:ci
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Install trivy
+        run: |
+          mkdir -p "$RUNNER_TEMP/trivy" && cd "$RUNNER_TEMP/trivy"
+          base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          tarball="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSLO "$base/$tarball"
+          curl -fsSLO "$base/trivy_${TRIVY_VERSION}_checksums.txt"
+          sha256sum --check --ignore-missing --strict "trivy_${TRIVY_VERSION}_checksums.txt"
+          tar -xzf "$tarball" trivy
+          echo "$RUNNER_TEMP/trivy" >> "$GITHUB_PATH"
+      - name: Build image
+        env:
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          IMAGE: ${{ matrix.image }}
+        run: docker build -f "$DOCKERFILE" -t "$IMAGE" .
+      - name: trivy image
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress --timeout 15m "$IMAGE"
+
+  # ------------------------------------------------------------ secret scan
+  # gitleaks (Req 23.8) over the pushed/PR commit range and over the built frontend bundle.
+  # --redact keeps any matched secret out of the log.
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    needs: frontend
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          mkdir -p "$RUNNER_TEMP/gitleaks" && cd "$RUNNER_TEMP/gitleaks"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "$base/$tarball"
+          curl -fsSLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sha256sum --check --ignore-missing --strict "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          tar -xzf "$tarball" gitleaks
+          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
+      - name: gitleaks over the commit range
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          range=""
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            range="${PR_BASE}..${PR_HEAD}"
+          elif [ -n "$PUSH_BEFORE" ] && ! [[ "$PUSH_BEFORE" =~ ^0+$ ]] && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+            range="${PUSH_BEFORE}..${HEAD_SHA}"
+          fi
+          if [ -n "$range" ]; then
+            echo "Scanning commits ${range}"
+            gitleaks git --redact --exit-code 1 --log-opts="$range" .
+          else
+            echo "No usable base commit; scanning the full history"
+            gitleaks git --redact --exit-code 1 .
+          fi
+      - name: Download frontend dist
+        uses: actions/download-artifact@v4.1.8
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - name: gitleaks over frontend/dist
+        run: gitleaks dir --redact --exit-code 1 frontend/dist
+
+  # ---------------------------------------------------------------- checkers
+  checks:
+    name: Repository checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.3.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - uses: actions/setup-node@v4.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Dependency and image pins (Req 23.6)
+        run: python scripts/check_pins.py
+      - name: PII inventory (Req 15.2, 15.6)
+        run: python scripts/check_pii_inventory.py
+      - name: Sidebar menu icons (Req 14.10)
+        run: node scripts/check-menu-icons.mjs
+      - name: OpenAPI bounds (Req 19.4)
+        run: python scripts/check_openapi_bounds.py
+      - name: Incident runbook freshness (Req 23.3)
+        run: python scripts/check_runbook_freshness.py
+      # Req 16.8: the production secret check must REJECT the unfilled example file. The job
+      # fails unless the check exits 1 with its own failure message, so a crash or import error
+      # (also exit 1) does not count as the expected rejection.
+      - name: Production secret check rejects .env.production.example (Req 16.8)
+        run: |
+          set +e
+          python - 2> secret-check.err <<'PY'
+          from dotenv import dotenv_values
+
+          from ddi_ai.config.loader import load_config
+          from ddi_ai.security.secrets_check import enforce_or_exit
+
+          env = {k: v for k, v in dotenv_values(".env.production.example").items() if v is not None}
+          # strict=False: let the secret check itself, not the loader's strict checks, report.
+          enforce_or_exit(load_config("prod", env=env, strict=False))
+          PY
+          status=$?
+          set -e
+          cat secret-check.err
+          if [ "$status" -ne 1 ] || ! grep -q "production secret check failed" secret-check.err; then
+            echo "::error::expected the production secret check to reject .env.production.example (exit ${status})"
+            exit 1
+          fi
+          echo "Production secret check rejected .env.production.example as expected"

@@ -76,8 +76,18 @@ from ddi_ai.cache.reuse import fingerprint, remember, reusable_outputs
 from ddi_ai.models.base import DomainModel, utc_now
 from ddi_ai.storage.files import FileStorage
 from ddi_ai.templates.lesson_scripts import DEMO_HEADINGS
-from ddi_ai.video_pipeline.captions import spans_from_timing, split_sentences, webvtt_for
-from ddi_ai.video_pipeline.compositor import CastError, Compositor, fit_clips
+from ddi_ai.video_pipeline.captions import CaptionSpan, spans_from_timing, split_sentences, webvtt_for
+from ddi_ai.video_pipeline.compositor import (
+    CastError,
+    Compositor,
+    DemoSegment,
+    VisualPiece,
+    compose_visual_timeline,
+    fit_clips,
+    held_time,
+    insert_holds,
+)
+from ddi_ai.voice_engine.wav import write_wav_mono
 from ddi_ai.video_pipeline.demo_render import (
     DEFAULT_MIN_FONT_PX,
     DEFAULT_PROMPT,
@@ -551,7 +561,8 @@ REUSE_STAGE = "videos"
 # 2: image / gradient slide backgrounds with effective-background contrast.
 # 3: narrate-over-demo: paced / framed / zoomed terminal demos, split layout, tool icons,
 #    browser zoom + callouts (recordings are reused: pacing is render-time only).
-RENDER_VERSION = 3
+# 4: Visual_Planner beat plans and rendered Visuals (diagrams, demos, cards) replace slides.
+RENDER_VERSION = 4
 
 
 class VideoProducer:
@@ -906,6 +917,144 @@ class VideoProducer:
                 remember(self.storage, slug, REUSE_STAGE, lesson_id, fp, keys)
         for w in warnings:
             logger.warning("video %s/%s: %s", slug, lesson_id, w)
+        return VideoResult(edl, keys, self.runner.commands[start_cmd:], vtt, warnings, self.dry_run)
+
+    # -------------------------------------------------------------- visual timeline (task 18.17)
+
+    def _visual_edl(
+        self, script: LessonScriptDocument, pieces: Sequence[VisualPiece], kinds: Mapping[str, str]
+    ) -> EditDecisionList:
+        """EDL of a visual render: one entry per encoded piece (demo pieces are ``screen_capture``,
+        so :func:`ddi_ai.visuals.demo_share.measured_demo_share` and the chapters keep working)."""
+        fps = self.settings.fps
+        entries: list[EDLEntry] = []
+        for i, p in enumerate(pieces):
+            is_demo = p.kind == "demo"
+            section = kinds.get(p.visual_id or "", "concept") if p.kind != "blank" else "title_card"
+            entries.append(
+                EDLEntry(
+                    id=f"{p.visual_id or 'blank'}#{i + 1}",
+                    section=section,
+                    shot="screen_capture" if is_demo else "slide",
+                    render="screen_capture" if is_demo else "slide",
+                    start_seconds=round(p.start_frame / fps, 3),
+                    end_seconds=round((p.start_frame + p.frames) / fps, 3),
+                    start_frame=p.start_frame,
+                    frames=p.frames,
+                    heading=script.lesson_title,
+                    clips=[EDLClip(kind="terminal" if is_demo else "slide", frames=p.frames,
+                                   label=p.motion or (f"keyframe {p.keyframe}" if p.keyframe is not None else p.kind))],
+                )  # fmt: skip
+            )
+        total = sum(p.frames for p in pieces)
+        return EditDecisionList(
+            course_slug=script.course_slug, lesson_id=script.lesson_id, lesson_title=script.lesson_title,
+            fps=fps, width=self.settings.width, height=self.settings.height, timing_source="narration",
+            narration=True, total_frames=total, duration_seconds=round(total / fps, 3), entries=entries,
+        )  # fmt: skip
+
+    def produce_visual(
+        self,
+        slug: str,
+        lesson_id: str,
+        schedule: Any,
+        *,
+        keyframes: Mapping[str, Sequence[str]],
+        demos: Mapping[str, Mapping[str, Any]] | None = None,
+        captions: Sequence[tuple[float, float, str]] = (),
+        section_kinds: Mapping[str, str] | None = None,
+    ) -> VideoResult:
+        """Compose a visual-rich lesson MP4 under its *existing* narration (no synthesis).
+
+        ``schedule`` is the :class:`~ddi_ai.visuals.timeline.Schedule`;
+        ``keyframes`` maps each diagram Visual id to its keyframe PNG storage keys
+        (Build_Step order); ``demos`` maps each demo Visual id to ``{kind, source,
+        start_s, end_s, label, bbox}`` (``source`` = recording storage key);
+        ``captions`` are ``(start, end, text)`` narration-time sentence spans;
+        ``section_kinds`` maps Visual ids to the script section kind (chapters).
+        The schedule's dwell holds are inserted as silence into the narration, and
+        the captions are shifted by the same amounts. Stores MP4 / VTT / EDL at
+        :func:`video_keys` (nothing on a dry run).
+        """
+        if self.pace is not None:
+            from ddi_ai.pacing.preflight import assert_render_inputs
+
+            assert_render_inputs(self.pace, step="render")
+        from PIL import Image
+
+        from ddi_ai.voice_engine.wav import read_wav_mono
+
+        script = self.load_script(slug, lesson_id)
+        warnings: list[str] = []
+        style = SlideStyle.from_kit(
+            self.kit, domain=script.domain, program_name=script.course_title,
+            backgrounds=getattr(self.config, "backgrounds", None),
+        )  # fmt: skip
+        s = self.settings
+        mp4_key, vtt_key, edl_key = video_keys(slug, lesson_id)
+        wav_key = f"courses/{slug}/narration/{lesson_id}.wav"
+        holds = list(getattr(schedule, "holds", ()) or ())
+        start_cmd = len(self.runner.commands)
+        with tempfile.TemporaryDirectory(prefix="ddi_visual_") as tmp:
+            work = Path(tmp)
+            comp = Compositor(self.runner, s, style, work, agg=None)
+            cache: dict[str, Path] = {}
+            frames = {vid: [self._local(k, work, cache) for k in keys] for vid, keys in keyframes.items()}
+            segments: dict[str, DemoSegment] = {}
+            for vid, d in (demos or {}).items():
+                source = str(d.get("source") or "")
+                if not source or not self.storage.exists(source):
+                    warnings.append(f"demo Visual {vid}: recording {source or '(none)'} missing")
+                    continue
+                bbox = d.get("bbox")
+                segments[vid] = DemoSegment(
+                    kind=str(d.get("kind") or "terminal"), path=self._local(source, work, cache),
+                    start_s=float(d.get("start_s") or 0.0), end_s=float(d.get("end_s") or 0.0),
+                    label=str(d.get("label") or ""),
+                    zoom_box=[float(v) for v in bbox] if self.zoom and bbox and len(bbox) == 4 else None,
+                )  # fmt: skip
+            background = work / "background.png"
+            Image.new("RGB", (s.width, s.height), style.background).save(background, format="PNG")
+            pieces = compose_visual_timeline(comp, schedule, frames, segments, background=background, warnings=warnings)
+
+            narration: Path | None = None
+            if self.storage.exists(wav_key):
+                samples, rate = read_wav_mono(self.storage.read_bytes(wav_key))
+                narration = work / "narration_held.wav"
+                narration.write_bytes(write_wav_mono(insert_holds(samples, rate, holds), rate))
+            else:
+                warnings.append("narration missing; rendering a silent video")
+            vtt = "WEBVTT\n"
+            if narration is not None and self.captions_enabled and captions:
+                spans = [CaptionSpan(held_time(a, holds), held_time(b, holds, end=True), text)
+                         for a, b, text in captions if text]  # fmt: skip
+                vtt = webvtt_for(spans)
+            vtt_path = work / "captions.vtt"
+            vtt_path.write_text(vtt, encoding="utf-8")
+            edl = self._visual_edl(script, pieces, section_kinds or {})
+            chapters_path = work / "chapters.txt"
+            chapters_path.write_text(ffmetadata_chapters(chapters_for(edl), title=script.lesson_title), encoding="utf-8")
+            out = work / "lesson.mp4"
+            self.runner.run(
+                final_command(
+                    self.runner.ffmpeg, comp.segments_list(), out, total_seconds=edl.total_frames / s.fps, s=s,
+                    narration=narration, music=self._music(warnings) if narration is not None else None,
+                    music_volume=float(getattr(self.config, "music_volume", 0.25)),
+                    burn_captions=vtt_path if (self.burn_captions and narration is not None and self.captions_enabled) else None,
+                    chapters=chapters_path,
+                )
+            )  # fmt: skip
+            edl.warnings = warnings
+            keys: list[str] = []
+            if not self.dry_run:
+                if not out.is_file():
+                    raise VideoProducerError(f"{slug}/{lesson_id}: ffmpeg wrote no video")
+                with open(out, "rb") as fh:
+                    keys.append(self.storage.save(mp4_key, fh))
+                keys.append(self.storage.save(vtt_key, vtt.encode("utf-8")))
+                keys.append(self.storage.save(edl_key, (edl.to_json() + "\n").encode("utf-8")))
+        for w in warnings:
+            logger.warning("visual video %s/%s: %s", slug, lesson_id, w)
         return VideoResult(edl, keys, self.runner.commands[start_cmd:], vtt, warnings, self.dry_run)
 
 

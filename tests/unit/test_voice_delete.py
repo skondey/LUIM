@@ -17,7 +17,7 @@ pytest.importorskip("python_multipart", reason="python-multipart (requirements.t
 from fastapi.testclient import TestClient  # noqa: E402
 
 from ddi_ai.api.auth import AuthUser  # noqa: E402
-from ddi_ai.api.deps import VoiceRepos, get_current_user, get_optional_provider, get_repos, get_storage  # noqa: E402
+from ddi_ai.api.deps import VoiceRepos, get_optional_provider, get_repos, get_storage  # noqa: E402
 from ddi_ai.api.main import create_app  # noqa: E402
 from ddi_ai.config.loader import load_config  # noqa: E402
 from ddi_ai.models.base import utc_now  # noqa: E402
@@ -27,6 +27,7 @@ from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
 from ddi_ai.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
 from ddi_ai.voice_engine.errors import VoiceProviderError  # noqa: E402
 from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider, wav_bytes  # noqa: E402
+from tests.unit.api_helpers import act_as  # noqa: E402
 from tests.unit.voice_helpers import make_consent  # noqa: E402
 
 JANE = AuthUser(id="user-1", email="jane@example.com", role="lecturer")
@@ -44,7 +45,7 @@ def env(tmp_path):
     app.dependency_overrides[get_storage] = lambda: storage
     app.dependency_overrides[get_repos] = lambda: repos
     app.dependency_overrides[get_optional_provider] = lambda: provider
-    app.dependency_overrides[get_current_user] = lambda: JANE
+    act_as(app, JANE)
     return app, TestClient(app), storage, repos, provider
 
 
@@ -138,7 +139,7 @@ def test_delete_works_for_revoked_profiles_and_admins(env):
     profile, _ = make_profile(repos, storage, provider, active=False)
     asyncio.run(repos.profiles.revoke(profile.id))
 
-    app.dependency_overrides[get_current_user] = lambda: ADMIN
+    act_as(app, ADMIN)
     r = client.delete(f"/api/voices/{profile.id}")
     assert r.status_code == 200, r.text
     with pytest.raises(NotFoundError):
@@ -149,12 +150,12 @@ def test_non_owner_gets_403_and_unknown_gets_404(env):
     app, client, storage, repos, provider = env
     profile, consent_id = make_profile(repos, storage, provider, active=False)
 
-    app.dependency_overrides[get_current_user] = lambda: OTHER
+    act_as(app, OTHER)
     r = client.delete(f"/api/voices/{profile.id}")
     assert r.status_code == 403
     assert asyncio.run(repos.profiles.get(profile.id)) is not None  # untouched
     assert storage.list(f"voice/profiles/{profile.id}")
     assert repos.consents.get(consent_id).record.revoked_at is None
 
-    app.dependency_overrides[get_current_user] = lambda: JANE
+    act_as(app, JANE)
     assert client.delete(f"/api/voices/{uuid.uuid4()}").status_code == 404

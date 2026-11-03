@@ -36,6 +36,10 @@ framed and how big it is drawn:
   the width; a side panel shows the tool icon, the concept keyword of the shot
   and the narration's sentences, the one being spoken highlighted, so talking
   and demo happen together.
+* **Real output only** (:func:`unrecorded_lines`, Req 30.5). Zoom, crop, pan
+  and the highlight / callout band add no command or output text: every line
+  in the terminal window is a line, or a contiguous slice of a line, of the
+  recorded cast (the configured prompt stands for the recorded ``"$ "``).
 """
 
 from __future__ import annotations
@@ -870,6 +874,86 @@ def recorded_text(cast_text: str) -> str:
     return "".join(data for _, kind, data in sorted(events, key=lambda e: e[0]) if kind == "o")
 
 
+# ================================================================ real output only (Req 30.5)
+#
+# Zoom (font size / re-wrap at the visible width), crop (rows and columns outside the
+# window), pan (scroll position) and the command highlight / callout band are drawn
+# from the emulator state of the recorded cast; none of them writes text. The only
+# text inside the terminal window that is not recorded byte for byte is the
+# configured prompt (``video.demo.prompt``), which stands for the recorded ``"$ "``.
+# The checks below make that guarantee testable: every text line in the terminal
+# window is a line, or a contiguous slice of a line, of the recorded cast.
+
+
+def _norm_line(text: str) -> str:
+    return " ".join(text.split())
+
+
+def recorded_lines(cast_text: str) -> list[str]:
+    """Non-empty text lines of the recording's output: ANSI removed, whitespace collapsed,
+    split at line feeds and carriage returns (each overwrite is its own line)."""
+    text = _ANSI.sub("", recorded_text(cast_text))
+    return [n for n in (_norm_line(part) for part in re.split(r"\r\n|\n|\r", text)) if n]
+
+
+def _prompt_pattern(prompt: str) -> re.Pattern[str] | None:
+    """The configured prompt as drawn (any directory shown after ``cd``), or None when the
+    recorded ``"$ "`` is drawn as is."""
+    if not prompt or prompt == CAST_PROMPT:
+        return None
+    parts = prompt_parts(prompt)
+    if parts is None:
+        return re.compile(r"^" + re.escape(_norm_line(prompt)) + r" ?")
+    who, colon, _, end = parts
+    return re.compile(r"^" + re.escape(who) + re.escape(colon) + r"[^$#]*?" + re.escape(end.strip()) + r" ?")
+
+
+def terminal_lines(clip: PacedClip, key: FrameKey | None = None) -> list[str]:
+    """Text lines drawn in the terminal window: the rows in view for frame ``key`` (cut at the
+    visible columns), or with no ``key`` every row of every state (a superset of all frames)."""
+    lay = clip.layout
+    if key is None:
+        snaps = [(s.snap, range(len(s.snap))) for s in clip.states]
+    else:
+        state = clip.states[key.state]
+        ih = lay.inner[3] - lay.inner[1]
+        first = max(0, key.top_px // lay.line_h)
+        last = min(len(state.snap) - 1, (key.top_px + ih) // lay.line_h + 1)
+        snaps = [(state.snap, range(first, last + 1))]
+    out: list[str] = []
+    for snap, rows in snaps:
+        for r in rows:
+            out.append("".join(ch for ch, _ in snap[r][: lay.cols_visible]).rstrip())
+    return out
+
+
+def unrecorded_lines(clip: PacedClip, cast_text: str, keys: Sequence[FrameKey] | None = None) -> list[str]:
+    """Terminal-window lines that are neither a line nor a contiguous slice of a line of the
+    recorded cast (empty: only real recorded output is shown, Req 30.5).
+
+    ``keys``: the frames to check; None checks every row of every state. A leading
+    configured prompt counts as the recorded ``"$ "`` it replaces.
+    """
+    recorded = recorded_lines(cast_text)
+    prompt = _prompt_pattern(clip.painter.options.prompt if clip.retimed.paced else CAST_PROMPT)
+    lines = (
+        terminal_lines(clip)
+        if keys is None
+        else [line for k in dict.fromkeys(keys) for line in terminal_lines(clip, k)]
+    )
+    bad: list[str] = []
+    for raw in lines:
+        line = _norm_line(raw)
+        if not line:
+            continue
+        candidates = [line]
+        if prompt is not None and prompt.match(line):
+            candidates.append(_norm_line(CAST_PROMPT + prompt.sub("", line, count=1)))
+        if not any(c in rec for c in candidates for rec in recorded):
+            bad.append(raw)
+    return list(dict.fromkeys(bad))
+
+
 __all__ = [
     "CAST_PROMPT",
     "CastError",
@@ -892,8 +976,11 @@ __all__ = [
     "panel_for",
     "prepare_clip",
     "prompt_ansi",
+    "recorded_lines",
     "recorded_text",
     "retime_cast",
+    "terminal_lines",
+    "unrecorded_lines",
     "view_top",
     "write_clip_frames",
 ]

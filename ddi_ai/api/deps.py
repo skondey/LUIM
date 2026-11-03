@@ -20,15 +20,19 @@
   and enforces a route :class:`Policy` and resolves to the caller's
   :class:`Subject` (role read from the DB row, Session revocation checked).
   :func:`get_gate` returns ``app.state.access_gate``; :func:`current_subject`
-  the Subject stored by ``require`` for this request. The older
-  :func:`get_current_user` / ``require_role`` path stays until routers move to
-  ``require`` (task 7.17).
+  the Subject stored by ``require`` for this request.
+* :func:`require_user` - ``require(policy)`` resolved to an :class:`AuthUser`
+  (id and role from the Gate's Subject, so from the DB row), for routers that
+  work with ``user.id`` / ``user.is_admin``. Tests act as a user by overriding
+  :func:`get_gate` with a ``Gate(dev_subject=...)``.
+  :func:`get_current_user` (legacy Bearer path) only serves ``/api/auth/me``
+  and ``/api/auth/change-password``.
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -38,6 +42,7 @@ from starlette.requests import HTTPConnection
 
 from ddi_ai.access.gate import AccessDenied, Gate, current_subject, get_gate, require
 from ddi_ai.access.model import ANONYMOUS, Policy, Subject
+from ddi_ai.access.registry import attach_policy
 from ddi_ai.api.auth import (
     AuthError,
     AuthUnavailableError,
@@ -258,6 +263,27 @@ def get_owner_id(user: AuthUser = Depends(get_current_user)) -> str:
     return user.id
 
 
+def user_from_subject(subject: Subject) -> AuthUser:
+    """:class:`AuthUser` view of an allowed Subject. The address is not loaded (``email`` is empty)."""
+    if subject.user_id is None or subject.role is None:  # decide() never allows these on non-public routes
+        raise AccessDenied(401, {"error": "authentication_required"}, {"WWW-Authenticate": "Bearer"})
+    return AuthUser(id=str(subject.user_id), email="", role=subject.role)
+
+
+def require_user(spec: Policy) -> Callable[..., Awaitable[AuthUser]]:
+    """``Depends(require_user(P))``: declares and enforces ``P`` (Access_Gate), resolves to the caller.
+
+    The returned dependency carries ``spec`` for the policy registry, so the
+    route is not refused by the default-deny middleware.
+    """
+    gate_dependency = require(spec)
+
+    async def access_gate_user(subject: Subject = Depends(gate_dependency)) -> AuthUser:
+        return user_from_subject(subject)
+
+    return attach_policy(access_gate_user, spec)
+
+
 # ======================================================================= runs
 
 
@@ -271,13 +297,16 @@ def get_state_manager(config: AppConfig = Depends(get_config)) -> StateManager:
 
 
 def get_run_launcher(
+    conn: HTTPConnection,
     config: AppConfig = Depends(get_config),
     state_manager: StateManager = Depends(get_state_manager),
 ) -> RunLauncher:
     from ddi_ai.api.launcher import ThreadRunLauncher
 
-    # The test profile never makes paid research calls.
-    return ThreadRunLauncher(config, state_manager, live=config.profile != "test")
+    # The test profile never makes paid research calls. Program_Builder runs are metered
+    # through app.state.program_meter (paid-access task 10.7); other runs never use it.
+    meter = getattr(conn.app.state, "program_meter", None)
+    return ThreadRunLauncher(config, state_manager, live=config.profile != "test", meter=meter)
 
 
 # Access_Gate re-exports (task 6.5): routers import these from here.
@@ -307,5 +336,7 @@ __all__ = [
     "get_user_store",
     "get_voice_vault",
     "require",
+    "require_user",
+    "user_from_subject",
     "voice_envelope",
 ]
