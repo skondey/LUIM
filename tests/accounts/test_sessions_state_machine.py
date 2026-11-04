@@ -183,7 +183,10 @@ class SessionStateMachine(RuleBasedStateMachine):
         self.access.append(ModelAccess(token, session.id, session.user, claims.epoch, exp))
 
     def _draw_session(self, data: st.DataObject) -> ModelSession:
-        sid = data.draw(st.sampled_from(sorted(self.sessions, key=str)), label="session")
+        # Session ids are uuid4 (random per replay), so sorting by id would map the same draw to a
+        # different Session on replay. ``self.sessions`` is rebuilt per example in creation order,
+        # which depends only on the step sequence, so index into that instead.
+        sid = data.draw(st.sampled_from(list(self.sessions)), label="session")
         return self.sessions[sid]
 
     def _revoked_snapshot(self) -> dict[uuid.UUID, bool]:
@@ -193,7 +196,8 @@ class SessionStateMachine(RuleBasedStateMachine):
 
     @rule(target=refresh_tokens, user=st.sampled_from(USERS), join_family=st.booleans(), data=st.data())
     def sign_in(self, user: uuid.UUID, join_family: bool, data: st.DataObject) -> str:
-        families = sorted({s.family for s in self.sessions.values() if s.user == user}, key=str)
+        # Families in first-seen (creation) order; family ids are random uuid4, so never sort by them.
+        families = list(dict.fromkeys(s.family for s in self.sessions.values() if s.user == user))
         family = data.draw(st.sampled_from(families), label="family") if join_family and families else None
         now = self.clock.now
 

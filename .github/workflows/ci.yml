@@ -163,6 +163,11 @@ jobs:
   #      one's GHSA record on api.osv.dev and reads `database_specific.severity`.
   #   3. HIGH/CRITICAL fails the job. A fixable vulnerability whose severity cannot be found
   #      (no GHSA alias) also fails (fail closed). Lookup errors fail the job.
+  # Scoped exception (ALLOWLIST in the filter, expires 2027-01-31): filelock advisories
+  # GHSA-v4x8-3wr5-3wq8, GHSA-9vhv-jxww-xfm5 and CVE-2026-112907 are fixed only in
+  # filelock 4.2.1, but litellm requires filelock<4 (BerriAI/litellm#48394). All three affect
+  # filelock's ReadWriteLock API, which ddi_ai does not use. They are reported as warnings,
+  # only for the `filelock` dependency. After the expiry date they fail the job again.
   pip-audit:
     name: pip-audit
     runs-on: ubuntu-24.04
@@ -189,9 +194,22 @@ jobs:
       - name: Fail on fixable HIGH/CRITICAL
         run: |
           python - <<'PY'
+          import datetime
           import json
           import sys
           import urllib.request
+
+          # Scoped exception for the `filelock` dependency only: {id: (reason, expiry)}.
+          _FILELOCK_REASON = (
+              "filelock ReadWriteLock only; not used by ddi_ai; "
+              "litellm caps filelock<4 (BerriAI/litellm#48394)"
+          )
+          ALLOWLIST = {
+              "GHSA-v4x8-3wr5-3wq8": (_FILELOCK_REASON, "2027-01-31"),
+              "GHSA-9vhv-jxww-xfm5": (_FILELOCK_REASON, "2027-01-31"),
+              "CVE-2026-112907": (_FILELOCK_REASON, "2027-01-31"),
+          }
+          today = datetime.datetime.now(datetime.timezone.utc).date()
 
           with open("pip-audit.json", encoding="utf-8") as fh:
               report = json.load(fh)
@@ -217,6 +235,20 @@ jobs:
                   if not vuln.get("fix_versions"):
                       continue  # no fix available: reported by pip-audit above, not a failure
                   ids = [vuln["id"], *vuln.get("aliases", [])]
+                  allowed = next((i for i in ids if i in ALLOWLIST), None)
+                  if allowed and str(dep.get("name", "")).lower() == "filelock":
+                      reason, expiry = ALLOWLIST[allowed]
+                      if today > datetime.date.fromisoformat(expiry):
+                          failures.append(
+                              f"{dep['name']}=={dep['version']} {vuln['id']}: allowlist exception "
+                              f"for {allowed} expired on {expiry} ({reason})"
+                          )
+                      else:
+                          print(
+                              f"::warning::allowlisted {dep['name']}=={dep['version']} {vuln['id']} "
+                              f"(matched {allowed}, expires {expiry}): {reason}"
+                          )
+                      continue
                   severities = [ghsa_severity(i) for i in ids if i.startswith("GHSA-")]
                   severity = next((s for s in severities if s), "UNKNOWN")
                   if severity in {"HIGH", "CRITICAL", "UNKNOWN"}:
