@@ -933,7 +933,7 @@ async def _bootstrap_admin(email: str, password: str, config: Any) -> Any:
         store = SqlBootstrapStore()
         return await bootstrap_admin(
             email, password, store=store, hasher=Argon2Hasher(),
-            envelope=await load_bootstrap_envelope(store),
+            envelope=await load_bootstrap_envelope(store, kek=config.secrets.ddi_data_kek),
             index_key=secret.get_secret_value() if secret is not None else None,
             breach=BreachChecker.from_config(config), source="cli",
         )

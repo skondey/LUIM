@@ -69,6 +69,7 @@ Other flags: `-SkipTests`, `-Mode review` (stops at the review gates for approva
 | Orchestrator, live research (paid) | `python -m ddi_ai.orchestrator.agent --program "Docker" --mode plan-only` |
 | API | `uvicorn ddi_ai.api.app:app --port 8000` (docs at http://127.0.0.1:8000/docs) |
 | Frontend | `cd frontend; npm run dev` (http://localhost:5173, proxies `/api` to port 8000) |
+| Frontend, port 8000 blocked | Run the API with `--port 18000`, then `cd frontend; $env:DDI_API_PROXY_TARGET="http://127.0.0.1:18000"; npm run dev` (loopback hosts only) |
 | Celery worker | `celery -A ddi_ai.workers.celery_app worker --loglevel=info --pool=solo` |
 
 Endpoint reference: [docs/API.md](docs/API.md). Voice: [docs/VOICE_ENROLLMENT.md](docs/VOICE_ENROLLMENT.md).

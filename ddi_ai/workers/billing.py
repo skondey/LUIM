@@ -343,15 +343,20 @@ class InMemoryBillingJobs:
 async def load_billing_envelope(
     sessionmaker: Callable[[], Any],
     categories: Iterable[str] = (PAYLOAD_KEY_CATEGORY, PROVIDER_ID_KEY_CATEGORY),
+    *,
+    kek: object | None = None,
 ) -> Envelope:
-    """``DDI_DATA_KEK`` envelope with the billing data keys; missing ones are created and stored."""
+    """KEK envelope with the billing data keys; missing ones are created and stored.
+
+    ``kek`` (e.g. ``config.secrets.ddi_data_kek``) wins over ``DDI_DATA_KEK`` in ``os.environ``.
+    """
     from sqlalchemy.dialects.postgresql import insert as pg_insert
 
     from ddi_ai.db.tables import EncryptionKey
     from ddi_ai.workers.auth_mail import load_envelope
 
     wanted = tuple(categories)
-    envelope = await load_envelope(sessionmaker, wanted)
+    envelope = await load_envelope(sessionmaker, wanted, kek=kek)
     missing = [c for c in wanted if not envelope.has_data_key(c)]
     if not missing:
         return envelope
@@ -365,7 +370,7 @@ async def load_billing_envelope(
                 .on_conflict_do_nothing(index_elements=[keys.c.category])
             )
         await session.commit()
-    return await load_envelope(sessionmaker, wanted)  # another process may have stored its key first
+    return await load_envelope(sessionmaker, wanted, kek=kek)  # another process may have stored its key first
 
 
 class SqlBillingJobs:
@@ -402,7 +407,7 @@ class SqlBillingJobs:
         service = WebhookService.from_config(
             cfg,
             store=SqlWebhookStore(self._maker),
-            envelope=await load_billing_envelope(self._maker),
+            envelope=await load_billing_envelope(self._maker, kek=cfg.secrets.ddi_data_kek),
             alert=_admin_alert(self._maker, cfg.redis.url),
         )
         return await service.process(event_id, final_attempt=final_attempt)

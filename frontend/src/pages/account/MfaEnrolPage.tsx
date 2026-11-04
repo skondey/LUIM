@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiFetch, setAccessToken } from '../../api/client';
 import PageHero from '../../components/layout/PageHero';
@@ -13,8 +14,12 @@ import { accountError, copyText, Field, RecoveryCodesPanel } from './accountUi';
  * server swaps the cookies), so after the codes are saved the app is reloaded to
  * pick up the full Session.
  *
- * No QR-code library is bundled, so the setup key and the `otpauth://` link are shown
- * as text; the link opens an authenticator app on devices that register the scheme.
+ * The `otpauth://` URI is shown as a QR code rendered locally in the browser with
+ * qrcode.react (`QRCodeSVG`, inline SVG). The secret and URI are never sent to an
+ * external QR service or image URL. The setup key (with a copy button), the
+ * `otpauth://` link (opens an authenticator app on devices that register the scheme)
+ * and the full link text remain as fallbacks. A URI that does not start with
+ * `otpauth://` gets no QR code and no link.
  */
 
 interface Enrolment {
@@ -27,6 +32,8 @@ interface ConfirmResponse {
   access_token?: string;
   recovery_codes: string[];
 }
+
+export const QR_LABEL = 'QR code for setting up your authenticator app';
 
 /** Groups of four characters, easier to type into an authenticator app. */
 export function groupSecret(secret: string): string {
@@ -124,8 +131,31 @@ export default function MfaEnrolPage() {
             Add this account to your authenticator
           </h2>
           <ol className="list-decimal space-y-4 pl-5 text-sm text-slate-700">
+            {uriIsOtpauth && (
+              <li>
+                <figure role="img" aria-label={QR_LABEL} className="inline-flex flex-col items-start gap-2">
+                  {/* Black on white keeps the contrast scanners need; generated in the browser only. */}
+                  <QRCodeSVG
+                    value={enrolment.otpauth_uri}
+                    size={192}
+                    level="M"
+                    marginSize={4}
+                    fgColor="#000000"
+                    bgColor="#FFFFFF"
+                    aria-hidden="true"
+                    focusable="false"
+                    className="rounded-lg border border-brand-navy/20"
+                  />
+                  <figcaption className="font-medium text-brand-navy">Scan this QR code with your authenticator app.</figcaption>
+                </figure>
+              </li>
+            )}
             <li>
-              <p>Enter this setup key in your authenticator app (time-based, 6 digits):</p>
+              <p>
+                {uriIsOtpauth
+                  ? 'If you cannot scan the code, enter this setup key in your authenticator app instead (time-based, 6 digits):'
+                  : 'Enter this setup key in your authenticator app (time-based, 6 digits):'}
+              </p>
               <p className="mt-2 flex flex-wrap items-center gap-3">
                 <code aria-label="Setup key" className="rounded-lg bg-brand-surface px-3 py-1.5 font-mono text-base text-brand-ink">
                   {groupSecret(enrolment.secret)}

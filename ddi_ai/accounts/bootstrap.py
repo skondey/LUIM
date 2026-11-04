@@ -312,15 +312,18 @@ async def bootstrap_admin(
     return BootstrapResult(user_id=user_id)
 
 
-async def load_bootstrap_envelope(store: SqlBootstrapStore) -> Envelope:
-    """``DDI_DATA_KEK`` envelope with the stored ``email`` DEK, created and stored if absent."""
+async def load_bootstrap_envelope(store: SqlBootstrapStore, *, kek: object | None = None) -> Envelope:
+    """KEK envelope with the stored ``email`` DEK, created and stored if absent.
+
+    ``kek`` (e.g. ``config.secrets.ddi_data_kek``) wins over ``DDI_DATA_KEK`` in ``os.environ``.
+    """
     from sqlalchemy.dialects.postgresql import insert as pg_insert
 
     from ddi_ai.db.tables import EncryptionKey
     from ddi_ai.workers.auth_mail import load_envelope
 
     maker = store.sessionmaker()
-    envelope = await load_envelope(maker)
+    envelope = await load_envelope(maker, kek=kek)
     if envelope.has_data_key(EMAIL_CATEGORY):
         return envelope
     wrapped = envelope.create_data_key(EMAIL_CATEGORY)
@@ -332,7 +335,7 @@ async def load_bootstrap_envelope(store: SqlBootstrapStore) -> Envelope:
             .on_conflict_do_nothing(index_elements=[keys.c.category])
         )
         await session.commit()
-    return await load_envelope(maker)  # another process may have stored its key first
+    return await load_envelope(maker, kek=kek)  # another process may have stored its key first
 
 
 def _secret_text(value: object) -> str | None:
@@ -377,7 +380,7 @@ async def run_startup_bootstrap(
     if envelope is None:
         if not isinstance(store, SqlBootstrapStore):
             raise ValueError("an envelope is required with a non-SQL bootstrap store")
-        envelope = await load_bootstrap_envelope(store)
+        envelope = await load_bootstrap_envelope(store, kek=getattr(config.secrets, "ddi_data_kek", None))
     if hasher is None:
         from ddi_ai.accounts.mfa import Argon2Hasher
 

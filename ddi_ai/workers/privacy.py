@@ -193,7 +193,7 @@ async def _alert_dispatcher(maker: Callable[[], Any], config: AppConfig, mailer:
     return AlertDispatcher(
         SqlAlertStore(maker),
         mailer,
-        SqlAdminRecipients(maker, await load_envelope(maker)),
+        SqlAdminRecipients(maker, await load_envelope(maker, kek=config.secrets.ddi_data_kek)),
         out_of_band=RedisOutOfBandQueue(url=config.redis.url),
         app_name=config.app.name,
         deliver_inline=True,
@@ -253,7 +253,9 @@ def _run_deletions_with_db(limit: int) -> dict[str, Any]:
         maker = async_sessionmaker(bind=engine, expire_on_commit=False)
 
         async def prepare() -> tuple[Any, Any]:
-            envelope = await load_billing_envelope(maker, (PAYMENT_KEY_CATEGORY, EMAIL_KEY_CATEGORY, VOICE_CATEGORY))
+            envelope = await load_billing_envelope(
+                maker, (PAYMENT_KEY_CATEGORY, EMAIL_KEY_CATEGORY, VOICE_CATEGORY), kek=config.secrets.ddi_data_kek
+            )
             return envelope, await _alert_dispatcher(maker, config, mailer)
 
         envelope, alerts = asyncio.run(prepare())

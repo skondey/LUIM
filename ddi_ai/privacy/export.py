@@ -1708,7 +1708,7 @@ async def _run_with_db(job: Callable[[ExportService], Awaitable[Any]]) -> Any:
             async with maker() as session, session.begin():
                 await log.append(session, entry)
 
-        envelope = await load_billing_envelope(maker, ENVELOPE_CATEGORIES)
+        envelope = await load_billing_envelope(maker, ENVELOPE_CATEGORIES, kek=config.secrets.ddi_data_kek)
         storage = get_storage()
         service = ExportService(
             SqlExportRequestStore(maker),

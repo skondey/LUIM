@@ -166,7 +166,7 @@ async def _run_with_db(job: Callable[[SecurityJobs], Awaitable[T]]) -> T:
         dispatcher = AlertDispatcher(
             SqlAlertStore(maker),
             mailer,
-            SqlAdminRecipients(maker, await load_envelope(maker)),
+            SqlAdminRecipients(maker, await load_envelope(maker, kek=config.secrets.ddi_data_kek)),
             out_of_band=RedisOutOfBandQueue(url=config.redis.url),
             app_name=config.app.name,
             deliver_inline=True,

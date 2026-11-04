@@ -209,8 +209,15 @@ def set_auth_mail_jobs(jobs: AuthMailJobs | None) -> None:
     _jobs_override = jobs
 
 
-async def load_envelope(sessionmaker: Any, categories: tuple[str, ...] = (EMAIL_CATEGORY,)) -> Envelope:
-    """Envelope with the ``DDI_DATA_KEK`` and the stored wrapped data keys of ``categories``."""
+async def load_envelope(
+    sessionmaker: Any, categories: tuple[str, ...] = (EMAIL_CATEGORY,), *, kek: object | None = None
+) -> Envelope:
+    """Envelope with the KEK and the stored wrapped data keys of ``categories``.
+
+    ``kek`` (str or ``SecretStr``, e.g. ``config.secrets.ddi_data_kek``, which
+    includes ``.env``) wins; without it ``DDI_DATA_KEK`` is read from
+    ``os.environ`` (:meth:`Envelope.from_env`).
+    """
     from sqlalchemy import select
 
     from ddi_ai.db.tables import EncryptionKey
@@ -221,7 +228,10 @@ async def load_envelope(sessionmaker: Any, categories: tuple[str, ...] = (EMAIL_
         rows = (
             await session.execute(select(keys.c.category, keys.c.wrapped_dek).where(keys.c.category.in_(categories)))
         ).all()
-    return Envelope.from_env({row[0]: bytes(row[1]) for row in rows})
+    wrapped = {row[0]: bytes(row[1]) for row in rows}
+    if kek is None:
+        return Envelope.from_env(wrapped)
+    return Envelope(kek, wrapped)
 
 
 async def _run_with_config(kind: str, payload: Mapping[str, Any]) -> str:
@@ -244,7 +254,7 @@ async def _run_with_config(kind: str, payload: Mapping[str, Any]) -> str:
             SqlAccountStore(maker),
             AuthTokens.from_config(SqlAuthTokenStore(maker), config),
             build_mailer(config),
-            await load_envelope(maker),
+            await load_envelope(maker, kek=config.secrets.ddi_data_kek),
             base_url=base_url_from_config(config),
             app_name=config.app.name,
         )
