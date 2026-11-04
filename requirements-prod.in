@@ -1,0 +1,8 @@
+# Production server image direct dependencies. Source for requirements-prod.txt.
+# The Dockerfile installs only requirements-prod.txt, so the runtime set is included
+# (-r) and held to the versions locked in requirements.txt (-c).
+-r requirements.in
+-c requirements.txt
+
+# WSGI/ASGI process manager running uvicorn workers. Version unverified.
+gunicorn==23.0.0

@@ -1,0 +1,15 @@
+# Optional audio/voice direct dependencies. Source for requirements-voice.txt.
+# Versions unverified; see requirements-voice.txt for install notes (webrtcvad fix-up, torch).
+-c requirements.txt
+
+numpy==2.2.6
+soundfile==0.13.1
+librosa==0.11.0
+noisereduce==3.0.3
+pyloudnorm==0.1.1
+webrtcvad-wheels==2.0.14
+resemblyzer==0.1.4
+faster-whisper==1.1.1
+langdetect==1.0.9
+# Unverified pin: confirm on PyPI.
+piper-tts==1.3.0

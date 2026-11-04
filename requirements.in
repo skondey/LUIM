@@ -1,0 +1,71 @@
+# DDI-Ai runtime direct dependencies. Source for requirements.txt:
+#   pip-compile --generate-hashes --allow-unsafe --output-file=requirements.txt requirements.in
+# (or run scripts/compile_requirements.ps1 / scripts/compile_requirements.sh)
+
+# API
+fastapi==0.143.0
+python-multipart==0.0.30
+uvicorn==0.34.0
+
+# Data models and settings
+pydantic==2.14.0
+pydantic-settings==2.15.0
+python-dotenv==1.2.4
+
+# Database (Postgres + pgvector)
+sqlalchemy[asyncio]==2.1.4
+greenlet==3.5.6
+psycopg[binary]==3.3.6
+pgvector==0.5.0
+alembic==1.20.0
+
+# Config files (YAML, safe_load only)
+PyYAML==6.0.3
+
+# HTTP client, OS certificate store, PDF text extraction
+httpx==0.28.1
+truststore==0.10.4
+pypdf==6.21.4
+
+# Lesson script templates
+jinja2==3.1.6
+
+# Images (logos, thumbnails)
+Pillow==13.0.0
+
+# Sandboxes (Docker Engine SDK)
+docker==7.1.0
+
+# Browser demos. After installing run: python -m playwright install chromium
+playwright==1.64.0
+
+# CLI. click pinned below 8.2, which typer 0.15.x predates.
+typer==0.15.1
+rich==13.9.4
+click==8.1.8
+
+# Queue and cache
+celery==5.6.3
+redis==8.1.0
+
+# LLM and agent framework
+langchain==1.4.4
+langgraph==1.2.14
+litellm==1.104.2
+openai==2.54.0
+anthropic==1.12.1
+
+# API auth, MFA, field-level encryption
+PyJWT==2.14.0
+argon2-cffi==23.1.0
+pyotp==2.9.0
+cryptography==50.0.0
+
+# Upload sniffing, metrics, resource sampling, payments
+filetype==1.2.0
+prometheus-client==0.21.1
+psutil==6.1.1
+stripe==13.0.1
+
+# Transitive only; pinned explicitly.
+filelock==4.2.1  # security floor (pip-audit)

@@ -1,0 +1,11 @@
+# Development and test direct dependencies. Source for requirements-dev.txt.
+-c requirements.txt
+
+pytest==9.1.1
+httpx==0.28.1
+hypothesis==6.168.5
+pytest-asyncio==1.4.0
+pytest-cov==6.0.0
+
+# Provides pip-compile (scripts/compile_requirements.*). Version unverified.
+pip-tools==7.4.1
