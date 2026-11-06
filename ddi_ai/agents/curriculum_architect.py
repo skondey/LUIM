@@ -22,6 +22,10 @@ that baseline and applies them in code with validation:
    * ``screen_capture`` is kept only when the lesson practices in a
      terminal/code sandbox or the subject is software/cloud/data/security, else
      it becomes ``worked_example``; it always requires sandbox execution;
+   * an install / setup lesson for the course's tool (:func:`is_install_lesson`) on a
+     sandbox-capable subject becomes ``screen_capture`` with ``sandbox_kind: install``:
+     the real install is recorded in a clean Linux sandbox (never for physical skills);
+     a rationale like "installers cannot be run in a sandbox" is replaced;
    * ``generated_video`` stays a suggestion: the lesson gets ``animation``
      unless ``video.generative_enabled`` is configured and true;
    * physical-skill subjects only get physical-safe online practice
@@ -57,6 +61,7 @@ import argparse
 import asyncio
 import json
 import logging
+import re
 import sys
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
@@ -352,6 +357,40 @@ def _unique(value: str, used: set[str], number: int, max_words: int | None = Non
     base = _words(value, max_words - 2) if max_words else value
     candidate = f"{base} (Season {number})" if not max_words else f"{base} Season {number}"
     return candidate
+
+
+# ------------------------------------------------------- install lessons
+
+INSTALL_RATIONALE = (
+    "the install is recorded for real in a clean Linux sandbox where the tool is not preinstalled; "
+    "steps that cannot be recorded (e.g. desktop installers on Windows or macOS) are marked 'not recorded'"
+)
+_INSTALL_WORD = re.compile(r"\b(install|installs|installing|installation|installer)\b", re.I)
+_SETUP_WORD = re.compile(r"\b(set(?:ting)?\s+up|setup)\b", re.I)
+_DESKTOP_OS = re.compile(r"\b(windows|macos|mac\s*os|os\s*x|mac)\b", re.I)
+_LINUX_OS = re.compile(r"\b(linux|ubuntu|debian|fedora|centos|rhel|alpine)\b", re.I)
+# Rationales that exclude a sandbox recording ("installers ... cannot be run in a sandbox").
+_NO_SANDBOX_RATIONALE = re.compile(r"\b(cannot|can't|can not|not)\b[^.;]*\bsandbox\b", re.I)
+
+
+def _mentions(text: str, names: Sequence[str]) -> bool:
+    return any(re.search(rf"\b{re.escape(n.strip())}\b", text, re.I) for n in names if n and n.strip())
+
+
+def is_install_lesson(title: str, steps: Sequence[str], *, summary: str = "", tools: Sequence[str] = ()) -> bool:
+    """An install / setup lesson for the course's own tool that a Linux sandbox can record.
+
+    Conservative on purpose: the title installs the tool ("Installing Docker") or sets it up
+    ("Setting up Docker"), or a step installs it by name. A lesson about desktop installers
+    only (Windows / macOS, no Linux) is not one: those steps cannot be recorded in a sandbox.
+    """
+    title = title or ""
+    by_title = bool(_INSTALL_WORD.search(title) or _SETUP_WORD.search(title)) and _mentions(title, tools)
+    by_step = any(_INSTALL_WORD.search(s) and _mentions(s, tools) for s in steps)
+    if not (by_title or by_step):
+        return False
+    text = " ".join([title, summary, *steps])
+    return not (_DESKTOP_OS.search(text) and not _LINUX_OS.search(text))
 
 
 # ----------------------------------------------------------------- agent
@@ -844,7 +883,10 @@ class CurriculumArchitect(SubAgent):
                 warnings.append(f"{lid}: unknown practice modality {edit.practice.modality!r} ignored")
 
         if edit.demo is not None:
-            demo = self._demo(topic_map, lid, edit.demo, practice, warnings)
+            demo = self._demo(
+                topic_map, lid, edit.demo, practice, warnings,
+                title=update.get("title", lesson.title), summary=update.get("summary", lesson.summary) or "",
+            )  # fmt: skip
             if demo is not None:
                 update["demo"] = demo
 
@@ -864,6 +906,9 @@ class CurriculumArchitect(SubAgent):
         draft: DemoDraft,
         practice: dict[str, Any] | None,
         warnings: list[str],
+        *,
+        title: str = "",
+        summary: str = "",
     ) -> dict[str, Any] | None:
         kind = draft.kind.strip().lower()
         if kind not in DEMO_KINDS:
@@ -871,25 +916,45 @@ class CurriculumArchitect(SubAgent):
             return None
         rationale = _clean(draft.rationale) or ""
         steps = [s for s in (_clean(x, 300) for x in draft.steps) if s][:MAX_DEMO_STEPS]
-        if kind == "screen_capture":
-            modality = (practice or {}).get("modality")
-            if modality not in SANDBOX_MODALITIES and topic_map.domain not in SCREEN_DOMAINS:
+        modality = (practice or {}).get("modality")
+        sandbox_capable = modality in SANDBOX_MODALITIES or topic_map.domain in SCREEN_DOMAINS
+        if kind == "screen_capture" and not sandbox_capable:
+            warnings.append(
+                f"{lid}: screen_capture needs software a sandbox can run; downgraded to worked_example"
+            )
+            kind = "worked_example"
+        install = (
+            sandbox_capable
+            and not getattr(topic_map, "physical_skill", False)
+            and kind != "generated_video"
+            and is_install_lesson(
+                title, steps, summary=summary,
+                tools=(getattr(topic_map, "resolved_name", ""), getattr(topic_map, "program_name", "")),
+            )
+        )
+        if install:
+            if kind != "screen_capture" or _NO_SANDBOX_RATIONALE.search(rationale):
                 warnings.append(
-                    f"{lid}: screen_capture needs software a sandbox can run; downgraded to worked_example"
+                    f"{lid}: install/setup lesson planned as {kind}; recorded as screen_capture in a clean "
+                    "install sandbox (sandbox_kind install)"
                 )
-                kind = "worked_example"
+                rationale = INSTALL_RATIONALE
+            kind = "screen_capture"
         if kind == "generated_video" and not self.generative_video_enabled:
             warnings.append(
                 f"{lid}: generated_video suggested; using animation (video.generative_enabled is off)"
             )
             kind = "animation"
             rationale = f"[generated_video suggested] {rationale}".strip()
-        return {
+        out: dict[str, Any] = {
             "kind": kind,
             "rationale": rationale,
             "steps": steps,
             "requires_sandbox_execution": kind == "screen_capture",
         }
+        if install:
+            out["sandbox_kind"] = "install"
+        return out
 
     @staticmethod
     def _enforce_physical(lesson: Lesson, warnings: list[str]) -> Lesson:
@@ -913,7 +978,8 @@ class CurriculumArchitect(SubAgent):
         if lesson.practical and not (data["physical_practice_note"] or "").strip():
             data["physical_practice_note"] = PHYSICAL_PRACTICE_NOTE
         if lesson.demo.kind == "screen_capture":  # nothing to record for a physical technique
-            demo = {**lesson.demo.model_dump(), "kind": "worked_example", "requires_sandbox_execution": False}
+            demo = {**lesson.demo.model_dump(), "kind": "worked_example", "requires_sandbox_execution": False,
+                    "sandbox_kind": None}  # fmt: skip
         else:
             demo = lesson.demo.model_dump()
         if data == practice.model_dump() and demo == lesson.demo.model_dump():

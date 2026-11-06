@@ -484,6 +484,17 @@ class SqlAuditReader:
 # --- in-memory backend ------------------------------------------------------------------
 
 
+class AuditRecords(list):  # type: ignore[type-arg] - list[AuditRecord]
+    """Snapshot of the in-memory Audit_Log, oldest first.
+
+    A plain list (``store.records``, ``store.records[-1]``, ``== []``) that can also be
+    called (``store.records()``), for tests written against either spelling.
+    """
+
+    def __call__(self) -> list[AuditRecord]:
+        return list(self)
+
+
 class InMemoryAuditStore:
     """Audit_Log with the same chain, verify and purge rules, held in memory (tests).
 
@@ -510,8 +521,8 @@ class InMemoryAuditStore:
         return self._anchor
 
     @property
-    def records(self) -> list[AuditRecord]:
-        return [self._entries[seq] for seq in sorted(self._entries)]
+    def records(self) -> AuditRecords:
+        return AuditRecords(self._entries[seq] for seq in sorted(self._entries))
 
     async def append(self, entry: AuditEntry) -> AuditRecord:
         prepared = _prepare(entry, self.clock)
@@ -660,6 +671,7 @@ __all__ = [
     "AuditLog",
     "AuditPurgeError",
     "AuditRecord",
+    "AuditRecords",
     "AuditVerification",
     "AuditWriteError",
     "ENTRIES_LIMIT_MAX",

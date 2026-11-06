@@ -16,6 +16,25 @@
   ``course.json`` in place (other keys untouched, result re-validated);
   ``subtitle``/``description`` go to ``spec/course_meta.json`` because the
   strict ``Course`` schema has no field for them.
+  Every successful PATCH writes ``course.edited`` (field names, no values) to the Audit_Log.
+* Course edits after creation (spec author-voice-and-video-quality-fix, C8; helpers in
+  :mod:`ddi_ai.api.course_edits`). Owner (``run.params["owner_id"]`` of the course's runs)
+  or Admin only; anyone else gets 403 and nothing changes:
+
+  - ``GET /api/courses/{slug}/voice`` - the current narrator and whether the caller may edit.
+  - ``POST /api/courses/{slug}/voice`` ``{voice_profile_id | voice_name, voice_version?}`` -
+    checks the profile (active, the caller's, consent in force for this course and narration,
+    not the offline ``fake`` provider outside the test profile) and answers an estimate
+    (characters, ElevenLabs credits, USD only when priced); nothing is queued. Sending the
+    same body with ``confirm: true`` and ``estimate_id`` queues a run that continues from
+    EXECUTE with that voice (202). Never a stock-voice fallback.
+  - ``POST /api/courses/{slug}/lessons`` ``{section_id | new_section, title, summary, type, ...}``
+    - appends the lesson(s) to ``course.json`` and starts a run limited to the new lesson ids (202).
+  - ``POST /api/courses/{slug}/lessons/{lesson_id}/content`` ``{instructions}`` - extends one
+    lesson; the previous script is kept in ``script_revisions/`` and only that lesson is
+    rewritten, re-narrated and re-rendered (202).
+
+  Audit_Log actions: ``course.voice_changed`` (on confirm) and ``course.content_added``.
 * Generate also accepts program options (audience, goals, prerequisites,
   focus/exclude topics, include_quizzes/labs, demo_emphasis, visual_style);
   they are stored in ``run.params`` (:data:`PROGRAM_OPTION_KEYS`) for the agents.
@@ -46,7 +65,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
@@ -62,12 +81,13 @@ from pydantic import (
     model_validator,
 )
 from starlette.concurrency import run_in_threadpool
-from starlette.requests import HTTPConnection
+from starlette.requests import HTTPConnection, Request
 from starlette.responses import RedirectResponse, Response
 
 from ddi_ai.access.gate import RequiredScope
 from ddi_ai.access.model import Policy, Scope
 from ddi_ai.access.signed_urls import SigningKeyMissingError, signer_from_config
+from ddi_ai.api import course_edits as ce
 from ddi_ai.api.auth import AuthUser
 from ddi_ai.api.deps import (
     VoiceRepos,
@@ -83,7 +103,14 @@ from ddi_ai.api.policies import STUDIO
 from ddi_ai.api.routers.runs import course_slug_of, run_summary, visible_runs
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.models.base import utc_now
-from ddi_ai.models.course import Course
+from ddi_ai.models.course import (
+    MAX_LESSON_MINUTES,
+    MAX_LESSONS_PER_SEASON,
+    MAX_TOTAL_SEASONS,
+    MIN_LESSON_MINUTES,
+    Course,
+    LessonType,
+)
 from ddi_ai.models.run import GenerationRun, RunMode
 from ddi_ai.orchestrator.agent import OrchestratorError, normalize_program_name
 from ddi_ai.orchestrator.state_manager import StateManager, StateStoreError
@@ -535,10 +562,15 @@ async def get_course_meta(
 async def update_course(
     slug: str,
     body: CourseUpdateRequest,
+    request: Request,
     user: AuthUser = Depends(require_user(STUDIO)),
     storage: FileStorage = Depends(get_storage),
 ) -> dict[str, Any]:
-    """Edit title / subtitle / description / level / language; everything else is kept."""
+    """Edit title / subtitle / description / level / language; everything else is kept.
+
+    Role check only (Authors and Admins), as before: no owner check, because courses
+    generated outside the API have no owning run (design.md C8, open question 4).
+    """
     slug = safe_slug(slug)
     try:
         data = await run_in_threadpool(_update_course, storage, slug, body)
@@ -551,8 +583,532 @@ async def update_course(
         raise HTTPException(status.HTTP_409_CONFLICT, "stored course.json is unreadable") from exc
     if data is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "course not found")
-    logger.info("course %s metadata updated by %s: %s", slug, user.id, sorted(body.model_fields_set))
+    fields = sorted(body.model_fields_set)
+    logger.info("course %s metadata updated by %s: %s", slug, user.id, fields)
+    await ce.audit_course_edit(
+        request.app.state, ce.ACTION_COURSE_EDITED, actor_id=user.id, slug=slug, details={"fields": fields}
+    )
     return data
+
+
+# ============================================================ course edits (C8)
+
+LESSON_ID_PATTERN = r"^s\d{2}e\d{2}$"
+_LESSON_ID = re.compile(LESSON_ID_PATTERN)
+MAX_LESSON_SUMMARY = 2000
+MAX_INSTRUCTIONS = 4000
+MIN_INSTRUCTIONS = 10
+MAX_OUTCOMES = 20
+VoiceNameText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+TitleText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TITLE)]
+SummaryText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_LESSON_SUMMARY)]
+OutcomeId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+_SECTION_REF = re.compile(r"^s?0*(\d{1,2})$")
+
+
+def _edit_refused(exc: ce.EditRefused) -> HTTPException:
+    return HTTPException(exc.status, exc.message)
+
+
+def _edit_context(
+    storage: FileStorage, state_manager: StateManager, slug: str
+) -> tuple[dict[str, Any], Course, ce.CourseRuns] | None:
+    raw = _load_raw_course(storage, slug)
+    if raw is None:
+        return None
+    course = Course.model_validate(raw)
+    return raw, course, ce.course_runs(state_manager, slug)
+
+
+async def _load_for_edit(
+    slug: str, user: AuthUser, storage: FileStorage, state_manager: StateManager, *, require_owner: bool = True
+) -> tuple[dict[str, Any], Course, ce.CourseRuns]:
+    """The stored course and its runs; 404 when missing, 403 unless the caller owns it or is an Admin."""
+    try:
+        loaded = await run_in_threadpool(_edit_context, storage, state_manager, slug)
+    except StorageError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "course storage unavailable") from exc
+    except StateStoreError as exc:
+        logger.error("run store unavailable: %s", exc)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "run store unavailable") from exc
+    except ValueError as exc:  # unreadable JSON or a course.json that no longer validates
+        raise HTTPException(status.HTTP_409_CONFLICT, "stored course.json is unreadable") from exc
+    if loaded is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "course not found")
+    if require_owner and not loaded[2].may_edit(user.id, is_admin=user.is_admin):
+        logger.info("course edit on %s refused for %s: not the owner", slug, user.id)
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "only the course owner or an Admin can edit this course")
+    return loaded
+
+
+def _editable_run(runs: ce.CourseRuns) -> tuple[GenerationRun, dict[str, Any]]:
+    try:
+        return ce.require_editable(runs)
+    except ce.EditRefused as exc:
+        raise _edit_refused(exc) from exc
+
+
+async def _queue_edit_run(
+    state_manager: StateManager, launcher: RunLauncher, run: GenerationRun, state: dict[str, Any],
+    completed: list[str], *, undo: Any = None,
+) -> None:  # fmt: skip
+    """Save the queued edit run, then start it (``approve`` resumes it after its last completed phase)."""
+    try:
+        await run_in_threadpool(lambda: state_manager.save(run, state, completed=completed, now=run.created_at))
+    except StateStoreError as exc:
+        if undo is not None:
+            await run_in_threadpool(undo)  # no run, so no change either
+        logger.error("cannot queue course edit run: %s", exc)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "run store unavailable") from exc
+    assert run.id is not None
+    launcher.approve(run.id)
+
+
+def _save_course(storage: FileStorage, slug: str, doc: Mapping[str, Any]) -> Callable[[], None]:
+    """Write ``course.json``; returns a function that puts the previous bytes back."""
+    key = course_key(slug)
+    before = storage.read_bytes(key)
+    storage.save(key, json.dumps(doc, indent=2, ensure_ascii=False).encode("utf-8"))
+    return lambda: storage.save(key, before)
+
+
+# ---------------------------------------------------------------- voice change
+
+
+class VoiceChangeRequest(BaseModel):
+    """``POST /api/courses/{slug}/voice``: an estimate first; ``confirm`` + ``estimate_id`` queues the change."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    voice_profile_id: UUID | None = None
+    voice_name: VoiceNameText | None = None
+    voice_version: int | None = Field(default=None, ge=1, le=10000)
+    confirm: bool = False
+    estimate_id: UUID | None = None
+    # C6: typing the phrase shown in the estimate rewrites talk-only hands-on scripts first.
+    rewrite_talk_only_phrase: str | None = Field(default=None, max_length=600)
+
+    @model_validator(mode="after")
+    def _one_voice(self) -> VoiceChangeRequest:
+        if (self.voice_profile_id is None) == (self.voice_name is None):
+            raise ValueError("give voice_profile_id or voice_name")
+        if self.voice_version is not None and self.voice_name is None:
+            raise ValueError("voice_version goes with voice_name")
+        if self.confirm and self.estimate_id is None:
+            raise ValueError("confirm needs the estimate_id of a voice-change estimate")
+        return self
+
+
+async def _resolve_voice(body: VoiceChangeRequest, user: AuthUser, repos: VoiceRepos) -> Any:
+    """The caller's profile (an Admin may name anyone's by id); 404 for unknown or foreign profiles."""
+    if body.voice_profile_id is not None:
+        profile = await repos.profiles.get(body.voice_profile_id)
+        if profile is None or (profile.owner_id != user.id and not user.is_admin):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "voice profile not found")
+        return profile
+    assert body.voice_name is not None
+    wanted = body.voice_name.casefold()
+    matches = [p for p in await repos.profiles.list_by_owner(user.id) if str(p.name).strip().casefold() == wanted]
+    if body.voice_version is not None:
+        matches = [p for p in matches if p.version == body.voice_version]
+    if not matches:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "voice profile not found")
+    active = [p for p in matches if p.status == "active"]
+    if len(active) > 1:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "several active versions have this name; pass voice_version or voice_profile_id"
+        )
+    return active[0] if active else matches[0]  # an inactive match is refused with its status below
+
+
+def _check_voice(profile: Any, slug: str, config: AppConfig) -> None:
+    """Refuse (422) a profile that cannot narrate this course right now. No stock fallback exists."""
+    if profile.status != "active":
+        raise HTTPException(
+            HTTP_422, f"voice profile '{profile.name}' version {profile.version} is {profile.status}, not active"
+        )
+    if config.profile != "test":
+        from types import SimpleNamespace
+
+        from ddi_ai.orchestrator.phases import is_fake_voice
+        from ddi_ai.voice_engine.providers.registry import narration_provider_name
+
+        # The provider narration would use for this profile (an ElevenLabs-linked voice stays on ElevenLabs).
+        if is_fake_voice(profile, SimpleNamespace(name=narration_provider_name(config, profile))):
+            raise HTTPException(
+                HTTP_422,
+                "this voice was made with the offline test provider (a tone, not a voice); "
+                "re-enrol with ElevenLabs/XTTS",
+            )
+    from ddi_ai.agents.voice_producer import check_voice_ready
+    from ddi_ai.voice_engine.errors import VoiceEngineError
+
+    try:
+        check_voice_ready(profile, None, slug)
+    except VoiceEngineError as exc:
+        raise HTTPException(HTTP_422, f"voice profile cannot narrate this course: {exc}") from exc
+
+
+def _voice_estimate(
+    storage: FileStorage, slug: str, course: Course, profile: Any, config: AppConfig, user_id: str,
+    base: GenerationRun,
+) -> dict[str, Any]:  # fmt: skip
+    from ddi_ai.agents.voice_producer import read_narrator
+
+    size = ce.narration_size(storage, slug, course)
+    provider = str(profile.provider)
+    elevenlabs = provider == ce.ELEVENLABS
+    credits = size.characters if elevenlabs else 0  # ElevenLabs bills 1 credit per character
+    usd = ce.narration_usd(config, provider, size.characters)
+    cap = config.voice.elevenlabs.credit_cap if elevenlabs else None
+    now = utc_now()
+    estimate: dict[str, Any] = {
+        "estimate_id": str(uuid4()),
+        "kind": "voice",
+        "slug": slug,
+        "voice_profile_id": str(profile.id),
+        "voice_name": str(profile.name),
+        "voice_version": int(profile.version),
+        "provider": provider,
+        "requested_by": user_id,
+        "base_run_id": str(base.id),
+        "current_narrator": ce.narrator_summary(read_narrator(storage, slug)),
+        "characters": size.characters,
+        "elevenlabs_credits": credits,
+        # Never invented: USD only when voice.stock_voice.usd_per_1k_chars prices this provider.
+        "usd": str(usd) if usd is not None else None,
+        "usd_known": usd is not None,
+        "credit_cap": cap,
+        "within_credit_cap": cap is None or credits <= cap,
+        "lessons": len(course.lessons),
+        "lessons_with_scripts": len(size.scripted),
+        "lessons_without_scripts": list(size.unscripted),
+        "talk_only_hands_on": ce.talk_only_check(storage, slug, config),
+        "created_at": now.isoformat(),
+        "expires_at": ce.estimate_expiry(now).isoformat(),
+        "confirm_required": True,
+    }
+    ce.save_estimate(storage, slug, estimate)
+    return estimate
+
+
+@router.get("/{slug}/voice")
+async def get_course_voice(
+    slug: str,
+    user: AuthUser = Depends(require_user(STUDIO)),
+    storage: FileStorage = Depends(get_storage),
+    state_manager: StateManager = Depends(get_state_manager),
+) -> dict[str, Any]:
+    """The course's current narrator (``narration/narrator.json``) and whether the caller may edit it."""
+    from ddi_ai.agents.voice_producer import read_narrator
+
+    slug = safe_slug(slug)
+    _, _, runs = await _load_for_edit(slug, user, storage, state_manager, require_owner=False)
+    try:
+        narrator = await run_in_threadpool(read_narrator, storage, slug)
+    except StorageError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "course storage unavailable") from exc
+    blocked: str | None = None
+    try:
+        ce.require_editable(runs)
+    except ce.EditRefused as exc:
+        blocked = exc.message
+    base_voice = runs.base[0].params.get("voice_profile_id") if runs.base is not None else None
+    return {
+        "slug": slug,
+        "narrator": ce.narrator_summary(narrator),
+        "run_voice_profile_id": base_voice if isinstance(base_voice, str) else None,
+        "can_edit": runs.may_edit(user.id, is_admin=user.is_admin),
+        "edit_blocked_reason": blocked,
+    }
+
+
+@router.post("/{slug}/voice")
+async def change_course_voice(
+    slug: str,
+    body: VoiceChangeRequest,
+    request: Request,
+    response: Response,
+    user: AuthUser = Depends(require_user(STUDIO)),
+    config: AppConfig = Depends(get_config),
+    repos: VoiceRepos = Depends(get_repos),
+    storage: FileStorage = Depends(get_storage),
+    state_manager: StateManager = Depends(get_state_manager),
+    launcher: RunLauncher = Depends(get_run_launcher),
+) -> dict[str, Any]:
+    """Change the narration voice: estimate (200), then ``confirm`` (202, a run from EXECUTE)."""
+    slug = safe_slug(slug)
+    _, course, runs = await _load_for_edit(slug, user, storage, state_manager)
+    profile = await _resolve_voice(body, user, repos)
+    _check_voice(profile, slug, config)
+    base, base_state = _editable_run(runs)
+
+    if not body.confirm:
+        try:
+            return await run_in_threadpool(_voice_estimate, storage, slug, course, profile, config, user.id, base)
+        except StorageError as exc:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "course storage unavailable") from exc
+
+    assert body.estimate_id is not None
+    try:
+        estimate = await run_in_threadpool(ce.load_estimate, storage, slug, body.estimate_id)
+    except StorageError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "course storage unavailable") from exc
+    if (
+        estimate is None
+        or estimate.get("kind") != "voice"
+        or estimate.get("voice_profile_id") != str(profile.id)
+        or estimate.get("requested_by") != user.id
+        or estimate.get("base_run_id") != str(base.id)
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "the estimate is unknown, expired or for another voice; ask for a new estimate"
+        )
+    if not estimate.get("within_credit_cap", True):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"the change needs {estimate.get('elevenlabs_credits')} ElevenLabs credits, more than "
+            f"voice.elevenlabs.credit_cap ({estimate.get('credit_cap')}); raise the cap to approve it",
+        )
+    talk_only = estimate.get("talk_only_hands_on") or {}
+    stale = [str(x) for x in talk_only.get("lesson_ids") or []]
+    phrase = talk_only.get("confirmation_phrase")
+    force = bool(stale) and bool(phrase) and (body.rewrite_talk_only_phrase or "").strip() == phrase
+    declined = stale if stale and not force else []
+    run, state, completed = ce.build_edit_run(
+        base, base_state, kind="voice_change", requested_by=user.id, voice_profile_id=str(profile.id),
+        force_scripts=force, extra={"estimate_id": str(body.estimate_id), "talk_only_declined": declined},
+    )
+    if declined:
+        run.log(
+            f"talk-only hands-on lessons kept unpublished: {', '.join(declined)} "
+            "(talk-only hands-on lesson; script rewrite declined)",
+            level="WARNING", lesson_ids=declined,
+        )
+    await _queue_edit_run(state_manager, launcher, run, state, completed)
+    await run_in_threadpool(ce.drop_estimate, storage, slug, body.estimate_id)
+    await ce.audit_course_edit(
+        request.app.state, ce.ACTION_VOICE_CHANGED, actor_id=user.id, slug=slug,
+        details={
+            "old_voice": estimate.get("current_narrator"),
+            "new_voice_profile_id": str(profile.id),
+            "run_id": str(run.id),
+            "estimate_id": str(body.estimate_id),
+            "characters": int(estimate.get("characters") or 0),
+            "force_scripts": force,
+        },
+    )
+    logger.info("course %s voice change to %s queued by %s (run %s)", slug, profile.id, user.id, run.id)
+    response.status_code = status.HTTP_202_ACCEPTED
+    return {
+        **ce.run_links(run.id),
+        "slug": slug,
+        "voice_profile_id": str(profile.id),
+        "force_scripts": force,
+        "talk_only_declined": declined,
+    }
+
+
+# ---------------------------------------------------------------- add content
+
+
+class LessonDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: TitleText
+    summary: SummaryText | None = None
+    type: LessonType = "theory"
+    duration_minutes: int = Field(default=10, ge=MIN_LESSON_MINUTES, le=MAX_LESSON_MINUTES)
+    learning_outcome_ids: list[OutcomeId] = Field(default_factory=list, max_length=MAX_OUTCOMES)
+
+    def spec(self) -> ce.LessonSpec:
+        return ce.LessonSpec(
+            title=self.title, summary=self.summary or None, type=self.type,
+            duration_minutes=self.duration_minutes, learning_outcome_ids=tuple(self.learning_outcome_ids),
+        )
+
+
+class NewSectionDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: TitleText
+    summary: SummaryText | None = None
+    project_title: TitleText | None = None
+    project_brief: SummaryText | None = None
+
+
+class AddLessonsRequest(BaseModel):
+    """``POST /api/courses/{slug}/lessons``: one lesson (top-level fields) and/or ``lessons[]``.
+
+    ``section_id`` is an existing section (season) number (``3`` or ``"s03"``); ``new_section``
+    adds a section before the capstone and needs 4-8 lessons.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    section_id: int | None = Field(default=None, ge=1, le=MAX_TOTAL_SEASONS - 1)
+    new_section: NewSectionDraft | None = None
+    title: TitleText | None = None
+    summary: SummaryText | None = None
+    type: LessonType = "theory"
+    duration_minutes: int = Field(default=10, ge=MIN_LESSON_MINUTES, le=MAX_LESSON_MINUTES)
+    learning_outcome_ids: list[OutcomeId] = Field(default_factory=list, max_length=MAX_OUTCOMES)
+    lessons: list[LessonDraft] = Field(default_factory=list, max_length=MAX_LESSONS_PER_SEASON)
+
+    @field_validator("section_id", mode="before")
+    @classmethod
+    def _section_ref(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            m = _SECTION_REF.fullmatch(value.strip().lower())
+            return int(m.group(1)) if m else value
+        return value
+
+    @model_validator(mode="after")
+    def _shape(self) -> AddLessonsRequest:
+        if (self.section_id is None) == (self.new_section is None):
+            raise ValueError("give section_id (an existing section number) or new_section")
+        lesson_fields = {"summary", "type", "duration_minutes", "learning_outcome_ids"} & self.model_fields_set
+        if self.title is None and lesson_fields:
+            raise ValueError("title is required for the lesson")
+        if self.title is None and not self.lessons:
+            raise ValueError("add at least one lesson (title, or lessons[])")
+        return self
+
+    def drafts(self) -> list[ce.LessonSpec]:
+        out: list[ce.LessonSpec] = []
+        if self.title is not None:
+            out.append(
+                LessonDraft(
+                    title=self.title, summary=self.summary, type=self.type,
+                    duration_minutes=self.duration_minutes, learning_outcome_ids=self.learning_outcome_ids,
+                ).spec()
+            )
+        out.extend(d.spec() for d in self.lessons)
+        return out
+
+    def section(self) -> ce.SectionSpec | None:
+        s = self.new_section
+        if s is None:
+            return None
+        return ce.SectionSpec(title=s.title, summary=s.summary, project_title=s.project_title,
+                              project_brief=s.project_brief)  # fmt: skip
+
+
+def _first_error(exc: ValidationError) -> str:
+    errors = exc.errors()
+    return str(errors[0].get("msg", "invalid")) if errors else "invalid"
+
+
+@router.post("/{slug}/lessons", status_code=status.HTTP_202_ACCEPTED)
+async def add_course_lessons(
+    slug: str,
+    body: AddLessonsRequest,
+    request: Request,
+    user: AuthUser = Depends(require_user(STUDIO)),
+    storage: FileStorage = Depends(get_storage),
+    state_manager: StateManager = Depends(get_state_manager),
+    launcher: RunLauncher = Depends(get_run_launcher),
+) -> dict[str, Any]:
+    """Append lessons to a section (or a new section) and start a run limited to them."""
+    slug = safe_slug(slug)
+    raw, _, runs = await _load_for_edit(slug, user, storage, state_manager)
+    base, base_state = _editable_run(runs)
+
+    def apply() -> tuple[GenerationRun, dict[str, Any], list[str], list[str], int, Callable[[], None]]:
+        doc, ids, number = ce.add_lessons(raw, body.drafts(), section_number=body.section_id,
+                                          new_section=body.section())  # fmt: skip
+        undo = _save_course(storage, slug, doc)
+        run, state, completed = ce.build_edit_run(
+            base, base_state, kind="add_lessons", requested_by=user.id, lesson_ids=ids,
+            extra={"section": number, "new_section": body.new_section is not None},
+        )
+        return run, state, completed, ids, number, undo
+
+    try:
+        run, state, completed, ids, number, undo = await run_in_threadpool(apply)
+    except ce.EditRefused as exc:
+        raise _edit_refused(exc) from exc
+    except ValidationError as exc:
+        raise HTTPException(HTTP_422, f"the new lessons would make course.json invalid: {_first_error(exc)}") from exc
+    except StorageError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "course storage unavailable") from exc
+    await _queue_edit_run(state_manager, launcher, run, state, completed, undo=undo)
+    await ce.audit_course_edit(
+        request.app.state, ce.ACTION_CONTENT_ADDED, actor_id=user.id, slug=slug,
+        details={"kind": "add_lessons", "lesson_ids": ids, "section": number,
+                 "new_section": body.new_section is not None, "run_id": str(run.id)},
+    )  # fmt: skip
+    logger.info("course %s: lessons %s added by %s (run %s)", slug, ids, user.id, run.id)
+    return {
+        **ce.run_links(run.id),
+        "slug": slug,
+        "lesson_ids": ids,
+        "lesson_id": ids[0] if len(ids) == 1 else None,
+        "section": number,
+    }
+
+
+class LessonContentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    instructions: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=MIN_INSTRUCTIONS, max_length=MAX_INSTRUCTIONS)
+    ]
+
+
+@router.post("/{slug}/lessons/{lesson_id}/content", status_code=status.HTTP_202_ACCEPTED)
+async def extend_course_lesson(
+    slug: str,
+    lesson_id: str,
+    body: LessonContentRequest,
+    request: Request,
+    user: AuthUser = Depends(require_user(STUDIO)),
+    storage: FileStorage = Depends(get_storage),
+    state_manager: StateManager = Depends(get_state_manager),
+    launcher: RunLauncher = Depends(get_run_launcher),
+) -> dict[str, Any]:
+    """Extend one lesson: its script is rewritten with the additions, then re-narrated and re-rendered.
+
+    The instructions are added to the lesson's summary in ``course.json``. The summary is part
+    of the lesson fingerprint, so the run limited to this lesson writes a new script (the old
+    one is kept under ``script_revisions/``) and regenerates that lesson's narration, video
+    and QA only. (``Scriptwriter.revise`` / ``revise_markdown`` only rewrite shots flagged by
+    the accuracy review, within +-20 % of their length, so they cannot add content.)
+    """
+    slug = safe_slug(slug)
+    if not isinstance(lesson_id, str) or not _LESSON_ID.fullmatch(lesson_id):
+        raise HTTPException(HTTP_422, "invalid lesson id")
+    raw, course, runs = await _load_for_edit(slug, user, storage, state_manager)
+    if course.lesson(lesson_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "lesson not found")
+    base, base_state = _editable_run(runs)
+
+    def apply() -> tuple[GenerationRun, dict[str, Any], list[str], str | None, Callable[[], None]]:
+        doc = ce.extend_lesson(raw, lesson_id, body.instructions)
+        backup = ce.keep_script_revision(storage, slug, lesson_id)
+        undo = _save_course(storage, slug, doc)
+        run, state, completed = ce.build_edit_run(
+            base, base_state, kind="extend_lesson", requested_by=user.id, lesson_ids=[lesson_id],
+            extra={"previous_script": backup},
+        )
+        return run, state, completed, backup, undo
+
+    try:
+        run, state, completed, backup, undo = await run_in_threadpool(apply)
+    except ce.EditRefused as exc:
+        raise _edit_refused(exc) from exc
+    except ValidationError as exc:
+        raise HTTPException(HTTP_422, f"the change would make course.json invalid: {_first_error(exc)}") from exc
+    except StorageError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "course storage unavailable") from exc
+    await _queue_edit_run(state_manager, launcher, run, state, completed, undo=undo)
+    await ce.audit_course_edit(
+        request.app.state, ce.ACTION_CONTENT_ADDED, actor_id=user.id, slug=slug,
+        details={"kind": "extend_lesson", "lesson_ids": [lesson_id], "run_id": str(run.id),
+                 "previous_script": backup},
+    )  # fmt: skip
+    logger.info("course %s: lesson %s extended by %s (run %s)", slug, lesson_id, user.id, run.id)
+    return {**ce.run_links(run.id), "slug": slug, "lesson_ids": [lesson_id], "previous_script": backup}
 
 
 # ================================================================== files (task 29.2)

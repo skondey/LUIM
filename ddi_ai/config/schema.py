@@ -303,6 +303,9 @@ class ElevenLabsSection(StrictModel):
     max_retries: int = Field(default=3, ge=0, le=10)
     # ElevenLabs instant cloning accepts at most 25 files per request; more clips are merged.
     max_clone_samples: int = Field(default=25, ge=1, le=25)
+    # Bugfix 2.19: narration stops before sending more than this many characters (1 credit
+    # per character) to ElevenLabs in one run; raise it to approve more. None: no cap.
+    credit_cap: int | None = Field(default=None, ge=0)
 
     @field_validator("base_url")
     @classmethod
@@ -416,12 +419,13 @@ class VoiceSection(StrictModel):
     # Registry name used for cloning/synthesis (ddi_ai.voice_engine.providers.registry).
     # None -> default_provider. dev/test profiles set "fake" (offline, no API key).
     engine_provider: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,63}$")
-    # True: EXECUTE fails when no narration can be produced (no usable voice profile and
-    # no usable stock voice). False: narration is skipped with a warning. Stock narration counts.
+    # Runs WITHOUT a voice profile: True fails EXECUTE when the stock voice is unusable;
+    # False skips narration with a warning. A run that names a profile always fails
+    # EXECUTE when that profile is unusable (bugfix 2.21), whatever this says.
     required: bool = False
     # Voice profile id used by new runs that do not name one (CLI --voice-profile / API
     # voice_profile_id). None (or "" / "stock"): the stock voice. The profile must still be
-    # active with consent covering narration, else narration is skipped (never the stock voice).
+    # active with consent covering narration, else the run stops before rendering (never the stock voice).
     default_profile_id: str | None = Field(default=None, max_length=64)
     narration: VoiceNarrationSection = Field(default_factory=VoiceNarrationSection)
     stock_voice: StockVoiceSection = Field(default_factory=StockVoiceSection)
@@ -676,6 +680,27 @@ class SandboxSection(StrictModel):
     dind_dedicated_host: bool = False
     # How long a dind sandbox waits for the inner dockerd to answer `docker info`.
     dind_ready_timeout_seconds: float = Field(default=30.0, gt=0, le=600)
+    # Install lessons (DemoPlan.sandbox_kind == "install"): the only hosts a clean install
+    # sandbox may reach (official package hosts, e.g. download.docker.com, archive.ubuntu.com).
+    # Empty (default) = install lessons are blocked with a named reason, never recorded in a
+    # sandbox where the tool is already installed. The sandbox manager has no per-host egress
+    # filter: a non-empty list also needs network_enabled and host-level egress filtering.
+    install_egress_allowlist: list[str] = Field(default_factory=list)
+
+    @field_validator("install_egress_allowlist")
+    @classmethod
+    def _hosts(cls, value: list[str]) -> list[str]:
+        out: list[str] = []
+        for raw in value:
+            host = str(raw).strip().lower()
+            if not _HOSTNAME.fullmatch(host):
+                raise ValueError(f"sandbox.install_egress_allowlist: {raw!r} is not a host name (no scheme, path or *)")
+            if host not in out:
+                out.append(host)
+        return out
+
+
+_HOSTNAME = re.compile(r"(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 
 
 # ---------------------------------------------------------- budget and modes

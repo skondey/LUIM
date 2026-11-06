@@ -75,6 +75,38 @@ export function attestOwnVoice(profileId: string): Promise<AttestResult> {
   });
 }
 
+/** Same rule as the backend (voice_verification.PROVIDER_VOICE_ID_PATTERN). */
+export const ELEVENLABS_VOICE_ID_PATTERN = /^[A-Za-z0-9]{10,64}$/;
+
+export interface LinkProviderVoiceResult extends VoiceProfileSummary {
+  provider_voice_id: string;
+  /** ElevenLabs category of the linked voice: 'cloned' or 'professional'. */
+  voice_category: string;
+  attested_at: string;
+}
+
+/**
+ * POST /api/voice/profiles/{id}/link-provider-voice: attach a voice the speaker cloned in their own
+ * ElevenLabs account. The backend checks it at ElevenLabs, records the attestation and activates the profile.
+ */
+export function linkElevenLabsVoice(
+  profileId: string,
+  providerVoiceId: string,
+  attestOwnVoice: boolean,
+): Promise<LinkProviderVoiceResult> {
+  return apiFetch<LinkProviderVoiceResult>(
+    `/api/voice/profiles/${encodeURIComponent(profileId)}/link-provider-voice`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        provider: 'elevenlabs',
+        provider_voice_id: providerVoiceId,
+        attest_own_voice: attestOwnVoice,
+      }),
+    },
+  );
+}
+
 export interface VerificationChallenge {
   challenge_id: string;
   phrase: string;
@@ -185,6 +217,10 @@ export interface MicrophoneEnrollmentRequest {
 export interface EnrollmentResponse {
   profile_id?: string;
   status?: string;
+  /** Overall quality of the cleaned enrolment audio, 0–1 (null when not scored). */
+  quality_score?: number | null;
+  /** Quality of each cleaned file in request order, 0–1 (null when not scored). */
+  clip_scores?: (number | null)[];
   [key: string]: unknown;
 }
 

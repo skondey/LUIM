@@ -8,8 +8,10 @@ Usage::
     ddi generate --program "Docker" ...          # alias of ``make``
     ddi resume RUN_ID [--from PHASE] [--voice-profile ID|NAME|stock] [--cost-cap USD]
         [--force-scripts] [--yes]
-    ddi voice-apply --voice "My Voice" --course docker --course devops [--lessons ...]
-        [--cost-cap USD] [--force-scripts] [--yes]
+    ddi voice-apply --voice "My Voice"|NAME@VERSION [--voice-version N] --course docker --course devops
+        [--lessons ...] [--cost-cap USD] [--force-scripts] [--yes]
+    ddi voice link --profile NAME[@VERSION] --elevenlabs-voice-id ID --i-attest-own-voice
+        [--config-profile dev|test|prod]   # link a voice you cloned on ElevenLabs yourself
     ddi status RUN_ID
     ddi list courses|voices|runs
     ddi admin bootstrap --email ADDRESS [--profile ...]   # first Admin; hidden password prompt
@@ -40,6 +42,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from enum import Enum
 from typing import Annotated, Any, NoReturn, Optional
@@ -336,16 +339,44 @@ def _profile_status(profile: Any) -> str:
     return str(getattr(profile, "status", "?"))
 
 
-def match_voice_profile(profiles: Sequence[Any], name: str) -> Any:
-    """The single *active* profile named ``name`` (case-insensitive, trimmed).
+_NAME_AT_VERSION = re.compile(r"^(?P<name>.+?)\s*@\s*v?(?P<version>\d+)$", re.IGNORECASE)
+
+
+def split_voice_version(value: str, version: int | None = None) -> tuple[str, int | None]:
+    """``"kondeysvoice@1"`` -> ``("kondeysvoice", 1)``; a plain name keeps ``version``.
+
+    Raises :class:`VoiceSelectionError` when ``name@N`` and ``version`` disagree.
+    """
+    text = value.strip()
+    m = _NAME_AT_VERSION.match(text)
+    if m is None:
+        return text, version
+    name, at = m.group("name").strip(), int(m.group("version"))
+    if version is not None and version != at:
+        raise VoiceSelectionError(f"'{text}' asks for version {at} but --voice-version is {version}")
+    return name, at
+
+
+def match_voice_profile(profiles: Sequence[Any], name: str, version: int | None = None) -> Any:
+    """The single *active* profile named ``name`` (case-insensitive, trimmed), optionally of ``version``.
+
+    ``name`` may carry the version as ``name@N`` (e.g. ``kondeysvoice@1``). With a
+    version, exactly that version is used: when it is not active the error names its
+    status, and another version is never picked instead (bugfix 2.20).
 
     Raises :class:`VoiceSelectionError` when nothing matches (listing the
     available names and statuses), when several active profiles share the name
-    (asking for the id), or when the matches are not active.
+    (asking for the id or a version), or when the matches are not active.
     """
-    wanted = name.strip().casefold()
-    shown = name.strip()
+    exact = name.strip().casefold()
+    if version is None and any(str(p.name).strip().casefold() == exact for p in profiles):
+        shown = name.strip()  # a profile literally named "x@1" wins over the version syntax
+    else:
+        shown, version = split_voice_version(name, version)
+    wanted = shown.casefold()
     matches = [p for p in profiles if str(p.name).strip().casefold() == wanted]
+    if matches and version is not None:
+        return _match_voice_version(matches, shown, version)
     if not matches:
         if not profiles:
             raise VoiceSelectionError(
@@ -359,17 +390,42 @@ def match_voice_profile(profiles: Sequence[Any], name: str) -> Any:
     if active:
         ids = ", ".join(f"{p.id} (version {p.version})" for p in active)
         raise VoiceSelectionError(
-            f"several active voice profiles are named '{shown}': {ids}; pass the profile id instead"
+            f"several active voice profiles are named '{shown}': {ids}; pass the profile id instead "
+            f"(or '{shown}@VERSION' / --voice-version)"
         )
     statuses = " / ".join(dict.fromkeys(_profile_status(p) for p in matches))
     raise VoiceSelectionError(f"voice profile '{matches[0].name}' is {statuses}; activate it in the dashboard")
 
 
-def resolve_voice_profile(value: str | None) -> str | None:
+def _match_voice_version(matches: Sequence[Any], shown: str, version: int) -> Any:
+    """The single profile of ``version`` among same-name ``matches``; it must be active."""
+    chosen = [p for p in matches if getattr(p, "version", None) == version]
+    if not chosen:
+        available = ", ".join(f"{getattr(p, 'version', '?')} ({_profile_status(p)})" for p in matches)
+        raise VoiceSelectionError(
+            f"voice profile '{matches[0].name}' has no version {version}; available versions: {available}"
+        )
+    active = [p for p in chosen if _profile_status(p) == "active"]
+    if len(active) == 1:
+        return active[0]
+    if active:
+        ids = ", ".join(str(p.id) for p in active)
+        raise VoiceSelectionError(
+            f"several active voice profiles are named '{shown}' version {version}: {ids}; pass the profile id instead"
+        )
+    statuses = " / ".join(dict.fromkeys(_profile_status(p) for p in chosen))
+    raise VoiceSelectionError(
+        f"voice profile '{chosen[0].name}' version {version} is {statuses}, not active; "
+        "activate it in the dashboard (another version is never used instead)"
+    )
+
+
+def resolve_voice_profile(value: str | None, version: int | None = None) -> str | None:
     """``--voice-profile`` value -> what the orchestrator gets.
 
     None, ``stock`` and UUIDs pass through unchanged; anything else is a
-    profile name looked up with :func:`_fetch_voices` (all statuses). Runs
+    profile name (``name`` or ``name@N``; ``version`` = ``--voice-version``)
+    looked up with :func:`_fetch_voices` (all statuses). Runs
     inside a Typer command, so the ``_setup`` callback has already installed
     the selector event loop policy psycopg needs on Windows.
     """
@@ -385,11 +441,13 @@ def resolve_voice_profile(value: str | None) -> str | None:
         )
         raise typer.Exit(EXIT_FAILURE) from None
     try:
-        chosen = match_voice_profile(profiles, value)
+        chosen = match_voice_profile(profiles, value, version=version)
     except VoiceSelectionError as exc:
         err.print(f"error: {exc}", markup=False, soft_wrap=True, highlight=False)
         raise typer.Exit(EXIT_USAGE) from None
-    err.print(f"using voice profile '{chosen.name}' ({chosen.id})", markup=False, soft_wrap=True, highlight=False)
+    shown_version = f" v{chosen.version}" if version is not None or "@" in value else ""
+    err.print(f"using voice profile '{chosen.name}'{shown_version} ({chosen.id})", markup=False, soft_wrap=True,
+              highlight=False)  # fmt: skip
     return str(chosen.id)
 
 
@@ -670,9 +728,12 @@ def _print_voice_apply_summary(rows: list[tuple[str, int, dict[str, Any] | None]
 
 @app.command("voice-apply")
 def voice_apply(
-    voice: Annotated[str, typer.Option("--voice", help="voice profile name or id ('stock' = stock voice)")],
+    voice: Annotated[str, typer.Option(
+        "--voice", help="voice profile name, name@VERSION or id ('stock' = stock voice)")],
     course: Annotated[list[str], typer.Option(
         "--course", help="course slug or program name; repeat for several courses")],
+    voice_version: Annotated[Optional[int], typer.Option(
+        "--voice-version", min=1, help="use exactly this version of the named voice profile")] = None,
     lessons: LessonsOpt = None,
     cost_cap: CostCapOpt = None,
     yes: YesOpt = False,
@@ -685,8 +746,16 @@ def voice_apply(
 
     For each ``--course``, picks the most recent run whose SPEC completed and runs
     ``ddi resume RUN --from execute --voice-profile ID``, one course at a time.
+    Every scripted lesson is narrated: lessons with no audio yet (a course rendered
+    silent) get their first narration, the others are re-narrated in the new voice
+    (the narration fingerprint includes the voice). Captions and transcripts are
+    generated from the new audio, and ``narration/narrator.json`` records the voice.
+    An unusable voice stops the run before any lesson video is rendered.
+    Without ``--force-scripts``, talk-only hands-on lessons (scripts from an older demo
+    policy) are listed with the rewrite estimate and need the typed confirmation phrase;
+    declined, they stay unpublished ("talk-only hands-on lesson; script rewrite declined").
     """
-    voice_id = resolve_voice_profile(voice)
+    voice_id = resolve_voice_profile(voice, version=voice_version)
     courses = list(dict.fromkeys(slugify(c) for c in course))
     loaded = _load_all_runs(state, profile)
     selected: list[tuple[str, GenerationRun]] = []
@@ -705,6 +774,9 @@ def voice_apply(
         )
         raise typer.Exit(EXIT_FAILURE)
 
+    # Talk-only hands-on lessons (scripts from an older demo policy) need a script rewrite before
+    # their demos can be recorded: estimate + typed confirmation; declined = kept unpublished.
+    rewrite = set() if force_scripts else _confirm_talk_only_rewrite([slug for slug, _ in selected], profile)
     rows: list[tuple[str, int, dict[str, Any] | None]] = []
     worst = EXIT_OK
     for slug, chosen in selected:
@@ -712,7 +784,7 @@ def voice_apply(
         argv = build_resume_argv(
             str(chosen.id), from_phase="execute", voice_profile=voice_id, lessons=lessons,
             cost_cap=cost_cap, profile=profile, state=state, research=research,
-            force_scripts=force_scripts,
+            force_scripts=force_scripts or slug in rewrite,
         )
         code, _ = _run_orchestrator(argv, yes=yes)
         after = _load_run(str(chosen.id), state, profile)
@@ -724,6 +796,146 @@ def voice_apply(
             break
     _print_voice_apply_summary(rows)
     raise typer.Exit(worst)
+
+
+# --------------------------------------------------------------- voice
+
+voice_app = typer.Typer(help="Voice profiles.", no_args_is_help=True)
+app.add_typer(voice_app, name="voice")
+
+# Same rule as the API (ddi_ai.api.routers.voice_verification.PROVIDER_VOICE_ID_PATTERN).
+_ELEVENLABS_VOICE_ID = re.compile(r"^[A-Za-z0-9]{10,64}$")
+
+
+def match_link_profile(profiles: Sequence[Any], ref: str) -> Any:
+    """The single non-revoked profile ``ref`` names: an id, ``name`` or ``name@VERSION`` (case-insensitive).
+
+    Unlike :func:`match_voice_profile` the profile need not be active yet (linking activates it).
+    Raises :class:`VoiceSelectionError` when nothing or several profiles match.
+    """
+    text = ref.strip()
+    if _is_uuid(text):
+        wanted = UUID(text)
+        by_id = [p for p in profiles if getattr(p, "id", None) == wanted]
+        if not by_id:
+            raise VoiceSelectionError(f"no voice profile with id {text}")
+        if _profile_status(by_id[0]) == "revoked":
+            raise VoiceSelectionError(f"voice profile {text} is revoked; enroll a new version")
+        return by_id[0]
+    name, version = split_voice_version(text)
+    wanted_name = name.casefold()
+    matches = [p for p in profiles if str(p.name).strip().casefold() == wanted_name]
+    if version is not None:
+        matches = [p for p in matches if getattr(p, "version", None) == version]
+    usable = [p for p in matches if _profile_status(p) != "revoked"]
+    shown = f"'{name}'" + (f" version {version}" if version is not None else "")
+    if not usable:
+        if matches:
+            raise VoiceSelectionError(f"voice profile {shown} is revoked; enroll a new version")
+        available = ", ".join(
+            dict.fromkeys(f"'{p.name}' v{getattr(p, 'version', '?')} ({_profile_status(p)})" for p in profiles)
+        )
+        raise VoiceSelectionError(f"no voice profile {shown}; available: {available or 'none'}")
+    if len(usable) > 1:
+        ids = ", ".join(f"{p.id} (version {p.version}, {_profile_status(p)})" for p in usable)
+        raise VoiceSelectionError(f"several voice profiles match {shown}: {ids}; pass NAME@VERSION or the profile id")
+    return usable[0]
+
+
+async def _link_voice_async(config: Any, ref: str, voice_id: str) -> tuple[Any, str]:
+    """Resolve ``ref`` in the database and link ``voice_id`` as the profile's owner (no HTTP)."""
+    from ddi_ai.api.auth import AuthUser
+    from ddi_ai.api.deps import VoiceRepos, build_elevenlabs_provider
+    from ddi_ai.api.deps import get_storage as storage_for
+    from ddi_ai.api.routers.voice_verification import link_provider_voice
+    from ddi_ai.db.session import get_async_engine, get_async_sessionmaker
+    from ddi_ai.storage.voice_repository import VoiceRepository
+    from ddi_ai.storage.voice_stores import FileConsentStore, SqlVoiceProfileStore
+
+    try:
+        async with get_async_sessionmaker()() as session:
+            profiles = list(await VoiceRepository(session).list_all())
+        chosen = match_link_profile(profiles, ref)
+        # The operator acts as the profile's owner; link_provider_voice still requires the
+        # consent's speaker to be that owner (a voice enrolled on someone's behalf is refused).
+        owner = AuthUser(id=chosen.owner_id, email="cli@localhost", role="lecturer")
+        repos = VoiceRepos(
+            consents=FileConsentStore(storage_for(config)), profiles=SqlVoiceProfileStore(get_async_sessionmaker())
+        )
+        return await link_provider_voice(
+            config=config, repos=repos, user=owner, profile_id=chosen.id, provider_voice_id=voice_id,
+            attest_own_voice=True, build_provider=build_elevenlabs_provider,
+        )
+    finally:
+        await get_async_engine().dispose()
+
+
+def _link_voice(config: Any, ref: str, voice_id: str) -> tuple[Any, str]:
+    """Seam for tests: run :func:`_link_voice_async`."""
+    return asyncio.run(_link_voice_async(config, ref, voice_id))
+
+
+@voice_app.command("link")
+def voice_link(
+    voice_profile: Annotated[str, typer.Option(
+        "--profile", help="voice profile: NAME, NAME@VERSION or id (e.g. kondeysvoice@1)")],
+    elevenlabs_voice_id: Annotated[str, typer.Option(
+        "--elevenlabs-voice-id", help="voice id from ElevenLabs > Voices > My Voices")],
+    attest: Annotated[bool, typer.Option(
+        "--i-attest-own-voice", help="I confirm: 'This is my own voice and I have the right to clone it.'")] = False,
+    config_profile: Annotated[Optional[Profile], typer.Option(
+        "--config-profile", help="config profile (default: DDI_PROFILE)")] = None,
+) -> None:
+    """Link a voice you cloned in your own ElevenLabs account to your voice profile.
+
+    Same checks as ``POST /api/voice/profiles/{id}/link-provider-voice``: attestation
+    mode, the consent's speaker is the profile owner, a signed in-force consent covering
+    narration, and ElevenLabs must report the voice as cloned in the account of
+    ``ELEVENLABS_API_KEY``. The profile then narrates through ElevenLabs.
+    """
+    from fastapi import HTTPException
+
+    from ddi_ai.config.loader import ConfigError
+    from ddi_ai.models.voice import ATTESTATION_TEXT
+
+    if not attest:
+        err.print(
+            f"error: --i-attest-own-voice is required: it confirms '{ATTESTATION_TEXT}' Nothing was changed.",
+            markup=False, soft_wrap=True,
+        )
+        raise typer.Exit(EXIT_USAGE)
+    voice_id = elevenlabs_voice_id.strip()
+    if not _ELEVENLABS_VOICE_ID.fullmatch(voice_id):
+        err.print("error: --elevenlabs-voice-id must be 10-64 letters or digits", markup=False)
+        raise typer.Exit(EXIT_USAGE)
+    try:
+        config = _load_config(config_profile)
+    except ConfigError as exc:
+        err.print(f"error: {exc}", markup=False)
+        raise typer.Exit(EXIT_USAGE) from None
+    try:
+        profile, category = _link_voice(config, voice_profile, voice_id)
+    except VoiceSelectionError as exc:
+        err.print(f"error: {exc}", markup=False, soft_wrap=True, highlight=False)
+        raise typer.Exit(EXIT_USAGE) from None
+    except HTTPException as exc:
+        err.print(f"refused ({exc.status_code}): {exc.detail}", markup=False, soft_wrap=True, highlight=False)
+        raise typer.Exit(EXIT_FAILURE) from None
+    except Exception as exc:  # noqa: BLE001 - messages may embed the DB URL; print the type only
+        err.print(
+            f"could not link the voice ({type(exc).__name__}); check that Postgres is running and migrated",
+            markup=False,
+        )
+        raise typer.Exit(EXIT_FAILURE) from None
+    out.print(
+        f"linked ElevenLabs voice {voice_id} ({category}) to voice profile '{profile.name}' v{profile.version} "
+        f"({profile.id}); status {profile.status}",
+        markup=False, soft_wrap=True, highlight=False,
+    )
+    out.print(
+        f"narrate with: ddi voice-apply --voice {profile.name}@{profile.version} --course SLUG",
+        markup=False, soft_wrap=True,
+    )
 
 
 def _store_or_exit(state: Store | None, profile: Profile | None) -> Any:
@@ -1054,7 +1266,11 @@ def _rerender_pipeline(config: Any, storage: Any) -> Any:
         raise RerenderError(
             "the generation pipeline does not provide visual_rerender_hooks (ddi_ai.orchestrator.stages)"
         ) from None
-    return build_default_pipeline(config, storage, visual_rerender_hooks(config, storage))
+    from ddi_ai.llm.client import LLMClient
+
+    # One client for the Visual_Planner and the demo re-recorder's off-camera setup planner.
+    llm = LLMClient(config)
+    return build_default_pipeline(config, storage, visual_rerender_hooks(config, storage, llm=llm), llm=llm)
 
 
 def _rerender_price(config: Any) -> Any:
@@ -1070,6 +1286,60 @@ def _prompt_confirmation(phrase: str) -> str:
         return str(typer.prompt(f"Type '{phrase}' to start", default="", show_default=False, err=True))
     except typer.Abort:
         return ""
+
+
+def _print_talk_only(talk_only: Mapping[str, Sequence[str]], *, hint: bool = False) -> None:
+    """List the talk-only hands-on lessons whose scripts must be rewritten before demos can be recorded."""
+    for slug, ids in talk_only.items():
+        if not ids:
+            continue
+        line = (f"{slug}: {len(ids)} talk-only hands-on lesson(s) with scripts from an older demo policy: "
+                f"{', '.join(ids)}")  # fmt: skip
+        if hint:
+            line += " (they fail the QA demo-presence gate; rewrite them with --force-scripts)"
+        out.print(line, markup=False, highlight=False, soft_wrap=True)
+
+
+def _print_talk_only_declined(talk_only: Mapping[str, Sequence[str]]) -> None:
+    from ddi_ai.visuals.rerender import TALK_ONLY_DECLINED
+
+    for slug, ids in talk_only.items():
+        if ids:
+            err.print(f"{slug}: kept unpublished ({TALK_ONLY_DECLINED}): {', '.join(ids)}",
+                      markup=False, soft_wrap=True)  # fmt: skip
+
+
+def _confirm_talk_only_rewrite(slugs: Sequence[str], profile: Profile | None) -> set[str]:
+    """voice-apply: the courses whose talk-only hands-on scripts the operator agreed to rewrite.
+
+    Shows the stale hands-on lessons and :func:`~ddi_ai.visuals.rerender.estimate_force_scripts`,
+    then asks for the typed confirmation phrase (no ``--yes``; EOF = declined). Declined lessons
+    are kept unpublished by the QA demo-presence gate with the reason printed here.
+    """
+    from ddi_ai.visuals import rerender as rr
+
+    try:
+        storage = _get_storage()
+        config = _load_config(profile)
+        demo_target = float(config.video.demo_ratio_target)
+        talk_only = {s: rr.stale_hands_on_ids(storage, s, demo_target) for s in slugs}
+        stale = [s for s, ids in talk_only.items() if ids]
+        if not stale:
+            return set()
+        estimate = rr.estimate_force_scripts(
+            storage, stale, demo_target=demo_target, price=_rerender_price(config), hands_on_only=True,
+        )
+    except Exception as exc:  # noqa: BLE001 - the check is advisory; QA still gates the lessons
+        err.print(f"warning: talk-only hands-on check skipped ({type(exc).__name__})", markup=False)
+        return set()
+    _print_talk_only(talk_only)
+    for line in estimate.lines():
+        out.print(line, markup=False, highlight=False, soft_wrap=True)
+    phrase = rr.confirmation_phrase(stale)
+    if rr.confirmed(_prompt_confirmation(phrase), phrase):
+        return set(stale)
+    _print_talk_only_declined(talk_only)
+    return set()
 
 
 def _rewrite_scripts(slug: str, lesson_ids: Sequence[str], *, profile: Profile | None, state: Store | None) -> int:
@@ -1139,18 +1409,22 @@ def visuals_rerender(
         err.print(f"error: {exc}; nothing was changed", markup=False, soft_wrap=True)
         raise typer.Exit(EXIT_FAILURE) from None
 
+    demo_target = float(config.video.demo_ratio_target)
+    talk_only = {slug: rr.stale_hands_on_ids(storage, slug, demo_target) for slug in slugs}
     if force_scripts:
         estimate = rr.estimate_force_scripts(
-            storage, slugs, demo_target=float(config.video.demo_ratio_target), price=_rerender_price(config),
+            storage, slugs, demo_target=demo_target, price=_rerender_price(config),
         )
         for line in estimate.lines():
             out.print(line, markup=False, highlight=False, soft_wrap=True)
+        _print_talk_only(talk_only)
         phrase = rr.confirmation_phrase(slugs)
         if not rr.confirmed(_prompt_confirmation(phrase), phrase):
             err.print(
                 "aborted: confirmation did not match; no scripts, audio or videos were changed",
                 markup=False, soft_wrap=True,
             )
+            _print_talk_only_declined(talk_only)
             raise typer.Exit(EXIT_ABORTED)
         for slug, ids in estimate.scripts.items():
             if not ids:
@@ -1159,6 +1433,8 @@ def visuals_rerender(
             if code != EXIT_OK:
                 err.print(f"{slug}: script rewrite stopped (exit {code}); visual re-render not started", markup=False)
                 raise typer.Exit(code)
+    else:
+        _print_talk_only(talk_only, hint=True)
 
     max_per_beat = int(config.visuals.max_sentences_per_beat)
     worst = EXIT_OK

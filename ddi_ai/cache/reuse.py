@@ -226,6 +226,25 @@ class CreditCapExceeded(Exception):
         )
 
 
+class ElevenLabsCreditCapExceeded(CreditCapExceeded):
+    """Synthesis would pass ``voice.elevenlabs.credit_cap`` (credits = characters): ask for approval (bugfix 2.19)."""
+
+    def __init__(self, *, credits_needed: int, credits_used: int, credit_cap: int) -> None:
+        self.credits_needed = credits_needed
+        self.credits_used = credits_used
+        self.credit_cap = credit_cap
+        self.estimated_usd = Decimal(0)
+        self.spent_usd = Decimal(0)
+        self.cap_usd = Decimal(0)
+        self.characters = credits_needed
+        Exception.__init__(
+            self,
+            f"narration needs about {credits_needed} ElevenLabs credits; {credits_used} already used of the "
+            f"{credit_cap} credit cap (voice.elevenlabs.credit_cap). Approval is required to continue: raise the "
+            "cap (DDI__VOICE__ELEVENLABS__CREDIT_CAP) and resume the run",
+        )
+
+
 def check_credit_cap(estimated_usd: Any, spent_usd: Any = 0, cap_usd: Any = None, *, characters: int = 0) -> None:
     """Raise :class:`CreditCapExceeded` when ``spent + estimated`` would go past ``cap`` (no cap: no check)."""
     if cap_usd is None:
@@ -278,6 +297,7 @@ __all__ = [
     "CACHE_DIR",
     "PAID_ENGINES",
     "CreditCapExceeded",
+    "ElevenLabsCreditCapExceeded",
     "NarratedSection",
     "ResynthesisPlan",
     "check_credit_cap",

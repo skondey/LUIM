@@ -1,0 +1,171 @@
+{
+  "pbtResults": {
+    "1. Write bug condition exploration tests": {
+      "status": "not_run",
+      "lastRunTimestamp": 1793813426260
+    },
+    "2. Write preservation property tests (BEFORE implementing fix)": {
+      "status": "not_run",
+      "lastRunTimestamp": 1793815151259
+    }
+  },
+  "executionHistory": {
+    "1. Write bug condition exploration tests": [
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793811900854
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793811907355
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793813478254
+      }
+    ],
+    "2. Write preservation property tests (BEFORE implementing fix)": [
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793811900949
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793813481961
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793815205251
+      }
+    ],
+    "3.1 Fix the Assistant widget (C7)": [
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793811901016
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793815209657
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793815610559
+      }
+    ],
+    "3.2 Make an unusable voice stop the run, and resolve `kondeysvoice` v1 (C5)": [
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793811901070
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793815614822
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793816262524
+      }
+    ],
+    "3.3 Record real demos for hands-on lessons, including installs (C6)": [
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793811901141
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793816269151
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793821201475
+      }
+    ],
+    "3.4 Add course voice change and content addition (C8)": [
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793811901221
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793821206821
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793821227098
+      }
+    ],
+    "3.5 Close the remaining C1 and C2 gaps found by task 1": [
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793811901278
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793828140637
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793828920692
+      }
+    ],
+    "3.6 Close the remaining C3 and C4 gaps found by task 1": [
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793811901332
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793828929247
+      },
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793828938435
+      }
+    ],
+    "3.7 Verify bug condition exploration tests now pass": [
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793811901382
+      }
+    ],
+    "3.8 Verify preservation tests still pass": [
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793811901436
+      }
+    ],
+    "4. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "9bedaddd-fe3e-478b-beb3-c297ec08af8b",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1793811901496
+      }
+    ]
+  }
+}

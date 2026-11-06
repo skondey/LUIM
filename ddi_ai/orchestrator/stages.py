@@ -3,8 +3,10 @@
 :class:`LessonStageRunner` runs, in this fixed order, the stages enabled in
 ``execute.stages`` (default all of them):
 
-``sandboxes`` (Sandbox Builder, sandbox lessons) -> ``demos`` (Demo Engineer;
-skipped when Docker is unavailable) -> ``videos`` (Video Producer; skipped when
+``sandboxes`` (Sandbox Builder, sandbox lessons; install sandbox specs of
+install lessons) -> ``demos`` (Demo Engineer; skipped when Docker is
+unavailable, with every Hands_On_Lesson marked ``demo_missing: <reason>``,
+which is blocking) -> ``videos`` (Video Producer; skipped when
 ffmpeg is missing; with ``visuals.enabled`` the visual pipeline of
 :mod:`ddi_ai.visuals.pipeline` instead: Visual_Planner, Diagram_Renderer,
 timeline, Visual_Gate and revision, see :func:`visual_rerender_hooks`)
@@ -46,7 +48,16 @@ StorageFactory = Callable[[], FileStorage]
 
 
 class StageSkipped(Exception):  # noqa: N818 - a signal, not an error
-    """A stage cannot run here (missing Docker, ffmpeg, ...); recorded with a warning."""
+    """A stage cannot run here (missing Docker, ffmpeg, ...); recorded with a warning.
+
+    ``details`` go into the stage result. ``details["demo_missing"]`` (lesson id -> reason) marks
+    Hands_On_Lessons whose demos could not be recorded: that skip is blocking (it counts as a
+    stage problem for ``execute.fail_on_stage_error``, and the QA demo-presence gate fails them).
+    """
+
+    def __init__(self, message: str, *, details: Mapping[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.details: dict[str, Any] = dict(details or {})
 
 
 class StagePhaseError(RuntimeError):
@@ -201,8 +212,13 @@ class LessonStageRunner:
             try:
                 summary = dict(factory(ctx)(sctx) or {})
             except StageSkipped as exc:
-                results[name] = {"status": "skipped", "reason": str(exc)}
+                results[name] = {"status": "skipped", "reason": str(exc), **exc.details}
                 ctx.run.log(f"stage {name} skipped: {exc}", level="WARNING", stage=name)
+                missing = exc.details.get("demo_missing") or {}
+                if missing:  # hands-on lessons without their demos: blocking, not a silent skip
+                    problems.append(name)
+                    ctx.run.log(f"stage {name}: demo_missing for hands-on lesson(s) {', '.join(missing)}",
+                                level="ERROR", stage=name)  # fmt: skip
                 continue
             except LLMAccountError as exc:
                 # Not a stage error: the LLM account is unusable (no credit, bad key), so
@@ -310,11 +326,23 @@ def _kit() -> Any:
 def sandboxes_stage(config: AppConfig) -> StageFactory:
     def factory(ctx: PhaseContext) -> Stage:
         def stage(s: StageContext) -> dict[str, Any]:
-            from ddi_ai.agents.sandbox_builder import SandboxBuilder, needs_sandbox
+            from ddi_ai.agents.sandbox_builder import SandboxBuilder, install_sandbox_spec, install_spec_key
+            from ddi_ai.agents.sandbox_builder import needs_sandbox, uses_install_sandbox
 
+            # Install lessons: the clean install sandbox spec (no LLM); a blocked one names its reason.
+            installs: dict[str, dict[str, Any]] = {}
+            for les in s.course.lessons:
+                if les.id in s.scripts and uses_install_sandbox(les):
+                    spec = install_sandbox_spec(les, s.script(les.id), config.sandbox, tool=s.course.program_name)
+                    s.storage.save(install_spec_key(s.slug, les.id), (spec.to_json() + "\n").encode("utf-8"))
+                    installs[les.id] = {"status": spec.status, "reason": spec.blocked_reason,
+                                        "not_recorded": list(spec.not_recorded)}  # fmt: skip
+                    if spec.blocked_reason:
+                        s.log(f"{les.id}: {spec.blocked_reason}", level="WARNING", stage="sandboxes")
+            extra = {"install": installs} if installs else {}
             lessons = {les.id: les for les in s.course.lessons if needs_sandbox(les)}
             if not lessons:
-                return {"items": {}, "failed": {}, "note": "no sandbox lessons"}
+                return {"items": {}, "failed": {}, "note": "no sandbox lessons", **extra}
             llm = _llm(config, ctx, "sandbox specs")
             builder = SandboxBuilder(llm, storage=s.storage, sandbox_config=config.sandbox)
             subject = getattr(s.topic_map, "subject", "") or s.course.title
@@ -327,18 +355,34 @@ def sandboxes_stage(config: AppConfig) -> StageFactory:
 
             out = run_items(lessons, one)
             s.add_cost(_llm_cost(llm))
-            return _log_reuse(s, "sandboxes", out)
+            return {**_log_reuse(s, "sandboxes", out), **extra}
 
         return stage
 
     return factory
 
 
+DOCKER_MISSING = "Docker is unavailable; demos not recorded"
+
+
+def hands_on_demo_lessons(s: StageContext) -> list[str]:
+    """The run's Hands_On_Lessons with demoable content (demo steps or screen_capture sections)."""
+    from ddi_ai.visuals.demo_share import demoable_count
+
+    out: list[str] = []
+    for lid in s.lesson_ids:
+        if demoable_count(s.course.lesson(lid), s.script(lid)) > 0:
+            out.append(lid)
+    return out
+
+
 def demos_stage(config: AppConfig, *, docker_check: Callable[[], bool] = docker_available) -> StageFactory:
     def factory(ctx: PhaseContext) -> Stage:
         def stage(s: StageContext) -> dict[str, Any]:
             if not docker_check():
-                raise StageSkipped("Docker is unavailable; demos not recorded")
+                # Not a silent skip for hands-on lessons: each is marked demo_missing with the cause.
+                missing = {lid: f"demo_missing: {DOCKER_MISSING}" for lid in hands_on_demo_lessons(s)}
+                raise StageSkipped(DOCKER_MISSING, details={"demo_missing": missing} if missing else None)
             from ddi_ai.agents.demo_engineer import DemoEngineer
 
             # The LLM drives the off-camera setup planner (ddi_ai/agents/demo_setup.py).
@@ -366,6 +410,7 @@ def visual_rerender_hooks(
     kit: Any = None,
     producer: Any = None,
     frame_checker: Callable[..., Any] | None = None,
+    llm: Any = None,
 ) -> Any:
     """:class:`~ddi_ai.visuals.rerender.LessonHooks` of the generation pipeline (task 18.17).
 
@@ -376,22 +421,28 @@ def visual_rerender_hooks(
     (:class:`ddi_ai.visuals.pipeline.VisualLessonHooks`).
 
     ``demo_recorder``: ``"auto"`` re-records demos with the Demo Engineer when Docker
-    is available (re-render of existing courses, Req 32.9) and only reads the
-    recorded shot list otherwise; ``None`` only reads it; or a
+    is available (re-render of existing courses, Req 32.9); its off-camera setup planner
+    uses ``llm`` (the stage / CLI LLM client). Without Docker, a Hands_On_Lesson with
+    demoable content fails with a clear error instead of silently re-reading the old shot
+    list (other lessons read it as before). ``None`` only reads it; or a
     ``(slug, lesson_id) -> awaitable`` recorder.
     """
     from ddi_ai.visuals.pipeline import VisualLessonHooks
 
     recorder = demo_recorder
+    unavailable: str | None = None
     if recorder == "auto":
         recorder = None
         if docker_available():
             from ddi_ai.agents.demo_engineer import DemoEngineer
 
-            recorder = DemoEngineer(storage, sandbox_config=config.sandbox).build
+            recorder = DemoEngineer(storage, sandbox_config=config.sandbox, llm=llm).build
+        else:
+            unavailable = "Docker is unavailable; the hands-on lesson's demos cannot be (re)recorded"
     return VisualLessonHooks(
-        config, storage, kit=kit, producer=producer, frame_check=frame_checker, demo_recorder=recorder
-    ).hooks()
+        config, storage, kit=kit, producer=producer, frame_check=frame_checker, demo_recorder=recorder,
+        demo_unavailable=unavailable,
+    ).hooks()  # fmt: skip
 
 
 HooksFactory = Callable[[AppConfig, FileStorage], Any]

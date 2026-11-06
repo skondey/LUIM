@@ -211,6 +211,167 @@ export function diffCourseMeta(
   return out;
 }
 
+// ------------------------------------------------------------ course edits after creation
+// Backend: ddi_ai/api/routers/courses.py and ddi_ai/api/course_edits.py (owner or Admin only).
+
+/** `narration/narrator.json` of the course: a stock voice or a voice profile. */
+export interface NarratorInfo {
+  kind?: string;
+  voice_profile_id?: string;
+  name?: string;
+  version?: number;
+  provider?: string;
+  voice_id?: string;
+  label?: string;
+}
+
+/** GET /api/courses/{slug}/voice */
+export interface CourseVoiceInfo {
+  slug: string;
+  narrator: NarratorInfo | null;
+  run_voice_profile_id: string | null;
+  /** The caller owns the course or is an Admin. */
+  can_edit: boolean;
+  /** Why no edit can start right now (a run in progress, no generation run, Custom_Course). */
+  edit_blocked_reason: string | null;
+}
+
+export interface TalkOnlyCheck {
+  checked: boolean;
+  lesson_ids: string[];
+  llm_usd?: string;
+  elevenlabs_credits?: number;
+  /** Type this to rewrite the talk-only hands-on scripts first. */
+  confirmation_phrase?: string;
+  declined_reason?: string;
+}
+
+/** POST /api/courses/{slug}/voice without `confirm` (200). Nothing is queued yet. */
+export interface VoiceChangeEstimate {
+  estimate_id: string;
+  voice_profile_id: string;
+  voice_name: string;
+  voice_version: number;
+  provider: string;
+  current_narrator: NarratorInfo | null;
+  characters: number;
+  elevenlabs_credits: number;
+  /** Decimal string; null when no price is configured (none is assumed). */
+  usd: string | null;
+  usd_known: boolean;
+  credit_cap: number | null;
+  within_credit_cap: boolean;
+  lessons: number;
+  lessons_with_scripts: number;
+  lessons_without_scripts: string[];
+  talk_only_hands_on: TalkOnlyCheck;
+  expires_at: string;
+}
+
+/** 202 answer of every edit that starts a run. */
+export interface CourseEditRun {
+  run_id: string;
+  status: string;
+  status_url: string;
+  events_url: string;
+  slug: string;
+  lesson_ids?: string[];
+  voice_profile_id?: string;
+  force_scripts?: boolean;
+  talk_only_declined?: string[];
+}
+
+export type LessonTypeName = 'intro' | 'theory' | 'hands-on' | 'demo' | 'lab' | 'review' | 'summary';
+
+export const LESSON_TYPES: { value: LessonTypeName; label: string }[] = [
+  { value: 'theory', label: 'Theory' },
+  { value: 'hands-on', label: 'Hands-on' },
+  { value: 'demo', label: 'Demo' },
+  { value: 'lab', label: 'Lab' },
+  { value: 'intro', label: 'Introduction' },
+  { value: 'review', label: 'Review' },
+  { value: 'summary', label: 'Summary' },
+];
+
+export const COURSE_EDIT_LIMITS = {
+  lessonTitle: 500,
+  lessonSummary: 2000,
+  instructionsMin: 10,
+  instructionsMax: 4000,
+  lessonsPerSection: 8,
+  minLessonsNewSection: 4,
+} as const;
+
+export interface LessonDraft {
+  title: string;
+  summary?: string;
+  type?: LessonTypeName;
+  duration_minutes?: number;
+}
+
+/** POST /api/courses/{slug}/lessons: `section_id` (existing section number) or `new_section` (4-8 lessons). */
+export interface AddLessonsRequest extends Partial<LessonDraft> {
+  section_id?: number;
+  new_section?: { title: string; summary?: string };
+  lessons?: LessonDraft[];
+}
+
+export interface AddLessonsResponse extends CourseEditRun {
+  lesson_ids: string[];
+  lesson_id: string | null;
+  section: number;
+}
+
+const coursePath = (slug: string) => `/api/courses/${encodeURIComponent(slug)}`;
+
+export function getCourseVoice(slug: string, signal?: AbortSignal): Promise<CourseVoiceInfo> {
+  return apiFetch<CourseVoiceInfo>(`${coursePath(slug)}/voice`, { signal });
+}
+
+/** Step 1: the estimate (characters, ElevenLabs credits, USD when priced). */
+export function estimateVoiceChange(slug: string, voiceProfileId: string): Promise<VoiceChangeEstimate> {
+  return apiFetch<VoiceChangeEstimate>(`${coursePath(slug)}/voice`, {
+    method: 'POST',
+    body: JSON.stringify({ voice_profile_id: voiceProfileId }),
+  });
+}
+
+/** Step 2: confirm the estimate; queues a run that re-narrates the course in this voice (202). */
+export function confirmVoiceChange(
+  slug: string,
+  voiceProfileId: string,
+  estimateId: string,
+  rewriteTalkOnlyPhrase?: string,
+): Promise<CourseEditRun> {
+  const body: Record<string, unknown> = { voice_profile_id: voiceProfileId, confirm: true, estimate_id: estimateId };
+  if (rewriteTalkOnlyPhrase) body.rewrite_talk_only_phrase = rewriteTalkOnlyPhrase;
+  return apiFetch<CourseEditRun>(`${coursePath(slug)}/voice`, { method: 'POST', body: JSON.stringify(body) });
+}
+
+export function addLessons(slug: string, body: AddLessonsRequest): Promise<AddLessonsResponse> {
+  return apiFetch<AddLessonsResponse>(`${coursePath(slug)}/lessons`, { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** POST /api/courses/{slug}/lessons/{lessonId}/content: extend one lesson (only it is regenerated). */
+export function extendLesson(slug: string, lessonId: string, instructions: string): Promise<CourseEditRun> {
+  return apiFetch<CourseEditRun>(`${coursePath(slug)}/lessons/${encodeURIComponent(lessonId)}/content`, {
+    method: 'POST',
+    body: JSON.stringify({ instructions }),
+  });
+}
+
+/** "Voice name v1" / "Stock voice (piper)" for a narrator record. */
+export function describeNarrator(n: NarratorInfo | null | undefined): string {
+  if (!n) return 'No narration yet';
+  if (n.kind === 'profile') {
+    const name = n.name ?? n.voice_profile_id ?? 'Voice profile';
+    return n.version ? `${name} v${n.version}` : name;
+  }
+  const what = n.label ?? n.voice_id;
+  const provider = n.provider ? ` (${n.provider})` : '';
+  return `Stock voice${what ? `: ${what}` : ''}${provider}`;
+}
+
 /** URL of a stored course file; `path` segments are encoded individually. */
 export function courseFileUrl(slug: string, path: string): string {
   const encoded = path.split('/').map(encodeURIComponent).join('/');

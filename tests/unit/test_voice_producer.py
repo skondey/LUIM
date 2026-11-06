@@ -217,7 +217,8 @@ def test_handler_narrates_with_stock_voice_without_profile(tmp_path):
                         "label": "Fake stock voice (offline)", "synthetic": True}
 
 
-def test_profile_with_failed_consent_is_skipped_not_replaced_by_stock(tmp_path):
+def test_profile_with_failed_consent_stops_the_run_not_replaced_by_stock(tmp_path):
+    """Bugfix 2.21 (was: skipped with a warning, then silent videos): an unusable named voice fails EXECUTE."""
     import asyncio
 
     from ddi_ai.models.base import utc_now
@@ -231,16 +232,21 @@ def test_profile_with_failed_consent_is_skipped_not_replaced_by_stock(tmp_path):
 
     handler = VoiceHandler(lambda ctx: provider, profile_loader=loader, storage_factory=lambda: storage)
     ctx = make_ctx({"voice_profile_id": str(profile.id)}, _scripted(storage))
-    handler(ctx)
+    with pytest.raises(VoicePhaseError) as refused:
+        handler(ctx)
 
-    narration = ctx.state["execute"]["narration"]
-    assert narration["skipped"] is True and "revoked" in narration["reason"]
-    # The skip message tells the user how to fix it.
-    assert f"verify the voice at /profiles/{profile.id}/verify" in narration["reason"]
-    assert "--voice-profile stock" in narration["reason"]
-    assert narration["voice"] == {"kind": "profile", "voice_profile_id": str(profile.id)}
+    reason = str(refused.value)
+    assert "revoked" in reason and str(profile.id) in reason
+    # The message tells the user how to fix it.
+    assert f"verify the voice at /profiles/{profile.id}/verify" in reason
+    assert "--voice-profile stock" in reason
+    # Never replaced by the stock voice, nothing synthesised or written, no "skipped" state.
+    narration = ctx.state["execute"].get("narration") or {}
+    assert narration.get("skipped") is not True and not narration.get("lessons")
+    assert (narration.get("voice") or {}).get("kind") != "stock"
     assert not [c for c in provider.calls if c.method in ("synthesize", "voice_category")]
     assert not storage.exists(narration_keys(SLUG, "s01e01")[0])
+    assert any(e.level == "ERROR" and "narration refused" in e.message for e in ctx.run.logs)
 
 
 def test_fingerprint_changes_with_stock_voice_id(tmp_path):
@@ -288,6 +294,31 @@ class _ElevenLabsNamedFake(FakeVoiceProvider):
     """The offline renderer under the elevenlabs name, to exercise per-character pricing."""
 
     name = "elevenlabs"
+
+
+def test_elevenlabs_credit_cap_stops_before_synthesis_and_reports_usage(tmp_path):
+    """Bugfix 2.19: past ``voice.elevenlabs.credit_cap`` nothing is sent; usage is recorded."""
+    storage = LocalFileStorage(tmp_path)
+    provider = _ElevenLabsNamedFake()
+    provider.add_stock_voice("premade-1")
+    handler = VoiceHandler(lambda ctx: provider, storage_factory=lambda: storage)
+    voice = {"stock_voice": {"voice_id": "premade-1"}, "elevenlabs": {"credit_cap": 10}}
+    ctx = make_ctx({}, _scripted(storage), voice=voice)
+    with pytest.raises(VoicePhaseError):
+        handler(ctx)
+
+    narration = ctx.state["execute"]["narration"]
+    assert narration["failed"]["s01e01"].startswith("ElevenLabsCreditCapExceeded")
+    assert "credit cap" in narration["failed"]["s01e01"]
+    assert narration["elevenlabs_credits"] == {"used": 0, "cap": 10}
+    assert not [c for c in provider.calls if c.method == "synthesize"]
+    assert not storage.exists(narration_keys(SLUG, "s01e01")[0])
+
+    approved = make_ctx({}, _scripted(storage), voice={**voice, "elevenlabs": {"credit_cap": 100_000}})
+    handler(approved)
+    done = approved.state["execute"]["narration"]
+    assert done["failed"] == {} and done["characters"] > 0
+    assert done["elevenlabs_credits"] == {"used": done["characters"], "cap": 100_000}
 
 
 @pytest.mark.parametrize("price", ["0.30", None])

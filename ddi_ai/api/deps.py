@@ -185,6 +185,24 @@ async def get_provider(config: AppConfig = Depends(get_config)) -> AsyncIterator
         await provider.aclose()
 
 
+ProviderBuilder = Callable[[AppConfig], VoiceProvider]
+
+
+def build_elevenlabs_provider(config: AppConfig) -> VoiceProvider:
+    """The ElevenLabs client from ``ELEVENLABS_API_KEY``, whatever ``voice.engine_provider`` says.
+
+    Raises :class:`VoiceProviderConfigError` when the key is not set.
+    """
+    from ddi_ai.voice_engine.providers.registry import default_registry
+
+    return default_registry.get("elevenlabs", config=config)
+
+
+def get_elevenlabs_builder() -> ProviderBuilder:
+    """Builds the ElevenLabs client lazily, after the caller's checks (tests override this)."""
+    return build_elevenlabs_provider
+
+
 async def get_optional_provider(config: AppConfig = Depends(get_config)) -> AsyncIterator[VoiceProvider | None]:
     """Like :func:`get_provider`, but ``None`` instead of 503 when the provider is misconfigured.
 

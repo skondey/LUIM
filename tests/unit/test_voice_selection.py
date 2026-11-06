@@ -165,6 +165,29 @@ def test_match_voice_profile_errors():
     assert str(ACTIVE_ID) in str(info.value) and str(OTHER_ID) in str(info.value)
 
 
+def test_match_voice_profile_version_errors():
+    from ddi_ai.cli.main import VoiceSelectionError, match_voice_profile
+
+    v1 = _profile("kondeysvoice", version=1)
+    with pytest.raises(VoiceSelectionError, match=r"has no version 3; available versions: 1 \(active\)"):
+        match_voice_profile([v1], "kondeysvoice@3")
+    with pytest.raises(VoiceSelectionError, match="asks for version 1 but --voice-version is 2"):
+        match_voice_profile([v1], "kondeysvoice@1", version=2)
+    # A profile literally named "x@1" is matched by name, not read as version syntax.
+    literal = _profile("team@1", pid=OTHER_ID, version=4)
+    assert match_voice_profile([literal], "team@1") is literal
+
+
+def test_make_resolves_name_at_version(cli_with_voices):
+    env = cli_with_voices
+    env.profiles.extend([_profile("kondeysvoice", version=1), _profile("kondeysvoice", pid=OTHER_ID, version=2)])
+    result = env.runner.invoke(env.cli.app, ["make", "Docker", "--voice-profile", "kondeysvoice@2"])
+    assert result.exit_code == 0, result.output
+    argv = env.calls[0]
+    assert argv[argv.index("--voice-profile") + 1] == str(OTHER_ID)
+    assert f"using voice profile 'kondeysvoice' v2 ({OTHER_ID})" in result.output
+
+
 def test_make_and_resume_resolve_voice_name_to_id(cli_with_voices):
     env = cli_with_voices
     env.profiles.append(_profile("Authos Voice01"))

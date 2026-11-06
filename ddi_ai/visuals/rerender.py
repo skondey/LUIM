@@ -34,7 +34,14 @@
 (LLM USD to 2 dp, ElevenLabs credits as a whole number) and starts only after
 the operator types the confirmation phrase; the CLI has no ``--yes`` for it.
 Declining changes nothing. Only scripts not yet written under the current
-demo policy are rewritten (:func:`stale_script_ids`).
+demo policy are rewritten (:func:`stale_script_ids`). The talk-only hands-on
+lessons among them (:func:`stale_hands_on_ids`) are listed separately; when
+the rewrite is declined they stay unpublished (QA demo-presence gate) with the
+reason :data:`TALK_ONLY_DECLINED`.
+
+A Hands_On_Lesson whose demos cannot be (re)recorded (no Docker) fails with
+``demo_missing`` (:class:`DemoUnavailableError`) instead of silently reusing the
+old shot list. Each lesson reports its recorded, reused and fallback demos.
 
 Heavy dependencies sit behind :class:`LessonPipeline` so tests run offline.
 :class:`DefaultLessonPipeline` composes the real pieces: the
@@ -98,6 +105,18 @@ _LESSON_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 
 class RerenderError(RuntimeError):
     """The re-render cannot start (unknown course, pipeline not available)."""
+
+
+class DemoUnavailableError(RerenderError):
+    """A Hands_On_Lesson's demos cannot be (re)recorded here (e.g. Docker is unavailable).
+
+    Not a per-beat fallback: :func:`rerender_lesson` fails the lesson with this reason instead of
+    silently re-reading the old shot list (bugfix 2.27).
+    """
+
+
+# Reason a talk-only Hands_On_Lesson stays unpublished when the operator declines its script rewrite.
+TALK_ONLY_DECLINED = "talk-only hands-on lesson; script rewrite declined"
 
 
 # ================================================================ storage keys
@@ -344,6 +363,15 @@ class LessonOutcome:
     plan_cache: str | None = None  # reused | new
     demos: int = 0
     notes: tuple[str, ...] = ()
+    # Demo segments recorded now / reused from an unchanged earlier recording, and Demoable_Beats
+    # that fell back to a diagram (Visual_Plan demo_fallbacks).
+    demos_recorded: int = 0
+    demos_reused: int = 0
+    demo_fallbacks: int = 0
+
+    @property
+    def demo_counts(self) -> str:
+        return f"demos: {self.demos_recorded} recorded, {self.demos_reused} reused, {self.demo_fallbacks} fallback"
 
     @property
     def needs_human_review(self) -> bool:
@@ -375,6 +403,9 @@ class LessonOutcome:
             "error": self.error,
             "plan_cache": self.plan_cache,
             "demos": self.demos,
+            "demos_recorded": self.demos_recorded,
+            "demos_reused": self.demos_reused,
+            "demo_fallbacks": self.demo_fallbacks,
             "notes": list(self.notes),
             "human_review": self.needs_human_review,
             "review_message": self.review_message,
@@ -441,7 +472,8 @@ class CourseRerender:
         for o in self.lessons:
             if o.status == RERENDERED:
                 gate = o.render.gate.result if o.render is not None else "?"
-                out.append(f"  re-rendered: {o.lesson_id} ({', '.join(o.reasons)}; Visual_Gate {gate})")
+                demos = f"; {o.demo_counts}" if (o.demos_recorded or o.demos_reused or o.demo_fallbacks) else ""
+                out.append(f"  re-rendered: {o.lesson_id} ({', '.join(o.reasons)}; Visual_Gate {gate}{demos})")
             elif o.status == REUSED:
                 out.append(f"  reused: {o.lesson_id}")
         for o in self.lessons:
@@ -544,6 +576,9 @@ async def rerender_lesson(
         demos = list(await pipeline.record_demos(inputs, beats))
     except LLMAccountError:
         raise
+    except DemoUnavailableError as exc:  # hands-on lesson without its demos: a clear failure, no fallback
+        logger.error("visual re-render %s/%s: %s", slug, lesson_id, exc)
+        return LessonOutcome(lesson_id, FAILED, error=f"demo_missing: {exc}")
     except Exception as exc:  # noqa: BLE001 - Req 30.6: the planner falls back to diagrams
         logger.warning("visual re-render %s/%s: demo recording failed: %s", slug, lesson_id, exc)
         notes.append(f"demo recording failed ({_error(exc)}); Demoable_Beats fall back to diagrams")
@@ -565,8 +600,10 @@ async def rerender_lesson(
     except Exception as exc:  # noqa: BLE001 - an unreadable stored render is re-rendered
         logger.warning("visual re-render %s/%s: stored Visual_Gate unreadable: %s", slug, lesson_id, exc)
         reasons = [GATE_FAILED]
+    counts = _demo_counts(pipeline, lesson_id, demos, plan)
     if not reasons:
-        return LessonOutcome(lesson_id, REUSED, plan_cache=plan.cache, demos=len(demos), notes=tuple(notes))
+        return LessonOutcome(lesson_id, REUSED, plan_cache=plan.cache, demos=len(demos), notes=tuple(notes),
+                             **counts)  # fmt: skip
 
     try:
         result = await pipeline.render(inputs, beats, plan, demos)
@@ -575,7 +612,7 @@ async def rerender_lesson(
     except Exception as exc:  # noqa: BLE001 - recorded per lesson; the course continues
         logger.error("visual re-render %s/%s failed: %s", slug, lesson_id, exc)
         return LessonOutcome(lesson_id, FAILED, reasons=tuple(reasons), error=_error(exc),
-                             plan_cache=plan.cache, demos=len(demos), notes=tuple(notes))  # fmt: skip
+                             plan_cache=plan.cache, demos=len(demos), notes=tuple(notes), **counts)  # fmt: skip
 
     _save_json(storage, manifest_key(slug, lesson_id), {
         "fingerprint": fingerprint,
@@ -585,7 +622,27 @@ async def rerender_lesson(
         "rendered_at": utc_now().isoformat(),
     })  # fmt: skip
     return LessonOutcome(lesson_id, RERENDERED, reasons=tuple(reasons), render=result,
-                         plan_cache=plan.cache, demos=len(demos), notes=tuple(notes))  # fmt: skip
+                         plan_cache=plan.cache, demos=len(demos), notes=tuple(notes), **counts)  # fmt: skip
+
+
+def _demo_counts(pipeline: Any, lesson_id: str, demos: Sequence[RecordedDemo], plan: Any) -> dict[str, int]:
+    """``demos_recorded`` / ``demos_reused`` / ``demo_fallbacks`` of a lesson for the report (2.27).
+
+    The recorder's source comes from the pipeline's hooks when they report it (``demo_sources``:
+    ``recorded`` now, ``reused`` unchanged, ``stored`` shot list read as is); segments of an
+    unknown source count as reused.
+    """
+    hooks = getattr(pipeline, "hooks", None)
+    owner = getattr(getattr(hooks, "record_demos", None), "__self__", None)
+    sources = getattr(owner, "demo_sources", None)
+    source = sources.get(lesson_id) if isinstance(sources, Mapping) else None
+    usable = sum(1 for d in demos if getattr(d, "failure", None) is None)
+    fallbacks = getattr(plan, "demo_fallbacks", None)
+    return {
+        "demos_recorded": usable if source == "recorded" else 0,
+        "demos_reused": usable if source != "recorded" else 0,
+        "demo_fallbacks": len(fallbacks) if isinstance(fallbacks, (list, tuple)) else 0,
+    }
 
 
 async def rerender_course(
@@ -639,6 +696,28 @@ def stale_script_ids(storage: FileStorage, slug: str, demo_target: float) -> lis
     for lid in course_lesson_ids(storage, slug):
         doc = _script_doc(storage, slug, lid)
         if doc is not None and is_demo_policy_stale(doc, demo_target):
+            out.append(lid)
+    return out
+
+
+def is_talk_only_hands_on(doc: Mapping[str, Any], target: float) -> bool:
+    """A hands-on script to rewrite before its demos can be recorded (bugfix 2.24).
+
+    A technical, non-physical-skill script of a ``hands-on`` lesson written under another demo
+    policy (e.g. stored before narrate-over-demo, so its demo section is a slide). This is the
+    rule SCRIPTS applies under ``force_scripts``, so a rewrite is never paid twice. A talk-only
+    hands-on script already under the current policy is not rewritten again: it fails the QA
+    demo-presence gate with its reason instead.
+    """
+    return str(doc.get("lesson_type") or "") == "hands-on" and is_demo_policy_stale(doc, target)
+
+
+def stale_hands_on_ids(storage: FileStorage, slug: str, demo_target: float) -> list[str]:
+    """Hands-on scripts of the course to rewrite so their demos are recorded (subset of :func:`stale_script_ids`)."""
+    out: list[str] = []
+    for lid in course_lesson_ids(storage, slug):
+        doc = _script_doc(storage, slug, lid)
+        if doc is not None and is_talk_only_hands_on(doc, demo_target):
             out.append(lid)
     return out
 
@@ -711,17 +790,20 @@ def estimate_force_scripts(
     demo_target: float,
     price: PriceFn,
     credits_per_character: float = ELEVENLABS_CREDITS_PER_CHARACTER,
+    hands_on_only: bool = False,
 ) -> ForceScriptsEstimate:
     """Cost of ``--force-scripts`` before anything runs (Req 32.10).
 
     For each stale script: the script rewrite calls, the Visual_Planner calls for
     the rewritten narration, and its narration characters re-synthesised.
+    ``hands_on_only``: only the talk-only hands-on scripts (:func:`stale_hands_on_ids`).
     """
     usd = Decimal(0)
     chars = 0
     scripts: dict[str, tuple[str, ...]] = {}
+    stale = stale_hands_on_ids if hands_on_only else stale_script_ids
     for slug in slugs:
-        ids = stale_script_ids(storage, slug, demo_target)
+        ids = stale(storage, slug, demo_target)
         scripts[slug] = tuple(ids)
         for lid in ids:
             doc = _script_doc(storage, slug, lid) or {}
@@ -964,6 +1046,8 @@ __all__ = [
     "MissingInput",
     "RerenderError",
     "build_default_pipeline",
+    "TALK_ONLY_DECLINED",
+    "DemoUnavailableError",
     "check_slug",
     "config_price_fn",
     "confirmation_phrase",
@@ -978,6 +1062,8 @@ __all__ = [
     "rerender_course",
     "rerender_lesson",
     "rerender_reasons",
+    "is_talk_only_hands_on",
+    "stale_hands_on_ids",
     "stale_script_ids",
     "stored_gate",
 ]

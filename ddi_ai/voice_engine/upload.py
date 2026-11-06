@@ -3,7 +3,7 @@
 Pipeline for one uploaded file (lecture recording, podcast, video)::
 
     sniff format (magic bytes) -> decode (soundfile, stdlib wave, else ffmpeg -> 24 kHz mono)
-    -> resample 24 kHz -> denoise -> speaker check (diarization when available)
+    -> resample 24 kHz -> high-pass -> denoise -> de-click -> speaker check (diarization when available)
     -> VAD -> 5-15 s clips -> per-clip quality score + speaker similarity
 
 Speaker check (Req 7.4): with a diarizer (pyannote.audio, optional) clips that
@@ -52,7 +52,7 @@ FFMPEG_TIMEOUT_SECONDS = 300.0
 
 # Overridable at runtime (tests pin a deterministic pipeline): None -> auto.
 DEFAULT_VAD: str = "auto"  # auto | webrtc | energy
-DEFAULT_DENOISE: bool = True
+DEFAULT_DENOISE: bool = True  # the cleanup filters: high-pass, spectral denoise, de-click
 
 # (start_s, end_s, speaker_label) turns from a diarizer.
 Diarizer = Callable[[Any, int], Sequence[tuple[float, float, str]]]
@@ -400,14 +400,19 @@ def process_upload(
     if total < MIN_CLIP_SECONDS:
         raise UploadDecodeError(f"the upload has only {total:.1f}s of audio; at least {MIN_CLIP_SECONDS:.0f}s is needed")
 
-    # 1. denoise
+    # 1. cleanup (bugfix 2.8): high-pass -> spectral denoise -> de-click. Each only filters or
+    # removes parts of the real recording (2.9); high-pass and de-click need numpy only.
     if denoise:
+        from ddi_ai.voice_engine.preprocessing import de_click, high_pass
+
+        x = high_pass(x, rate)
         try:
             from ddi_ai.voice_engine.preprocessing import denoise as _denoise
 
             x = np.asarray(_denoise(x, rate), dtype=np.float32)
         except MissingDependencyError as exc:
             warnings.append(f"noise reduction skipped: {exc}")
+        x, _, _ = de_click(x, rate)
 
     # 2. speaker check, diarization on the whole recording when available
     turns: list[tuple[float, float, str]] | None = None

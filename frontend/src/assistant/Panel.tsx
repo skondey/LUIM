@@ -10,7 +10,12 @@ import SupportForm from './SupportForm';
  * Non-modal help assistant panel (Req 24.2–24.7, 26.8, 27.3, 27.7, 28.11).
  *
  * - Focus moves to the message input when the panel opens; Escape or the close
- *   control closes it and the parent returns focus to the launcher.
+ *   control closes it and the parent returns focus to the launcher. While the panel is
+ *   shown, Escape also works from the launcher or with no element focused (a document
+ *   listener); Escape aimed at anything else (another dialog, a menu) is left alone.
+ * - When not shown (closed or minimised) the root is `display: none` (Tailwind `hidden`,
+ *   not just the `hidden` attribute, which the `flex` utility would override), so it
+ *   takes no pointer or keyboard input.
  * - Message text is rendered with SafeText only, so markup shows literally. The only
  *   clickable items in a reply are its actions (buttons) and source references (links).
  * - One polite live region announces each finished reply once; streamed tokens are not announced.
@@ -90,6 +95,7 @@ export default function Panel({ id, visible, view, onViewChange, onClose, onMini
   const inputId = `${uid}-input`;
   const noticeId = `${uid}-notice`;
 
+  const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listEndRef = useRef<HTMLLIElement>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -121,13 +127,32 @@ export default function Panel({ id, visible, view, onViewChange, onClose, onMini
     if (visible) listEndRef.current?.scrollIntoView?.({ block: 'end' });
   }, [messages, visible]);
 
+  // Escape from inside the panel; stops here so page-level Escape handlers do not also act.
   function onPanelKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
       e.preventDefault();
       e.stopPropagation();
       onClose();
     }
   }
+
+  // While shown, Escape also closes from the launcher or with nothing focused (Req 2.29).
+  useEffect(() => {
+    if (!visible) return undefined;
+    function onDocumentKeyDown(e: globalThis.KeyboardEvent) {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+      const target = e.target instanceof Element ? e.target : null;
+      const inPanel = target !== null && (panelRef.current?.contains(target) ?? false);
+      const onLauncher = target?.closest('[aria-controls]')?.getAttribute('aria-controls') === id;
+      const active = document.activeElement;
+      const nothingFocused = active === null || active === document.body;
+      if (!inPanel && !onLauncher && !nothingFocused) return; // someone else's Escape
+      e.preventDefault();
+      onClose();
+    }
+    document.addEventListener('keydown', onDocumentKeyDown);
+    return () => document.removeEventListener('keydown', onDocumentKeyDown);
+  }, [visible, id, onClose]);
 
   function submit() {
     if (pending || !draft.trim()) return;
@@ -158,12 +183,13 @@ export default function Panel({ id, visible, view, onViewChange, onClose, onMini
 
   return (
     <div
+      ref={panelRef}
       id={id}
       role="region"
       aria-labelledby={titleId}
       hidden={!visible}
       onKeyDown={onPanelKeyDown}
-      className="fixed inset-x-2 bottom-20 z-40 flex max-h-[calc(100vh-6rem)] flex-col overflow-hidden rounded-2xl border border-brand-navy/20 bg-white text-brand-ink shadow-xl sm:left-auto sm:right-4 sm:w-96 sm:max-w-[calc(100vw-2rem)]"
+      className={`fixed inset-x-2 bottom-20 z-40 ${visible ? 'flex' : 'hidden'} max-h-[calc(100vh-6rem)] flex-col overflow-hidden rounded-2xl border border-brand-navy/20 bg-white text-brand-ink shadow-xl sm:left-auto sm:right-4 sm:w-96 sm:max-w-[calc(100vw-2rem)]`}
     >
       <div className="flex flex-none flex-wrap items-center justify-between gap-2 border-b border-brand-navy/10 bg-brand-navy px-3 py-2 text-white">
         <h2 id={titleId} className="font-heading text-base font-semibold">

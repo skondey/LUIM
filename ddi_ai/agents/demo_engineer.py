@@ -79,7 +79,7 @@ from typing import Any, Literal
 from pydantic import Field, ValidationError, model_validator
 
 from ddi_ai.agents.demo_setup import DemoSetupPlanner
-from ddi_ai.agents.sandbox_builder import sandbox_spec_key
+from ddi_ai.agents.sandbox_builder import InstallSandboxSpec, install_spec_key, sandbox_spec_key
 from ddi_ai.agents.scriptwriter import LessonScriptDocument, script_keys
 from ddi_ai.config.schema import SandboxSection
 from ddi_ai.demo.setup import (
@@ -104,7 +104,7 @@ from ddi_ai.demo.browser import (
 )
 from ddi_ai.demo.executor import DemoExecutionError, DemoExecutor, TerminalRecording, redact, split_recording
 from ddi_ai.llm.client import LLMClient
-from ddi_ai.llm.errors import LLMError
+from ddi_ai.llm.errors import LLMAccountError, LLMConfigError, LLMError
 from ddi_ai.models.base import DomainModel, utc_now
 from ddi_ai.sandbox.backend import SandboxBackendError
 from ddi_ai.sandbox.manager import SandboxError, SandboxManager
@@ -612,6 +612,14 @@ class DemoEngineer:
         if not sections:
             logger.info("%s/%s: no screen_capture demo, nothing to record", slug, lesson_id)
             return None
+        install = self.load_install_spec(slug, lesson_id)
+        if install is not None:
+            # An install lesson is never recorded in the regular sandbox, where the tool is already
+            # installed: that would show an "install" that did not happen.
+            reason = install.blocked_reason or (
+                "install lesson blocked: the Demo_Engineer has no install-capable sandbox runner"
+            )
+            raise DemoEngineerError(f"{slug}/{lesson_id}: demo_missing: {reason}")
 
         warnings: list[str] = []
         reasons: list[str] = []
@@ -900,6 +908,10 @@ class DemoEngineer:
         except SetupRejected as exc:
             warnings.append(redact(f"demo setup rejected: {exc}")[:500])
             return None
+        except (LLMConfigError, LLMAccountError):
+            # No key / no credit: never a silent "no setup" (the dependent commands would then fail
+            # or be skipped). Same rule as the Visual_Planner's _FATAL errors.
+            raise
         except LLMError as exc:
             warnings.append(redact(f"demo setup unavailable ({type(exc).__name__}): {exc}")[:500])
             return None
@@ -1118,6 +1130,22 @@ class DemoEngineer:
             except (ValidationError, ValueError) as exc:
                 warnings.append(f"saved sandbox spec {key} unusable, using a minimal one: {exc}"[:300])
         return minimal_spec(lesson_id, title, commands), "minimal"
+
+    def load_install_spec(self, slug: str, lesson_id: str) -> InstallSandboxSpec | None:
+        """The lesson's install sandbox spec (Sandbox_Builder, install lessons only); None for other lessons.
+
+        An unreadable spec still marks an install lesson: it is returned as blocked, never ignored.
+        """
+        key = install_spec_key(slug, lesson_id)
+        if not self.storage.exists(key):
+            return None
+        try:
+            return InstallSandboxSpec.from_json(self.storage.read_bytes(key))
+        except (ValidationError, ValueError) as exc:
+            return InstallSandboxSpec(
+                lesson_id=lesson_id, title=lesson_id,
+                blocked_reason=f"install lesson blocked: install sandbox spec {key} unreadable ({exc})"[:300],
+            )  # fmt: skip
 
     def _record_terminal(
         self,

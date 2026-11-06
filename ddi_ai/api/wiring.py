@@ -367,6 +367,8 @@ async def _wire_auth(state: Any, config: AppConfig) -> Any:
         state.auth_rate_limiter = RedisRateLimiter(client)
     if getattr(state, "voice_audit", None) is None:
         state.voice_audit = audit
+    if getattr(state, "course_audit", None) is None:  # course edits (ddi_ai.api.course_edits, C8)
+        state.course_audit = audit
     if getattr(state, "preference_store", None) is None:  # /api/me/preferences (task 16.15)
         from ddi_ai.accounts.preferences import SqlPreferenceStore
 
@@ -597,7 +599,9 @@ async def _wire_privacy(state: Any, config: AppConfig) -> None:
 async def _wire_assistant(state: Any, config: AppConfig) -> None:
     """Assistant services on ``app.state`` (paid-access task 14.9); values already set are kept.
 
-    * ``assistant_service`` - KB (indexed into ``documents`` best-effort), SQL account
+    * ``assistant_service`` - KB (indexed into ``documents`` best-effort; searched lexically
+      in memory, with no embedding call, when ``rag.enabled`` is false or the embedding key
+      is missing, logged once at WARNING), SQL account
       summary, guard seeded with every configured secret value, Redis rate limiter,
       ``cost_usage`` caps (``app.state.cap_service`` when set) and the LLMClient adapter.
     * ``assistant_conversations`` - encrypted conversation log (``assistant`` data key),
@@ -610,6 +614,7 @@ async def _wire_assistant(state: Any, config: AppConfig) -> None:
     from ddi_ai.assistant.guard import AssistantGuard
     from ddi_ai.assistant.handoff import SUPPORT_CATEGORY, SqlSupportStore, SupportHandoff
     from ddi_ai.assistant.kb import index_knowledge_base, load_knowledge_base
+    from ddi_ai.assistant.lexical_store import LexicalKBStore, lexical_fallback_reason
     from ddi_ai.assistant.service import (
         ASSISTANT_CATEGORY,
         AssistantService,
@@ -641,16 +646,26 @@ async def _wire_assistant(state: Any, config: AppConfig) -> None:
     maker = get_async_sessionmaker()
     envelope = await load_platform_envelope(maker, kek, (ASSISTANT_CATEGORY, SUPPORT_CATEGORY))
     kb = load_knowledge_base(config)
-    store = PgVectorRAGStore(
-        build_embedder(config),
-        maker,
-        reranker=make_reranker(config.rag.reranker, config.rag.cross_encoder_model),
-        candidate_multiplier=config.rag.candidate_multiplier,
-    )
-    try:
-        await index_knowledge_base(store, kb, build_chunker(config))
-    except Exception as exc:  # noqa: BLE001 - search still works on what is already indexed
-        logger.warning("Knowledge_Base indexing failed (%s); using the stored index", type(exc).__name__)
+    store: Any
+    degraded = lexical_fallback_reason(config)
+    if degraded is not None:
+        # No embedding call and no database: BM25 over the KB chunks in memory (bugfix C7, Req 2.30).
+        store = LexicalKBStore.from_knowledge_base(kb, build_chunker(config))
+        logger.warning(
+            "assistant: Knowledge_Base search is lexical (%s); %d chunk(s) in memory, no embeddings",
+            degraded, len(store),
+        )
+    else:
+        store = PgVectorRAGStore(
+            build_embedder(config),
+            maker,
+            reranker=make_reranker(config.rag.reranker, config.rag.cross_encoder_model),
+            candidate_multiplier=config.rag.candidate_multiplier,
+        )
+        try:
+            await index_knowledge_base(store, kb, build_chunker(config))
+        except Exception as exc:  # noqa: BLE001 - search still works on what is already indexed
+            logger.warning("Knowledge_Base indexing failed (%s); using the stored index", type(exc).__name__)
 
     accounts = SqlAccountSource(maker)
     caps = getattr(state, "cap_service", None)

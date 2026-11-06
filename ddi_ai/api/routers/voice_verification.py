@@ -39,6 +39,22 @@ Self-attestation (``voice.verification.mode = attestation``, the default):
   enrollment samples and activates the profile. 502/503 on clone failure (the
   profile stays pending; nothing is recorded).
 
+Linking a voice the speaker cloned on ElevenLabs themself (attestation mode):
+
+* ``POST /api/voice/profiles/{profile_id}/link-provider-voice``
+  ``{"provider": "elevenlabs", "provider_voice_id": "...", "attest_own_voice": true}`` -> 200,
+  the profile summary plus ``provider_voice_id``, ``voice_category`` and ``attested_at``.
+  Same caller rules as ``/attest`` (owner = consent speaker, admins refused, 409 in
+  ``live`` mode), a signed, in-force consent covering narration (403), ``attest_own_voice``
+  true (422). The voice is looked up at ElevenLabs with ``ELEVENLABS_API_KEY`` (whatever
+  ``voice.engine_provider`` is; 503 without the key) and must be a ``cloned`` or
+  ``professional`` voice owned by that account (422 for premade, generated, Voice Library
+  or unknown voices). 409 when the voice is already linked to a profile, or the profile is
+  revoked or already backed by a real provider voice. On success the attestation is
+  recorded like ``/attest`` and the profile becomes ``active`` with ``provider =
+  elevenlabs`` (name and version kept, a ``fake-`` voice id replaced). The CLI
+  (``ddi voice link``) calls :func:`link_provider_voice` directly.
+
 Access: every route declares :data:`~ddi_ai.api.policies.STUDIO` (Authors and
 Admins, via :data:`ddi_ai.api.routers.voice.studio_user`); only the profile
 owner or an admin (403 otherwise, 404 for an unknown profile).
@@ -53,24 +69,36 @@ cloning failed (the challenge is used up; request a new one).
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from collections.abc import Callable
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from ddi_ai.api.auth import AuthUser
-from ddi_ai.api.deps import VoiceRepos, get_config, get_provider, get_repos, get_storage, get_voice_vault
+from ddi_ai.api.deps import (
+    ProviderBuilder,
+    VoiceRepos,
+    get_config,
+    get_elevenlabs_builder,
+    get_provider,
+    get_repos,
+    get_storage,
+    get_voice_vault,
+)
 from ddi_ai.api.routers.voice import (
     ATTESTATION_DISABLED,
     HTTP_422,
     MB,
+    VoiceSummary,
     _check_consent_for_enrollment,
     _discard,
     _read_capped,
+    _summary,
     clone_verified_voice,
     record_self_attestation,
     require_self_attestation,
@@ -91,7 +119,15 @@ from ddi_ai.storage.files import FileStorage
 from ddi_ai.storage.voice_stores import profile_audio_prefix
 from ddi_ai.voice_engine import verification as live
 from ddi_ai.voice_engine.encryption import VoiceVault
-from ddi_ai.voice_engine.errors import MissingDependencyError
+from ddi_ai.voice_engine.errors import (
+    MissingDependencyError,
+    ProviderNotFoundError,
+    VoiceNotFoundError,
+    VoiceProviderAuthError,
+    VoiceProviderConfigError,
+    VoiceProviderError,
+    VoiceProviderRequestError,
+)
 from ddi_ai.voice_engine.preprocessing import AudioBuffer
 from ddi_ai.voice_engine.providers.base import VoiceProvider
 from ddi_ai.voice_engine.upload import UploadDecodeError
@@ -432,4 +468,208 @@ async def attest_own_voice(
     logger.info("voice profile %s self-attested and active (provider voice cloned)", profile_id)
     return AttestResponse(
         status=updated.status, provider_voice_id=provider_voice_id, attested_at=attestation.attested_at.isoformat()
+    )
+
+
+# ------------------------------------------- link an existing provider voice
+
+# ElevenLabs voice ids are 20 alphanumerics today; accept a little either way, nothing else.
+PROVIDER_VOICE_ID_PATTERN = r"^[A-Za-z0-9]{10,64}$"
+_PROVIDER_VOICE_ID = re.compile(PROVIDER_VOICE_ID_PATTERN)
+LINK_PROVIDER = "elevenlabs"
+# Voices cloned in the API key's own account (Instant / Professional Voice Clone).
+LINKABLE_CATEGORIES: frozenset[str] = frozenset({"cloned", "professional"})
+# Description clone_verified_voice gives the voices DDI-Ai clones (see the endpoints above).
+APP_CLONE_DESCRIPTION_PREFIX = "DDI-Ai voice profile "
+ELEVENLABS_MY_VOICES_HINT = "copy the voice id from ElevenLabs > Voices > My Voices"
+
+
+class LinkProviderVoiceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    provider: Literal["elevenlabs"]
+    provider_voice_id: str = Field(pattern=PROVIDER_VOICE_ID_PATTERN)
+    attest_own_voice: bool  # the speaker ticked the (unticked by default) attestation checkbox
+
+
+class LinkProviderVoiceResponse(VoiceSummary):
+    provider_voice_id: str
+    voice_category: str
+    attested_at: str
+
+
+def _check_linkable_profile(profile: VoiceProfile, provider_voice_id: str) -> None:
+    """409 for a revoked profile or one already backed by a real (non ``fake-``) provider voice."""
+    if profile.status == "revoked":
+        raise HTTPException(status.HTTP_409_CONFLICT, "voice profile is revoked; enroll a new version")
+    current = profile.provider_voice_id
+    if not current or current.startswith("fake-"):
+        return
+    if profile.provider == LINK_PROVIDER and current == provider_voice_id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "this ElevenLabs voice is already linked to this voice profile")
+    raise HTTPException(
+        status.HTTP_409_CONFLICT,
+        f"voice profile is already backed by a {profile.provider} voice; enroll a new version to link another voice",
+    )
+
+
+def _check_link_consent(profile: VoiceProfile, now: datetime) -> ConsentRecord:
+    """The profile's consent: signed, in force, not revoked, covering narration (403 otherwise)."""
+    consent = profile.consent
+    if consent is None:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "voice profile has no signed consent; sign the consent form first"
+        )
+    _check_consent_for_enrollment(consent, now)  # 403 revoked / expired / not yet in force
+    if "narration" not in consent.scope.uses:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "the consent does not cover course narration; sign a new consent that includes narration",
+        )
+    return consent
+
+
+async def _describe_elevenlabs_voice(build_provider: ProviderBuilder, config: AppConfig, voice_id: str) -> Any:
+    """Look the voice up at ElevenLabs with ``ELEVENLABS_API_KEY`` (503 / 422 / 502 on failure)."""
+    try:
+        provider = build_provider(config)
+    except (VoiceProviderConfigError, ProviderNotFoundError) as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"ElevenLabs is unavailable: {exc}") from exc
+    try:
+        describe = getattr(provider, "describe_voice", None)
+        if provider.name != LINK_PROVIDER or not callable(describe):
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "the ElevenLabs client cannot look up voices")
+        return await describe(voice_id)
+    except VoiceNotFoundError as exc:
+        raise HTTPException(
+            HTTP_422,
+            f"ElevenLabs has no voice {voice_id} in the account of ELEVENLABS_API_KEY; {ELEVENLABS_MY_VOICES_HINT}",
+        ) from exc
+    except VoiceProviderAuthError as exc:  # the message never contains the key; keep it out anyway
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            f"ElevenLabs rejected ELEVENLABS_API_KEY (HTTP {exc.status_code}); check the key in .env",
+        ) from exc
+    except VoiceProviderRequestError as exc:
+        raise HTTPException(
+            HTTP_422, f"ElevenLabs rejected voice id {voice_id} (HTTP {exc.status_code}); {ELEVENLABS_MY_VOICES_HINT}"
+        ) from exc
+    except VoiceProviderError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"ElevenLabs voice lookup failed: {exc}") from exc
+    finally:
+        await provider.aclose()
+
+
+def _check_own_cloned_voice(info: Any, voice_id: str, profile_id: uuid.UUID) -> str:
+    """The voice must be cloned in the key's own account; returns its category (422 / 409 otherwise)."""
+    category = info.category
+    if category not in LINKABLE_CATEGORIES:
+        raise HTTPException(
+            HTTP_422,
+            f"ElevenLabs voice {voice_id} is a '{category or 'unknown'}' voice, not one you cloned; only a voice "
+            "you cloned in your own ElevenLabs account (Instant or Professional Voice Clone) can be linked",
+        )
+    original = info.original_voice_id
+    if info.is_owner is False or (original is not None and original != voice_id):
+        raise HTTPException(
+            HTTP_422,
+            f"ElevenLabs voice {voice_id} comes from the Voice Library or another account; only a voice you "
+            "cloned in your own ElevenLabs account can be linked",
+        )
+    description = info.description or ""
+    own_clone = f"{APP_CLONE_DESCRIPTION_PREFIX}{profile_id}"
+    if description.startswith(APP_CLONE_DESCRIPTION_PREFIX) and description != own_clone:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "this ElevenLabs voice was cloned by DDI-Ai for another voice profile"
+        )
+    return str(category)
+
+
+async def link_provider_voice(
+    *,
+    config: AppConfig,
+    repos: VoiceRepos,
+    user: AuthUser,
+    profile_id: uuid.UUID,
+    provider_voice_id: str,
+    attest_own_voice: bool,
+    build_provider: ProviderBuilder,
+) -> tuple[VoiceProfile, str]:
+    """Attach an ElevenLabs voice the speaker cloned themself to their profile; return ``(profile, category)``.
+
+    Shared by the API route and ``ddi voice link``. Every refusal is an
+    :class:`HTTPException` raised before anything is changed: 404 unknown
+    profile, 403 not the owner / not the consent's speaker (admins included) /
+    no, revoked, expired or non-narration consent, 409 live mode / revoked or
+    already-backed profile / voice linked elsewhere, 422 bad id / no attestation /
+    not the account's own cloned voice, 503 no ``ELEVENLABS_API_KEY``, 502 lookup failed.
+    """
+    profile = await _owned_profile(repos, profile_id, user)
+    if config.voice.verification.mode != "attestation":
+        raise HTTPException(status.HTTP_409_CONFLICT, ATTESTATION_DISABLED)
+    if not _PROVIDER_VOICE_ID.fullmatch(provider_voice_id):
+        raise HTTPException(HTTP_422, "provider_voice_id must be 10-64 letters or digits")
+    now = utc_now()
+    _check_linkable_profile(profile, provider_voice_id)
+    signed = _check_link_consent(profile, now)
+    require_self_attestation(config, user=user, owner_id=profile.owner_id, consent=signed)  # 403 for anyone else
+    if not attest_own_voice:
+        raise HTTPException(
+            HTTP_422, f"attest_own_voice must be true: tick '{ATTESTATION_TEXT}' to link your voice"
+        )
+    others = [
+        p for p in await repos.profiles.find_by_provider_voice(LINK_PROVIDER, provider_voice_id) if p.id != profile_id
+    ]
+    if others:
+        raise HTTPException(status.HTTP_409_CONFLICT, "this ElevenLabs voice is already linked to another voice profile")
+
+    info = await _describe_elevenlabs_voice(build_provider, config, provider_voice_id)
+    category = _check_own_cloned_voice(info, provider_voice_id, profile_id)
+
+    consent = with_self_attestation(signed, user_id=user.id, at=now)
+    try:
+        updated = await repos.profiles.update(
+            VoiceProfile.model_validate(
+                {
+                    **profile.model_dump(),
+                    "consent": consent,
+                    "provider": LINK_PROVIDER,
+                    "provider_voice_id": provider_voice_id,
+                    "status": "active",
+                }
+            )
+        )
+    except (ValueError, NotFoundError) as exc:  # revoked / deleted meanwhile, or consent no longer valid
+        raise HTTPException(status.HTTP_409_CONFLICT, f"voice profile could not be activated: {exc}") from exc
+    record_self_attestation(repos.consents, consent, profile_id=profile_id)
+    logger.info(
+        "AUDIT voice provider voice linked: user_id=%s profile_id=%s consent_id=%s provider=%s "
+        "provider_voice_id=%s category=%s previous_provider=%s previous_status=%s",
+        user.id, profile_id, consent.id, LINK_PROVIDER, provider_voice_id, category, profile.provider, profile.status,
+    )
+    return updated, category
+
+
+@router.post("/voice/profiles/{profile_id}/link-provider-voice", response_model=LinkProviderVoiceResponse)
+async def link_existing_provider_voice(
+    profile_id: uuid.UUID,
+    body: LinkProviderVoiceRequest,
+    config: AppConfig = Depends(get_config),
+    repos: VoiceRepos = Depends(get_repos),
+    build_provider: ProviderBuilder = Depends(get_elevenlabs_builder),
+    user: AuthUser = Depends(studio_user),
+) -> LinkProviderVoiceResponse:
+    """Link a voice the speaker cloned in their own ElevenLabs account (see :func:`link_provider_voice`)."""
+    updated, category = await link_provider_voice(
+        config=config, repos=repos, user=user, profile_id=profile_id,
+        provider_voice_id=body.provider_voice_id, attest_own_voice=body.attest_own_voice,
+        build_provider=build_provider,
+    )
+    attestation = updated.consent.attestation if updated.consent is not None else None
+    assert attestation is not None  # just recorded
+    return LinkProviderVoiceResponse(
+        **_summary(updated).model_dump(),
+        provider_voice_id=body.provider_voice_id,
+        voice_category=category,
+        attested_at=attestation.attested_at.isoformat(),
     )

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../api/client';
-import { uploadMicrophoneEnrollment } from '../api/voice';
-import { estimateQuality, type QualityEstimate } from '../audio/levels';
+import { formatQuality, uploadMicrophoneEnrollment } from '../api/voice';
+import { estimateQuality, NOISE_FLOOR_WARN_DBFS, type QualityEstimate } from '../audio/levels';
+import { assessPreRoll, describeCaptureSettings, PRE_ROLL_MS, type PreRollResult } from '../audio/preroll';
 import { RECORDING_PROMPTS } from '../audio/prompts';
 import { convertToWav, startRecording, type ActiveRecording } from '../audio/recorder';
 import { useMicrophone } from '../audio/useMicrophone';
@@ -26,8 +27,14 @@ interface PromptRecording {
 type UploadState =
   | { state: 'idle' }
   | { state: 'uploading' }
-  | { state: 'success'; message: string }
+  | { state: 'success'; message: string; clipScores: (number | null)[] }
   | { state: 'error'; message: string };
+
+/** Silent pre-roll before the first recording on a microphone (bugfix 2.7). */
+type NoiseCheck =
+  | { state: 'idle' }
+  | { state: 'measuring' }
+  | { state: 'done'; deviceId: string; result: PreRollResult };
 
 /** Auto-stop so a forgotten recording doesn't run forever. */
 const MAX_PROMPT_SECONDS = 30;
@@ -55,6 +62,7 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
   const [announcement, setAnnouncement] = useState('');
   const [profileName, setProfileName] = useState('');
   const [upload, setUpload] = useState<UploadState>({ state: 'idle' });
+  const [noiseCheck, setNoiseCheck] = useState<NoiseCheck>({ state: 'idle' });
 
   const activeRef = useRef<{ rec: ActiveRecording; promptId: string; startedAt: number } | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -64,6 +72,9 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
   const prompt = PROMPTS[index];
   const current = recordings[prompt.id];
   const isRecording = recordingId !== null;
+  const measuring = noiseCheck.state === 'measuring';
+  const noiseResult = noiseCheck.state === 'done' && noiseCheck.deviceId === mic.deviceId ? noiseCheck.result : null;
+  const busy = isRecording || measuring;
   const processing = Object.values(recordings).some((r) => r.status === 'processing');
   const completed = PROMPTS.filter((p) => recordings[p.id]?.status === 'done').length;
   const totalSeconds = PROMPTS.reduce((sum, p) => sum + (recordings[p.id]?.durationSec ?? 0), 0);
@@ -150,6 +161,30 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
     }
   };
 
+  /** Measure the room for PRE_ROLL_MS of silence on the current microphone. */
+  const checkRoomNoise = async (): Promise<PreRollResult | null> => {
+    if (!mic.stream || measuring || isRecording) return null;
+    const device = mic.deviceId;
+    setNoiseCheck({ state: 'measuring' });
+    const result = assessPreRoll(await mic.measureNoiseFloor(PRE_ROLL_MS));
+    setNoiseCheck({ state: 'done', deviceId: device, result });
+    return result;
+  };
+
+  /**
+   * Record: the first take on a microphone starts with the silent pre-roll. A quiet room goes
+   * straight on to recording; a noisy one shows the guidance first, and the next press records.
+   */
+  const onRecord = async () => {
+    if (!mic.stream || activeRef.current || processing || measuring) return;
+    if (noiseResult) {
+      beginRecording();
+      return;
+    }
+    const result = await checkRoomNoise();
+    if (result && !result.noisy) beginRecording();
+  };
+
   // If the microphone disappears mid-take, close out the recording.
   useEffect(() => {
     if (!mic.stream && activeRef.current) void finishRef.current();
@@ -185,9 +220,12 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
         return { promptId: p.id, wav: r.wav, durationSec: r.durationSec ?? 0 };
       });
       const res = await uploadMicrophoneEnrollment({ profileName: profileName.trim(), consentId, items });
+      const uploaded = res.profile_id ? `Enrollment uploaded. Profile ID: ${res.profile_id}.` : 'Enrollment uploaded.';
       setUpload({
         state: 'success',
-        message: res.profile_id ? `Enrollment uploaded. Profile ID: ${res.profile_id}.` : 'Enrollment uploaded.',
+        // bugfix 2.8: overall and per-prompt quality of the cleaned audio, as scored by the server.
+        message: res.quality_score != null ? `${uploaded} Overall quality: ${formatQuality(res.quality_score)}.` : uploaded,
+        clipScores: res.clip_scores ?? [],
       });
     } catch (err) {
       setUpload({
@@ -251,7 +289,7 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
                 id="mic-device"
                 className="field-input max-w-md"
                 value={mic.deviceId}
-                disabled={isRecording}
+                disabled={busy}
                 onChange={(e) => mic.selectDevice(e.target.value)}
               >
                 {mic.devices.length === 0 && <option value="">Default microphone</option>}
@@ -261,9 +299,53 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
                   </option>
                 ))}
               </select>
+              {describeCaptureSettings(mic.settings) && (
+                <p className="mt-1 text-sm text-slate-600">Capture: {describeCaptureSettings(mic.settings)}</p>
+              )}
             </div>
 
             <LevelMeter percent={mic.level.percent} db={mic.level.db} clipping={mic.level.clipping} />
+
+            <div className="space-y-2 text-sm">
+              <p>
+                Before your first recording we listen to {PRE_ROLL_MS / 1000} seconds of silence to measure the room
+                noise. Stay quiet while it runs.
+              </p>
+              {measuring && (
+                <p role="status" className="rounded-md bg-brand-surface px-3 py-2 text-brand-navy">
+                  Measuring room noise. Stay silent for {PRE_ROLL_MS / 1000} seconds…
+                </p>
+              )}
+              {noiseResult && !noiseResult.noisy && (
+                <p role="status" className="rounded-md bg-emerald-100 px-3 py-2 text-emerald-900">
+                  {noiseResult.floorDb === null
+                    ? 'Room noise could not be measured. You can still record; listen back to each take.'
+                    : `Room noise is fine (about ${Math.round(noiseResult.floorDb)} dBFS). You can record.`}
+                </p>
+              )}
+              {noiseResult?.noisy && (
+                <div role="alert" className="space-y-2 rounded-md border-2 border-amber-600 bg-amber-50 px-3 py-2 text-amber-900">
+                  <p>
+                    <strong>Noisy room:</strong> the background is about {Math.round(noiseResult.floorDb ?? 0)} dBFS
+                    while you are silent (aim for below {NOISE_FLOOR_WARN_DBFS} dBFS). Before you record:
+                  </p>
+                  <ul className="list-disc pl-5">
+                    {noiseResult.guidance.map((g) => (
+                      <li key={g}>{g}</li>
+                    ))}
+                  </ul>
+                  <p>Then check again, or press Record to record anyway.</p>
+                </div>
+              )}
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => void checkRoomNoise()}
+                disabled={busy || processing}
+              >
+                {noiseResult ? 'Check room noise again' : 'Check room noise'}
+              </button>
+            </div>
 
             <div aria-live="polite" className="space-y-2 text-sm">
               {mic.level.clipping && (
@@ -310,8 +392,8 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
               <button
                 type="button"
                 className="btn-secondary"
-                onClick={beginRecording}
-                disabled={mic.status !== 'granted' || isRecording || processing}
+                onClick={() => void onRecord()}
+                disabled={mic.status !== 'granted' || busy || processing}
               >
                 Retry prompt {index + 1}
               </button>
@@ -319,11 +401,11 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
               <button
                 type="button"
                 className="btn-primary"
-                onClick={beginRecording}
-                disabled={mic.status !== 'granted' || isRecording || processing}
+                onClick={() => void onRecord()}
+                disabled={mic.status !== 'granted' || busy || processing}
               >
                 <span className="h-2.5 w-2.5 rounded-full bg-red-500" aria-hidden="true" />
-                Record
+                {measuring ? 'Checking room noise…' : 'Record'}
               </button>
             )}
 
@@ -365,7 +447,7 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
               type="button"
               className="btn-secondary"
               onClick={() => setIndex((i) => Math.max(0, i - 1))}
-              disabled={index === 0 || isRecording}
+              disabled={index === 0 || busy}
             >
               Previous
             </button>
@@ -373,7 +455,7 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
               type="button"
               className="btn-secondary"
               onClick={() => setIndex((i) => Math.min(PROMPTS.length - 1, i + 1))}
-              disabled={index === PROMPTS.length - 1 || isRecording}
+              disabled={index === PROMPTS.length - 1 || busy}
             >
               Next
             </button>
@@ -399,7 +481,7 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
                   <button
                     type="button"
                     onClick={() => setIndex(i)}
-                    disabled={isRecording}
+                    disabled={busy}
                     aria-current={i === index ? 'step' : undefined}
                     className={`w-full rounded-md border px-3 py-2 text-left text-sm ${
                       i === index ? 'border-brand-navy bg-brand-navy text-white' : 'border-slate-300 bg-white'
@@ -443,7 +525,20 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
           {upload.state === 'uploading' ? 'Uploading…' : 'Upload enrollment'}
         </button>
         <div aria-live="polite">
-          {upload.state === 'success' && <p className="text-sm text-emerald-900">{upload.message}</p>}
+          {upload.state === 'success' && (
+            <div className="space-y-2">
+              <p className="text-sm text-emerald-900">{upload.message}</p>
+              {upload.clipScores.length > 0 && (
+                <ul className="grid gap-1 text-sm text-slate-800 sm:grid-cols-3" aria-label="Quality of each cleaned prompt">
+                  {upload.clipScores.map((score, i) => (
+                    <li key={PROMPTS[i]?.id ?? i}>
+                      Prompt {i + 1}: {formatQuality(score)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           {upload.state === 'error' && (
             <p role="alert" className="text-sm text-red-800">
               {upload.message}

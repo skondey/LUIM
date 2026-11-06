@@ -18,6 +18,12 @@
 * :func:`demo_share_warning` (Req 30.8, 30.10) reports a warning only when a
   Hands_On_Lesson's unrounded measured share is strictly below its target.
   It never fails a Quality_Gate.
+* :func:`demo_presence_gate` (bugfix 2.26) fails a Hands_On_Lesson with demoable
+  content when its rendered video has no real recorded ``screen_capture``
+  segment, or every Demoable_Beat fell back. It names the lesson, the demoable
+  beats/steps, the real demos shown and the fallback reasons. Concept and
+  physical-skill lessons are exempt (None); a lesson with at least one real demo
+  passes, below target or not (the warning above still applies).
 
 All helpers are pure: no I/O, no clock.
 """
@@ -42,6 +48,11 @@ DEMO_STEP_TIMEOUT_MIN_S, DEMO_STEP_TIMEOUT_MAX_S = 5.0, 600.0
 DEFAULT_DEMO_RATIO_TARGET = 0.7
 DEFAULT_DEMO_STEP_TIMEOUT_S = 60.0
 SCREEN_CAPTURE = "screen_capture"
+HANDS_ON = "hands-on"
+# EDLEntry.fallback_kind of a screen_capture section with no recording in a Hands_On_Lesson.
+DEMO_MISSING = "demo_missing"
+# Label of slides that stand in for a step or demo that was not recorded.
+NOT_RECORDED_LABEL = "not recorded"
 
 
 class DemoEmphasisError(ValueError):
@@ -275,6 +286,148 @@ def demo_share_warning(
     return None
 
 
+# ================================================================ demo presence (bugfix C6)
+
+
+def is_physical_skill(lesson: Any = None, script: Any = None) -> bool:
+    """A physical-skill lesson or script: never a screen demo, never a demo-presence check."""
+    return bool(_get(script, "physical_skill")) or bool(_get(lesson, "physical_skill"))
+
+
+def is_hands_on_lesson(lesson: Any = None, script: Any = None) -> bool:
+    """Hands_On_Lesson: course type ``hands-on``, or a technical, non-physical-skill script."""
+    if is_physical_skill(lesson, script):
+        return False
+    ltype = _get(lesson, "type") or _get(script, "lesson_type")
+    if str(ltype or "") == HANDS_ON:
+        return True
+    return bool(_get(script, "technical"))
+
+
+def _demoable_beats(plan: Any) -> list[Any]:
+    return [b for b in _get(plan, "beats") or [] if _get(b, "demoable")]
+
+
+def _screen_capture_count(items: Any) -> int:
+    return sum(1 for item in items or [] if _get(item, "shot") == SCREEN_CAPTURE)
+
+
+def demoable_count(lesson: Any = None, script: Any = None, plan: Any = None, edl: Any = None) -> int:
+    """Demoable content of a Hands_On_Lesson (0: none, or not a Hands_On_Lesson).
+
+    In order: the Visual_Plan's Demoable_Beats; for a lesson typed ``hands-on``, its planned demo
+    steps; the ``screen_capture`` sections of the rendered EDL, else of the script. A technical
+    lesson of another type (theory, intro, ...) counts only beats and planned recordings, so a
+    theory lesson that never planned a recording is not held to one.
+    """
+    if not is_hands_on_lesson(lesson, script):
+        return 0
+    beats = _demoable_beats(plan)
+    if beats:
+        return len(beats)
+    ltype = _get(lesson, "type") or _get(script, "lesson_type")
+    if str(ltype or "") == HANDS_ON:
+        steps = [s for s in _get(_get(lesson, "demo"), "steps") or [] if str(s).strip()]
+        if steps:
+            return len(steps)
+    planned = _screen_capture_count(_get(edl, "entries"))
+    return planned or _screen_capture_count(_get(script, "sections"))
+
+
+@dataclass(frozen=True)
+class DemoPresenceResult:
+    """Demo-presence gate of one Hands_On_Lesson (bugfix 2.26).
+
+    Fails when the rendered video has no real recorded ``screen_capture`` segment, or when every
+    Demoable_Beat fell back. A lesson with at least one real demo below its Demo_Share target
+    passes here and keeps only the :class:`DemoShareWarning` (3.16).
+    """
+
+    lesson_id: str
+    passed: bool
+    demoable: int  # Demoable_Beats, planned demo steps or screen_capture sections
+    shown: int  # EDL entries rendered from a real recording
+    fallbacks: tuple[str, ...] = ()
+    not_recorded: tuple[str, ...] = ()  # install steps no sandbox can record (shown as "not recorded")
+    blocked: str | None = None  # why the demo could not be recorded (install sandbox, Docker, ...)
+
+    @property
+    def reason(self) -> str:
+        what = f"{self.demoable} demoable beat(s)/step(s), {self.shown} shown as real recorded demos"
+        if self.passed:
+            return f"{self.lesson_id}: hands-on lesson has {what}"
+        parts = [f"{self.lesson_id}: talk-only hands-on lesson: {what}"]
+        if self.blocked:
+            parts.append(self.blocked)
+        if self.fallbacks:
+            parts.append("fallbacks: " + "; ".join(self.fallbacks))
+        else:
+            parts.append("fallbacks: no demo was recorded or planned as screen_capture")
+        return "; ".join(parts)
+
+    @property
+    def message(self) -> str:
+        return self.reason
+
+    def to_dict(self) -> dict[str, Any]:
+        out = asdict(self)
+        out["fallbacks"] = list(self.fallbacks)
+        out["not_recorded"] = list(self.not_recorded)
+        out["reason"] = self.reason
+        return out
+
+
+def _real_demo_entries(edl: Any) -> list[Any]:
+    return [
+        e for e in _get(edl, "entries") or []
+        if _get(e, "render") == SCREEN_CAPTURE and (_number(_get(e, "frames")) or 0) > 0
+    ]  # fmt: skip
+
+
+def _fallback_reasons(edl: Any, plan: Any) -> list[str]:
+    out: list[str] = []
+    for e in _get(edl, "entries") or []:
+        if _get(e, "fallback_kind") == DEMO_MISSING or (
+            _get(e, "shot") == SCREEN_CAPTURE and _get(e, "render") != SCREEN_CAPTURE
+        ):
+            out.append(f"{_get(e, 'id')}: {_get(e, 'fallback') or 'no recorded screen capture'}")
+    for f in _get(plan, "demo_fallbacks") or []:
+        out.append(f"{_get(f, 'beat_id')}: {_get(f, 'failure')} ({_get(f, 'command')})")
+    return out
+
+
+def _all_beats_fell_back(plan: Any) -> bool:
+    beats = _demoable_beats(plan)
+    if not beats:
+        return False
+    return all(_get(_get(b, "visual"), "type") != "demo" for b in beats)
+
+
+def demo_presence_gate(
+    edl: Any, plan: Any, lesson: Any, *, script: Any = None, install: Any = None
+) -> DemoPresenceResult | None:
+    """Demo-presence gate of a rendered lesson; None when it does not apply (bugfix 2.26, 3.16, 3.17).
+
+    ``edl`` is the rendered ``EditDecisionList`` (or its JSON), ``plan`` the Visual_Plan (or None),
+    ``lesson`` the course :class:`~ddi_ai.models.course.Lesson` (or mapping), ``script`` the lesson
+    script and ``install`` the install sandbox spec when the lesson has one. Concept and
+    physical-skill lessons, and Hands_On_Lessons without demoable content, are exempt.
+    """
+    demoable = demoable_count(lesson, script, plan, edl)
+    if demoable <= 0:
+        return None
+    lesson_id = str(_get(lesson, "id") or _get(script, "lesson_id") or _get(edl, "lesson_id") or "?")
+    shown = len(_real_demo_entries(edl))
+    passed = shown > 0 and measured_demo_share(edl) > 0 and not _all_beats_fell_back(plan)
+    fallbacks = tuple(dict.fromkeys(_fallback_reasons(edl, plan)))
+    blocked = _get(install, "blocked_reason") if install is not None else None
+    not_recorded = tuple(str(s) for s in _get(install, "not_recorded") or []) if install is not None else ()
+    return DemoPresenceResult(
+        lesson_id=lesson_id, passed=passed, demoable=demoable, shown=shown, fallbacks=fallbacks,
+        not_recorded=not_recorded, blocked=str(blocked) if blocked and not passed else None,
+    )  # fmt: skip
+
+
 __all__ = [
     "BALANCED",
     "BALANCED_DEMO_RATIO",
@@ -282,16 +435,24 @@ __all__ = [
     "DEFAULT_DEMO_STEP_TIMEOUT_S",
     "DEMO_EMPHASIS_NAMES",
     "DEMO_HEAVY",
+    "DEMO_MISSING",
     "DEMO_RATIO_MAX",
     "DEMO_RATIO_MIN",
     "DEMO_STEP_TIMEOUT_MAX_S",
     "DEMO_STEP_TIMEOUT_MIN_S",
+    "HANDS_ON",
+    "NOT_RECORDED_LABEL",
     "OFF",
     "DemoEmphasisError",
+    "DemoPresenceResult",
     "DemoShareWarning",
     "demo_emphasis_problem",
+    "demo_presence_gate",
     "demo_ratio_target_problem",
     "demo_share_warning",
+    "demoable_count",
+    "is_hands_on_lesson",
+    "is_physical_skill",
     "demo_step_timeout_problem",
     "measured_demo_share",
     "planned_demo_share",

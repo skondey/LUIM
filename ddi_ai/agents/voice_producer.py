@@ -33,12 +33,13 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import importlib.util
+import inspect
 import json
 import logging
 import re
 import sys
 from array import array
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -524,8 +525,15 @@ class VoiceProducer:
         document: LessonScriptDocument,
         profile: NarrationVoice,
         consent: ConsentRecord | None = None,
+        *,
+        credit_check: Callable[[int], Any] | None = None,
     ) -> NarrationResult:
-        """Narrate ``document`` in a voice profile (consent checked) or a verified stock voice."""
+        """Narrate ``document`` in a voice profile (consent checked) or a verified stock voice.
+
+        ``credit_check`` (bugfix 2.19) is called once with the characters to synthesise,
+        after the consent check and before any synthesis request; it raises to refuse
+        (ElevenLabs credit cap), so nothing is sent and no file is written.
+        """
         slug, lesson_id = document.course_slug, document.lesson_id
         stock = profile if isinstance(profile, StockVoice) else None
         if stock is not None:
@@ -550,7 +558,13 @@ class VoiceProducer:
             model_id=stock.model_id if stock is not None else None,
         )
         if self.paced_assembly:
-            return await self._produce_paced(document, profile, consent, stock, voice_id, options, dictionary)
+            return await self._produce_paced(
+                document, profile, consent, stock, voice_id, options, dictionary, credit_check=credit_check
+            )
+        if credit_check is not None:
+            outcome = credit_check(sum(len(c.text) for c in chunks))
+            if inspect.isawaitable(outcome):
+                await outcome
         semaphore = asyncio.Semaphore(self.concurrency)
 
         async def one(chunk: NarrationChunk) -> tuple[array, int]:
@@ -620,6 +634,8 @@ class VoiceProducer:
         voice_id: str,
         options: SynthesisOptions,
         dictionary: PronunciationDictionary,
+        *,
+        credit_check: Callable[[int], Any] | None = None,
     ) -> NarrationResult:
         """Sentence-by-sentence paced narration (Req 1.3-1.5, 2.2, 29.7) with the classic timing file.
 
@@ -640,7 +656,7 @@ class VoiceProducer:
 
         audio = await assemble_narration(
             document, synth, self.pace, engine=self.provider.name, options=options,
-            transform=dictionary.apply, concurrency=self.concurrency,
+            transform=dictionary.apply, concurrency=self.concurrency, credit_check=credit_check,
         )  # fmt: skip
         tl = audio.timeline
         rate = audio.sample_rate

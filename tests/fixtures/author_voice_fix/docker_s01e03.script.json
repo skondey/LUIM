@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "course_slug": "docker",
+  "course_title": "Docker: Complete Course",
+  "lesson_id": "s01e03",
+  "lesson_title": "Installing Docker",
+  "lesson_type": "hands-on",
+  "template": "hands_on.md",
+  "domain": "software",
+  "technical": true,
+  "physical_skill": false,
+  "words_per_minute": 150.0,
+  "planned_seconds": 480,
+  "estimated_seconds": 471.2,
+  "sections": [
+    {
+      "id": "shot_01",
+      "section": "title_card",
+      "shot": "slide",
+      "attrs": {"section": "title_card", "shot": "slide", "lesson": "s01e03", "family": "hands_on"},
+      "start_seconds": 0.0,
+      "end_seconds": 38.8,
+      "narration": "Welcome to this lesson on installing Docker. Now it is time to get Docker onto your own machine.",
+      "word_count": 18,
+      "samples": [],
+      "citations": ["S8"]
+    },
+    {
+      "id": "shot_02",
+      "section": "concept",
+      "shot": "slide",
+      "attrs": {"section": "concept", "shot": "slide"},
+      "start_seconds": 38.8,
+      "end_seconds": 285.6,
+      "narration": "If you are on Linux, for example Ubuntu, you install Docker Engine packages. Once the installation is finished, you verify it with docker --version and docker info.",
+      "word_count": 27,
+      "samples": [
+        {
+          "kind": "terminal",
+          "language": "bash",
+          "code": "docker --version\ndocker info",
+          "caption": "Two commands that confirm the installation",
+          "commands": ["docker --version", "docker info"]
+        }
+      ],
+      "citations": ["S8"]
+    },
+    {
+      "id": "shot_03",
+      "section": "demo",
+      "shot": "slide",
+      "attrs": {"section": "demo", "shot": "slide", "demo": "worked_example"},
+      "start_seconds": 285.6,
+      "end_seconds": 382.8,
+      "narration": "Now let us walk through the process as a worked example. To be clear about what you are seeing: this shot is a set of slides and a terminal illustration, not a recording of a live installation.",
+      "word_count": 36,
+      "samples": [
+        {
+          "kind": "terminal",
+          "language": "bash",
+          "code": "docker --version\ndocker info",
+          "caption": "Verify the installation from the command line",
+          "commands": ["docker --version", "docker info"]
+        }
+      ],
+      "citations": ["S8"]
+    },
+    {
+      "id": "shot_04",
+      "section": "exercise",
+      "shot": "slide",
+      "attrs": {"section": "exercise", "shot": "slide", "practice": "terminal_sandbox"},
+      "start_seconds": 382.8,
+      "end_seconds": 429.6,
+      "narration": "Now it is your turn. Run docker --version, then docker info, and confirm that Docker responds.",
+      "word_count": 16,
+      "samples": [
+        {
+          "kind": "terminal",
+          "language": "bash",
+          "code": "docker --version\ndocker info",
+          "caption": "Run both commands in the terminal sandbox and confirm Docker responds",
+          "commands": ["docker --version", "docker info"]
+        }
+      ],
+      "citations": ["S8"]
+    },
+    {
+      "id": "shot_05",
+      "section": "summary",
+      "shot": "slide",
+      "attrs": {"section": "summary", "shot": "slide"},
+      "start_seconds": 429.6,
+      "end_seconds": 471.2,
+      "narration": "Let us recap. After installing, you always verify from the command line.",
+      "word_count": 12,
+      "samples": [],
+      "citations": ["S8"]
+    }
+  ],
+  "citations": [
+    {"id": "S8", "title": "Docker Documentation", "url": "https://docs.docker.com/engine/install/"}
+  ],
+  "warnings": [],
+  "draft_applied": true,
+  "prompt_version": "v1",
+  "lesson_fingerprint": "3c9240dae5284441",
+  "generated_at": "2026-10-15T01:21:55.503540+00:00",
+  "revision": 1
+}

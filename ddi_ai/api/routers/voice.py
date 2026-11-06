@@ -306,12 +306,19 @@ class EnrollmentResponse(BaseModel):
     status: str
     version: int
     provider: str
-    quality_score: float | None
+    quality_score: float | None  # overall score of the cleaned audio, 0-1
     duration_seconds: float
     files: int
     preprocessed: bool
     cloned: bool
     warnings: list[str]
+    # bugfix 2.8: score (0-1) of each cleaned file / clip in request order; None when not scored.
+    clip_scores: list[float | None] = Field(default_factory=list)
+
+
+# Per-clip scores use the upload clip length as the duration target, so a short prompt is not
+# marked down for being shorter than the whole enrollment.
+_CLIP_TARGET_SECONDS = 5.0
 
 
 def _check_consent_for_enrollment(record: ConsentRecord, now: datetime) -> None:
@@ -334,10 +341,13 @@ async def _read_capped(upload: UploadFile, max_bytes: int) -> bytes:
     return data
 
 
-def _preprocess(datas: list[bytes], config: AppConfig) -> tuple[list[bytes], float | None, list[str], bool]:
-    """Run the pipeline per file. Returns ``(wav bytes, quality score, warnings, preprocessed)``.
+def _preprocess(
+    datas: list[bytes], config: AppConfig
+) -> tuple[list[bytes], float | None, list[str], bool, list[float | None]]:
+    """Run the pipeline per file.
 
-    Missing optional dependencies -> raw audio, no score, one warning.
+    Returns ``(wav bytes, overall quality score, warnings, preprocessed, per-file scores)``.
+    Missing optional dependencies -> raw audio, no scores, one warning.
     """
     from ddi_ai.voice_engine.preprocessing import PreprocessConfig, PreprocessingPipeline, quality_report
 
@@ -345,6 +355,7 @@ def _preprocess(datas: list[bytes], config: AppConfig) -> tuple[list[bytes], flo
     pipeline = PreprocessingPipeline(config=PreprocessConfig.from_config(config, target_duration=target))
     out: list[bytes] = []
     buffers = []
+    clip_scores: list[float | None] = []
     warnings: list[str] = []
     try:
         for i, data in enumerate(datas, start=1):
@@ -353,15 +364,19 @@ def _preprocess(datas: list[bytes], config: AppConfig) -> tuple[list[bytes], flo
             except ValueError as exc:  # decode failure on a file that passed the header check
                 warnings.append(f"file {i}: preprocessing failed ({exc}); raw audio kept")
                 out.append(data)
+                clip_scores.append(None)
                 continue
             if result.audio.duration_seconds <= 0:
                 warnings.append(f"file {i}: no speech detected after preprocessing; raw audio kept")
                 out.append(data)
+                clip_scores.append(None)
                 continue
             out.append(result.wav_bytes())
             buffers.append(result.audio)
+            clip = quality_report(result.audio.samples, result.audio.sample_rate, target_duration=_CLIP_TARGET_SECONDS)
+            clip_scores.append(float(clip.score))
     except MissingDependencyError as exc:
-        return list(datas), None, [f"preprocessing skipped, raw audio stored: {exc}"], False
+        return list(datas), None, [f"preprocessing skipped, raw audio stored: {exc}"], False, [None] * len(datas)
 
     score: float | None = None
     if buffers:
@@ -372,7 +387,7 @@ def _preprocess(datas: list[bytes], config: AppConfig) -> tuple[list[bytes], flo
         report = quality_report(joined, rate, target_duration=target)
         score = float(report.score)
         warnings.extend(report.warnings)
-    return out, score, warnings, True
+    return out, score, warnings, True, clip_scores
 
 
 def _discard(storage: FileStorage, keys: list[str]) -> None:
@@ -560,7 +575,7 @@ async def enroll_microphone(
             f"enrollment has {total_seconds:.1f}s of audio; at least {limits.min_total_seconds:.0f}s is required",
         )
 
-    processed, quality, prep_warnings, preprocessed = await run_in_threadpool(_preprocess, datas, config)
+    processed, quality, prep_warnings, preprocessed, clip_scores = await run_in_threadpool(_preprocess, datas, config)
     warnings.extend(prep_warnings)
 
     # -- profile id and version (owner, name, version) must be unique
@@ -628,6 +643,7 @@ async def enroll_microphone(
         preprocessed=preprocessed,
         cloned=provider_voice_id is not None,
         warnings=warnings,
+        clip_scores=clip_scores,
     )
 
 

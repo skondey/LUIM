@@ -68,7 +68,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, model_serializer
 
 from ddi_ai.agents.scriptwriter import LessonScriptDocument, ScriptSection, script_keys
 from ddi_ai.brand.kit import REPO_ROOT, BrandKit
@@ -107,6 +107,7 @@ from ddi_ai.video_pipeline.ffmpeg import (
     find_binary,
 )
 from ddi_ai.video_pipeline.slides import (
+    SLIDE_RENDER_VERSION,
     BackgroundSettings,
     SlideRender,
     SlideStyle,
@@ -117,6 +118,7 @@ from ddi_ai.video_pipeline.slides import (
     render_outro,
     render_title_card,
 )
+from ddi_ai.visuals.demo_share import DEMO_MISSING, NOT_RECORDED_LABEL, is_hands_on_lesson
 
 logger = logging.getLogger(__name__)
 
@@ -175,6 +177,9 @@ class EDLEntry(DomainModel):
     shot: str  # shot kind from the script
     render: Render
     fallback: str | None = None  # why the shot kind was not rendered as asked
+    # "demo_missing": a Hands_On_Lesson's screen_capture section has no recording. Blocking: the
+    # QA demo-presence gate fails the lesson when no real demo is left. None: nothing missing.
+    fallback_kind: Literal["demo_missing"] | None = None
     start_seconds: float = Field(ge=0)
     end_seconds: float = Field(ge=0)
     start_frame: int = Field(ge=0)
@@ -189,6 +194,14 @@ class EDLEntry(DomainModel):
     tool: str | None = None
     icon_source: str | None = None
     icon_licence: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_default_fallback_kind(self, handler):  # type: ignore[no-untyped-def]
+        """Leave ``fallback_kind`` out while it is None: EDLs without a missing demo stay byte-identical."""
+        data = handler(self)
+        if isinstance(data, dict) and data.get("fallback_kind") is None:
+            data.pop("fallback_kind", None)
+        return data
 
     @property
     def duration_seconds(self) -> float:
@@ -430,6 +443,7 @@ def build_edl(
             warnings.append(f"demo review required: {reason}")
 
     entries: list[EDLEntry] = []
+    hands_on = is_hands_on_lesson(None, script)
     frame_bounds = [int(round(a * fps)) for a, _ in spans] + [int(round(spans[-1][1] * fps))] if spans else [0]
     for i, section in enumerate(script.sections):
         start_frame, end_frame = frame_bounds[i], max(frame_bounds[i], frame_bounds[i + 1])
@@ -441,6 +455,7 @@ def build_edl(
         bullets = _bullets(section.narration)
         render: Render = "slide"
         fallback: str | None = None
+        fallback_kind: Literal["demo_missing"] | None = None
         clips: list[EDLClip] = []
         if section.shot == "screen_capture":
             shots = [
@@ -454,6 +469,8 @@ def build_edl(
                     clips = _recorded_clips(shots, frames, fps, entry_warnings)
             else:
                 fallback = "no recorded screen capture for this section; slide shown (footage is never faked)"
+                if hands_on:
+                    fallback_kind = DEMO_MISSING
         elif section.shot == "animation":
             render = "animation"
         elif section.shot == "generated_video":
@@ -475,6 +492,9 @@ def build_edl(
             demo_keyword = str(section.attrs.get("keyword") or section.attrs.get("concept") or "")
             commands = [c for sample in section.samples for c in sample.commands]
             tool = detect_tool(commands, " ".join([demo_keyword, section.attrs.get("concept", "")]))
+        heading = script.lesson_title if section.section == "title_card" else _heading(script, section)
+        if fallback_kind == DEMO_MISSING:
+            heading = f"{heading} ({NOT_RECORDED_LABEL})"  # never presented as a recording
         entries.append(
             EDLEntry(
                 demo_keyword=demo_keyword,
@@ -484,11 +504,12 @@ def build_edl(
                 shot=section.shot,
                 render=render,
                 fallback=fallback,
+                fallback_kind=fallback_kind,
                 start_seconds=round(spans[i][0], 3),
                 end_seconds=round(spans[i][1], 3),
                 start_frame=start_frame,
                 frames=frames,
-                heading=script.lesson_title if section.section == "title_card" else _heading(script, section),
+                heading=heading,
                 bullets=bullets,
                 clips=clips,
                 warnings=entry_warnings,
@@ -694,10 +715,16 @@ class VideoProducer:
         entry: EDLEntry,
         clip: EDLClip,
         index: int = 0,
+        total: int = 0,
     ) -> SlideRender:
         # Background is chosen per lesson + EDL entry, so the reveals of one
-        # animated section keep the same background.
-        bg: dict[str, Any] = {"lesson": f"{script.course_slug}/{script.lesson_id}", "slide_index": index}
+        # animated section keep the same background. ``total`` EDL entries > 0
+        # adds the lesson progress bar (entry ``index`` of ``total``, bugfix 2.10).
+        bg: dict[str, Any] = {
+            "lesson": f"{script.course_slug}/{script.lesson_id}",
+            "slide_index": index,
+            "progress": (index, total) if 0 <= index < total else None,
+        }
         if clip.template == "title_card":
             return render_title_card(style, title=script.lesson_title, subtitle=script.course_title, label=f"Lesson {script.lesson_id}", **bg)
         if clip.template == "outro":
@@ -766,7 +793,7 @@ class VideoProducer:
         fonts = getattr(style, "fonts", None)
         config = self.config.model_dump(mode="json") if hasattr(self.config, "model_dump") else self.config
         return fingerprint(
-            {"render_version": RENDER_VERSION},
+            {"render_version": RENDER_VERSION, "slide_render_version": SLIDE_RENDER_VERSION},
             self._json(script_key),
             self._json(f"{narration}.timing.json"),
             self._byte_length(f"{narration}.wav"),
@@ -852,7 +879,7 @@ class VideoProducer:
                     if clip.kind == "slide":
                         ident = (entry.id, clip.template, clip.reveal, clip.sample_index)
                         if ident not in slide_cache:
-                            render = self._slide(style, script, section, entry, clip, index)
+                            render = self._slide(style, script, section, entry, clip, index, len(edl.entries))
                             warnings += [w for w in render.warnings if w not in warnings]
                             if not render.contrast_ok:  # ensure_contrast makes this unreachable; keep the guard
                                 warnings.append(f"{entry.id}: slide text below WCAG AA contrast")

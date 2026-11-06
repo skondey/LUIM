@@ -92,6 +92,58 @@ def test_speech_segments_merges_padded_frames():
     assert speech_segments([False] * 5) == []
 
 
+def _rms(np, x):
+    return float(np.sqrt(np.mean(np.square(x, dtype=np.float64))))
+
+
+def test_high_pass_removes_rumble_and_keeps_the_voice_band():
+    """bugfix 2.8: 30 Hz rumble is removed, a 440 Hz tone passes; nothing is boosted (2.9)."""
+    np = _numpy()
+    from ddi_ai.voice_engine.preprocessing import high_pass
+
+    t = np.arange(2 * SR) / SR
+    voice = 0.3 * np.sin(2 * np.pi * 440 * t)
+    rumble = 0.3 * np.sin(2 * np.pi * 30 * t)
+    out = high_pass((voice + rumble).astype(np.float32), SR, cutoff_hz=80.0, order=4)
+
+    inner = slice(SR // 4, -SR // 4)  # away from the ends
+    assert out.dtype == np.float32 and out.shape == t.shape
+    assert _rms(np, out[inner] - voice[inner]) < 0.01  # rumble down ~34 dB, tone intact
+    assert _rms(np, out) <= _rms(np, voice + rumble)
+    with pytest.raises(ValueError):
+        high_pass(out, SR, cutoff_hz=SR)
+
+
+def test_de_click_repairs_short_spikes_and_leaves_everything_else_untouched():
+    """bugfix 2.8, 2.9: clicks become a line between real neighbours; other samples bit-identical."""
+    np = _numpy()
+    from ddi_ai.voice_engine.preprocessing import de_click
+
+    t = np.arange(SR) / SR
+    clean = (0.2 * np.sin(2 * np.pi * 220 * t) + np.random.default_rng(1).normal(0, 0.002, t.size)).astype(np.float32)
+    unchanged, clicks, repaired = de_click(clean, SR)
+    assert (clicks, repaired) == (0, 0) and np.array_equal(unchanged, clean)  # no false positives
+
+    damaged = clean.copy()
+    damaged[5000] += 0.8  # 1-sample click
+    damaged[12000:12003] -= 0.7  # 3-sample click
+    out, clicks, repaired = de_click(damaged, SR)
+    assert (clicks, repaired) == (2, 4)
+    hit = np.zeros(SR, dtype=bool)
+    hit[[5000, 12000, 12001, 12002]] = True
+    assert np.array_equal(out[~hit], damaged[~hit])
+    assert float(np.max(np.abs(out[hit] - clean[hit]))) < 0.02
+
+
+def test_cleanup_chain_order_and_switches():
+    from ddi_ai.voice_engine.preprocessing import PreprocessConfig
+
+    names = [s.name for s in PreprocessConfig().build_steps()]
+    assert names == ["mono", "resample", "high_pass", "denoise", "de_click", "trim", "vad", "normalize"]
+    off = [s.name for s in PreprocessConfig(high_pass=False, de_click=False).build_steps()]
+    assert off == ["mono", "resample", "denoise", "trim", "vad", "normalize"]
+
+
 # -------------------------------------------------------- optional deps
 
 
@@ -164,7 +216,8 @@ def test_full_pipeline():
     pipeline = PreprocessingPipeline(config=PreprocessConfig(vad=False, denoise_stationary=True))
     result = pipeline.run_array(stereo48, 48_000)
 
-    assert [s.name for s in result.steps] == ["mono", "resample", "denoise", "trim", "normalize"]
+    # bugfix 2.8: high-pass before and de-click after the spectral denoise.
+    assert [s.name for s in result.steps] == ["mono", "resample", "high_pass", "denoise", "de_click", "trim", "normalize"]
     assert result.audio.sample_rate == 24_000 and result.audio.samples.ndim == 1
     assert measure_loudness(result.audio.samples, 24_000) == pytest.approx(-16.0, abs=1.0)
     assert 0.0 <= result.quality.score <= 1.0

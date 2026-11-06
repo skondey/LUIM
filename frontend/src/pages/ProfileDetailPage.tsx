@@ -9,6 +9,7 @@ import {
   type VoiceProfileDetail,
 } from '../api/voice';
 import DeleteVoiceButton from '../components/DeleteVoiceButton';
+import LinkElevenLabsVoice from '../components/LinkElevenLabsVoice';
 import type { ProfilesNotice } from './ProfilesPage';
 
 type LoadState =
@@ -60,12 +61,20 @@ export default function ProfileDetailPage() {
           {data.message}
         </p>
       )}
-      {data.state === 'ready' && <ProfileDetail voice={data.voice} />}
+      {data.state === 'ready' && (
+        <ProfileDetail voice={data.voice} onUpdated={(voice) => setData({ state: 'ready', voice })} />
+      )}
     </div>
   );
 }
 
-function ProfileDetail({ voice }: { voice: VoiceProfileDetail }) {
+function ProfileDetail({
+  voice,
+  onUpdated,
+}: {
+  voice: VoiceProfileDetail;
+  onUpdated: (voice: VoiceProfileDetail) => void;
+}) {
   const navigate = useNavigate();
   const onDeleted = (result: DeleteVoiceResult) => {
     const notice: ProfilesNotice = { deletedName: voice.name, warnings: result.warnings };
@@ -76,6 +85,11 @@ function ProfileDetail({ voice }: { voice: VoiceProfileDetail }) {
   const verification = voice.consent?.verification;
   const attestation = voice.consent?.attestation;
   const attestationMode = voice.verification_mode !== 'live';
+  // A voice the author cloned on ElevenLabs can be linked unless the profile already narrates through ElevenLabs.
+  const canLink =
+    attestationMode && voice.status !== 'revoked' && !(voice.provider === 'elevenlabs' && voice.status === 'active');
+  // Keep the card (now showing the success message) mounted after a link.
+  const [justLinked, setJustLinked] = useState(false);
   return (
     <>
       <h1 className="text-3xl">{voice.name}</h1>
@@ -104,6 +118,15 @@ function ProfileDetail({ voice }: { voice: VoiceProfileDetail }) {
         <p className="card text-sm text-emerald-900">
           Activated by your own attestation on {new Date(attestation.attested_at).toLocaleString()}
         </p>
+      )}
+      {(canLink || justLinked) && (
+        <LinkElevenLabsVoice
+          profileId={voice.id}
+          onLinked={(r) => {
+            setJustLinked(true);
+            onUpdated({ ...voice, status: r.status, provider: r.provider, verification_required: false });
+          }}
+        />
       )}
       <section className="card" aria-labelledby="profile-h">
         <h2 id="profile-h" className="sr-only">

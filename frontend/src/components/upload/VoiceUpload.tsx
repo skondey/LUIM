@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ATTESTATION_TEXT } from '../../api/voice';
+import { ATTESTATION_TEXT, formatQuality } from '../../api/voice';
 import {
   ACCEPT_ATTR,
   ACCEPTED_FORMATS_TEXT,
@@ -136,7 +136,12 @@ export default function VoiceUpload({ consentId, profileName, onApproved }: Voic
   }
 
   const flaggedSelected = result?.clips.some((c) => c.flagged && selected.has(c.id)) ?? false;
-  const selectedSeconds = result?.clips.filter((c) => selected.has(c.id)).reduce((s, c) => s + c.duration_s, 0) ?? 0;
+  const selectedClips = result?.clips.filter((c) => selected.has(c.id)) ?? [];
+  const selectedSeconds = selectedClips.reduce((s, c) => s + c.duration_s, 0);
+  // Overall score of the selection: the mean the backend stores on the profile (bugfix 2.8).
+  const selectedQuality = selectedClips.length
+    ? selectedClips.reduce((s, c) => s + c.quality_score, 0) / selectedClips.length
+    : null;
 
   async function onApprove() {
     if (!result) return;
@@ -173,6 +178,9 @@ export default function VoiceUpload({ consentId, profileName, onApproved }: Voic
             </>
           )}
         </p>
+        {approved.quality_score !== null && (
+          <p className="text-sm">Overall quality of the approved clips: {formatQuality(approved.quality_score)}</p>
+        )}
         {approved.warnings.length > 0 && (
           <ul className="list-disc pl-5 text-sm">
             {approved.warnings.map((w) => (
@@ -287,6 +295,7 @@ export default function VoiceUpload({ consentId, profileName, onApproved }: Voic
           <div className="space-y-1">
             <p className="text-sm font-medium" aria-live="polite">
               Selected {selected.size} {selected.size === 1 ? 'clip' : 'clips'} ({(selectedSeconds / 60).toFixed(1)} min)
+              {selectedQuality !== null ? ` · overall quality ${formatQuality(selectedQuality)}` : ''}
               {selected.size > 0 && selectedSeconds < RECOMMENDED_MIN_SECONDS
                 ? ' · a little more audio usually gives a closer match'
                 : ''}

@@ -821,6 +821,40 @@
     }
   },
   {
+    "method": "POST",
+    "path": "/api/courses/{slug}/lessons",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/courses/{slug}/lessons/{lesson_id}/content",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
     "method": "GET",
     "path": "/api/courses/{slug}/meta",
     "policy": {
@@ -840,6 +874,40 @@
   {
     "method": "GET",
     "path": "/api/courses/{slug}/status",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/courses/{slug}/voice",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/courses/{slug}/voice",
     "policy": {
       "allow_mfa_pending": false,
       "allow_terms_pending": false,
@@ -1464,6 +1532,23 @@
   {
     "method": "POST",
     "path": "/api/voice/profiles/{profile_id}/attest",
+    "policy": {
+      "allow_mfa_pending": false,
+      "allow_terms_pending": false,
+      "allow_unverified": false,
+      "entitlement": null,
+      "owner": null,
+      "production": true,
+      "public": false,
+      "roles": [
+        "admin",
+        "lecturer"
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/voice/profiles/{profile_id}/link-provider-voice",
     "policy": {
       "allow_mfa_pending": false,
       "allow_terms_pending": false,

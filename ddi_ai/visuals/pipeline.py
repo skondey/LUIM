@@ -517,6 +517,11 @@ class VisualLessonHooks:
     pace: Any = None  # ResolvedPace; None = resolved from config
     frame_check: Callable[[str, str, Sequence[Mapping[str, Any]]], Any] | None = None
     demo_recorder: RecorderFn | None = None
+    # Why demos cannot be (re)recorded here (e.g. Docker unavailable): a Hands_On_Lesson with
+    # demoable content then fails with this reason instead of re-reading its old shot list.
+    demo_unavailable: str | None = None
+    # lesson id -> "recorded" | "reused" | "stored" (shot list read as is), for the re-render report.
+    demo_sources: dict[str, str] = field(default_factory=dict, init=False, repr=False)
     _kit: Any = field(default=None, init=False, repr=False)
     _kit_sha: str | None = field(default=None, init=False, repr=False)
 
@@ -679,15 +684,41 @@ class VisualLessonHooks:
         return save_rendered_visual(self.storage, slug, lid, rendered)
 
     async def record_demos(self, inputs: LessonInputs, beats: Sequence[Beat]) -> list[RecordedDemo]:
-        """(Re-)record the sandbox demos when a recorder is set, then read the recorded segments."""
+        """(Re-)record the sandbox demos when a recorder is set, then read the recorded segments.
+
+        With ``demo_unavailable`` set (no recorder possible), a Hands_On_Lesson with demoable content
+        raises :class:`~ddi_ai.visuals.rerender.DemoUnavailableError` naming the cause.
+        """
+        source = "stored"
         if self.demo_recorder is not None:
             try:
-                await _maybe_await(self.demo_recorder(inputs.slug, inputs.lesson_id))
+                result = await _maybe_await(self.demo_recorder(inputs.slug, inputs.lesson_id))
             except LLMAccountError:
                 raise
             except Exception as exc:  # noqa: BLE001 - Req 30.6: the planner falls back to diagrams
                 logger.warning("visuals %s/%s: demo recording failed: %s", inputs.slug, inputs.lesson_id, exc)
+            else:
+                if result is not None:
+                    source = "reused" if getattr(result, "reused", False) else "recorded"
+        elif self.demo_unavailable and self._needs_demo(inputs):
+            from ddi_ai.visuals.rerender import DemoUnavailableError
+
+            raise DemoUnavailableError(f"{inputs.slug}/{inputs.lesson_id}: {self.demo_unavailable}")
+        self.demo_sources[inputs.lesson_id] = source
         return recorded_demos(self.storage, inputs.slug, inputs.lesson_id)
+
+    def _needs_demo(self, inputs: LessonInputs) -> bool:
+        """A Hands_On_Lesson with demoable content (course lesson read when available)."""
+        from ddi_ai.visuals.demo_share import demoable_count
+
+        lesson = None
+        course = _load_json(self.storage, f"courses/{inputs.slug}/spec/course.json")
+        if isinstance(course, Mapping):
+            for season in course.get("seasons") or []:
+                for item in (season.get("lessons") or []) if isinstance(season, Mapping) else []:
+                    if isinstance(item, Mapping) and item.get("id") == inputs.lesson_id:
+                        lesson = item
+        return demoable_count(lesson, inputs.script) > 0
 
     def compose(self, inputs: LessonInputs, plan: VisualPlan, outputs: Mapping[str, str]) -> dict[str, Any]:
         """Schedule, compose the MP4 under the existing narration, write pacing QA data and lesson texts."""

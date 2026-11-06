@@ -308,6 +308,27 @@ def _error_detail(response: httpx.Response, limit: int = 500) -> str:
 # ------------------------------------------------------------------- provider
 
 
+@dataclasses.dataclass(frozen=True)
+class ElevenLabsVoiceInfo:
+    """What ``GET /v1/voices/{voice_id}`` says about a voice (:meth:`ElevenLabsProvider.describe_voice`).
+
+    ``category``: "premade", "cloned", "generated", "professional", ... (lower case; None when absent).
+    ``is_owner``: whether the API key's account owns the voice (None when the API does not say).
+    ``original_voice_id``: set for voices copied from the Voice Library (someone else's voice).
+    """
+
+    voice_id: str
+    name: str | None
+    category: str | None
+    is_owner: bool | None
+    original_voice_id: str | None
+    description: str | None
+
+
+def _category(value: Any) -> str | None:
+    return value.strip().lower() if isinstance(value, str) and value.strip() else None
+
+
 class ElevenLabsProvider(VoiceProvider):
     name = "elevenlabs"
     max_clone_samples: int | None = MAX_CLONE_SAMPLES
@@ -575,6 +596,33 @@ class ElevenLabsProvider(VoiceProvider):
                 await self._wait(what, attempt, attempts, type(exc).__name__, None)
                 continue
             await self._wait(what, attempt, attempts, f"HTTP {retry_response.status_code}", retry_response)
+
+    async def describe_voice(self, voice_id: str) -> ElevenLabsVoiceInfo:
+        """``GET /v1/voices/{voice_id}`` -> the voice's category, ownership and sharing origin.
+
+        Used to check a voice before it is linked to a voice profile. Raises
+        :class:`VoiceNotFoundError` (404), :class:`VoiceProviderAuthError` (bad key),
+        :class:`VoiceProviderRequestError` (400/422, e.g. a malformed id) or
+        :class:`VoiceProviderError` (anything else, or no JSON object in the reply).
+        """
+        response = await self._request("GET", f"/v1/voices/{_quote(voice_id)}", "voice lookup")
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            raise VoiceProviderError("ElevenLabs voice lookup returned no voice details")
+        sharing = body.get("sharing") if isinstance(body.get("sharing"), dict) else {}
+        original = sharing.get("original_voice_id")
+        is_owner = body.get("is_owner")
+        return ElevenLabsVoiceInfo(
+            voice_id=str(body.get("voice_id") or voice_id),
+            name=body.get("name") if isinstance(body.get("name"), str) else None,
+            category=_category(body.get("category")),
+            is_owner=is_owner if isinstance(is_owner, bool) else None,
+            original_voice_id=original if isinstance(original, str) and original.strip() else None,
+            description=body.get("description") if isinstance(body.get("description"), str) else None,
+        )
 
     async def _voice_category(self, voice_id: str) -> str | None:
         """``GET /v1/voices/{voice_id}`` -> its ``category`` ("premade", "cloned", "generated", ...)."""

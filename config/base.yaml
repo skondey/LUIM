@@ -140,10 +140,15 @@ voice:
     timeout_seconds: 60
     max_retries: 3                 # 429 (honours Retry-After) and 5xx only
     max_clone_samples: 25          # files per clone request; extra clips are merged (no audio dropped)
+    # Narration stops (asks for approval) before a run sends more than this many characters
+    # (= credits) to ElevenLabs. null: no cap. Env: DDI__VOICE__ELEVENLABS__CREDIT_CAP.
+    credit_cap: null
     # API key: ELEVENLABS_API_KEY in env / .env (never here)
   # Voice profile id for new runs that do not pass --voice-profile (copy it from `ddi list voices`).
-  # null: the stock voice below. The profile must be active (live-verified) with consent covering
-  # narration, otherwise narration is skipped with a hint; never silently replaced by the stock voice.
+  # null: the stock voice below. The profile must be active with consent covering narration,
+  # otherwise the run stops before any lesson video with the reason and the fix; never silently
+  # replaced by the stock voice and never rendered silent. Outside the test profile a voice cloned
+  # by the offline fake provider is refused too (re-enrol with ElevenLabs/XTTS).
   # Per run, --voice-profile stock forces the stock voice. Env: DDI__VOICE__DEFAULT_PROFILE_ID.
   default_profile_id: null
   # Narration voice when a run has no --voice-profile (docs/VOICE_ENROLLMENT.md).
@@ -233,7 +238,10 @@ pacing:
 
 # Visual-rich lectures (Req 29-32).
 visuals:
-  enabled: false              # true: videos stage plans, renders and gates a Visual per beat (Req 29-32)
+  # true: videos stage plans, renders and gates a Visual per beat (Req 29-32). Turn it on
+  # (here or per run, DDI__VISUALS__ENABLED=true) for voice-apply / visuals rerender runs
+  # that re-record hands-on demos, so Demoable_Beats are classified and Demo_Share measured.
+  enabled: false
   max_sentences_per_beat: 3   # 1..5 narrated sentences per explanation beat
   max_static_interval_s: 6    # 2..20; longest span with no on-screen change (video.demo holds must fit)
   caption_safe_area_pct: 15   # 10..25 % of frame height at the bottom kept free for captions
@@ -256,6 +264,13 @@ sandbox:
   # dedicated, disposable sandbox host (never the shared VPS running the app).
   dind_dedicated_host: false
   dind_ready_timeout_seconds: 30   # wait for the inner dockerd before handing out the sandbox
+  # Install / setup lessons (demo sandbox_kind: install) record the real install in a clean
+  # image (ubuntu:24.04, tool not preinstalled). Only these hosts may be reached, e.g.
+  # [download.docker.com, archive.ubuntu.com, security.ubuntu.com]. Empty = install lessons
+  # are blocked with a named reason (QA demo_presence gate) instead of being faked. A
+  # non-empty list also needs network_enabled: true AND host-level egress filtering to these
+  # hosts: the sandbox manager itself cannot filter egress per host.
+  install_egress_allowlist: []
 
 budget:
   per_run_ceiling_usd: 25.0   # hard stop for a single generation run
@@ -330,6 +345,9 @@ image:
 # RAG store over research and course content (task 23; Req 4.7). Postgres + pgvector
 # (documents table, migration 0001). Embedding key: OPENAI_API_KEY in env / .env.
 # Disabled or DB unreachable -> the Scriptwriter uses lexical BM25 retrieval.
+# Disabled or no embedding key -> the help Assistant searches the Knowledge_Base with
+# in-memory BM25 (no embedding call; logged once at startup). Set enabled: true plus the
+# key for semantic Knowledge_Base search.
 rag:
   enabled: false
   embedder: litellm            # litellm (text-embedding-3-small) | hashing (offline, deterministic)

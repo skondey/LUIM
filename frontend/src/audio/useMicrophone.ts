@@ -11,6 +11,7 @@ import {
   MIN_DBFS,
   rmsToDbfs,
 } from './levels';
+import { PRE_ROLL_MS } from './preroll';
 import { createAudioContext } from './recorder';
 
 export type MicStatus = 'idle' | 'requesting' | 'granted' | 'denied' | 'error';
@@ -39,6 +40,20 @@ const NOISE_WINDOW_FRAMES = 180;
 const CLIP_HOLD_MS = 1500;
 const UI_UPDATE_MS = 50;
 
+/**
+ * Capture constraints (bugfix 2.6): the browser's noise suppression, echo cancellation and
+ * automatic gain control are on, so room noise and level swings stay out of the enrolment
+ * samples. Mono at 48 kHz where the device supports it (`ideal`, so other devices still open).
+ * The constraints the browser actually applied are reported as `settings`.
+ */
+export const CAPTURE_CONSTRAINTS: MediaTrackConstraints = {
+  channelCount: { ideal: 1 },
+  sampleRate: { ideal: 48000 },
+  echoCancellation: { ideal: true },
+  noiseSuppression: { ideal: true },
+  autoGainControl: { ideal: true },
+};
+
 export function useMicrophone() {
   const [status, setStatus] = useState<MicStatus>('idle');
   const [error, setError] = useState<MicError | null>(null);
@@ -46,11 +61,14 @@ export function useMicrophone() {
   const [deviceId, setDeviceId] = useState('');
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [level, setLevel] = useState<LevelReading>(EMPTY_LEVEL);
+  const [settings, setSettings] = useState<MediaTrackSettings | null>(null);
 
   const streamRef = useRef<MediaStream | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
   const rafRef = useRef<number | null>(null);
   const deviceIdRef = useRef('');
+  /** Frame levels collected while a silent pre-roll measurement runs. */
+  const preRollRef = useRef<number[] | null>(null);
 
   const supported = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
@@ -69,7 +87,9 @@ export function useMicrophone() {
     ctxRef.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
+    preRollRef.current = null;
     setStream(null);
+    setSettings(null);
     setLevel(EMPTY_LEVEL);
   }, []);
 
@@ -99,6 +119,7 @@ export function useMicrophone() {
       }
       const peak = computePeak(floats);
       const db = rmsToDbfs(computeRms(floats));
+      preRollRef.current?.push(db);
       frameDbs.push(db);
       if (frameDbs.length > NOISE_WINDOW_FRAMES) frameDbs.shift();
       if (isClipping(peak)) clipUntil = now + CLIP_HOLD_MS;
@@ -134,17 +155,17 @@ export function useMicrophone() {
         const s = await navigator.mediaDevices.getUserMedia({
           audio: {
             deviceId: requestedDeviceId ? { exact: requestedDeviceId } : undefined,
-            channelCount: 1,
-            // Raw signal is preferred for voice cloning; processing alters timbre.
-            echoCancellation: false,
-            noiseSuppression: false,
-            autoGainControl: false,
+            // Browser processing on: room noise in the samples hurts the clone more than the
+            // processing does; the server cleanup (high-pass, denoise, de-click) follows.
+            ...CAPTURE_CONSTRAINTS,
           },
         });
         streamRef.current = s;
         setStream(s);
         const track = s.getAudioTracks()[0];
-        const actualId = track?.getSettings().deviceId ?? requestedDeviceId ?? '';
+        const actual = track?.getSettings?.() ?? null;
+        setSettings(actual);
+        const actualId = actual?.deviceId ?? requestedDeviceId ?? '';
         deviceIdRef.current = actualId;
         setDeviceId(actualId);
         track?.addEventListener('ended', () => {
@@ -168,6 +189,28 @@ export function useMicrophone() {
 
   const selectDevice = useCallback((id: string) => void start(id), [start]);
 
+  /**
+   * Silent pre-roll (bugfix 2.7): collect the meter's frame levels for `ms` while the speaker
+   * stays quiet, then resolve with them (see `assessPreRoll`). Resolves early with whatever was
+   * collected if the microphone stops; resolves `[]` when no microphone is open.
+   */
+  const measureNoiseFloor = useCallback(
+    (ms: number = PRE_ROLL_MS) =>
+      new Promise<number[]>((resolve) => {
+        if (!streamRef.current) {
+          resolve([]);
+          return;
+        }
+        const frames: number[] = [];
+        preRollRef.current = frames;
+        window.setTimeout(() => {
+          if (preRollRef.current === frames) preRollRef.current = null;
+          resolve(frames);
+        }, ms);
+      }),
+    [],
+  );
+
   // Track plugged / unplugged microphones.
   useEffect(() => {
     const md = navigator.mediaDevices;
@@ -186,5 +229,19 @@ export function useMicrophone() {
 
   useEffect(() => teardown, [teardown]);
 
-  return { supported, status, error, devices, deviceId, stream, level, start, selectDevice, stop: teardown };
+  return {
+    supported,
+    status,
+    error,
+    devices,
+    deviceId,
+    stream,
+    level,
+    /** What the browser actually applied (`track.getSettings()`), or null without a stream. */
+    settings,
+    start,
+    selectDevice,
+    measureNoiseFloor,
+    stop: teardown,
+  };
 }

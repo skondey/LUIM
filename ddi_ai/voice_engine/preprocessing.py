@@ -4,12 +4,19 @@ Default pipeline (each step is a small callable, see :class:`PreprocessingPipeli
 
 1. mono       - downmix to one channel, float32
 2. resample   - to 24 kHz (librosa)
-3. denoise    - spectral gating (noisereduce)
-4. trim       - leading/trailing silence (librosa.effects.trim)
-5. vad        - keep only voiced regions (webrtcvad, from the ``webrtcvad-wheels`` package)
-6. normalize  - integrated loudness to -16 LUFS with a peak ceiling (pyloudnorm)
+3. high_pass  - 80 Hz zero-phase Butterworth-magnitude high-pass: rumble, hum, DC (numpy)
+4. denoise    - spectral gating (noisereduce)
+5. de_click   - repair short impulses (<= 4 samples) by interpolating across them (numpy)
+6. trim       - leading/trailing silence (librosa.effects.trim)
+7. vad        - keep only voiced regions (webrtcvad, from the ``webrtcvad-wheels`` package)
+8. normalize  - integrated loudness to -16 LUFS with a peak ceiling (pyloudnorm)
 
 followed by a quality report (SNR estimate, clipping ratio, duration -> 0-1 score).
+
+Every step only filters, attenuates or removes parts of the lecturer's real recording
+(bugfix 2.9): the high-pass gain is <= 1 at every frequency, and de-click only replaces
+a detected click of a few samples with a straight line between its two real neighbours.
+Nothing is synthesised, spliced in or generated.
 
 All heavy dependencies are optional (``requirements-voice.txt``) and imported
 lazily; a missing one raises :class:`MissingDependencyError` naming the package.
@@ -51,6 +58,21 @@ CLIP_LEVEL = 0.999
 MIN_LOUDNESS_SECONDS = 0.4  # pyloudnorm's gating block length
 # Enrollment length at which the duration part of the score saturates.
 TARGET_ENROLLMENT_SECONDS = 60.0
+# High-pass (bugfix 2.8): just below the lowest speaking fundamentals (~85 Hz), so rumble,
+# handling noise and 50/60 Hz mains hum are attenuated. Order 4 rolls off at 24 dB/octave.
+HIGH_PASS_HZ = 80.0
+HIGH_PASS_ORDER = 4
+# De-click (bugfix 2.8, 2.9): a click is a run of at most DE_CLICK_MAX_SAMPLES samples that
+# departs from the running median by more than DE_CLICK_THRESHOLD x the local sample-to-sample
+# RMS step / sqrt(2) (~10 ms; equals the noise std for white noise) and by more than
+# DE_CLICK_MIN_LEVEL full scale. If more than DE_CLICK_MAX_RATIO of
+# the samples would be repaired, the audio is left unchanged (it is signal, not clicks).
+DE_CLICK_MAX_SAMPLES = 4
+DE_CLICK_THRESHOLD = 6.0
+DE_CLICK_MIN_LEVEL = 0.005
+DE_CLICK_MAX_RATIO = 0.005
+_DE_CLICK_CONTEXT_S = 0.01
+_MEDIAN_CHUNK = 1 << 18  # samples per sliding-window block (bounds memory on long uploads)
 
 
 def _require(module: str, package: str, purpose: str) -> Any:
@@ -147,6 +169,108 @@ def denoise(samples: np.ndarray, sample_rate: int, *, prop_decrease: float = 0.9
     nr = _require("noisereduce", "noisereduce", "denoising")
     out = nr.reduce_noise(y=np.asarray(samples, dtype=np.float32), sr=sample_rate, prop_decrease=prop_decrease, stationary=stationary)
     return np.asarray(out, dtype=np.float32)
+
+
+def high_pass(
+    samples: np.ndarray, sample_rate: int, *, cutoff_hz: float = HIGH_PASS_HZ, order: int = HIGH_PASS_ORDER
+) -> np.ndarray:
+    """Zero-phase high-pass with a Butterworth magnitude response (numpy only).
+
+    Applied in the frequency domain: gain ``1 / sqrt(1 + (fc / f) ** (2 * order))`` and 0 at DC,
+    so no frequency is boosted and the phase is unchanged. The ends are reflect-padded for
+    the filter and the padding is cut off again.
+    """
+    np = _np()
+    y = np.asarray(samples, dtype=np.float32)
+    n = len(y)
+    if n == 0:
+        return y
+    if not 0 < cutoff_hz < sample_rate / 2:
+        raise ValueError(f"cutoff_hz must be between 0 and {sample_rate / 2:g} Hz")
+    if order < 1:
+        raise ValueError("order must be >= 1")
+    pad = min(n - 1, int(round(4 * sample_rate / cutoff_hz)))  # ~4 cycles of the cutoff
+    x = np.pad(y.astype(np.float64), (pad, pad), mode="reflect") if pad > 0 else y.astype(np.float64)
+    freqs = np.fft.rfftfreq(len(x), d=1.0 / sample_rate)
+    gain = np.zeros_like(freqs)
+    nonzero = freqs > 0
+    with np.errstate(over="ignore"):
+        gain[nonzero] = 1.0 / np.sqrt(1.0 + (cutoff_hz / freqs[nonzero]) ** (2 * order))
+    out = np.fft.irfft(np.fft.rfft(x) * gain, n=len(x))[pad : pad + n]
+    return out.astype(np.float32)
+
+
+def _median_filter(y: np.ndarray, window: int) -> np.ndarray:
+    """Running median (odd ``window``, edge-padded), in blocks to bound memory."""
+    np = _np()
+    half = window // 2
+    padded = np.pad(y, half, mode="edge")
+    out = np.empty_like(y)
+    for start in range(0, len(y), _MEDIAN_CHUNK):
+        stop = min(len(y), start + _MEDIAN_CHUNK)
+        view = np.lib.stride_tricks.sliding_window_view(padded[start : stop + 2 * half], window)
+        out[start:stop] = np.median(view, axis=1)
+    return out
+
+
+def de_click(
+    samples: np.ndarray,
+    sample_rate: int,
+    *,
+    threshold: float = DE_CLICK_THRESHOLD,
+    max_click_samples: int = DE_CLICK_MAX_SAMPLES,
+    min_level: float = DE_CLICK_MIN_LEVEL,
+    max_repair_ratio: float = DE_CLICK_MAX_RATIO,
+) -> tuple[np.ndarray, int, int]:
+    """Repair short impulsive clicks (numpy only). Returns ``(samples, clicks, samples_repaired)``.
+
+    Detection: residual against a running median of ``2 * max_click_samples + 1`` samples,
+    compared with ``threshold`` x the local scale over ~10 ms around each sample (and an
+    absolute ``min_level``). The scale is the RMS of the sample-to-sample step divided by
+    sqrt(2), i.e. the noise std for white noise. (The RMS of the median residual itself is
+    no scale: it is exactly 0 wherever the signal is monotone over the window, so it
+    understates the noise and flags ordinary noise peaks as clicks.) Only runs of at most ``max_click_samples`` with real samples on
+    both sides are repaired, by linear interpolation between those two neighbours; every
+    other sample is returned bit-identical. When more than ``max_repair_ratio`` of the
+    samples would change, nothing is changed (the "clicks" are part of the signal).
+    """
+    np = _np()
+    if max_click_samples < 1:
+        raise ValueError("max_click_samples must be >= 1")
+    y = np.asarray(samples, dtype=np.float32)
+    n = len(y)
+    window = 2 * max_click_samples + 1
+    if n <= window:
+        return y, 0, 0
+    residual = (y - _median_filter(y, window)).astype(np.float64)
+    span = max(window, int(sample_rate * _DE_CLICK_CONTEXT_S))
+    half = span // 2
+    step_sq = np.zeros(n, dtype=np.float64)
+    step_sq[1:] = np.diff(y.astype(np.float64)) ** 2 / 2.0  # E = sigma^2 for white noise
+    csum = np.concatenate(([0.0], np.cumsum(step_sq)))
+    idx = np.arange(n)
+    lo, hi = np.clip(idx - half, 0, n), np.clip(idx + half + 1, 0, n)
+    local_scale = np.sqrt((csum[hi] - csum[lo]) / (hi - lo))
+    magnitude = np.abs(residual)
+    mask = (magnitude > threshold * local_scale) & (magnitude > min_level)
+    if not mask.any():
+        return y, 0, 0
+    edges = np.diff(np.concatenate(([0], mask.astype(np.int8), [0])))
+    starts, ends = np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)
+    keep = ((ends - starts) <= max_click_samples) & (starts > 0) & (ends < n)
+    starts, ends = starts[keep], ends[keep]
+    if starts.size == 0:
+        return y, 0, 0
+    delta = np.zeros(n + 1, dtype=np.int64)
+    np.add.at(delta, starts, 1)
+    np.add.at(delta, ends, -1)
+    repair = np.cumsum(delta[:n]) > 0
+    repaired = int(repair.sum())
+    if repaired > max_repair_ratio * n:
+        return y, 0, 0
+    out = y.copy()
+    out[repair] = np.interp(idx[repair], idx[~repair], y[~repair]).astype(np.float32)
+    return out, int(starts.size), repaired
 
 
 def trim_silence(samples: np.ndarray, *, top_db: float = 35.0) -> np.ndarray:
@@ -372,6 +496,30 @@ class DenoiseStep:
 
 
 @dataclass(frozen=True)
+class HighPassStep:
+    cutoff_hz: float = HIGH_PASS_HZ
+    order: int = HIGH_PASS_ORDER
+    name: str = "high_pass"
+
+    def __call__(self, audio: AudioBuffer) -> tuple[AudioBuffer, dict[str, Any]]:
+        out = high_pass(audio.samples, audio.sample_rate, cutoff_hz=self.cutoff_hz, order=self.order)
+        return AudioBuffer(out, audio.sample_rate), {"cutoff_hz": self.cutoff_hz, "order": self.order}
+
+
+@dataclass(frozen=True)
+class DeClickStep:
+    threshold: float = DE_CLICK_THRESHOLD
+    max_click_samples: int = DE_CLICK_MAX_SAMPLES
+    name: str = "de_click"
+
+    def __call__(self, audio: AudioBuffer) -> tuple[AudioBuffer, dict[str, Any]]:
+        out, clicks, repaired = de_click(
+            audio.samples, audio.sample_rate, threshold=self.threshold, max_click_samples=self.max_click_samples
+        )
+        return AudioBuffer(out, audio.sample_rate), {"clicks": clicks, "samples_repaired": repaired}
+
+
+@dataclass(frozen=True)
 class TrimSilenceStep:
     top_db: float = 35.0
     name: str = "trim"
@@ -417,9 +565,15 @@ class NormalizeLoudnessStep:
 @dataclass(frozen=True)
 class PreprocessConfig:
     target_sample_rate: int = TARGET_SAMPLE_RATE
+    high_pass: bool = True
+    high_pass_hz: float = HIGH_PASS_HZ
+    high_pass_order: int = HIGH_PASS_ORDER
     denoise: bool = True
     prop_decrease: float = 0.9
     denoise_stationary: bool = False  # True: one noise profile for the whole file (steady hum/hiss)
+    de_click: bool = True
+    de_click_threshold: float = DE_CLICK_THRESHOLD
+    de_click_max_samples: int = DE_CLICK_MAX_SAMPLES
     trim: bool = True
     top_db: float = 35.0
     vad: bool = True
@@ -438,9 +592,14 @@ class PreprocessConfig:
         return cls(**values)
 
     def build_steps(self) -> list[Step]:
+        # Order (bugfix 2.8): mono -> resample -> high-pass -> denoise -> de-click -> trim -> VAD -> normalise.
         steps: list[Step] = [MonoStep(), ResampleStep(self.target_sample_rate)]
+        if self.high_pass:
+            steps.append(HighPassStep(self.high_pass_hz, self.high_pass_order))
         if self.denoise:
             steps.append(DenoiseStep(self.prop_decrease, self.denoise_stationary))
+        if self.de_click:
+            steps.append(DeClickStep(self.de_click_threshold, self.de_click_max_samples))
         if self.trim:
             steps.append(TrimSilenceStep(self.top_db))
         if self.vad:

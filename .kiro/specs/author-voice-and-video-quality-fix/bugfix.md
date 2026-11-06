@@ -2,9 +2,16 @@
 
 ## Introduction
 
-An author enrolling their own voice from their own MP4 cannot get a usable cloned voice. The upload flow stops at a mandatory live random-phrase verification, and the "Get phrase" step fails with a generic `Not Found`. Microphone enrolment captures audible background noise. Rendered videos look generic, and terminal and browser demos don't look like a polished (Udemy-style) course: typing is fast, there are no tool icons, and text is small at 1080p. Finally, the existing Docker and DevOps courses are still narrated in a stock voice because there's no path to re-narrate them in the author's voice.
+This spec covers eight defects found while testing the app locally. Together they stop the platform from delivering what it is for: video courses narrated in the author's own voice, where learners can watch the work being done.
 
-The fix must not weaken consent enforcement (parent spec Req 11.x). Demos must keep showing only real recorded output. Colours and brand facts must come only from the brand kit, accessibility gates must hold, and cached outputs must still be reused so a resume never pays for the same work twice.
+- **Voice enrolment (C1, C2).** An author enrolling their own voice from their own MP4 cannot get a usable cloned voice. The upload flow stops at a mandatory live random-phrase verification, and the "Get phrase" step fails with a generic `Not Found`. Microphone enrolment captures audible background noise.
+- **Video presentation (C3, C4).** Rendered videos look generic. Terminal and browser demos don't look like a polished (Udemy-style) course: typing is fast, there are no tool icons, and text is small at 1080p.
+- **Author voice on existing courses (C5).** The author has recorded and enrolled the voice profile `kondeysvoice` (version 1) for the `docker` and `devops` programs. Docker is still narrated in the stock Piper voice. "DevOps: Complete Course" has no narration at all: its videos were rendered silent, with no captions.
+- **Talk-only hands-on lessons (C6).** Hands-on lessons are rendered as narration over slides with no recorded screen demonstration. In the Docker lesson "Installing Docker" (`s01e03`), the demo section is a slide. The narration even says it is "not a recording of a live installation". Visual learners can't follow the steps.
+- **Assistant widget (C7).** The help Assistant panel is on screen from page load and cannot be closed or minimised. Its buttons appear to do nothing, and in local development every message fails.
+- **No editing after creation (C8).** Once a course exists, its owner or an Admin cannot change its narration voice or add lessons, sections or content from the app. Only title, subtitle, description, level and language can be edited.
+
+The fix must not weaken consent enforcement (parent spec Req 11.x). Demos must keep showing only real recorded output, and an install demo must show the real steps in a sandbox or VM screen recording, never fabricated output. Colours and brand facts must come only from the brand kit, and no prices or contact details may be invented. Accessibility gates must hold, and cached outputs must still be reused so a resume or an edit never pays for the same work twice. Assistant context isolation and authentication, and course entitlement and role-based access, must stay as they are.
 
 Bug conditions (C) per defect:
 
@@ -12,9 +19,21 @@ Bug conditions (C) per defect:
 - **C2 (capture noise):** `enrollment.source ∈ {microphone, upload}`. Capture and cleanup don't hold a measurable noise-floor or SNR target.
 - **C3 (visual identity):** any lesson video render.
 - **C4 (demo presentation):** any terminal cast or browser demo rendered into a lesson video.
-- **C5 (author voice on existing courses):** `author profile status = active AND course ∈ {docker, devops} AND course narration voice ≠ author profile`.
+- **C5 (author voice on existing courses):** `profile.name = "kondeysvoice" AND profile.version = 1 AND profile.status = active AND course ∈ {docker, devops} AND (course narrator ≠ profile OR course has no narration audio)`. Docker is narrated by the stock voice. DevOps has no narration, so it needs full narration, not only re-narration.
+- **C6 (talk-only hands-on lessons):** `lesson is a Hands_On_Lesson AND (lesson has ≥ 1 Demoable_Beat OR planned demo steps OR terminal/browser samples in a concept or demo section) AND the rendered video contains no screen_capture segment from a real recording`. This includes install and setup lessons such as Docker `s01e03`.
+- **C7 (Assistant widget unresponsive):** `Assistant widget is rendered AND (panel state ∈ {closed, minimised} OR the user activates a control: launcher, close, minimise, send, reply action, source link, support form control, or Escape)`.
+- **C8 (no editing after creation):** `course exists AND actor ∈ {course owner, Admin} AND requested change ∈ {change narration voice, add lesson, add section, add content to a lesson}`.
 
-Preservation (¬C) applies to everything outside these conditions. In particular, it covers the consent, revoke, RBAC and audit paths, enrolment on behalf of a different speaker, the recorded command output, and the existing test suite.
+Preservation (¬C) applies to everything outside these conditions. In particular, it covers:
+
+- the consent, revoke, RBAC and audit paths
+- enrolment on behalf of a different speaker
+- the recorded command output
+- the Demo_Share warning for lessons that have real demos
+- Assistant context isolation and authentication
+- the existing course metadata edit
+- learner entitlements
+- the existing test suite
 
 ## Bug Analysis
 
@@ -47,6 +66,28 @@ Preservation (¬C) applies to everything outside these conditions. In particular
 1.13 WHEN a new course is generated after the author's profile is active THEN the system doesn't default to the author's voice.
 
 1.14 WHEN narration is (re)synthesised with ElevenLabs THEN the system shows no credit usage and enforces no credit cap.
+
+1.15 WHEN the author's profile `kondeysvoice` (version 1) is active and the `docker` and `devops` courses are played THEN the system plays Docker in the stock Piper voice (`en_US-lessac-medium`) and plays DevOps as silent videos with no narration and no captions.
+
+1.16 WHEN a run names a voice profile that cannot be used (not active, consent not covering the course) THEN the system skips narration with only a run-log warning and still renders every lesson as a silent video on the script timeline. This is how DevOps ended up with no voice.
+
+1.17 WHEN a Hands_On_Lesson's curriculum demo is `worked_example`, `slides` or `none` (e.g. Docker `s01e03` "Installing Docker") THEN the system writes the demo section as a slide and renders narration over slides with no recorded screen demonstration. The narration says the shot is "not a recording of a live installation".
+
+1.18 WHEN an existing course is re-narrated or re-rendered THEN the system reuses technical scripts written before the current narrate-over-demo policy unchanged, so talk-only hands-on lessons stay talk-only.
+
+1.19 WHEN Docker is unavailable, the demo sandbox cannot start, the demo setup planner has no configured LLM, or a recording fails THEN the system skips the demos stage or falls back with only a warning. It then renders the hands-on lesson as narration over slides and leaves it publishable.
+
+1.20 WHEN a lesson teaches installing or setting up a tool THEN the system never plans a recorded installation ("installers … cannot be run in a sandbox"), and the lesson's sandbox already has the tool installed, so the real install steps are never shown.
+
+1.21 WHEN a Hands_On_Lesson's rendered video has no screen_capture segment at all (measured Demo_Share 0%) THEN the system reports at most a demo-share warning and the lesson passes its Quality_Gates.
+
+1.22 WHEN a page loads, or the user closes or minimises the Assistant panel, THEN the system keeps showing the panel. Close and minimise change only internal state, so the panel appears stuck on screen and its buttons appear to do nothing.
+
+1.23 WHEN the user sends an Assistant message in an environment where the Knowledge_Base embedding provider is not configured THEN the system fails every message with the generic "temporarily unavailable" error (the API log shows "Knowledge_Base indexing failed (LLMConfigError)").
+
+1.24 WHEN the owner or an Admin wants to change an existing course's narration voice THEN the system offers no UI or API path. `PATCH /api/courses/{slug}` accepts only title, subtitle, description, level and language and rejects any other field, so a voice change needs the operator CLI.
+
+1.25 WHEN the owner or an Admin wants to add a lesson, a section or more content to an existing course THEN the system offers no UI or API path to do it.
 
 ### Expected Behavior (Correct)
 
@@ -88,13 +129,60 @@ Preservation (¬C) applies to everything outside these conditions. In particular
 2.16 WHEN a demo or slide refers to a recognisable tool THEN the system SHALL show that tool's icon where its licence permits. Otherwise it SHALL use an openly licensed icon set (e.g. Simple Icons, Lucide) and record the icon's licence.
 
 2.17 WHEN the author's profile is active and a re-narration of the Docker and DevOps courses is requested THEN the system SHALL:
-- re-narrate every lesson in the author's voice, reusing existing scripts, demos and cached outputs, with no new Claude script generation (Claude cost ≈ $0)
+- re-narrate every lesson in the author's voice, reusing existing scripts, demos and cached outputs, with no new Claude script generation (Claude cost ≈ $0) except for the hands-on scripts the operator confirms for rewrite under 2.24
 - re-render the videos
 - re-run QA on both courses
 
 2.18 WHEN the author's profile becomes active THEN the system SHALL set `voice.default_profile_id` to it so that future courses use the author's voice unless overridden.
 
 2.19 WHEN narration is (re)synthesised with ElevenLabs THEN the system SHALL show estimated and actual credit usage. It SHALL stop and ask for approval before exceeding a configured credit cap, and SHALL never silently fall back to a different voice.
+
+2.20 WHEN narration of the `docker` and `devops` courses in `kondeysvoice` version 1 is requested THEN the system SHALL:
+- resolve the name and version to exactly one active profile the requester may use
+- refuse with a specific error, before any synthesis, if no such profile exists, several match, it is not active, its consent does not cover narration of these courses, or its provider is the offline `fake` provider outside tests
+- re-narrate every Docker lesson in that voice (2.17)
+- narrate every DevOps lesson for the first time from its existing scripts and generate captions and transcripts from that narration
+- re-render both courses, re-run QA on them, and record `kondeysvoice` v1 as each course's narrator
+
+2.21 WHEN a run names a voice profile that cannot be used THEN the system SHALL stop before rendering any lesson video, report the reason and how to fix it, and leave existing lesson outputs unchanged. It SHALL NOT render or publish silent lessons.
+
+2.22 WHEN a Hands_On_Lesson's script is written, or an existing one is prepared for re-render, THEN the system SHALL plan its demoable steps as recorded `screen_capture` segments, even when the curriculum's demo is `worked_example`, `slides` or `none`. Each command or browser action the narration teaches SHALL be performed on screen in a real recorded session while it is narrated.
+
+2.23 WHEN a Hands_On_Lesson teaches installing or setting up a tool THEN the system SHALL record the real install steps in a clean sandbox or VM where the tool is not preinstalled, as a terminal and/or browser screen recording. The recording SHALL be followed by the lesson's verification commands, and the video SHALL show only real recorded output. Steps that cannot be performed in that environment SHALL be named in the QA report and shown as slides that say so.
+
+2.24 WHEN a re-narration (2.17, 2.20) or visual re-render covers Hands_On_Lessons whose script has no `screen_capture` demo or was written under an older demo policy THEN the system SHALL:
+- list those lessons
+- show the estimated LLM cost in USD (2 dp) and the ElevenLabs credits (whole number) for rewriting them
+- after explicit operator confirmation, rewrite only those scripts and record their demos
+- if the operator declines, change none of their scripts and keep those lessons unpublished as hands-on lessons with the reason named, instead of republishing them talk-only
+
+2.25 WHEN demo recording cannot run for a Hands_On_Lesson that has Demoable_Beats (Docker unavailable, sandbox start failure, demo setup planner LLM not configured, recording missing or zero length) THEN the system SHALL fail that lesson's Quality_Gates with a reason naming the cause and its fix, keep the new render unpublished, and leave any previously published version unchanged.
+
+2.26 WHEN a Hands_On_Lesson's rendered video has no `screen_capture` segment from a real recording (measured Demo_Share 0%), or every Demoable_Beat fell back under parent Req 30.6, THEN the QA_Critic SHALL fail a demo-presence gate. The QA report SHALL name the lesson, the number of Demoable_Beats, the number shown as real demos, and each fallback's reason.
+
+2.27 WHEN the visual re-render or re-narration path runs on an existing course THEN the system SHALL (re)record demos for its Hands_On_Lessons with the same recorder and off-camera setup planner used during generation. It SHALL report per lesson how many demos were recorded, reused from cache, or fell back.
+
+2.28 WHEN the Assistant panel is not open (initial page load, after close, after minimise) THEN the system SHALL NOT display the panel and SHALL NOT let it receive pointer or keyboard input. Only the launcher SHALL be shown.
+
+2.29 WHEN the user activates any Assistant control by mouse, touch or keyboard (launcher, close, minimise, send, reply action, source link, support form controls) THEN the system SHALL perform that control's action. Escape SHALL close the panel, and closing or minimising SHALL return focus to the launcher (parent Req 24.2–24.7).
+
+2.30 WHEN the Knowledge_Base embedding provider is not configured or unavailable THEN the Assistant SHALL answer from the Knowledge_Base using lexical retrieval with no embedding call, and SHALL log the degraded mode once. Every sent message SHALL end in a visible reply, a fallback reply or a specific error within the first-event timeout.
+
+2.31 WHEN the course owner or an Admin changes a course's narration voice from the course edit page or the API THEN the system SHALL:
+- accept only a voice profile the actor may use, that is active, whose consent is in force and covers narration of that course, and whose provider is not the offline `fake` provider outside tests
+- otherwise refuse with a specific error, change nothing, and never fall back to the stock voice
+- show the estimated ElevenLabs credits and stop for approval at the credit cap (2.19)
+- re-narrate only the lessons whose voice changed, reusing cached scripts, demos and Visual_Plans, then re-render them, re-run QA, and update the course's recorded narrator
+
+2.32 WHEN the course owner or an Admin adds a lesson to a section, adds a section, or adds content to an existing lesson THEN the system SHALL:
+- show the estimated cost before any paid work
+- generate only the new or changed parts (script, narration in the course's voice, demos, video, quiz and widgets, as during generation), reusing every unchanged lesson
+- re-run QA on the affected lessons and the course-level checks
+- publish only the lessons that pass, keeping the currently published lessons available meanwhile
+
+2.33 WHEN any course edit (metadata, voice change or content addition) is applied THEN the system SHALL write an Audit_Log entry with the actor, course, change type, changed fields or lesson ids, previous and new voice profile ids where relevant, and a UTC timestamp.
+
+2.34 WHEN a user who is neither the course owner nor an Admin requests a voice change or a content addition THEN the system SHALL refuse it under the existing RBAC rules (no change, no cost).
 
 ### Unchanged Behavior (Regression Prevention)
 
@@ -125,3 +213,25 @@ Preservation (¬C) applies to everything outside these conditions. In particular
 3.13 WHEN the cloned voice is unavailable THEN the system SHALL CONTINUE TO follow the narration fallback chain with a clear warning.
 
 3.14 WHEN the existing backend and frontend test suites run THEN they SHALL CONTINUE TO pass, apart from tests whose assertions encode the defective behaviour (e.g. mandatory live verification for self-enrolment, disabled mic processing). Those are updated to the expected behaviour.
+
+3.15 WHEN a run uses the stock voice (no profile named, or `--voice-profile stock`) THEN the system SHALL CONTINUE TO narrate with the configured stock voice and require no consent.
+
+3.16 WHEN a Hands_On_Lesson has at least one real recorded demo segment but its measured Demo_Share is below the resolved target THEN the system SHALL CONTINUE TO report only a demo-share warning that does not fail the Quality_Gates (parent Req 30.10).
+
+3.17 WHEN a lesson is not a Hands_On_Lesson, or teaches a physical skill, THEN the system SHALL CONTINUE TO apply no Demo_Share target and no demo-presence gate (parent Req 30.8), and SHALL NOT give physical-skill lessons a `screen_capture` demo.
+
+3.18 WHEN a single demo command or browser action fails, times out or cannot be recorded in a lesson that has other real demos THEN the system SHALL CONTINUE TO map that beat to a diagram or icon composition, record the fallback in QA data, and never fabricate or edit output (parent Req 30.6).
+
+3.19 WHEN sandboxes are configured THEN the system SHALL CONTINUE TO keep network egress off by default, refuse Docker-in-Docker in production unless the host is a dedicated sandbox host, apply the CPU, memory, disk, PID and TTL limits, and never give learner shells privileged access.
+
+3.20 WHEN the demo-heavy policy is set to `balanced`, `off` or a number THEN the system SHALL CONTINUE TO resolve and validate `demo_emphasis` and `video.demo_ratio_target` exactly as parent Req 30.1 and 30.11 define.
+
+3.21 WHEN the Assistant builds a reply THEN the system SHALL CONTINUE TO enforce context isolation (only the caller's own account data), authentication, rate limits, cost caps, message redaction, SafeText rendering of message text, and in-app-only action routes.
+
+3.22 WHEN the Assistant panel is open THEN the system SHALL CONTINUE TO be non-modal, keep the launcher in the same bottom-right position, keep the conversation across route changes, announce each finished reply once, and clear the conversation on sign-out.
+
+3.23 WHEN course metadata (title, subtitle, description, level, language) is edited THEN the system SHALL CONTINUE TO change only the fields sent, keep every other stored key, and reject edits that would make `course.json` invalid.
+
+3.24 WHEN a course is being edited, re-narrated or extended THEN learners SHALL CONTINUE TO see only the course's published lessons, with their entitlements unchanged, until replacement lessons pass QA.
+
+3.25 WHEN a Custom_Course owner edits their course THEN the system SHALL CONTINUE TO estimate, meter, cap and debit the cost in Credits exactly as for Program_Builder generation runs (paid-access Req 11.x, 28.6–28.7).

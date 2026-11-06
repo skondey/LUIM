@@ -39,7 +39,7 @@ import copy
 import logging
 from collections.abc import Awaitable, Callable
 from decimal import Decimal
-from typing import Any, Protocol
+from typing import Any, NoReturn, Protocol
 
 from pydantic import ValidationError
 
@@ -760,12 +760,52 @@ VoiceProviderFactory = Callable[[PhaseContext], Any]  # -> VoiceProvider
 
 
 class VoicePhaseError(RuntimeError):
-    """Narration was required but could not be produced for some lessons."""
+    """Narration could not be produced: a named voice is unusable, or lessons failed.
+
+    Raised before the videos stage, so no lesson is rendered (or published) silently.
+    """
 
 
 def voice_fix_hint(profile_id: str) -> str:
-    """How to fix an unusable voice profile (appended to the narration skip message)."""
+    """How to fix an unusable voice profile (appended to the narration refusal message)."""
     return f"verify the voice at /profiles/{profile_id}/verify or run with --voice-profile stock"
+
+
+def is_fake_voice(profile: Any, provider: Any) -> bool:
+    """True when narration in ``profile`` would come from the offline ``fake`` provider (a test tone).
+
+    Fake clones are stored with ``provider="other"`` and a ``fake-`` provider voice id;
+    the provider in use is the fake one under the ``dev`` profile (``voice.engine_provider: fake``).
+    """
+    from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider
+
+    return (
+        isinstance(provider, FakeVoiceProvider)
+        or str(getattr(provider, "name", "") or "").lower() == "fake"
+        or str(getattr(profile, "provider", "") or "").lower() == "fake"
+        or str(getattr(profile, "provider_voice_id", "") or "").startswith("fake-")
+    )
+
+
+def elevenlabs_credit_check(ctx: PhaseContext, provider: Any, used: dict[str, int]) -> Callable[[int], None] | None:
+    """``credit_check`` for :meth:`VoiceProducer.produce`: refuse synthesis past ``voice.elevenlabs.credit_cap``.
+
+    ElevenLabs bills one credit per character. ``used["credits"]`` holds the credits
+    this narration run already spent. None (no check) for other providers or no cap.
+    """
+    from ddi_ai.cache.reuse import ElevenLabsCreditCapExceeded
+
+    cap = ctx.config.voice.elevenlabs.credit_cap
+    if cap is None or str(getattr(provider, "name", "")) != "elevenlabs":
+        return None
+
+    def check(characters: int) -> None:
+        if used["credits"] + characters > cap:
+            raise ElevenLabsCreditCapExceeded(
+                credits_needed=characters, credits_used=used["credits"], credit_cap=cap
+            )
+
+    return check
 
 
 def narration_task_id(lesson_id: str) -> str:
@@ -786,13 +826,39 @@ async def sql_profile_loader(profile_id: str) -> Any:
     return await SqlVoiceProfileStore().get(pid)
 
 
-def config_voice_provider_factory(config: AppConfig) -> VoiceProviderFactory:
-    def factory(ctx: PhaseContext) -> Any:
+class ConfigVoiceProviderFactory:
+    """Voice-profile narration provider from the config.
+
+    Called with a context only: the ``voice.engine`` provider. :meth:`for_profile`
+    picks it by the profile instead (:func:`~ddi_ai.voice_engine.providers.registry.narration_provider_name`):
+    a profile linked to an ElevenLabs voice narrates through ElevenLabs even when
+    ``voice.engine_provider`` is ``fake`` (dev).
+    """
+
+    def __init__(self, config: AppConfig) -> None:
+        self.config = config
+
+    def __call__(self, ctx: PhaseContext) -> Any:
         from ddi_ai.voice_engine.providers.registry import provider_from_config
 
-        return provider_from_config(config)
+        return provider_from_config(self.config)
 
-    return factory
+    def for_profile(self, ctx: PhaseContext, profile: Any) -> Any:
+        from ddi_ai.voice_engine.providers.registry import narration_provider_from_config
+
+        return narration_provider_from_config(self.config, profile)
+
+
+def config_voice_provider_factory(config: AppConfig) -> VoiceProviderFactory:
+    return ConfigVoiceProviderFactory(config)
+
+
+def build_profile_provider(factory: VoiceProviderFactory, ctx: PhaseContext, profile: Any) -> Any:
+    """``factory.for_profile(ctx, profile)`` when the factory chooses by profile, else ``factory(ctx)``."""
+    for_profile = getattr(factory, "for_profile", None)
+    if callable(for_profile):
+        return for_profile(ctx, profile)
+    return factory(ctx)
 
 
 def config_stock_voice_provider_factory(config: AppConfig) -> VoiceProviderFactory:
@@ -812,14 +878,18 @@ class VoiceHandler:
     * Runs after :class:`ScriptHandler` (see :class:`ExecuteHandler`) and reads
       ``state["execute"]["scripts"]``.
     * The voice profile id comes from the run request (``run.params["voice_profile_id"]``,
-      CLI ``--voice-profile``). When the profile is unknown or its consent does
-      not cover narration for this course, narration is skipped with a warning
-      (never replaced by the stock voice: that voice was asked for explicitly);
-      with ``voice.required: true`` the phase fails instead. Consent is never
-      bypassed: an unusable consent always means no synthesis.
+      CLI ``--voice-profile``). When the profile cannot be used (unknown, not
+      active, consent not covering narration for this course, provider
+      unavailable, or the offline ``fake`` provider outside the ``test`` profile)
+      the phase raises :class:`VoicePhaseError` naming the reason and the fix,
+      before the videos stage, so no lesson is rendered silently (bugfix 2.20,
+      2.21). It is never replaced by the stock voice: that voice was asked for
+      explicitly. Consent is never bypassed: an unusable consent always means no
+      synthesis.
     * Without a profile id the configured **stock voice** (``voice.stock_voice``,
       a premade provider voice, nobody's cloned likeness, so no consent) narrates
-      when enabled; otherwise narration is skipped as above.
+      when enabled; otherwise narration is skipped with a warning (the phase
+      fails instead with ``voice.required: true``).
     * A lesson whose saved narration has the same fingerprint (script
       narration + voice + provider + pronunciations + chunking) is reused.
     * Progress is logged per lesson; ``state["execute"]["narration"]`` records
@@ -852,6 +922,15 @@ class VoiceHandler:
             raise VoicePhaseError(f"{reason} (voice.required is true)")
         ctx.run.log(f"narration skipped: {reason}", level="WARNING")
         execute["narration"] = {"skipped": True, "reason": reason, **extra}
+
+    @staticmethod
+    def _refuse(ctx: PhaseContext, reason: str, **extra: Any) -> NoReturn:
+        """A named voice profile cannot narrate: stop before any lesson video (bugfix 2.21).
+
+        Nothing is synthesised and existing narration and videos are left as they are.
+        """
+        ctx.run.log(f"narration refused: {reason}", level="ERROR", **extra)
+        raise VoicePhaseError(f"{reason}; no lesson video was rendered")
 
     def __call__(self, ctx: PhaseContext) -> None:
         execute = ctx.state.get("execute")
@@ -906,36 +985,52 @@ class VoiceHandler:
         from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider
 
         slug = execute["course_slug"]
-        # A profile was asked for explicitly: if it cannot be used, narration is skipped
-        # (or fails with voice.required). It never falls back to the stock voice.
-        extra: dict[str, Any] = {
-            "voice_profile_id": profile_id,
-            "voice": {"kind": "profile", "voice_profile_id": profile_id},
-        }
+        # A profile was asked for explicitly: if it cannot be used, the run stops here,
+        # before the videos stage (bugfix 2.21). It never falls back to the stock voice
+        # and never renders silent lessons.
+        extra: dict[str, Any] = {"voice_profile_id": profile_id}
         try:
             profile = await self.profile_loader(profile_id)
         except Exception as exc:  # noqa: BLE001 - DB unreachable etc.: same rule as a missing profile
-            self._skip(ctx, execute, f"voice profile {profile_id} could not be loaded ({type(exc).__name__}: {exc})",
-                       **extra)
-            return
+            self._refuse(
+                ctx,
+                f"voice profile {profile_id} could not be loaded ({type(exc).__name__}: {exc}); "
+                "check the database, then resume the run, or run with --voice-profile stock",
+                **extra,
+            )
         if profile is None:
-            self._skip(ctx, execute, f"voice profile {profile_id} not found; {voice_fix_hint(profile_id)}", **extra)
-            return
+            self._refuse(ctx, f"voice profile {profile_id} not found; {voice_fix_hint(profile_id)}", **extra)
         try:
             check_voice_ready(profile, None, slug)
         except (ConsentRequiredError, VoiceEngineError) as exc:
-            self._skip(
-                ctx, execute,
-                f"voice profile {profile_id} cannot narrate {slug}: {exc}; {voice_fix_hint(profile_id)}",
+            self._refuse(
+                ctx,
+                f"voice profile {profile_id} (status {profile.status}) cannot narrate {slug}: {exc}; "
+                f"{voice_fix_hint(profile_id)}",
                 **extra,
             )
-            return
 
         try:
-            provider = self.provider_factory(ctx)
+            # Chosen by the profile: an ElevenLabs-linked profile uses ElevenLabs even under a fake engine.
+            provider = build_profile_provider(self.provider_factory, ctx, profile)
         except (VoiceEngineError, ValueError) as exc:  # e.g. ELEVENLABS_API_KEY not set
-            self._skip(ctx, execute, f"voice provider unavailable: {exc}", **extra)
-            return
+            self._refuse(
+                ctx,
+                f"voice provider for voice profile {profile_id} unavailable: {exc}; "
+                "configure the provider and resume the run, or run with --voice-profile stock",
+                **extra,
+            )
+        if ctx.config.profile != "test" and is_fake_voice(profile, provider):
+            # The fake provider renders a test tone, not the author's voice (bugfix 2.20).
+            await provider.aclose()
+            self._refuse(
+                ctx,
+                f"voice profile {profile_id} ('{profile.name}' v{getattr(profile, 'version', '?')}) is backed by "
+                f"the offline fake voice provider (config profile '{ctx.config.profile}'), which renders a test "
+                "tone, not a real voice; re-enrol with ElevenLabs/XTTS (voice.engine_provider) or run with "
+                "--voice-profile stock",
+                **extra,
+            )
         if isinstance(provider, FakeVoiceProvider) and profile.provider_voice_id:
             # The fake provider keeps voices in memory only; a profile cloned by another
             # process (the API) is registered again so dev/test runs work offline.
@@ -1003,6 +1098,11 @@ class VoiceHandler:
         audio_seconds = 0.0
         spent = Decimal(0)
         cap = run.cost_cap_usd
+        # Bugfix 2.19: ElevenLabs credits used by this narration run, checked against
+        # voice.elevenlabs.credit_cap before each lesson is sent (None: no cap, no check).
+        credits = {"credits": 0}
+        credit_check = elevenlabs_credit_check(ctx, provider, credits)
+        produce_kwargs: dict[str, Any] = {"credit_check": credit_check} if credit_check is not None else {}
         try:
             for n, lid in enumerate(lessons, start=1):
                 if cap is not None and price and run.cost_usd + spent >= cap:
@@ -1035,7 +1135,7 @@ class VoiceHandler:
                     if price:  # Program_Builder: check the reservation before paid synthesis
                         chars = sum(len(section.narration or "") for section in document.sections)
                         _meter_step(ctx, Decimal(chars) / 1000 * price)
-                    result = await producer.produce(document, voice)
+                    result = await producer.produce(document, voice, **produce_kwargs)
                 except CreditCapExceeded as exc:  # existing audio untouched; needs approval
                     failed[lid] = f"{type(exc).__name__}: {exc}"
                     run.log(f"narration {lid} not re-synthesised: {exc}", level="ERROR", lesson_id=lid)
@@ -1046,6 +1146,8 @@ class VoiceHandler:
                     continue
                 lesson_cost = (Decimal(result.characters) / 1000 * price) if price else Decimal(0)
                 spent += lesson_cost
+                if provider.name == "elevenlabs":
+                    credits["credits"] += result.characters  # one credit per character
                 _meter_record(ctx, lesson_cost)
                 characters += result.characters
                 audio_seconds += result.duration_seconds
@@ -1107,6 +1209,17 @@ class VoiceHandler:
             "usd_per_1k_chars": None if price is None else str(price),
             "cost_note": cost_note,
         }
+        if provider.name == "elevenlabs":  # bugfix 2.19: actual credit usage against the cap
+            execute["narration"]["elevenlabs_credits"] = {
+                "used": credits["credits"],
+                "cap": ctx.config.voice.elevenlabs.credit_cap,
+            }
+            run.log(
+                f"ElevenLabs credits used: {credits['credits']}"
+                + (f" of the {ctx.config.voice.elevenlabs.credit_cap} cap"
+                   if ctx.config.voice.elevenlabs.credit_cap is not None else " (no credit cap)"),
+                credits=credits["credits"],
+            )
         run.log(
             f"narration: {len(outputs)}/{len(lessons)} done ({len(reused)} reused), {characters} characters",
             done=len(outputs),
@@ -1741,6 +1854,10 @@ __all__ = [
     "build_default_handlers",
     "config_stock_voice_provider_factory",
     "config_voice_provider_factory",
+    "build_profile_provider",
+    "ConfigVoiceProviderFactory",
+    "elevenlabs_credit_check",
+    "is_fake_voice",
     "live_architect_factory",
     "live_researcher_factory",
     "live_script_executor_factory",

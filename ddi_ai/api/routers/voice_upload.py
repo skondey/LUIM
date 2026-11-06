@@ -435,4 +435,5 @@ async def approve_upload_clips(
         profile_id=str(profile.id), status=profile.status, version=profile.version, provider=provider.name,
         quality_score=quality, duration_seconds=round(total_seconds, 3), files=len(selected),
         preprocessed=True, cloned=provider_voice_id is not None, warnings=warnings,
+        clip_scores=[float(clips[c]["quality_score"]) for c in selected],
     )

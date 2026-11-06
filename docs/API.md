@@ -32,8 +32,16 @@ Every response carries `X-Request-ID` and security headers. Global rate limit pe
 | GET | `/api/courses/{slug}` | `course.json` plus an index of stored assets |
 | GET | `/api/courses/{slug}/status` | Whether the course exists and the caller's newest run for it |
 | GET | `/api/courses/{slug}/files/{path}` | One stored asset. Strict path validation; answer keys and QA artefacts are admin-only; Range requests on local storage |
+| GET | `/api/courses/{slug}/meta` | admin/lecturer. The editable metadata |
+| PATCH | `/api/courses/{slug}` | admin/lecturer. `title`, `subtitle`, `description`, `level`, `language`; only the fields sent change. Writes `course.edited` (field names) to the Audit_Log |
+| GET | `/api/courses/{slug}/voice` | admin/lecturer. Current narrator (`narration/narrator.json`), `can_edit` (owner or Admin) and `edit_blocked_reason` |
+| POST | `/api/courses/{slug}/voice` | Owner or Admin. Body `voice_profile_id` or `voice_name` (+ `voice_version`). The profile must be active, the caller's, with consent in force for this course and narration, and not the offline `fake` provider outside the test profile (422 otherwise). Without `confirm`: 200 with an estimate (`estimate_id`, `characters`, `elevenlabs_credits`, `usd` only when `voice.stock_voice.usd_per_1k_chars` prices the provider, `credit_cap`, `talk_only_hands_on`); nothing is queued. With `confirm: true` and `estimate_id` (valid 30 min, same caller): 202, a run continuing from EXECUTE with the new voice re-narrates the course. `rewrite_talk_only_phrase` (the phrase in the estimate) also rewrites talk-only hands-on scripts. 409 over `voice.elevenlabs.credit_cap`. Never falls back to the stock voice. Audit: `course.voice_changed` |
+| POST | `/api/courses/{slug}/lessons` | Owner or Admin. `section_id` (existing section number) or `new_section {title, summary?, project_title?, project_brief?}` (4-8 lessons, inserted before the capstone); one lesson as `title`, `summary`, `type`, `duration_minutes`, `learning_outcome_ids`, and/or `lessons[]`. Appends to `course.json` (re-validated; 422 for a full or unknown section) and starts a run limited to the new lesson ids. 202 with `lesson_ids` and `run_id`. Audit: `course.content_added` |
+| POST | `/api/courses/{slug}/lessons/{lesson_id}/content` | Owner or Admin. `{instructions}` (10-4000 characters) are added to the lesson summary; the previous script is kept in `script_revisions/` and a run limited to that lesson rewrites, re-narrates and re-renders it. 202. Audit: `course.content_added` |
 
 Slugs are lower-case letters, digits and single hyphens.
+
+Course edits (the last three routes) answer 403 to Authors who do not own the course (owner = `run.params.owner_id` of the course's generation runs) and change nothing. 409 while a run of the course is queued or running, when the course has no generation run, or for a Custom_Course (Credits-billed edits are not available yet). Edit runs copy the course run's planning state and options, keep its cost cap, and never publish lessons that fail QA; a run limited to some lessons does not publish.
 
 ## Runs (`routers/runs.py`)
 

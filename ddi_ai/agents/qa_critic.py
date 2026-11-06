@@ -22,6 +22,13 @@ Runs every quality gate over ``courses/<slug>/`` and writes
   32.13) from each lesson's ``qa/<id>.timeline.json``, ``qa/<id>.visual_plan.json``
   and frame-diff results (``qa/<id>.framecheck.json``, or the injected
   ``frame_checker``). Only reported once some lesson has visual QA data.
+* **demo_presence** (:func:`ddi_ai.visuals.demo_share.demo_presence_gate`): a
+  rendered Hands_On_Lesson with demoable content and no real recorded
+  ``screen_capture`` segment (or every Demoable_Beat fell back) is a blocker
+  naming the lesson, its demoable beats/steps, the demos shown and the fallback
+  reasons. Concept and physical-skill lessons are exempt; a lesson with at least
+  one real demo passes (the Demo_Share warning still applies). Only reported when
+  some rendered lesson is subject to it.
 * **review**: items that need a human sign-off: the research topic map's
   ``review_required`` / ``physical_skill`` flags, demo shot lists with
   ``review_required``, lessons whose narration ``needs_review`` and pacing
@@ -62,11 +69,14 @@ logger = logging.getLogger("ddi_ai.agents.qa_critic")
 
 # "pacing" / "duration" appear only when the course has pacing QA data (ddi_ai.qa.pacing);
 # "visual" only when it has visual QA data (ddi_ai.visuals.gate).
+# "demo_presence" only when some rendered lesson is a Hands_On_Lesson with demoable content.
 GATE_ORDER: tuple[str, ...] = (
-    "coverage", "accuracy", "accessibility", "voice_fidelity", "pacing", "duration", "visual", "review"
-)
+    "coverage", "accuracy", "accessibility", "voice_fidelity", "pacing", "duration", "visual",
+    "demo_presence", "review",
+)  # fmt: skip
 VOICE_GATE = "voice_fidelity"
 VISUAL_GATE = "visual"
+DEMO_PRESENCE_GATE = "demo_presence"
 REVIEW_GATE = "review"
 
 
@@ -215,6 +225,57 @@ def check_voice_fidelity(
         findings.append(Finding(gate=VOICE_GATE, severity="major", item=key,
                                 message="voice quality report did not pass"))
     return GateResult.from_findings(VOICE_GATE, findings), items
+
+
+# ------------------------------------------------------- demo presence
+
+
+def check_demo_presence(
+    storage: FileStorage, slug: str, *, lesson_ids: Collection[str] | None = None
+) -> GateResult | None:
+    """Demo-presence gate over every rendered lesson (bugfix 2.26); None when no lesson is subject to it.
+
+    Per lesson with a ``videos/<id>.edl.json``: the course lesson, its script, its Visual_Plan
+    (``qa/<id>.visual_plan.json``) and its install sandbox spec, through
+    :func:`ddi_ai.visuals.demo_share.demo_presence_gate`. A talk-only Hands_On_Lesson is a blocker
+    naming the lesson; install steps no sandbox can record are listed as minor findings.
+    """
+    from ddi_ai.agents.sandbox_builder import install_spec_key
+    from ddi_ai.qa.coverage import load_course
+    from ddi_ai.visuals.demo_share import NOT_RECORDED_LABEL, demo_presence_gate
+
+    try:
+        course = load_course(storage, slug)
+    except Exception:  # noqa: BLE001 - the coverage gate reports an unreadable course
+        return None
+    selected = set(lesson_ids) if lesson_ids is not None else None
+    findings: list[Finding] = []
+    applied = 0
+    for lesson in course.lessons:
+        if selected is not None and lesson.id not in selected:
+            continue
+        edl = _json_or_none(storage, f"courses/{slug}/videos/{lesson.id}.edl.json")
+        if not isinstance(edl, dict):
+            continue  # not rendered: the coverage gate reports the missing video
+        script = _json_or_none(storage, f"courses/{slug}/scripts/{lesson.id}.json")
+        plan = _json_or_none(storage, f"courses/{slug}/qa/{lesson.id}.visual_plan.json")
+        install = _json_or_none(storage, install_spec_key(slug, lesson.id))
+        result = demo_presence_gate(
+            edl, plan if isinstance(plan, dict) else None, lesson,
+            script=script if isinstance(script, dict) else None,
+            install=install if isinstance(install, dict) else None,
+        )  # fmt: skip
+        if result is None:
+            continue
+        applied += 1
+        findings.append(Finding(gate=DEMO_PRESENCE_GATE, severity="minor" if result.passed else "blocker",
+                                item=lesson.id, message=result.reason))  # fmt: skip
+        for step in result.not_recorded:
+            findings.append(Finding(gate=DEMO_PRESENCE_GATE, severity="minor", item=lesson.id,
+                                    message=f"{NOT_RECORDED_LABEL}: {step} (shown on a slide)"))  # fmt: skip
+    if not applied:
+        return None
+    return GateResult.from_findings(DEMO_PRESENCE_GATE, findings)
 
 
 # ------------------------------------------------------------- review flags
@@ -422,6 +483,13 @@ class QACritic:
         except Exception as exc:  # noqa: BLE001 - recorded as a failed gate; other gates keep running
             logger.error("QA gate %s crashed: %s", VISUAL_GATE, exc)
             gates.append(_crashed(VISUAL_GATE, exc))
+        try:
+            presence = check_demo_presence(s, slug, lesson_ids=self.lesson_ids)
+            if presence is not None:  # no Hands_On_Lesson with demoable content: gate not reported
+                gates.append(presence)
+        except Exception as exc:  # noqa: BLE001 - recorded as a failed gate; other gates keep running
+            logger.error("QA gate %s crashed: %s", DEMO_PRESENCE_GATE, exc)
+            gates.append(_crashed(DEMO_PRESENCE_GATE, exc))
         try:
             flagged, notes = collect_review_items(s, slug)
             items = apply_approvals([*flagged, *voice_items, *pacing_items], load_approvals(s, slug))
@@ -637,6 +705,8 @@ __all__ = [
     "blocking_reasons",
     "mark_partial",
     "partial_counts",
+    "DEMO_PRESENCE_GATE",
+    "check_demo_presence",
     "check_voice_fidelity",
     "stock_narrator",
     "collect_review_items",

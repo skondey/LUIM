@@ -12,6 +12,8 @@ import { useAuth } from '../auth/AuthContext';
 import Icon from '../components/layout/Icon';
 import PageHero from '../components/layout/PageHero';
 import { EDIT_PICKER_PATH } from '../components/layout/navigation';
+import AddContentSection from './courseEdit/AddContentSection';
+import NarrationVoiceSection from './courseEdit/NarrationVoiceSection';
 import { LANGUAGES, LEVELS } from './newCourseForm';
 
 interface EditValues {
@@ -146,7 +148,7 @@ export default function EditCoursePage() {
         headingId="edit-heading"
         eyebrow="Edit program"
         title={load.state === 'ready' ? load.meta.title : 'Edit program'}
-        lead="Update how the course is presented. Lessons, scripts and media are not changed."
+        lead="Update how the course is presented, change its narration voice or add lessons. Only what you change is generated again."
         actions={
           <>
             <Link to={EDIT_PICKER_PATH} className="btn-ghost">
@@ -300,6 +302,12 @@ export default function EditCoursePage() {
             </p>
           </div>
         </form>
+      )}
+      {load.state === 'ready' && (
+        <div className="mt-6 space-y-6">
+          <NarrationVoiceSection slug={slug} canEdit={canEdit} />
+          <AddContentSection slug={slug} canEdit={canEdit} />
+        </div>
       )}
     </section>
   );

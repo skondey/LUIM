@@ -150,6 +150,40 @@ def provider_from_config(config: Any, *, registry: VoiceProviderRegistry | None 
     return registry.get(name, config=config)
 
 
+# Providers a voice profile stays bound to whatever ``voice.engine`` says: the profile's voice lives in
+# that provider's account (e.g. a voice the author cloned on ElevenLabs and linked to the profile).
+PROFILE_BOUND_PROVIDERS: frozenset[str] = frozenset({"elevenlabs"})
+
+
+def narration_provider_name(config: Any, profile: Any) -> str:
+    """Provider that narrates in ``profile``.
+
+    A profile stored with ``provider="elevenlabs"`` and a real (non ``fake-``) provider
+    voice id narrates through ElevenLabs even when ``voice.engine`` is ``fake`` (dev):
+    the voice exists only there. Every other profile uses ``voice.engine`` as before,
+    so fake-backed profiles stay fake (and are refused outside tests).
+    """
+    stored = str(getattr(profile, "provider", "") or "").strip().lower()
+    voice_id = str(getattr(profile, "provider_voice_id", "") or "")
+    if stored in PROFILE_BOUND_PROVIDERS and voice_id and not voice_id.startswith("fake-"):
+        return stored
+    return _normalize(config.voice.engine)
+
+
+def narration_provider_from_config(
+    config: Any, profile: Any, *, registry: VoiceProviderRegistry | None = None
+) -> VoiceProvider:
+    """Build the provider for narrating in ``profile`` (see :func:`narration_provider_name`).
+
+    A missing API key raises :class:`~ddi_ai.voice_engine.errors.VoiceProviderConfigError`.
+    """
+    registry = registry or default_registry
+    name = narration_provider_name(config, profile)
+    if name == _normalize(config.voice.engine):
+        return provider_from_config(config, registry=registry)
+    return registry.get(name, config=config)
+
+
 def stock_provider_from_config(config: Any, *, registry: VoiceProviderRegistry | None = None) -> VoiceProvider:
     """Provider for stock-voice narration (``voice.stock_voice.provider``).
 

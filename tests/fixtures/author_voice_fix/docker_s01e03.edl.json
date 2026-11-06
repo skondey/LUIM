@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "course_slug": "docker",
+  "lesson_id": "s01e03",
+  "lesson_title": "Installing Docker",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "timing_source": "narration",
+  "narration": true,
+  "total_frames": 10586,
+  "duration_seconds": 352.867,
+  "entries": [
+    {
+      "id": "shot_01", "section": "title_card", "shot": "slide", "render": "slide", "fallback": null,
+      "start_seconds": 0.0, "end_seconds": 28.169, "start_frame": 0, "frames": 845,
+      "heading": "Installing Docker", "bullets": ["Welcome to this lesson on installing Docker."],
+      "clips": [{"kind": "slide", "template": "title_card", "source": null, "media_start_seconds": 0.0,
+                 "media_end_seconds": 0.0, "frames": 845, "freeze_frames": 0, "reveal": null,
+                 "sample_index": null, "label": "title card", "failed": false}],
+      "warnings": []
+    },
+    {
+      "id": "shot_02", "section": "concept", "shot": "slide", "render": "slide", "fallback": null,
+      "start_seconds": 28.169, "end_seconds": 204.696, "start_frame": 845, "frames": 5296,
+      "heading": "Installing Docker", "bullets": ["If you are on Linux, for example Ubuntu, you install Docker Engine packages."],
+      "clips": [{"kind": "slide", "template": "code", "source": null, "media_start_seconds": 0.0,
+                 "media_end_seconds": 0.0, "frames": 5296, "freeze_frames": 0, "reveal": null,
+                 "sample_index": 0, "label": "code sample 1", "failed": false}],
+      "warnings": []
+    },
+    {
+      "id": "shot_03", "section": "demo", "shot": "slide", "render": "slide", "fallback": null,
+      "start_seconds": 204.696, "end_seconds": 277.805, "start_frame": 6141, "frames": 2193,
+      "heading": "Worked example",
+      "bullets": ["To be clear about what you are seeing: this shot is a set of slides and a terminal illustration, not a recording of a live installation."],
+      "clips": [{"kind": "slide", "template": "code", "source": null, "media_start_seconds": 0.0,
+                 "media_end_seconds": 0.0, "frames": 2193, "freeze_frames": 0, "reveal": null,
+                 "sample_index": 0, "label": "code sample 1", "failed": false}],
+      "warnings": []
+    },
+    {
+      "id": "shot_04", "section": "exercise", "shot": "slide", "render": "slide", "fallback": null,
+      "start_seconds": 277.805, "end_seconds": 313.42, "start_frame": 8334, "frames": 1069,
+      "heading": "Your turn", "bullets": ["Now it is your turn."],
+      "clips": [{"kind": "slide", "template": "code", "source": null, "media_start_seconds": 0.0,
+                 "media_end_seconds": 0.0, "frames": 1069, "freeze_frames": 0, "reveal": null,
+                 "sample_index": 0, "label": "code sample 1", "failed": false}],
+      "warnings": []
+    },
+    {
+      "id": "shot_05", "section": "summary", "shot": "slide", "render": "slide", "fallback": null,
+      "start_seconds": 313.42, "end_seconds": 349.855, "start_frame": 9403, "frames": 1093,
+      "heading": "Key takeaways", "bullets": ["Let us recap."],
+      "clips": [{"kind": "slide", "template": "concept", "source": null, "media_start_seconds": 0.0,
+                 "media_end_seconds": 0.0, "frames": 1093, "freeze_frames": 0, "reveal": 1,
+                 "sample_index": null, "label": "concept", "failed": false}],
+      "warnings": []
+    },
+    {
+      "id": "outro", "section": "outro", "shot": "slide", "render": "outro", "fallback": null,
+      "start_seconds": 349.867, "end_seconds": 352.867, "start_frame": 10496, "frames": 90,
+      "heading": "Docker: Complete Course", "bullets": [],
+      "clips": [{"kind": "slide", "template": "outro", "source": null, "media_start_seconds": 0.0,
+                 "media_end_seconds": 0.0, "frames": 90, "freeze_frames": 0, "reveal": null,
+                 "sample_index": null, "label": "outro", "failed": false}],
+      "warnings": []
+    }
+  ],
+  "warnings": [],
+  "generated_at": "2026-10-16T14:48:33.986121+00:00"
+}

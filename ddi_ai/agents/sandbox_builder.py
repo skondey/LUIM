@@ -27,6 +27,15 @@ validated :class:`~ddi_ai.sandbox.models.SandboxSpec`:
    marked ``source="fallback"`` with a review note.
 5. **Save.** With ``storage`` and ``slug`` the spec is written to
    ``courses/<slug>/sandboxes/<lesson_id>.json``.
+6. **Install lessons** (``demo.sandbox_kind == "install"``, :func:`install_sandbox_spec`, written
+   by the sandboxes stage): an :class:`InstallSandboxSpec` at
+   ``sandboxes/<lesson_id>.install.json`` (no LLM call): a clean
+   ``ubuntu:24.04`` base image without the tool, egress limited to
+   ``sandbox.install_egress_allowlist``, the planned setup steps, the official sources the
+   script cites, verification commands, and the steps no Linux sandbox can record (listed
+   in QA as "not recorded"). With an empty allow-list, egress off, or no
+   install-capable runner (today: :data:`INSTALL_RUNNER_AVAILABLE` is False), the spec is
+   ``blocked`` with a named reason; nothing is recorded in a sandbox that already has the tool.
 """
 
 from __future__ import annotations
@@ -37,7 +46,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -46,6 +55,7 @@ from ddi_ai.cache.reuse import fingerprint, forget, remember, reusable_outputs, 
 from ddi_ai.config.schema import SandboxSection
 from ddi_ai.llm.client import LLMClient
 from ddi_ai.llm.errors import BudgetExceededError, LLMAccountError, LLMConfigError, LLMError
+from ddi_ai.models.base import DomainModel
 from ddi_ai.models.course import Lesson
 from ddi_ai.sandbox.models import (
     DEFAULT_IMAGE,
@@ -63,11 +73,25 @@ from ddi_ai.sandbox.models import (
 from ddi_ai.sandbox.starter import load_reference_solution, load_starter_files, load_validator
 from ddi_ai.sandbox.validation import lint_script
 from ddi_ai.storage.files import FileStorage
+from ddi_ai.visuals.demo_share import NOT_RECORDED_LABEL
 
 logger = logging.getLogger(__name__)
 
 BUILDABLE_MODALITIES = frozenset({"terminal_sandbox", "code_sandbox", "spreadsheet_task", "document_task"})
 SANDBOXES_DIR = "sandboxes"
+INSTALL_SPEC_SUFFIX = ".install.json"
+# Clean base image of an install sandbox: pinned tag, the tool being installed is NOT in it.
+INSTALL_BASE_IMAGE = "ubuntu:24.04"
+# True once the sandbox manager can run an install sandbox: root inside the container with a
+# writable root filesystem (apt/dpkg) and egress filtered to the allow-list. It cannot today:
+# learner containers run as uid 1000 with a read-only root filesystem, every capability dropped,
+# and egress is all-or-nothing (network_enabled). Install lessons are therefore blocked with a
+# named reason instead of being recorded in a sandbox where the tool is already installed.
+INSTALL_RUNNER_AVAILABLE = False
+# Install steps a Linux sandbox cannot record (desktop installers on other operating systems).
+_UNRECORDABLE_STEP = re.compile(
+    r"\b(windows|macos|mac\s*os|os\s*x|mac|desktop|\.exe|\.dmg|\.msi|winget|chocolatey|homebrew|brew|wsl)\b", re.I
+)
 REUSE_STAGE = "sandboxes"  # ddi_ai.cache.reuse record folder
 MAX_SAMPLES = 12
 MAX_SAMPLE_CHARS = 1500
@@ -211,6 +235,112 @@ def needs_sandbox(lesson: Lesson) -> bool:
 
 def sandbox_spec_key(slug: str, lesson_id: str) -> str:
     return f"courses/{slug}/{SANDBOXES_DIR}/{lesson_id}.json"
+
+
+# ------------------------------------------------------------ install sandbox
+
+
+def install_spec_key(slug: str, lesson_id: str) -> str:
+    """``courses/<slug>/sandboxes/<lesson_id>.install.json``: the install sandbox of an install lesson."""
+    return f"courses/{slug}/{SANDBOXES_DIR}/{lesson_id}{INSTALL_SPEC_SUFFIX}"
+
+
+def uses_install_sandbox(lesson: Lesson) -> bool:
+    """The lesson's demo records a real install in a clean install sandbox."""
+    return lesson.demo.kind == "screen_capture" and getattr(lesson.demo, "sandbox_kind", None) == "install"
+
+
+class InstallSandboxSpec(DomainModel):
+    """How an install / setup lesson's real install is recorded (``sandbox_kind: install``).
+
+    ``status`` is ``blocked`` with a ``blocked_reason`` whenever the install cannot be recorded
+    for real; the Demo_Engineer then records nothing and the QA demo-presence gate fails the
+    lesson with that reason. ``not_recorded`` are steps no Linux sandbox can show (desktop
+    installers on Windows / macOS): QA lists them as "not recorded", and a demo slide that
+    stands in for a missing recording is headed "(not recorded)".
+    """
+
+    schema_version: Literal[1] = 1
+    lesson_id: str
+    title: str
+    base_image: str = INSTALL_BASE_IMAGE
+    tool: str | None = None
+    tool_preinstalled: Literal[False] = False
+    egress_allowlist: list[str] = Field(default_factory=list)
+    setup_steps: list[str] = Field(default_factory=list)  # the lesson's planned install steps
+    verification_commands: list[str] = Field(default_factory=list)  # from the script's terminal samples
+    sources: list[dict[str, str]] = Field(default_factory=list)  # official instructions cited by the script
+    not_recorded: list[str] = Field(default_factory=list)
+    status: Literal["ready", "blocked"] = "blocked"
+    blocked_reason: str | None = None
+    notes: list[str] = Field(default_factory=list)
+
+
+def _script_mapping(script: Any) -> Mapping[str, Any]:
+    if isinstance(script, (str, bytes)):
+        try:
+            script = json.loads(script)
+        except ValueError:
+            return {}
+    if script is not None and not isinstance(script, Mapping) and hasattr(script, "to_dict"):
+        script = script.to_dict()
+    return script if isinstance(script, Mapping) else {}
+
+
+def install_blocked_reason(config: SandboxSection) -> str | None:
+    """Why an install sandbox cannot record now (None: it can)."""
+    allow = list(config.install_egress_allowlist)
+    if not allow:
+        return (
+            "install lesson blocked: sandbox.install_egress_allowlist is empty, so a clean install sandbox "
+            "cannot download the official packages; add the official package hosts (e.g. download.docker.com, "
+            "archive.ubuntu.com) to record the install"
+        )
+    if not config.network_enabled:
+        return (
+            "install lesson blocked: sandbox.network_enabled is false; the install needs egress to "
+            f"{', '.join(allow)} (with host-level egress filtering to those hosts)"
+        )
+    if not INSTALL_RUNNER_AVAILABLE:
+        return (
+            "install lesson blocked: the sandbox manager cannot run an install sandbox yet (learner containers "
+            "are unprivileged with a read-only root filesystem, and egress cannot be filtered per host); "
+            "record the install in a VM, or add an install-capable runner with host-level egress filtering "
+            f"to {', '.join(allow)}"
+        )
+    return None
+
+
+def install_sandbox_spec(
+    lesson: Lesson, script: Any, config: SandboxSection, *, tool: str | None = None
+) -> InstallSandboxSpec:
+    """Install sandbox spec of an install lesson (pure; see :class:`InstallSandboxSpec`)."""
+    doc = _script_mapping(script)
+    commands = list(dict.fromkeys(script_commands(doc)))
+    sources = []
+    for cite in doc.get("citations") or []:
+        if isinstance(cite, Mapping) and cite.get("url"):
+            sources.append({"id": str(cite.get("id") or ""), "title": str(cite.get("title") or ""),
+                            "url": str(cite["url"])})  # fmt: skip
+    steps = [s for s in lesson.demo.steps if s.strip()]
+    not_recorded = [s for s in steps if _UNRECORDABLE_STEP.search(s)]
+    notes = [f"the tool is installed during the recording; {INSTALL_BASE_IMAGE} does not include it"]
+    if not sources:
+        notes.append("no official install instructions are cited in the script; the steps need a cited source")
+    reason = install_blocked_reason(config)
+    return InstallSandboxSpec(
+        lesson_id=lesson.id,
+        title=lesson.title,
+        tool=tool,
+        egress_allowlist=list(config.install_egress_allowlist),
+        setup_steps=[s for s in steps if s not in not_recorded],
+        verification_commands=commands,
+        sources=sources,
+        not_recorded=not_recorded,
+        status="blocked" if reason else "ready",
+        blocked_reason=reason,
+        notes=notes,
+    )
 
 
 def _sample(section: str, value: Any) -> dict[str, str] | None:
@@ -630,13 +760,20 @@ class SandboxBuilder(SubAgent):
 
 __all__ = [
     "BUILDABLE_MODALITIES",
+    "INSTALL_BASE_IMAGE",
+    "NOT_RECORDED_LABEL",
     "DraftRejected",
+    "InstallSandboxSpec",
     "SandboxBuildResult",
     "SandboxBuilder",
     "SandboxDraft",
     "infer_environment",
+    "install_blocked_reason",
+    "install_sandbox_spec",
+    "install_spec_key",
     "needs_sandbox",
     "sandbox_spec_key",
     "script_commands",
     "script_samples",
+    "uses_install_sandbox",
 ]

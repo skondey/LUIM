@@ -30,6 +30,24 @@ The consent records `attestation = {text, attested_by, attested_at}` (UTC), both
 
 Trade-off: attestation is weaker than the live check. It trusts that the logged-in account belongs to the speaker. Set `mode: live` to require the live phrase for every voice. The account holder is responsible for complying with the voice provider's voice-cloning terms (for example, ElevenLabs requires that you have the rights and consent to clone the voice).
 
+### Linking a voice you cloned on ElevenLabs
+
+If you already cloned your own voice in your own ElevenLabs account (Instant or Professional Voice Clone), you can attach it to your voice profile instead of cloning again. Put `ELEVENLABS_API_KEY=<key of that account>` in `.env` and restart the API.
+
+- **Web**: on the voice profile page, use "Link an existing ElevenLabs voice". Paste the voice id (ElevenLabs > Voices > My Voices), tick the attestation checkbox and press "Link voice".
+- **API**: `POST /api/voice/profiles/{profile_id}/link-provider-voice` with `{"provider": "elevenlabs", "provider_voice_id": "<id>", "attest_own_voice": true}`.
+- **CLI** (same checks, no HTTP): `ddi voice link --profile NAME@VERSION --elevenlabs-voice-id <id> --i-attest-own-voice`. The command acts as the profile's owner, so it needs shell and database access.
+
+Rules, checked before anything changes:
+
+- Same caller rules as `/attest`: you must own the profile and be the consent's speaker. An admin linking for someone else gets 403. `live` mode returns 409.
+- The profile's consent must be signed, in force, not revoked and cover narration (403).
+- `attest_own_voice` must be true (422). The attestation is recorded exactly as `/attest` records it, with a consent audit entry and an `AUDIT voice provider voice linked` log line.
+- DDI-Ai asks ElevenLabs about the voice with `ELEVENLABS_API_KEY`, even when `voice.engine_provider` is `fake`. Only `cloned` and `professional` voices owned by that account are accepted. Premade, generated, Voice Library and unknown voices return 422. A missing key returns 503.
+- A voice already linked to another profile returns 409, as does a profile that already has a real provider voice. A `fake-` voice from an earlier dev enrolment is replaced.
+
+The profile becomes `active` with provider `elevenlabs` and keeps its name and version. Narration in that profile always goes through ElevenLabs, even under the `dev` profile, so `voice.elevenlabs.credit_cap` and ElevenLabs billing apply. Profiles that are still fake-backed are still refused for narration outside tests. Deleting the profile also deletes the voice at ElevenLabs when the API runs with `engine_provider: elevenlabs`. Otherwise you get a warning and delete it at ElevenLabs yourself.
+
 ### Live verification
 
 Req 11.2: the speaker reads a random phrase live. This is the only path in `live` mode and the only path for a voice enrolled on behalf of another speaker. In `attestation` mode it stays available ("Verify with a live phrase instead").

@@ -28,7 +28,7 @@ from __future__ import annotations
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, AwareDatetime, Field, model_validator
+from pydantic import AfterValidator, AwareDatetime, Field, model_serializer, model_validator
 
 from ddi_ai.models.base import (
     DomainModel,
@@ -45,6 +45,7 @@ CourseStatus = Literal["draft", "planning", "generating", "review", "published",
 CourseLevel = Literal["beginner", "intermediate", "advanced"]
 LessonType = Literal["intro", "theory", "hands-on", "demo", "lab", "review", "summary"]
 QuestionKind = Literal["multiple_choice", "multi_select", "true_false", "short_answer", "practical"]
+SandboxKind = Literal["install"]
 
 # Bounds from requirements.md
 MIN_LESSON_MINUTES = 5  # Req 3.2 / glossary "Lesson"
@@ -207,6 +208,9 @@ class DemoPlan(DomainModel):
     rationale: str = ""
     steps: list[DemoStep] = Field(default_factory=list, max_length=MAX_DEMO_STEPS)  # what to show
     requires_sandbox_execution: bool = False
+    # "install": an install / setup lesson recorded in a clean install sandbox (the tool is not
+    # preinstalled; egress limited to sandbox.install_egress_allowlist). None: a regular sandbox.
+    sandbox_kind: SandboxKind | None = None
 
     @model_validator(mode="after")
     def _kind_rules(self) -> DemoPlan:
@@ -215,6 +219,15 @@ class DemoPlan(DomainModel):
         if self.kind == "generated_video" and not self.rationale.strip():
             raise ValueError("generated_video demos need a rationale")
         return self
+
+    @model_serializer(mode="wrap")
+    def _omit_default_sandbox_kind(self, handler):  # type: ignore[no-untyped-def]
+        """Leave ``sandbox_kind`` out while it is None, so course.json files and the lesson
+        fingerprints of existing courses stay byte-identical (no cache invalidation)."""
+        data = handler(self)
+        if isinstance(data, dict) and data.get("sandbox_kind") is None:
+            data.pop("sandbox_kind", None)
+        return data
 
 
 class PracticePlan(DomainModel):

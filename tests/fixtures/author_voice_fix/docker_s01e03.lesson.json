@@ -1,0 +1,34 @@
+{
+  "id": "s01e03",
+  "title": "Installing Docker",
+  "short_title": "Installing and verifying Docker",
+  "type": "hands-on",
+  "practical": true,
+  "duration_minutes": 8,
+  "summary": "Docker Desktop on Windows and Mac, or Engine packages on Linux such as Ubuntu; verify the installation from the command line.",
+  "learning_outcome_ids": [
+    "lo-installing-docker"
+  ],
+  "prerequisites": [
+    "s01e01"
+  ],
+  "demo": {
+    "kind": "worked_example",
+    "rationale": "installers vary by OS and cannot be run in a sandbox; walk through the steps",
+    "steps": [
+      "choose Desktop or Engine by OS",
+      "install",
+      "verify from the command line"
+    ],
+    "requires_sandbox_execution": false
+  },
+  "practice": {
+    "modality": "terminal_sandbox",
+    "rationale": "the verification step can be checked for real",
+    "task": "Run docker --version and docker info and confirm Docker responds.",
+    "auto_validatable": true,
+    "validator_hint": "docker --version output is present and docker info succeeds",
+    "rubric": [],
+    "physical_practice_note": null
+  }
+}

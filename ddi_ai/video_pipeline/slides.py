@@ -31,6 +31,14 @@ Backgrounds (``video.backgrounds``, :class:`BackgroundSettings`):
 
 Code and terminal panels stay solid.
 
+Lesson progress indicator (``progress=(step, total)`` on every template,
+bugfix 2.10): a thin bar along the top of the slide, filled to
+``(step + 1) / total`` (:func:`progress_fraction`). It is a graphic only (no
+words, so on-screen word counts and slide dwell are unchanged). Its colour is
+the first brand colour (theme ``accent``, ``accent_2``, theme text colour) that
+reaches 4.5:1 against every sample behind the bar; when none does, a scrim
+panel is added as for text. It is recorded as a ``progress`` contrast check.
+
 Fonts: Fraunces (headings) and Inter (body) when their font files are present
 under ``assets/fonts/``; otherwise the kit's fallbacks found on the system
 (Georgia / Segoe UI / Arial / DejaVu), else Pillow's bundled default font.
@@ -99,6 +107,13 @@ PANEL_ALPHAS = (0.45, 0.6, 0.75, 0.9, 1.0)
 # averages, so single pixels may differ slightly.
 CONTRAST_MARGIN = 0.1
 SAMPLE_BLOCK = 8
+
+# Lesson progress indicator (bugfix 2.10): a thin bar above the heading / logo area.
+PROGRESS_BOX = (MARGIN, 36, WIDTH - MARGIN, 46)
+PROGRESS_OUTLINE = 2
+# Bump when slide drawing changes so stored lesson videos re-render (part of the video fingerprint).
+# 1: lesson progress indicator.
+SLIDE_RENDER_VERSION = 1
 
 FontKind = Literal["heading", "body", "mono"]
 Font = ImageFont.FreeTypeFont | ImageFont.ImageFont
@@ -847,6 +862,35 @@ class _Canvas:
         accent = _rgb(self.style.accent)
         self.later(lambda image, draw: draw.rectangle([0, 0, ACCENT_BAR, HEIGHT], fill=accent))
 
+    def progress(self, step: int, total: int) -> None:
+        """Lesson progress bar at :data:`PROGRESS_BOX`, filled to :func:`progress_fraction` (bugfix 2.10).
+
+        Colour: the first of the theme ``accent``, ``accent_2`` and text colour (brand kit only)
+        reaching 4.5:1 against every sample behind the bar; otherwise :meth:`fit` adds a scrim.
+        """
+        fraction = progress_fraction(step, total)
+        box = PROGRESS_BOX
+        samples = _samples(self.bg, _clamp_box(box))
+        target = AA_TEXT if len(samples) <= 1 else AA_TEXT + CONTRAST_MARGIN
+
+        def reaches(color: str) -> bool:
+            lum = _lum(_rgb(color))
+            return all(_ratio(lum, s[0]) >= target for s in samples)
+
+        brand = (self.style.accent, self.style.accent_2, self.style.text)
+        chosen = next((c.lower() for c in brand if reaches(c)), None)
+        if chosen is None:
+            chosen = self.fit(self.style.text, box)
+        x0, y0, x1, y1 = box
+        filled = x0 + round((x1 - x0) * fraction)
+
+        def draw_bar(draw: ImageDraw.ImageDraw, color: str) -> None:
+            rgb = _rgb(color)
+            draw.rectangle([x0, y0, x1, y1], outline=rgb, width=PROGRESS_OUTLINE)
+            draw.rectangle([x0, y0, filled, y1], fill=rgb)
+
+        self._item("progress", self.style.text, chosen, box, draw_bar)
+
     def logo(self, box: tuple[int, int, int, int], align: Literal["right", "center"] = "right") -> None:
         """Logo variant picked against the average final background color in ``box``."""
         kit = self.style.kit
@@ -939,18 +983,42 @@ def _block(canvas: _Canvas, lines: Sequence[str], font: Font, x: float, y: float
     return canvas.lines([(x, line) for line in lines], font, y, fill, element)
 
 
+def progress_fraction(step: int, total: int) -> float:
+    """Share of the lesson shown as done on slide ``step`` (0-based) of ``total``: ``(step + 1) / total``."""
+    for name, value in (("step", step), ("total", total)):
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise TypeError(f"progress {name} must be a whole number, got {value!r}")
+    if total < 1 or not 0 <= step < total:
+        raise ValueError(f"progress step {step} is outside 0..{total - 1}")
+    return (step + 1) / total
+
+
+def _progress(canvas: _Canvas, progress: tuple[int, int] | None) -> None:
+    if progress is not None:
+        canvas.progress(*progress)
+
+
 # ================================================================ templates
 
 
 def render_title_card(
-    style: SlideStyle, *, title: str, subtitle: str = "", label: str = "", lesson: str = "", slide_index: int = 0
+    style: SlideStyle,
+    *,
+    title: str,
+    subtitle: str = "",
+    label: str = "",
+    lesson: str = "",
+    slide_index: int = 0,
+    progress: tuple[int, int] | None = None,
 ) -> SlideRender:
     """Lesson title card: label (e.g. ``Lesson s01e01``), title, course title, logo top-right.
 
     ``lesson`` / ``slide_index`` select the background (deterministic per lesson and slide).
+    ``progress`` = ``(step, total)`` draws the lesson progress bar (None: no bar).
     """
     c = _Canvas(style, "title_card", lesson=lesson, slide_index=slide_index)
     c.accent_bar()
+    _progress(c, progress)
     c.logo((WIDTH - MARGIN - 420, 70, WIDTH - MARGIN, 210))
     max_w = WIDTH - 2 * MARGIN
     y = 360.0
@@ -974,10 +1042,12 @@ def render_concept(
     reveal: int | None = None,
     lesson: str = "",
     slide_index: int = 0,
+    progress: tuple[int, int] | None = None,
 ) -> SlideRender:
     """Heading + bullets. ``reveal`` shows only the first n bullets (progressive animation)."""
     c = _Canvas(style, "concept", lesson=lesson, slide_index=slide_index)
     c.accent_bar()
+    _progress(c, progress)
     c.logo((WIDTH - MARGIN - 220, HEIGHT - 150, WIDTH - MARGIN, HEIGHT - 60))
     max_w = WIDTH - 2 * MARGIN
     f_head = style.fonts.get("heading", 72)
@@ -1027,10 +1097,12 @@ def render_code(
     language: str = "",
     lesson: str = "",
     slide_index: int = 0,
+    progress: tuple[int, int] | None = None,
 ) -> SlideRender:
     """Code highlight: solid dark panel over the slide background, monospace lines with token colors."""
     c = _Canvas(style, "code", lesson=lesson, slide_index=slide_index)
     c.accent_bar()
+    _progress(c, progress)
     max_w = WIDTH - 2 * MARGIN
     f_head = style.fonts.get("heading", 60)
     y = _block(c, wrap_text(heading, f_head, max_w, 1), f_head, MARGIN, 80, style.text, "heading") + 24
@@ -1090,11 +1162,18 @@ def render_code(
 
 
 def render_outro(
-    style: SlideStyle, *, course_title: str = "", closing: str = "", lesson: str = "", slide_index: int = 0
+    style: SlideStyle,
+    *,
+    course_title: str = "",
+    closing: str = "",
+    lesson: str = "",
+    slide_index: int = 0,
+    progress: tuple[int, int] | None = None,
 ) -> SlideRender:
     """Outro: logo, brand name / tagline / website from the kit, course title."""
     c = _Canvas(style, "outro", lesson=lesson, slide_index=slide_index)
     c.accent_bar()
+    _progress(c, progress)
     c.logo((WIDTH // 2 - 360, 150, WIDTH // 2 + 360, 470), align="center")
     kit = style.kit
     y = 540.0
@@ -1166,6 +1245,8 @@ def slide_frames(pace: Any, words: int, narration_s: float, fps: int, *, frames:
 __all__ = [
     "BACKGROUNDS_DIR",
     "HEIGHT",
+    "PROGRESS_BOX",
+    "SLIDE_RENDER_VERSION",
     "WIDTH",
     "BackgroundSettings",
     "ContrastCheck",
@@ -1182,6 +1263,7 @@ __all__ = [
     "find_background_images",
     "find_fonts",
     "pick_background_image",
+    "progress_fraction",
     "render_code",
     "render_concept",
     "render_outro",
