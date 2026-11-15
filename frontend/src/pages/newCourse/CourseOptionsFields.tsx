@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom';
 import { PROGRAM_LIMITS } from '../../api/courses';
 import type { ProviderVoice, VoiceProfileSummary } from '../../api/voice';
 import {
-  COURSE_VOICE_MODES,
+  courseVoiceModes,
+  luimVoiceTitle,
   type CourseFormErrors,
   type CourseFormValues,
 } from '../newCourseForm';
@@ -14,6 +15,8 @@ export interface CourseOptionsProps {
   values: CourseFormValues;
   errors: CourseFormErrors;
   set: SetCourseField;
+  /** The Org Product_Name, used in the Luim narrator choice (useOrgProductName in the page). */
+  productName: string;
   /** The caller's active voice profiles. */
   voices: VoiceProfileSummary[];
   /** Why the voice profiles could not be loaded, or null. */
@@ -33,6 +36,7 @@ export function narratorLabel(
   values: CourseFormValues,
   voices: VoiceProfileSummary[],
   providerVoices: ProviderVoice[] | null,
+  productName: string,
 ): string {
   if (values.voiceMode === 'profile') {
     return voices.find((v) => v.id === values.voiceProfileId)?.name ?? 'Choose a voice profile';
@@ -40,7 +44,7 @@ export function narratorLabel(
   if (values.voiceMode === 'provider') {
     return providerVoices?.find((v) => v.id === values.providerVoiceId)?.name ?? 'Choose a library voice';
   }
-  return 'Let Luim choose';
+  return luimVoiceTitle(productName);
 }
 
 /**
@@ -163,7 +167,7 @@ function NarratorChoice(props: CourseOptionsProps) {
         name="voiceMode"
         legend="Narrator voice"
         value={values.voiceMode}
-        options={COURSE_VOICE_MODES}
+        options={courseVoiceModes(props.productName)}
         onChange={(v) => set('voiceMode', v)}
         error={errors.voiceMode}
       />

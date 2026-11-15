@@ -48,20 +48,34 @@ export const VISUAL_STYLES: { value: VisualStyle; title: string; description: st
   { value: 'solid', title: 'Solid', description: 'Plain brand-colour slides, minimal decoration.' },
 ];
 
-/** The narrator choices of the Course options (`voice.mode`). */
-export const COURSE_VOICE_MODES: { value: VoiceMode; title: string; description: string }[] = [
-  { value: 'luim', title: 'Let Luim choose', description: 'Luim picks the narrator for this course.' },
-  {
-    value: 'profile',
-    title: 'One of my voice profiles',
-    description: 'Narrate with one of your active voice profiles.',
-  },
-  {
-    value: 'provider',
-    title: 'A voice from the library',
-    description: 'Narrate with an ElevenLabs voice linked to one of your voice profiles.',
-  },
-];
+/** The narrator choices of the Course options (`voice.mode`), in display order. */
+export const VOICE_MODES: readonly VoiceMode[] = ['luim', 'profile', 'provider'];
+
+/** Title of the narrator choice that lets the product choose. Named with the Org Product_Name. */
+export const luimVoiceTitle = (productName: string): string => `Let ${productName} choose`;
+
+/** The narrator choices with their titles. `productName` is the Org Product_Name (useOrgProductName). */
+export function courseVoiceModes(
+  productName: string,
+): { value: VoiceMode; title: string; description: string }[] {
+  return [
+    {
+      value: 'luim',
+      title: luimVoiceTitle(productName),
+      description: `${productName} picks the narrator for this course.`,
+    },
+    {
+      value: 'profile',
+      title: 'One of my voice profiles',
+      description: 'Narrate with one of your active voice profiles.',
+    },
+    {
+      value: 'provider',
+      title: 'A voice from the library',
+      description: 'Narrate with an ElevenLabs voice linked to one of your voice profiles.',
+    },
+  ];
+}
 
 export interface CourseFormValues {
   program: string;

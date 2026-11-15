@@ -8,6 +8,7 @@ recommendations still use the production scoring code and real ``CatalogueEntry`
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from types import SimpleNamespace
 
@@ -24,7 +25,7 @@ from ddi_ai.llm.errors import LLMConfigError
 
 
 LEARNER = Subject(user_id="0b8f3c1e-6a59-4c1c-9a57-2f2b8f0d6d11", role="student", email_verified=True)
-CONFIG = SimpleNamespace(assistant=SimpleNamespace(max_message_chars=200))
+CONFIG = SimpleNamespace(app=SimpleNamespace(name="Luim"), assistant=SimpleNamespace(max_message_chars=200))
 
 
 class FakeLLM:
@@ -224,3 +225,28 @@ async def test_guard_rejects_unheld_price_without_showing_the_value() -> None:
     assert turn.message == REFUSAL_MESSAGE
     assert "$10" not in turn.message
     assert turn.recommendations == ()
+
+
+def assert_product_name_is_data_only(system_prompt: str, product_name: str) -> None:
+    """The name is a JSON field in the advisor data block and absent from the instruction text."""
+    # The instruction sentence also mentions "<advisor_data> as product_name", so anchor on the JSON
+    # object that opens the data block.
+    instructions, _, rest = system_prompt.partition("<advisor_data>{")
+    data_json, _, _ = ("{" + rest).partition("</advisor_data>")
+    assert product_name not in instructions
+    assert json.loads(data_json)["product_name"] == product_name
+
+
+async def test_system_prompt_names_the_org_product_and_falls_back_to_the_app_name() -> None:
+    async def org_names() -> SimpleNamespace:
+        return SimpleNamespace(product_name="Acme Learn")
+
+    named = FakeLLM()
+    service = AdvisorService(llm=named, guard=RecordingGuard(), listed=[], names=org_names)
+    await service.turn(LEARNER, CourseBrief(), "I want help choosing a course", CONFIG)
+    assert_product_name_is_data_only(named.calls[0][0]["content"], "Acme Learn")
+
+    fallback = FakeLLM()
+    service = AdvisorService(llm=fallback, guard=RecordingGuard(), listed=[])
+    await service.turn(LEARNER, CourseBrief(), "I want help choosing a course", CONFIG)
+    assert_product_name_is_data_only(fallback.calls[0][0]["content"], "Luim")

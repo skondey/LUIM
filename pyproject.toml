@@ -2,24 +2,19 @@
 requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
+# The lock files (requirements*.txt, generated with hashes) are the single source of dependency pins.
+# This package declares no dependencies and installs without them. CI and the Dockerfile install from the locks.
 [project]
 name = "ddi-ai"
 version = "0.1.0"
 description = "DDI-Ai: autonomous course creator that turns a program name into a narrated video course series"
 readme = "README.md"
 requires-python = ">=3.11"
-# Exact runtime pins live in requirements.txt; dev/test pins in requirements-dev.txt.
-dynamic = ["dependencies", "optional-dependencies"]
 
 [project.scripts]
 # Task 27: `luim make "Docker"`. `ddi` is the deprecated alias of `luim` (Req 34.3, 34.4).
 luim = "ddi_ai.cli.main:main"
 ddi = "ddi_ai.cli.legacy_alias:main"
-
-[tool.setuptools.dynamic]
-dependencies = { file = ["requirements.txt"] }
-optional-dependencies.dev = { file = ["requirements-dev.txt"] }
-optional-dependencies.voice = { file = ["requirements-voice.txt"] }
 
 [tool.setuptools.packages.find]
 include = ["ddi_ai*"]

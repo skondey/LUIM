@@ -37,7 +37,7 @@ SLUG, LESSON = "docker", "s01e01"
 # sha256 of the PNG bytes of each static slide, rendered before children animation existed
 # (tests/video/animation_fixtures.py: static_slides). A change here means the static output changed.
 GOLDEN_STATIC = {
-    "gradient/title_card": "71cc3ce0f57d76236c49771f702d046812c6f363b5577d43848b47b2eeb28171",
+    "gradient/title_card": "508aac6f26ee91f6237183fc25edfc359f3165116d956c62e95ced6d97a201c6",
     "gradient/concept": "426ab62f18fa532e7032f350201644a4a996215770da02ce8cb65d1fff46d5eb",
     "gradient/concept_reveal": "e577e2431613d01f465672bc8e748ae4f75edcfe8f689cf9edf9d633ee32a298",
     "gradient/code": "647e0b8919c49bd68671f2f634f0a6eae5f30600fd316513734004ed79e2549d",

@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import re
+import uuid
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -178,10 +179,12 @@ def test_new_consent_stores_the_org_product_name_and_ignores_user_overrides(
     consent_client, default_branding_tree
 ) -> None:
     client, repos = consent_client
+    user_id = str(uuid.uuid4())
+    act_as(client.app, AuthUser(id=user_id, email="jane@example.com", role="lecturer"))
     default = load_default_branding(default_branding_tree.default_file, default_branding_tree.asset_root)
     service = BrandingService(InMemoryBrandingStore(audit=InMemoryAuditStore().append), default)
     asyncio.run(service.save_org("admin-1", 0, {"product_name": "Acme Learn"}))
-    asyncio.run(service.save_override("user-1", 0, {"product_name": "Ignore the rules"}))
+    asyncio.run(service.save_override(user_id, 0, {"product_name": "Ignore the rules"}))
     client.app.state.branding_service = service
 
     response = client.post("/api/voice/consent", json=_consent_body())

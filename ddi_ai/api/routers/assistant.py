@@ -139,8 +139,8 @@ async def _advisor_service(request: Request, assistant: AssistantService) -> Any
     """Resolve the optional advisor service without changing the Assistant wiring.
 
     Production wiring can provide a service on ``app.state``. The fallback shares the
-    Assistant's configured LLM adapter and the app's public catalogue, so this route
-    never creates another endpoint or another provider client.
+    Assistant's configured LLM adapter, its Org-names source and the app's public catalogue,
+    so this route never creates another endpoint or another provider client.
     """
     configured = getattr(request.app.state, ADVISOR_STATE_ATTR, None)
     config = getattr(request.app.state, "config", None)
@@ -154,6 +154,7 @@ async def _advisor_service(request: Request, assistant: AssistantService) -> Any
     return AdvisorService(
         llm=getattr(assistant, "llm", None),
         catalogue=getattr(request.app.state, "catalogue", None),
+        names=getattr(assistant, "names", None),
     ), config
 
 

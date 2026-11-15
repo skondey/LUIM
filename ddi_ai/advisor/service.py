@@ -93,11 +93,20 @@ class AdvisorService:
         listed: Iterable[Any] | Callable[[], Any] | None = None,
         *,
         catalogue: _CatalogueSource | Any | None = None,
+        names: Callable[[], Awaitable[Any]] | None = None,
     ) -> None:
         self.llm = llm
         self.guard = guard
         self.listed = listed
         self.catalogue = catalogue
+        # The Assistant's Org-names source (``OrgNames``); without it the configured app name is used.
+        self.names = names
+
+    async def _product_name(self, config: Any) -> str:
+        """The Org Product_Name the Assistant resolves, else the configured ``app.name``."""
+        if self.names is not None:
+            return (await self.names()).product_name
+        return config.app.name
 
     async def turn(
         self,
@@ -133,9 +142,10 @@ class AdvisorService:
             )
 
         slot = next_slot(brief)
-        system_prompt = build_advisor_prompt(slot, brief)
+        product_name = await self._product_name(config)
+        system_prompt = build_advisor_prompt(slot, brief, product_name)
         try:
-            reply = await self._reply(subject, brief, text, slot, config)
+            reply = await self._reply(subject, brief, text, slot, config, product_name)
         except (LLMConfigError, LLMAccountError) as exc:
             logger.error("advisor: AI provider is not configured (%s)", type(exc).__name__)
             return AdvisorTurn(
@@ -209,11 +219,17 @@ class AdvisorService:
         return check_message(message, max_chars)
 
     async def _reply(
-        self, subject: Subject, brief: CourseBrief, message: str, slot: Slot | None, config: Any
+        self,
+        subject: Subject,
+        brief: CourseBrief,
+        message: str,
+        slot: Slot | None,
+        config: Any,
+        product_name: str,
     ) -> AssistantResponse:
         del subject  # the subject is used by the guard; no identity data enters the advisor prompt
         llm = self.llm or LLMClientAssistant(config)
-        messages = build_messages(slot, brief, message)
+        messages = build_messages(slot, brief, message, product_name)
 
         stream = getattr(llm, "stream", None)
         if callable(stream):

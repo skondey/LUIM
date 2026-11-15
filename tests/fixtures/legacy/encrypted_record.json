@@ -1,10 +1,10 @@
 {
   "aad": "users.email.5f0e7c1a-3b2d-4e8f-9a61-0000000000d4",
   "category": "email",
-  "ciphertext": "AVPXZcXha4ap1W506HnlCaIMdtY4Ds+MWxZMbtdksc3aVMDJIUOclmJ/joO6zL5RHVkC0hA=",
+  "ciphertext": "ATyFT8Ou5+yGRWEJp9MQIqIjtY/AW1RAvkXcQYW3N6DXzh1q7e1IMk3sCIWfo67i0GeppU8=",
   "column": "email",
   "expected_plaintext": "legacy.user@example.test",
   "row_id": "5f0e7c1a-3b2d-4e8f-9a61-0000000000d4",
   "table": "users",
-  "wrapped_dek": "Af2D2zKKyc2IBPyKCRVqzcugP9MKT7vKyEg54XPEKZ6HbHGMoWbESkt/3vJSRXzGm28YaQfpvS97B/dfww=="
+  "wrapped_dek": "AULrNydQtATqcmBbogw8JepRgkt+zYLwpy/gc+UOmlGqJp+bVqUqXyVnVLVamfzWAmPPpc7NNlqr1ZrAJw=="
 }

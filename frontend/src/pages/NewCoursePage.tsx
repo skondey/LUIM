@@ -418,6 +418,7 @@ export default function NewCoursePage({ prefill }: { prefill?: Partial<CourseFor
               values={values}
               errors={errors}
               set={set}
+              productName={productName}
               voices={voices}
               voicesError={voicesError}
               providerVoices={providerVoices}
@@ -485,7 +486,7 @@ export default function NewCoursePage({ prefill }: { prefill?: Partial<CourseFor
               <SummaryRow label="Demos">
                 {DEMO_EMPHASIS.find((d) => d.value === values.demoEmphasis)?.title}
               </SummaryRow>
-              {!isLearner && <SummaryRow label="Narrator">{narratorLabel(values, voices, providerVoices)}</SummaryRow>}
+              {!isLearner && <SummaryRow label="Narrator">{narratorLabel(values, voices, providerVoices, productName)}</SummaryRow>}
               <SummaryRow label="Animated lessons">{onOff(values.childrenAnimation)}</SummaryRow>
               {!isLearner && (
                 <SummaryRow label="Certification">

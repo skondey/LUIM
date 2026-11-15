@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api/client';
+import { bundledDefault } from '../branding/bundled';
+import { productNameOf } from '../branding/strings';
 import {
-  COURSE_VOICE_MODES,
   DEFAULT_COURSE_FORM,
   courseOptionErrors,
+  courseVoiceModes,
   firstErrorField,
   parseList,
   toCourseOptions,
@@ -13,6 +15,9 @@ import {
   validateCourseForm,
   type CourseFormValues,
 } from './newCourseForm';
+
+/** The Product_Name the form resolves before any Org value arrives: the bundled Default_Branding name. */
+const productName = productNameOf(bundledDefault()?.values ?? {});
 
 const form = (over: Partial<CourseFormValues> = {}): CourseFormValues => ({
   ...DEFAULT_COURSE_FORM,
@@ -53,8 +58,8 @@ describe('course option defaults', () => {
   });
 
   it('lists the three narrator choices in the order Luim, profile, library', () => {
-    expect(COURSE_VOICE_MODES.map((m) => [m.value, m.title])).toEqual([
-      ['luim', 'Let Luim choose'],
+    expect(courseVoiceModes(productName).map((m) => [m.value, m.title])).toEqual([
+      ['luim', `Let ${productName} choose`],
       ['profile', 'One of my voice profiles'],
       ['provider', 'A voice from the library'],
     ]);

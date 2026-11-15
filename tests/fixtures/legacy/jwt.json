@@ -5,8 +5,8 @@
   "issued_at": "2027-03-01T09:00:00+00:00",
   "issuer": "ddi-ai",
   "kid": "env-1",
-  "session_id": "c7340300-f04b-44dd-871e-8e1c8804abd0",
-  "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImVudi0xIiwidHlwIjoiSldUIn0.eyJzdWIiOiI1ZjBlN2MxYS0zYjJkLTRlOGYtOWE2MS0wMDAwMDAwMDAwYTEiLCJzaWQiOiJjNzM0MDMwMC1mMDRiLTQ0ZGQtODcxZS04ZTFjODgwNGFiZDAiLCJlcCI6MCwidHlwZSI6ImFjY2VzcyIsImlzcyI6ImRkaS1haSIsImlhdCI6MTgwMzg5MTYwMCwiZXhwIjoxODAzODkyNTAwLCJqdGkiOiI5OWVjNzBlMTg3NGY0Mjg1YTdjMWZiYjQyMmQ3OGQzZiJ9.V6aavgftt3mnwHopRei3F6e5MgQREbqk8IRvofZjO64",
+  "session_id": "5f7fada3-e2fa-4c3c-87bb-67b810d8f347",
+  "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImVudi0xIiwidHlwIjoiSldUIn0.eyJzdWIiOiI1ZjBlN2MxYS0zYjJkLTRlOGYtOWE2MS0wMDAwMDAwMDAwYTEiLCJzaWQiOiI1ZjdmYWRhMy1lMmZhLTRjM2MtODdiYi02N2I4MTBkOGYzNDciLCJlcCI6MCwidHlwZSI6ImFjY2VzcyIsImlzcyI6ImRkaS1haSIsImlhdCI6MTgwMzg5MTYwMCwiZXhwIjoxODAzODkyNTAwLCJqdGkiOiIwYmRiYjg0ODljMzI0NjI0ODMzYmRhNDZhMmY1YjhiNCJ9.ohaF8qTC4emuRkmd0rhD1XZ_Yj19Ww7o1VdoRG4j_KI",
   "token_type": "access",
   "user_id": "5f0e7c1a-3b2d-4e8f-9a61-0000000000a1"
 }

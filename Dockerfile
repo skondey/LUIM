@@ -21,14 +21,14 @@ WORKDIR /build
 COPY requirements.txt requirements-prod.txt ./
 RUN pip install -r requirements-prod.txt
 
-# pyproject reads all three requirement files (dynamic deps), so they must exist here.
-COPY pyproject.toml README.md requirements-dev.txt requirements-voice.txt ./
+# The package is installed without dependency metadata; the lock files above install the dependencies.
+COPY pyproject.toml README.md ./
 COPY ddi_ai ./ddi_ai
 RUN pip install --no-deps .
 
 # ---------- docker CLI only (sandboxes talk to a Docker daemon; no daemon in this image) ----------
 # Pinned to a specific version, not the floating major tag (scripts/check_pins.py; Req 23.6).
-FROM docker:27.5.1-cli AS dockercli
+FROM docker:29.9.3-cli AS dockercli
 
 # ---------- runtime stage ----------
 FROM python:3.12-slim AS runtime
@@ -42,6 +42,7 @@ ENV PYTHONUNBUFFERED=1 \
     PROMETHEUS_MULTIPROC_DIR=/tmp/prometheus
 
 RUN apt-get update \
+ && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends ffmpeg ca-certificates tini \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 ddi \

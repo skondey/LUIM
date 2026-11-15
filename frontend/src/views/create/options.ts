@@ -4,10 +4,10 @@
  * views offer the same values (Req 9.3).
  */
 import {
-  COURSE_VOICE_MODES,
   DEFAULT_COURSE_FORM,
   DEMO_EMPHASIS,
   LEVELS,
+  VOICE_MODES,
   validateCourseForm,
   type CourseFormValues,
 } from '../../pages/newCourseForm';
@@ -110,7 +110,7 @@ function voiceFromState(
   value: unknown,
 ): Partial<Pick<CourseFormValues, 'voiceMode' | 'voiceProfileId' | 'providerVoiceId'>> | null {
   if (!isRecord(value)) return null;
-  const mode = COURSE_VOICE_MODES.find((option) => option.value === value.mode)?.value;
+  const mode = VOICE_MODES.find((option) => option === value.mode);
   if (mode === 'luim') return { voiceMode: 'luim' };
   if (mode === 'profile') {
     const profileId = voiceIdFromState(value.profile_id);

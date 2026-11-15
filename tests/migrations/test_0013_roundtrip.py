@@ -50,14 +50,13 @@ RUN_COLUMNS = frozenset(
         "previous_run_id",
         "count",
         "pass_mark",
-        "time_limit_minutes",
         "started_at",
-        "deadline_at",
         "status",
         "submitted_at",
         "earned",
         "total",
         "passed",
+        "results",
     }
 )
 RUN_INDEXES = frozenset(

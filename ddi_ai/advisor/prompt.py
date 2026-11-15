@@ -20,7 +20,8 @@ __all__ = [
 ]
 
 
-ADVISOR_SYSTEM_PROMPT = """You are the Luim course advisor inside the existing Assistant.
+ADVISOR_SYSTEM_PROMPT = """You are the course advisor inside the existing Assistant. The product name is in
+<advisor_data> as product_name; use that value wherever the product is named.
 
 Interview the learner in this order: learning topic, reason for learning it, and
 professional goal. Ask exactly one concise question for the first missing slot. Do
@@ -55,14 +56,17 @@ def _brief_data(brief: CourseBrief) -> dict[str, Any]:
     }
 
 
-def build_advisor_prompt(slot: Slot | None, brief: CourseBrief) -> str:
+def build_advisor_prompt(slot: Slot | None, brief: CourseBrief, product_name: str) -> str:
     """Build the advisor system prompt with the current slot and learner brief.
 
-    The brief is encoded as JSON and labelled data.  Escaping angle brackets prevents
-    learner text from closing the data marker used by the Assistant prompt rules.
+    ``product_name`` is the Org product name. It is sent as a JSON field inside the data block,
+    never in the instruction text. The brief is encoded as JSON and labelled data.  Escaping angle
+    brackets prevents learner or product text from closing the data marker used by the Assistant
+    prompt rules.
     """
     slot_value = slot.value if slot is not None else "recommendation"
-    data = json.dumps(_brief_data(brief), ensure_ascii=False, separators=(",", ":"))
+    payload = {"product_name": product_name, **_brief_data(brief)}
+    data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     data = data.replace("<", "\\u003c").replace(">", "\\u003e")
     return (
         f"{ADVISOR_SYSTEM_PROMPT}\n\n"
@@ -72,9 +76,11 @@ def build_advisor_prompt(slot: Slot | None, brief: CourseBrief) -> str:
     )
 
 
-def build_messages(slot: Slot | None, brief: CourseBrief, message: str) -> list[Mapping[str, str]]:
+def build_messages(
+    slot: Slot | None, brief: CourseBrief, message: str, product_name: str
+) -> list[Mapping[str, str]]:
     """Build the two-message call sent through the existing Assistant LLM adapter."""
     return [
-        {"role": "system", "content": build_advisor_prompt(slot, brief)},
+        {"role": "system", "content": build_advisor_prompt(slot, brief, product_name)},
         {"role": "user", "content": message},
     ]

@@ -1,0 +1,10 @@
+2025-01-15 09:00:01 INFO  service started
+2025-01-15 09:00:05 INFO  connected to database
+2025-01-15 09:02:13 WARN  slow query took 1200ms
+2025-01-15 09:03:40 ERROR payment provider timed out
+2025-01-15 09:04:02 INFO  retrying payment
+2025-01-15 09:04:09 ERROR payment provider timed out
+2025-01-15 09:10:55 INFO  user 42 logged in
+2025-01-15 09:12:30 ERROR disk usage above 90 percent
+2025-01-15 09:15:00 INFO  nightly report queued
+2025-01-15 09:20:17 WARN  cache miss rate high

@@ -91,7 +91,7 @@ def test_0012_is_the_single_head_after_0011() -> None:
     cfg = Config(str(REPO_ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(REPO_ROOT / "migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0012"]
+    assert script.get_heads() == ["0013"]
     assert script.get_revision("0012").down_revision == "0011"
 
 
