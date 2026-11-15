@@ -1,4 +1,4 @@
-# DDI-Ai base configuration: shared defaults for every profile.
+# LUIM base configuration: shared defaults for every profile.
 # Profile overlays in config/profiles/<profile>.yaml are deep-merged on top,
 # then environment variables, then explicit overrides. See config/README.md.
 #
@@ -6,7 +6,7 @@
 # A top-level `secrets:` section is rejected by the loader.
 
 app:
-  name: DDI-Ai
+  name: LUIM              # application name (API docs, CLI help, alert subject, User-Agents); 1-40 characters
   environment: development
   log_level: INFO
   debug: false
@@ -135,6 +135,7 @@ voice:
     model: eleven_turbo_v2_5
     stability: 0.5
     similarity_boost: 0.75
+    style: 0.0
     base_url: https://api.elevenlabs.io
     output_format: mp3_44100_128   # <codec>_<sample_rate>[_<kbps>]
     timeout_seconds: 60
@@ -205,6 +206,12 @@ video:
     overlay_opacity: 0.55 # theme-colour wash over photos so text keeps WCAG AA contrast
     blur_radius: 6        # Gaussian blur of photos (px)
     vary_per_slide: true  # false: one background per lesson
+  # Animated slides for run param children_animation (style "children": animated GIF logo on
+  # title cards and outro, slow background zoom / drift, text fade-in). Frame budget:
+  animation:
+    fps: 12                   # logo / motion frame clock; capped at video.fps
+    max_frames_per_slide: 120 # most PNG frames one slide renders; a longer GIF is sampled evenly to this
+    max_total_frames: 3600    # most PNG frames one lesson renders; animated slides share it evenly
   # Technical lessons: at least this share of the lesson is screen_capture demo
   # (narrate-over-demo). 0.0..0.95. Run param demo_emphasis: demo_heavy | balanced (0.35) | off (0).
   demo_ratio_target: 0.7
@@ -316,6 +323,12 @@ execute:
   # reviews whose inputs (script, spec, config, prompt version) are unchanged.
   # true: bypass every such cache and regenerate (costs LLM / image money again).
   force_regenerate: false
+  # practice_exam runs only for runs that ask for certification (certification.enabled).
+  # Question banks per season, then one practice exam drawn from them. Defaults, not guarantees.
+  practice_exam:
+    bank_questions_per_season: 12
+    question_count: 20
+    pass_mark: 0.75
 
 # VERIFY phase. auto_revise: after the first QA pass, rewrite the shots flagged by the
 # accuracy review (Scriptwriter.revise), re-narrate + re-render those lessons, re-run QA.
@@ -405,6 +418,7 @@ email:
   smtp_host: null                  # OPERATOR
   smtp_port: null                  # OPERATOR, 1..65535
   from_address: null               # OPERATOR, e.g. no-reply@example.com
+  require_tls: true                # true: STARTTLS or implicit TLS required; false is dev-only (refused in prod)
 
 billing:
   provider: stripe                 # stripe | fake (development only; refused in prod)
@@ -457,3 +471,33 @@ security:
   cors_origins: null               # OPERATOR (prod): exact scheme://host[:port] list, never '*'
   max_body_mb: 1
   voice_upload_max_mb: 200
+
+# ======================================================================
+# Branding and learning records (spec: luim-rebrand-and-custom-branding).
+# Relative paths resolve against the repository root (/app in images).
+# ======================================================================
+
+branding:
+  default_file: config/branding/default.json
+  asset_root: .                      # Default image paths resolve against this (repo root; /app in images)
+  icon_set_file: config/branding/icon_set.json
+  srgb_table_file: config/branding/srgb_linear.json
+  font_manifest: assets/fonts/fonts.json
+  allowed_fonts: [DM Sans, Manrope, Inter, Fraunces, Georgia, Arial]
+  asset_max_bytes: 2097152           # 1..10485760
+  asset_max_px: 4096                 # 1..8192
+  asset_gc_min_age_minutes: 60       # 10..1440; GC runs hourly
+  # Default_Branding logo only: an animated GIF is allowed, with these limits (uploads stay PNG/JPEG/WebP).
+  default_logo_max_bytes: 8388608    # 1..16777216
+  default_logo_max_frames: 300       # 1..600
+  default_logo_max_pixels: 200000000 # width x height x frames, all frames together; 1..1000000000
+
+learning:
+  write_rate_limit_per_minute: 60    # 1..600 per user
+  search_max_results: 50             # 1..500
+  search_max_query_chars: 200        # 1..1000
+
+research:
+  # Optional OPERATOR (Open Question 12): contact URL or email address carried in the research
+  # client User-Agent. null: app.public_base_url is used; both unset: no contact, startup warns.
+  user_agent_contact: null

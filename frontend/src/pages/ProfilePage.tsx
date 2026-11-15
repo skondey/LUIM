@@ -105,7 +105,7 @@ export default function ProfilePage() {
                 aria-readonly="true"
                 value={user?.email ?? ''}
                 aria-describedby="profile-email-hint"
-                className="field-input bg-brand-surface text-slate-700"
+                className="field-input bg-panel text-slate-700"
               />
               <p id="profile-email-hint" className="field-hint">
                 Ask an admin to change your sign-in email.

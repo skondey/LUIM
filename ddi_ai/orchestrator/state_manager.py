@@ -37,6 +37,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
+from ddi_ai.compat.legacy_names import RUN_KEY_PREFIX
 from ddi_ai.models.base import utc_now
 from ddi_ai.models.run import Checkpoint, GenerationRun
 from ddi_ai.utils.urls import mask_url
@@ -44,7 +45,7 @@ from ddi_ai.utils.urls import mask_url
 if TYPE_CHECKING:  # pragma: no cover
     import redis
 
-DEFAULT_KEY_PREFIX = "ddi:run:"
+DEFAULT_KEY_PREFIX = RUN_KEY_PREFIX
 DEFAULT_SOCKET_TIMEOUT_SECONDS = 3.0
 
 

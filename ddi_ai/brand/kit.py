@@ -1,4 +1,4 @@
-"""Desert Diamond brand kit: models, loader, subject themes, contrast helpers.
+"""LUIM brand kit: models, loader, subject themes, contrast helpers.
 
 The kit is a fixed identity (name, logo, fonts, navy/gold anchors) plus a
 per-course *subject theme* (accent colors and backgrounds) chosen from the
@@ -17,8 +17,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
 
-# research_models does not import ddi_ai.brand, so this cannot be circular.
+# Neither research_models nor the shared contrast module imports ddi_ai.brand, so neither is circular.
 from ddi_ai.agents.research_models import DOMAINS as RESEARCH_DOMAINS
+from ddi_ai.branding import contrast as _contrast
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_KIT_PATH = REPO_ROOT / "discovery" / "brand_kit.json"
@@ -94,6 +95,8 @@ class LogoVariant(_Model):
     use_on: Literal["light", "dark"]
     status: str = "unprepared"
     note: str | None = None
+    # Pixel copy of an opaque Logo (Part G): scored with logo_colors.blue, like full_color.
+    plated: bool = False
     # Set by pick_logo: draw the logo on a light rounded plate because no
     # variant reaches 3:1 against the background.
     needs_plate: bool = False
@@ -192,7 +195,7 @@ def load_brand_kit(path: str | Path | None = None, root: str | Path | None = Non
 #   * finance uses "business" (no separate finance palette).
 #   * education uses "humanities": teaching/pedagogy sits with the
 #     scholarly, discussion-based subjects and there is no education palette.
-#   * gemology uses "default": the Desert Diamond navy/gold identity already
+#   * gemology uses "default": the kit's navy/gold identity already
 #     suits gems and diamonds, so no extra palette is needed.
 DOMAIN_TO_THEME: dict[str, str] = {
     "software": "technology",
@@ -384,21 +387,17 @@ def _rgb(hex_color: str) -> tuple[int, int, int]:
 
 
 def relative_luminance(hex_color: str) -> float:
-    """WCAG 2.1 relative luminance of an sRGB color."""
-
-    def channel(c: int) -> float:
-        s = c / 255
-        return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
-
-    r, g, b = (channel(c) for c in _rgb(hex_color))
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    """WCAG 2.1 relative luminance of an sRGB color (shared ``ddi_ai.branding.contrast`` table)."""
+    return _contrast.luminance(_rgb(hex_color))
 
 
 def contrast_ratio(hex1: str, hex2: str) -> float:
-    """WCAG contrast ratio in [1, 21], rounded to 2 decimals."""
-    l1, l2 = relative_luminance(hex1), relative_luminance(hex2)
-    hi, lo = max(l1, l2), min(l1, l2)
-    return round((hi + 0.05) / (lo + 0.05), 2)
+    """WCAG contrast ratio in [1, 21], rounded down to 2 decimals.
+
+    Delegates to ``ddi_ai.branding.contrast`` so the video pipeline, the Branding_Service and
+    the Branding_Editor report the same value for the same pair (Req 22.9, decision k).
+    """
+    return _contrast.ratio_2dp(_contrast.ratio(_rgb(hex1), _rgb(hex2)))
 
 
 def text_color_for(background_hex: str, kit: BrandKit | None = None) -> TextColorChoice:
@@ -419,9 +418,14 @@ def _logo_contrast(kit: BrandKit, variant: str, background_hex: str) -> float:
     The full-color logo is judged by its blue ("DIAMOND" wordmark and tagline):
     if the blue disappears, so does the readable part of the logo. The gold
     is the brand's own accent (about 2.2:1 on white by design; WCAG 1.4.11
-    exempts logotypes), so it is not used as the gate.
+    exempts logotypes), so it is not used as the gate. A ``plated`` variant
+    (pixel copy of an opaque Logo) has the same pixels as full-color, so it is
+    judged by the same blue.
     """
-    if variant == "white":
+    logo = kit.logos.get(variant)
+    if logo is not None and logo.plated:
+        color = kit.logo_colors.blue
+    elif variant == "white":
         color = kit.colors.text_on_dark
     elif variant == "black":
         color = "#000000"
@@ -456,3 +460,15 @@ def pick_logo(
         fallback = max(scored, key=lambda s: s[1])[0]
     plate_ratio = _logo_contrast(kit, fallback, "#ffffff")
     return kit.logos[fallback].model_copy(update={"contrast": plate_ratio, "needs_plate": True})
+
+
+def pick_full_logo(kit: BrandKit, background_hex: str) -> LogoVariant:
+    """The full-colour logo for a title card, outro or thumbnail on ``background_hex`` (Req 27.13).
+
+    Always ``full_color``. ``needs_plate`` is True exactly when its contrast is below 3:1, the
+    same comparison ``pick_logo`` makes, so the plate is drawn the same way.
+    """
+    ratio = _logo_contrast(kit, "full_color", background_hex)
+    return kit.logos["full_color"].model_copy(
+        update={"contrast": ratio, "needs_plate": ratio < AA_GRAPHICS}
+    )

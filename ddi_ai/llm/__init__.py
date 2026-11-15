@@ -1,4 +1,4 @@
-"""LLM access for DDI-Ai agents: LiteLLM wrapper, model router, retries, structured output, cost tracking."""
+"""LLM access for LUIM agents: LiteLLM wrapper, model router, retries, structured output, cost tracking."""
 
 from ddi_ai.llm.client import LLMClient, LLMResponse, RetryPolicy, is_transient
 from ddi_ai.llm.errors import (

@@ -8,7 +8,7 @@ interface LevelMeterProps {
 
 function barColor(percent: number, clipping: boolean): string {
   if (clipping || percent >= 95) return 'bg-red-600';
-  if (percent >= 80) return 'bg-brand-gold';
+  if (percent >= 80) return 'bg-accent';
   return 'bg-emerald-600';
 }
 

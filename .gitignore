@@ -13,7 +13,7 @@ __pycache__/
 backups/
 
 # Local file storage (videos, audio, thumbnails)
-storage/
+/storage/
 storage-test/
 
 # Node

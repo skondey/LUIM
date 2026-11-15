@@ -25,7 +25,9 @@ are built by :func:`ddi_ai.api.wiring.startup`; without them the routes answer 5
 
 from __future__ import annotations
 
+import json
 import logging
+from collections.abc import AsyncIterator
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
@@ -35,9 +37,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from ddi_ai.access.gate import require
 from ddi_ai.access.model import Subject
 from ddi_ai.access.registry import PUBLIC
+from ddi_ai.advisor.brief import CourseBrief
+from ddi_ai.advisor.service import AdvisorService, AdvisorTurn
 from ddi_ai.api.routers.auth import client_ip
 from ddi_ai.assistant.handoff import SupportForm, SupportFormError, SupportHandoff, SupportRateLimited
-from ddi_ai.assistant.service import UNAVAILABLE_MESSAGE, AssistantService, Refusal, encode_sse
+from ddi_ai.assistant.service import UNAVAILABLE_MESSAGE, AssistantService, Refusal, ServerEvent, encode_sse
+
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +53,7 @@ SUPPORT_PATH = "/api/support"
 SERVICE_STATE_ATTR = "assistant_service"
 HANDOFF_STATE_ATTR = "support_handoff"
 CONVERSATIONS_STATE_ATTR = "assistant_conversations"
+ADVISOR_STATE_ATTR = "advisor_service"
 NO_STORE = {"Cache-Control": "no-store"}
 SSE_HEADERS = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
 SUPPORT_NOT_SENT = "Your request was not sent. Please try again."
@@ -61,12 +67,19 @@ SUPPORT_POLICY = PUBLIC
 BODY_MESSAGE_MAX = 20_000
 
 
+class AdvisorBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    brief: CourseBrief
+
+
 class MessageBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     message: str = Field(max_length=BODY_MESSAGE_MAX)
     conversation_id: str | None = Field(default=None, max_length=64)
     conversation_token: str | None = Field(default=None, max_length=128)
+    advisor: AdvisorBody | None = None
 
 
 class SupportBody(BaseModel):
@@ -85,6 +98,63 @@ def _json(status: int, body: dict[str, Any], headers: dict[str, str] | None = No
 
 def _assistant_unavailable() -> Response:
     return _json(503, {"error": "assistant_unavailable", "message": UNAVAILABLE_MESSAGE, "support_handoff": True})
+
+
+def _advisor_metadata(turn: AdvisorTurn | Any) -> dict[str, Any]:
+    """Return the public advisor fields without duplicating the assistant message."""
+    if isinstance(turn, AdvisorTurn):
+        payload = turn.to_dict()
+    elif callable(getattr(turn, "to_dict", None)):
+        payload = turn.to_dict()
+    elif isinstance(turn, dict):
+        payload = turn
+    else:
+        payload = {
+            "next_slot": getattr(turn, "next_slot", None),
+            "question": getattr(turn, "question", None),
+            "recommendations": getattr(turn, "recommendations", ()),
+        }
+    return {
+        "next_slot": payload.get("next_slot"),
+        "question": payload.get("question"),
+        "recommendations": payload.get("recommendations", []),
+    }
+
+
+async def _stream_with_advisor(
+    events: AsyncIterator[ServerEvent], turn: AdvisorTurn | Any
+) -> AsyncIterator[ServerEvent]:
+    """Decorate the existing done event; all other Assistant events pass through unchanged."""
+    advisor = _advisor_metadata(turn)
+    async for event in events:
+        if event.event != "done":
+            yield event
+            continue
+        data = event.json()
+        data["advisor"] = advisor
+        yield ServerEvent("done", json.dumps(data, ensure_ascii=False))
+
+
+async def _advisor_service(request: Request, assistant: AssistantService) -> Any:
+    """Resolve the optional advisor service without changing the Assistant wiring.
+
+    Production wiring can provide a service on ``app.state``. The fallback shares the
+    Assistant's configured LLM adapter and the app's public catalogue, so this route
+    never creates another endpoint or another provider client.
+    """
+    configured = getattr(request.app.state, ADVISOR_STATE_ATTR, None)
+    config = getattr(request.app.state, "config", None)
+    if configured is not None:
+        return configured, config
+
+    from ddi_ai.config.loader import get_config
+
+    if config is None:
+        config = get_config()
+    return AdvisorService(
+        llm=getattr(assistant, "llm", None),
+        catalogue=getattr(request.app.state, "catalogue", None),
+    ), config
 
 
 @router.post(MESSAGES_PATH)
@@ -107,7 +177,17 @@ async def post_message(
     )
     if isinstance(result, Refusal):
         return _json(result.status, result.body(), result.headers())
-    return StreamingResponse(encode_sse(service.stream(result)), media_type="text/event-stream", headers=SSE_HEADERS)
+    if body.advisor is None:
+        return StreamingResponse(encode_sse(service.stream(result)), media_type="text/event-stream", headers=SSE_HEADERS)
+
+    try:
+        advisor, config = await _advisor_service(request, service)
+        advisor_turn = await advisor.turn(subject, body.advisor.brief, body.message, config)
+    except Exception as exc:  # noqa: BLE001 - advisor failures fail closed like Assistant provider failures
+        logger.error("advisor turn failed (%s)", type(exc).__name__)
+        return _assistant_unavailable()
+    events = _stream_with_advisor(service.stream(result), advisor_turn)
+    return StreamingResponse(encode_sse(events), media_type="text/event-stream", headers=SSE_HEADERS)
 
 
 @router.post(SUPPORT_PATH, status_code=201)
@@ -161,6 +241,7 @@ async def post_support(
 
 
 __all__ = [
+    "ADVISOR_STATE_ATTR",
     "CONVERSATIONS_STATE_ATTR",
     "HANDOFF_STATE_ATTR",
     "MESSAGES_PATH",

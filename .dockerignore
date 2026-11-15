@@ -20,6 +20,9 @@ storage-test
 backups
 tests
 discovery
+# Reference_Design HTML and scripts stay out of the image; only the Logo, Brand_Mark and hero assets ship.
+design/**
+!design/luim/assets/**
 # The frontend build imports the brand kit through the @brandkit alias.
 !discovery/brand_kit.json
 *.log

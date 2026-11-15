@@ -5,7 +5,7 @@ import { listCourses, type CourseSummary } from '../api/courses';
 import { useAuth } from '../auth/AuthContext';
 import Icon from '../components/layout/Icon';
 import PageHero from '../components/layout/PageHero';
-import { editCoursePath } from '../components/layout/navigation';
+import { editCoursePath } from '../shell/navigation';
 
 type LoadState =
   | { state: 'loading' }
@@ -52,7 +52,7 @@ export default function EditCoursePickerPage() {
         {data.state === 'ready' && data.courses.length === 0 && (
           <p className="card text-sm">
             No courses yet.{' '}
-            <Link to="/courses/new" className="font-semibold text-brand-navy underline">
+            <Link to="/courses/new" className="font-semibold text-fg underline">
               Start a new program
             </Link>
             .

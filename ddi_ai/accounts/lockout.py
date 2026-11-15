@@ -35,6 +35,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
+from ddi_ai.compat.legacy_names import AUTH_KEY_PREFIX
 from ddi_ai.security.ratelimit import RateLimiterUnavailable
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -42,7 +43,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
     from ddi_ai.config.schema import AppConfig
 
-DEFAULT_KEY_PREFIX = "ddi:auth:"
+DEFAULT_KEY_PREFIX = AUTH_KEY_PREFIX
 DEFAULT_SOCKET_TIMEOUT_SECONDS = 2.0
 DEFAULT_THRESHOLD = 5
 FAILURE_WINDOW_SECONDS = 15 * 60

@@ -12,8 +12,9 @@ requires-python = ">=3.11"
 dynamic = ["dependencies", "optional-dependencies"]
 
 [project.scripts]
-# Task 27: `ddi make "Docker"`
-ddi = "ddi_ai.cli.main:app"
+# Task 27: `luim make "Docker"`. `ddi` is the deprecated alias of `luim` (Req 34.3, 34.4).
+luim = "ddi_ai.cli.main:main"
+ddi = "ddi_ai.cli.legacy_alias:main"
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
@@ -42,7 +43,7 @@ exclude_dirs = ["tests", ".venv", "node_modules", "migrations"]
 skips = ["B101"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "scripts/tests"]
 addopts = "-ra"
 # pytest-asyncio: plain `async def test_...` functions run without a marker.
 asyncio_mode = "auto"
@@ -50,6 +51,7 @@ asyncio_default_fixture_loop_scope = "function"
 markers = [
     "integration: needs running Docker services (Postgres/Redis/Docker Engine); skipped if unreachable",
     "e2e: end-to-end tests (tests/e2e); skipped unless DDI_E2E=1",
+    "ffmpeg: needs an ffmpeg executable on PATH; skipped when it is missing",
 ]
 
 [tool.coverage.run]

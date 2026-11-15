@@ -36,17 +36,13 @@ def test_requires_authentication(env) -> None:
     assert env.client.get(_url("quizzes/s01-quiz.json")).status_code == 401
 
 
-def test_file_route_redirects_to_a_signed_media_url(env) -> None:
-    """Stored bytes are no longer streamed by the course route: 307 to ``/api/media/f`` (Req 7.6)."""
+def test_learner_quiz_files_are_returned_as_redacted_json(env) -> None:
+    """Quiz files need a direct learner projection instead of a signed raw-file redirect."""
     uid = env.add_user("lect@example.com", "lecturer")
     r = env.client.get(_url("quizzes/s01-quiz.json"), headers=env.auth(uid), follow_redirects=False)
-    assert r.status_code == 307
-    location = r.headers["location"]
-    assert location.startswith(f"/api/media/f/courses/{SLUG}/quizzes/s01-quiz.json?")
-    assert "u=" in location and "exp=" in location and "sig=" in location
-    assert r.headers["cache-control"] == "no-store" and r.headers["referrer-policy"] == "no-referrer"
-    # The signed URL works on its own, without the Bearer token.
-    assert env.client.get(location).json() == {"questions": []}
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/json")
+    assert r.json() == {"questions": []}
 
 
 def test_learner_without_entitlement_gets_402(env) -> None:
@@ -58,7 +54,7 @@ def test_learner_without_entitlement_gets_402(env) -> None:
 
 def test_serves_file_with_media_type(env) -> None:
     uid = env.add_user("lect@example.com", "lecturer")
-    r = env.client.get(_url("quizzes/s01-quiz.json"), headers=env.auth(uid))  # follows the 307
+    r = env.client.get(_url("quizzes/s01-quiz.json"), headers=env.auth(uid))
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("application/json")
     assert r.json() == {"questions": []}

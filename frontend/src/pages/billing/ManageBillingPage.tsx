@@ -35,7 +35,7 @@ export default function ManageBillingPage() {
   return (
     <main className={PAGE_CLASS}>
       <h1 className={HEADING_CLASS}>Billing</h1>
-      <p className="mt-2 text-slate-700">
+      <p className="mt-2 text-fg">
         Update your payment details, download invoices or cancel your subscription in the billing portal.
       </p>
 
@@ -52,7 +52,7 @@ export default function ManageBillingPage() {
       </div>
 
       {feedback?.kind === 'no_history' && (
-        <p role="status" className="mt-4 rounded border border-slate-200 bg-brand-surface p-3 text-slate-800">
+        <p role="status" className="mt-4 rounded border border-line bg-panel p-3 text-fg">
           <span>{NO_HISTORY_MESSAGE}</span>{' '}
           <Link to="/pricing" className={SECONDARY_LINK_CLASS}>
             See plans
@@ -60,7 +60,7 @@ export default function ManageBillingPage() {
         </p>
       )}
       {feedback?.kind === 'error' && (
-        <p role="alert" className="mt-4 text-red-700">
+        <p role="alert" className="mt-4 text-danger">
           {PORTAL_ERROR_MESSAGE}
         </p>
       )}

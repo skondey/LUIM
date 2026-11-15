@@ -24,7 +24,8 @@ lifespan), and only for profiles other than ``test``:
   builds the :class:`~ddi_ai.accounts.service.AuthService` with its Session
   manager, MFA, lockout and Redis rate limiter (``app.state.auth_service``,
   ``session_manager``, ``auth_rate_limiter``, ``voice_audit``, plus the SQL
-  ``preference_store`` for ``/api/me/preferences``) and runs
+  ``preference_store`` for ``/api/me/preferences`` and ``display_name_store`` for
+  ``/api/me/shell`` and ``/api/me/display-name``) and runs
   :func:`~ddi_ai.accounts.bootstrap.run_startup_bootstrap`.
 * :func:`_wire_admin` (called with the auth wiring) - the Admin_Console services
   (``app.state.admin_service``, ``cap_limits``, ``cap_service``, ``alert_store``,
@@ -34,6 +35,12 @@ lifespan), and only for profiles other than ``test``:
   ``checkout_service``, ``billing_customers``, ``webhook_service``; task 9.14).
 * :func:`_wire_privacy` - ``app.state.export_service`` and ``deletion_service``
   for the privacy routes (task 13.7).
+* :func:`_wire_branding` - ``app.state.branding_service`` over the SQL branding store
+  and the Default_Branding ``create_app`` loaded, plus the startup check of stored Org
+  colours against a replaced Default_Branding (luim task 3.2).
+* :func:`_wire_learning` - ``app.state.learning_service`` over the SQL learning store, the
+  Learning_Catalog, the ``profile`` data key, the Branding_Service and the Display_Name
+  store, for the ``/api/learning`` and ``/api/search`` routes (luim task 5.7).
 * :func:`anomaly_detector` - one Redis-backed detector on ``app.state.anomaly_detector``
   (task 11.5), passed to the Session manager (``on_reuse``), the AuthService (failed
   sign-ins), the webhook service (signature failures) and the export service. The Gate's ``terms`` source is the
@@ -284,7 +291,14 @@ async def _wire_auth(state: Any, config: AppConfig) -> Any:
     from ddi_ai.accounts.breach import BreachChecker
     from ddi_ai.accounts.jwt_keys import JWT_KEY_CATEGORY, JwtKeyring, JwtKeyringError, SqlJwtKeyStore
     from ddi_ai.accounts.lockout import RedisLockout
-    from ddi_ai.accounts.mfa import MFA_CATEGORY, Argon2Hasher, MfaService, RedisMfaChallengeStore, SqlMfaStore
+    from ddi_ai.accounts.mfa import (
+        MFA_CATEGORY,
+        Argon2Hasher,
+        MfaService,
+        RedisMfaChallengeStore,
+        SqlMfaStore,
+        default_issuer,
+    )
     from ddi_ai.accounts.service import (
         EMAIL_CATEGORY,
         PROFILE_CATEGORY,
@@ -340,9 +354,18 @@ async def _wire_auth(state: Any, config: AppConfig) -> Any:
         if service is not None:
             await service.on_mfa_security_event(user_id, kind)
 
+    async def mfa_issuer() -> str:
+        """Org-resolved Product_Name for the authenticator issuer and label (Req 4.1), read per enrolment."""
+        from ddi_ai.api.routers.branding import branding_service_from_state
+
+        service = branding_service_from_state(state)
+        if service is None:  # no platform database, so no Org value: the Default_Branding name
+            return await default_issuer()
+        return (await service.org_names()).product_name
+
     mfa = MfaService(
         SqlMfaStore(maker), envelope, on_security_event=on_mfa_security_event, hasher=hasher,
-        challenges=RedisMfaChallengeStore(client),
+        challenges=RedisMfaChallengeStore(client), issuer=mfa_issuer,
     )
     service = AuthService(
         SqlAccountStore(maker, audit_log=audit_log),
@@ -373,6 +396,10 @@ async def _wire_auth(state: Any, config: AppConfig) -> Any:
         from ddi_ai.accounts.preferences import SqlPreferenceStore
 
         state.preference_store = SqlPreferenceStore(maker)
+    if getattr(state, "display_name_store", None) is None:  # /api/me/shell, /api/me/display-name (luim 4.1)
+        from ddi_ai.accounts.display_name import SqlDisplayNameStore
+
+        state.display_name_store = SqlDisplayNameStore(maker, envelope)
     setattr(state, SQL_WIRED_STATE_ATTR, True)
     try:
         await _wire_admin(state, config, service, envelope, keyring, maker, audit_log, client)
@@ -429,7 +456,9 @@ async def _wire_admin(
         except Exception as exc:  # noqa: BLE001 - config values apply until the next refresh
             logger.warning("Admin cap overrides not loaded (%s); using configured caps", type(exc).__name__)
         state.cap_limits = caps
-    alerts = AlertDispatcher(state.alert_store, out_of_band=RedisOutOfBandQueue(client=client))
+    alerts = AlertDispatcher(
+        state.alert_store, out_of_band=RedisOutOfBandQueue(client=client), app_name=config.app.name
+    )
     if getattr(state, "cap_service", None) is None:
         state.cap_service = CapService(SqlCostUsageStore(maker), caps, alerts=alerts)
     state.admin_service = AdminService(
@@ -544,6 +573,8 @@ async def _wire_privacy(state: Any, config: AppConfig) -> None:
     ``legal_service`` is the Gate's ``terms`` source (:func:`build_gate`), picked up by
     :func:`ddi_ai.api.routers.legal.legal_service_from_state`.
     """
+    from ddi_ai.branding.names import org_product_name
+
     from ddi_ai.accounts.service import AuthService
     from ddi_ai.db.session import get_async_sessionmaker
     from ddi_ai.privacy.deletion import DeletionService, SqlAccountData, SqlDeletionStore
@@ -582,6 +613,7 @@ async def _wire_privacy(state: Any, config: AppConfig) -> None:
             queue=CeleryExportQueue(),
             detector=anomaly_detector(state, config),
             app_name=config.app.name,
+            product_name=org_product_name(lambda: state.branding_service),
         )
     if need_deletion:
         auth = getattr(state, "auth_service", None)
@@ -593,6 +625,7 @@ async def _wire_privacy(state: Any, config: AppConfig) -> None:
             SqlAccountData(envelope, maker),
             security_event=auth.security_event,
             app_name=config.app.name,
+            product_name=org_product_name(lambda: state.branding_service),
         )
 
 
@@ -684,11 +717,146 @@ async def _wire_assistant(state: Any, config: AppConfig) -> None:
         conversations=conversations,
         ip_hasher=ip_blind_indexer(index_key),
         rate_limits=RateLimits.from_config(config),
+        # Org-resolved Product_Name and Assistant_Name, read per message (Req 4.6, 4.7, 18.4).
+        names=lambda: state.branding_service.org_names(),
     )
     if getattr(state, "assistant_conversations", None) is None:
         state.assistant_conversations = conversations
     if getattr(state, "support_handoff", None) is None and config.assistant.support.form_enabled:
         state.support_handoff = SupportHandoff(SqlSupportStore(maker), envelope, conversations, limiter=limiter)
+
+
+async def _wire_branding(state: Any, config: AppConfig) -> None:
+    """Branding_Service on ``app.state.branding_service`` (luim task 3.2); a preset value is kept.
+
+    Built over :class:`~ddi_ai.branding.store.SqlBrandingStore` (Audit_Log entries in the
+    write's transaction), the private file storage and the Default_Branding that
+    ``create_app`` loaded (``app.state.default_branding``). Admin alerts go through
+    ``app.state.alert_store`` when the Admin wiring set it. Once the platform database is
+    wired, stored Org colours are checked against the current Default_Branding: fields that
+    fail resolve from the Default_Branding, an error is logged and an ``admin_alerts`` row is
+    raised (design "Error Handling", startup).
+    """
+    from ddi_ai.branding.service import BrandingService
+    from ddi_ai.branding.store import SqlBrandingStore
+    from ddi_ai.db.session import get_async_sessionmaker
+    from ddi_ai.security.audit import AuditLog
+    from ddi_ai.storage.files import get_storage
+
+    service = getattr(state, "branding_service", None)
+    if service is None:
+        alerts = None
+        alert_store = getattr(state, "alert_store", None)
+        if alert_store is not None:
+            from ddi_ai.security.alerts import AlertDispatcher
+
+            alerts = AlertDispatcher(alert_store, app_name=config.app.name)
+        service = BrandingService.from_config(
+            config,
+            SqlBrandingStore(get_async_sessionmaker(), audit_log=AuditLog()),
+            default=getattr(state, "default_branding", None),
+            storage=get_storage(),
+            alerts=alerts,
+        )
+        state.branding_service = service
+    if getattr(state, SQL_WIRED_STATE_ATTR, False):
+        await service.check_default_compatibility()
+
+
+RUN_HOURS_TTL_S = 60.0
+
+
+class FirstRunHours:
+    """``slug -> params.hours`` of the course's first run (the course card length fallback).
+
+    Blocking (the Learning_Catalog calls it from a worker thread). The whole map is rebuilt
+    from the run store at most once per ``ttl_s``; a failing store gives an empty map for that
+    period, so cards omit the length instead of every request waiting on the store.
+    """
+
+    def __init__(self, state_manager: Any, *, ttl_s: float = RUN_HOURS_TTL_S, monotonic: Any = None) -> None:
+        import threading
+        import time
+
+        self.state_manager = state_manager
+        self.ttl_s = ttl_s
+        self._monotonic = monotonic or time.monotonic
+        self._lock = threading.Lock()
+        self._loaded_at: float | None = None
+        self._hours: dict[str, object] = {}
+
+    def _build(self) -> dict[str, object]:
+        from ddi_ai.api.routers.runs import course_slug_of
+
+        first: dict[str, Any] = {}
+        for run_id in self.state_manager.list_run_ids():
+            loaded = self.state_manager.load(run_id)
+            if loaded is None:
+                continue
+            run = loaded[0]
+            slug = course_slug_of(run)
+            if slug is None:
+                continue
+            current = first.get(slug)
+            if current is None or run.created_at < current.created_at:
+                first[slug] = run
+        return {slug: run.params.get("hours") for slug, run in first.items()}
+
+    def __call__(self, slug: str) -> object:
+        with self._lock:
+            now = self._monotonic()
+            if self._loaded_at is None or now - self._loaded_at >= self.ttl_s:
+                try:
+                    self._hours = self._build()
+                except Exception as exc:  # noqa: BLE001 - the card omits the length (Req 12.6)
+                    logger.warning("run hours lookup failed (%s); course cards omit the length", type(exc).__name__)
+                    self._hours = {}
+                self._loaded_at = now
+            return self._hours.get(slug)
+
+
+async def _wire_learning(state: Any, config: AppConfig) -> None:
+    """Learning_Service on ``app.state.learning_service`` (luim task 5.7); a preset value is kept.
+
+    Built over :class:`~ddi_ai.learning.store.SqlLearningStore`, a
+    :class:`~ddi_ai.learning.catalog.LearningCatalog` (the Catalogue service of
+    ``/api/me/courses``, the private file storage, and the first run's ``params.hours`` as the
+    card length fallback), the ``profile`` data key for Milestone_Text, the Branding_Service
+    (Org-resolved names and ``milestone_default``) and the Display_Name store for
+    Certificates. Without a Branding_Service the learning routes answer 503.
+    """
+    from ddi_ai.api.routers.catalogue import catalogue_service_from_state
+    from ddi_ai.api.routers.me import display_name_store_from_state
+    from ddi_ai.branding.service import BrandingService
+    from ddi_ai.db.session import get_async_sessionmaker
+    from ddi_ai.learning.catalog import LearningCatalog
+    from ddi_ai.learning.service import PROFILE_CATEGORY, LearningService
+    from ddi_ai.learning.store import SqlLearningStore
+    from ddi_ai.orchestrator.state_manager import RedisStateManager
+    from ddi_ai.storage.files import get_storage
+
+    if getattr(state, "learning_service", None) is not None:
+        return
+    branding = getattr(state, "branding_service", None)
+    if not isinstance(branding, BrandingService):
+        raise RuntimeError("no branding service; learning records need the Org-resolved branding")
+    kek = _strong(config.secrets.ddi_data_kek)
+    if kek is None:
+        raise RuntimeError("DDI_DATA_KEK is not set; milestone texts cannot be encrypted")
+    maker = get_async_sessionmaker()
+    envelope = await load_platform_envelope(maker, kek, (PROFILE_CATEGORY,))
+    catalog = LearningCatalog(
+        catalogue_service_from_state(state),
+        get_storage(),
+        run_hours=FirstRunHours(RedisStateManager(url=config.redis.url)),
+    )
+    state.learning_service = LearningService(
+        SqlLearningStore(maker),
+        catalog,
+        envelope,
+        branding=branding,
+        display_names=display_name_store_from_state(state),
+    )
 
 
 async def startup(app: Any, config: AppConfig) -> None:
@@ -709,6 +877,22 @@ async def startup(app: Any, config: AppConfig) -> None:
             logger.error(
                 "auth wiring failed (%s): sign-in and account routes answer 503 until it works", type(exc).__name__
             )
+    if uses_platform_sql(config):
+        try:
+            await _wire_branding(state, config)  # luim task 3.2
+        except Exception as exc:
+            if config.profile == "prod":
+                logger.error("branding wiring failed (%s); refusing to start", type(exc).__name__)
+                raise
+            logger.error("branding wiring failed (%s): branding routes answer 503", type(exc).__name__)
+    if uses_platform_sql(config):
+        try:
+            await _wire_learning(state, config)  # luim task 5.7
+        except Exception as exc:
+            if config.profile == "prod":
+                logger.error("learning wiring failed (%s); refusing to start", type(exc).__name__)
+                raise
+            logger.error("learning wiring failed (%s): learning and search routes answer 503", type(exc).__name__)
     if uses_platform_sql(config):
         try:
             _wire_reauth(state, config)  # paid-access task 13.1

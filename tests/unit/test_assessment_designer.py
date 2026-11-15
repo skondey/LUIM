@@ -11,8 +11,11 @@ import pytest
 from ddi_ai.agents.assessment_designer import (
     AssessmentDesigner,
     AssessmentDesignError,
+    build_practice_exam,
     project_key,
+    question_bank_key,
     report_key,
+    select_exam_questions,
     solution_key,
 )
 from ddi_ai.agents.research_models import Concept, SourceRef, TopicMap
@@ -22,6 +25,7 @@ from ddi_ai.assessment.models import (
     Option,
     ProjectSpec,
     Question,
+    QuestionBank,
     RubricCriterion,
     SourceCitation,
     coverage_report,
@@ -273,3 +277,64 @@ async def test_fallback_capstone_is_not_reused(tmp_path, docker_course) -> None:
     calls = len(fake.calls)
     again = await designer.design_capstone(docker_course, storage=storage)
     assert not again.reused and len(fake.calls) > calls
+
+
+# ------------------------------------------------------------ certification prep
+
+
+async def test_question_bank_tags_every_question_with_an_outcome_and_is_reused(tmp_path, docker_course) -> None:
+    storage = LocalFileStorage(tmp_path)
+    season = docker_course.seasons[0]
+    scripts = {les.id: DOCKER_SCRIPT for les in season.lessons}
+    designer, fake = make_designer(assessment_reply())
+    result = await designer.design_question_bank(docker_course, 1, count=12, scripts=scripts, storage=storage)
+    bank = result.bank
+    season_outcomes = list(dict.fromkeys(o for les in season.lessons for o in les.learning_outcome_ids))
+    assert bank.scope_id == "s01" and len(bank.questions) == 12
+    assert {q.learning_outcome_id for q in bank.questions} <= set(season_outcomes)
+    assert bank.learning_outcome_ids == season_outcomes
+    assert [q.id for q in bank.questions] == [f"s01-bank-q{n:02d}" for n in range(1, 13)]
+    assert result.saved == [question_bank_key(docker_course.slug, "s01")] and not result.reused
+
+    calls = len(fake.calls)
+    again = await designer.design_question_bank(docker_course, 1, count=12, scripts=scripts, storage=storage)
+    assert again.reused and len(fake.calls) == calls  # same inputs: no LLM call
+    assert [q.id for q in again.bank.questions] == [q.id for q in bank.questions]
+
+
+def bank_question(qid: str, outcome: str) -> Question:
+    return Question(
+        id=qid, type="multiple_choice", stem=f"{qid}?",
+        options=[Option(id="a", text="A"), Option(id="b", text="B"), Option(id="c", text="C")],
+        correct_option_ids=["a"], explanation="x", learning_outcome_id=outcome,
+        source=SourceCitation(lesson_id="s01e01"),
+    )
+
+
+def make_bank(season: str, *questions: tuple[str, str]) -> QuestionBank:
+    return QuestionBank(
+        course_slug="docker-fundamentals", scope_id=season,
+        questions=[bank_question(qid, outcome) for qid, outcome in questions],
+    )
+
+
+def test_exam_draws_every_outcome_before_repeating_one() -> None:
+    banks = [
+        make_bank("s01", ("a1", "lo-a"), ("a2", "lo-a"), ("a3", "lo-a"), ("b1", "lo-b")),
+        make_bank("s02", ("c1", "lo-c"), ("c2", "lo-c")),
+    ]
+    assert [q.id for q in select_exam_questions(banks, 4)] == ["a1", "b1", "c1", "a2"]
+    assert [q.id for q in select_exam_questions(banks, 99)] == ["a1", "b1", "c1", "a2", "c2", "a3"]
+
+
+def test_practice_exam_takes_its_settings_and_warns_when_banks_are_short(docker_course) -> None:
+    banks = [make_bank("s01", ("a1", "lo-a"), ("b1", "lo-b"))]
+    exam = build_practice_exam(
+        docker_course, banks, exam_name="Docker Associate", question_count=5, pass_mark=0.8,
+    )
+    assert exam.id == "practice-exam" and exam.title == "Docker Associate"
+    assert (exam.question_count, exam.pass_mark) == (5, 0.8)
+    assert {q.id for q in exam.questions} == {"a1", "b1"}
+    assert any("hold 2 questions; the exam asks 5" in w for w in exam.warnings)
+    with pytest.raises(AssessmentDesignError):
+        build_practice_exam(docker_course, [], exam_name="x", question_count=5, pass_mark=0.8)

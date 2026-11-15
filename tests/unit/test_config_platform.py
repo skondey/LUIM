@@ -379,6 +379,24 @@ def test_fake_billing_provider_refused_in_prod():
         load_config("prod", env=PROD_SECRETS, overrides=data)
 
 
+def test_mail_tls_is_required_by_default_and_off_only_in_dev():
+    assert load_config("prod", env=PROD_SECRETS, overrides=OPERATOR).email.require_tls is True
+    assert load_config("dev", env={}).email.require_tls is False
+
+
+def test_mail_tls_off_refused_in_prod():
+    data = deep_merge(OPERATOR, {"email": {"require_tls": False}})
+    with pytest.raises(ConfigError, match="email.require_tls is false"):
+        load_config("prod", env=PROD_SECRETS, overrides=data)
+
+
+def test_smtp_mailer_takes_require_tls_from_config():
+    from ddi_ai.accounts.mailer import SmtpMailer
+
+    assert SmtpMailer.from_config(load_config("dev", env={})).require_tls is False
+    assert SmtpMailer.from_config(load_config("prod", env=PROD_SECRETS, overrides=OPERATOR)).require_tls is True
+
+
 def test_operator_problems_do_not_echo_values():
     data = deep_merge(OPERATOR, {"legal": {"documents": None}})
     with pytest.raises(ConfigError) as info:

@@ -1,0 +1,67 @@
+[
+  {
+    "down_revision": null,
+    "file": "20261008_0001_initial_schema.py",
+    "revision": "0001"
+  },
+  {
+    "down_revision": "0001",
+    "file": "20261009_0002_run_logs.py",
+    "revision": "0002"
+  },
+  {
+    "down_revision": "0002",
+    "file": "20261020_0003_users.py",
+    "revision": "0003"
+  },
+  {
+    "down_revision": "0003",
+    "file": "20261101_0004_voice_verification_challenges.py",
+    "revision": "0004"
+  },
+  {
+    "down_revision": "0004",
+    "file": "20261201_0005_accounts_sessions.py",
+    "revision": "0005"
+  },
+  {
+    "down_revision": "0005",
+    "file": "20261201_0006_audit_log.py",
+    "revision": "0006"
+  },
+  {
+    "down_revision": "0006",
+    "file": "20261201_0007_billing.py",
+    "revision": "0007"
+  },
+  {
+    "down_revision": "0007",
+    "file": "20261201_0008_privacy.py",
+    "revision": "0008"
+  },
+  {
+    "down_revision": "0008",
+    "file": "20261201_0009_assistant_ops.py",
+    "revision": "0009"
+  },
+  {
+    "down_revision": "0009",
+    "file": "20261201_0010_voice_encryption.py",
+    "revision": "0010"
+  },
+  {
+    "down_revision": "0010",
+    "file": "20261201_0011_drop_plain_email.py",
+    "revision": "0011"
+  },
+  {
+    "down_revision": "0011",
+    "file": "20270115_0012_branding_and_learning.py",
+    "revision": "0012"
+  },
+  {
+    "down_revision": "0012",
+    "file": "20270201_0013_practice_exam_runs.py",
+    "revision": "0013"
+  }
+]

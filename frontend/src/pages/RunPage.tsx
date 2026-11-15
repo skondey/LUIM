@@ -16,8 +16,8 @@ import {
 } from '../runs/runEvents';
 
 const STATUS_STYLES: Record<PhaseStatus, string> = {
-  done: 'border-brand-navy bg-brand-navy text-white',
-  current: 'border-brand-gold bg-brand-gold text-brand-navy',
+  done: 'border-field-border bg-chrome text-white',
+  current: 'border-accent bg-accent text-on-accent',
   pending: 'border-slate-300 bg-white text-slate-500',
   failed: 'border-red-700 bg-red-700 text-white',
 };
@@ -170,7 +170,7 @@ export default function RunPage() {
     <section aria-labelledby="run-heading" className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 id="run-heading" className="font-heading text-3xl font-semibold text-brand-navy">
+          <h1 id="run-heading" className="font-heading text-3xl font-semibold text-fg">
             {run?.program_name ?? 'Course run'}
           </h1>
           <p className="text-sm text-slate-600">
@@ -178,7 +178,7 @@ export default function RunPage() {
             {run?.mode && <> · {run.mode} mode</>}
           </p>
         </div>
-        <Link to="/courses/new" className="text-sm font-medium text-brand-navy underline hover:no-underline">
+        <Link to="/courses/new" className="text-sm font-medium text-fg underline hover:no-underline">
           Start another course
         </Link>
       </div>
@@ -186,17 +186,17 @@ export default function RunPage() {
       <dl className="grid gap-4 rounded-lg bg-white p-4 shadow sm:grid-cols-3">
         <div>
           <dt className="text-xs uppercase tracking-wide text-slate-500">Status</dt>
-          <dd className="font-medium text-brand-ink" role="status">
+          <dd className="font-medium text-fg" role="status">
             {run?.status ?? 'Loading…'}
           </dd>
         </div>
         <div>
           <dt className="text-xs uppercase tracking-wide text-slate-500">Cost so far</dt>
-          <dd className="font-medium text-brand-ink">{formatCost(run?.cost_usd)}</dd>
+          <dd className="font-medium text-fg">{formatCost(run?.cost_usd)}</dd>
         </div>
         <div>
           <dt className="text-xs uppercase tracking-wide text-slate-500">Live updates</dt>
-          <dd className="font-medium text-brand-ink">{CONNECTION_TEXT[connection]}</dd>
+          <dd className="font-medium text-fg">{CONNECTION_TEXT[connection]}</dd>
         </div>
       </dl>
 
@@ -216,7 +216,7 @@ export default function RunPage() {
                 >
                   {s === 'done' ? '✓' : i + 1}
                 </span>
-                <span className="text-brand-ink">{PHASE_LABELS[phase]}</span>
+                <span className="text-fg">{PHASE_LABELS[phase]}</span>
                 <span className="sr-only">({STATUS_TEXT[s]})</span>
               </li>
             );
@@ -241,13 +241,13 @@ export default function RunPage() {
       )}
 
       {run?.awaiting_approval && !state.ended && (
-        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-brand-gold bg-brand-gold/10 p-4">
-          <p className="flex-1 text-brand-ink">The plan is ready. Review it, then approve to continue.</p>
+        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-accent bg-accent/10 p-4">
+          <p className="flex-1 text-fg">The plan is ready. Review it, then approve to continue.</p>
           <button
             type="button"
             onClick={onApprove}
             disabled={approving}
-            className="rounded bg-brand-navy px-4 py-2 font-medium text-white hover:bg-brand-navy/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold disabled:opacity-60"
+            className="rounded bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60"
           >
             {approving ? 'Approving…' : 'Approve and continue'}
           </button>
@@ -260,13 +260,13 @@ export default function RunPage() {
       )}
 
       <div>
-        <h2 className="mb-2 font-heading text-xl font-semibold text-brand-navy">Activity</h2>
+        <h2 className="mb-2 font-heading text-xl font-semibold text-fg">Activity</h2>
         <div
           role="log"
           aria-live="polite"
           aria-label="Run activity log"
           tabIndex={0}
-          className="max-h-96 overflow-y-auto rounded-lg bg-brand-navy p-4 font-mono text-sm text-white/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
+          className="max-h-96 overflow-y-auto rounded-lg bg-chrome p-4 font-mono text-sm text-white/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           {logs.length === 0 ? (
             <p className="text-white/60">Waiting for activity…</p>
@@ -275,7 +275,7 @@ export default function RunPage() {
               {logs.map((entry, i) => (
                 <li key={`${entry.timestamp}-${i}`}>
                   <span className="text-white/50">{formatTime(entry.timestamp)}</span>{' '}
-                  <span className={entry.level === 'error' ? 'text-red-300' : entry.level === 'warning' ? 'text-brand-gold' : ''}>
+                  <span className={entry.level === 'error' ? 'text-red-300' : entry.level === 'warning' ? 'text-accent' : ''}>
                     [{entry.level}]
                   </span>{' '}
                   {entry.message}

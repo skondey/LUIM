@@ -4,8 +4,8 @@ Config load already range-checks every pacing key (``config.schema.PacingSection
 :func:`assert_render_inputs` checks them again right before a narration or
 render step starts, because a value can still reach the step without passing
 config load: a ``ResolvedPace`` snapshot read back from lesson QA data, a pace
-built in code, or a ``DDI__PACING__*`` / ``DDI__VIDEO__DEMO__*`` environment
-override set at run time.
+built in code, or a ``LUIM__PACING__*`` / ``LUIM__VIDEO__DEMO__*`` environment
+override set at run time (the ``DDI__`` form is still read).
 
 The check is pure. It reads nothing from disk and writes nothing, so a refused
 step leaves every earlier lesson output unchanged. Call it before creating any
@@ -16,12 +16,16 @@ using the same wording as config load. The offending value is never echoed
 
 from __future__ import annotations
 
+import logging
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from ddi_ai.config.env_names import canonicalise, log_notices
 from ddi_ai.config.schema import PACE_PROFILES
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "DEMO_RANGES",
@@ -35,7 +39,7 @@ __all__ = [
 
 Step = Literal["narration", "render"]
 _STEPS: tuple[str, ...] = ("narration", "render")
-_ENV_PREFIXES = ("DDI__PACING__", "DDI__VIDEO__DEMO__")
+_ENV_PREFIXES = ("LUIM__PACING__", "LUIM__VIDEO__DEMO__")
 
 
 @dataclass(frozen=True)
@@ -148,13 +152,15 @@ def _pace_problems(pace: Any, step: str) -> list[str]:
 
 
 def _env_problems(env: Mapping[str, str]) -> list[str]:
-    """Range errors of ``DDI__PACING__*`` / ``DDI__VIDEO__DEMO__*`` overrides set in ``env``."""
+    """Range errors of ``LUIM__PACING__*`` / ``LUIM__VIDEO__DEMO__*`` overrides set in ``env``."""
     from pydantic import ValidationError
 
     from ddi_ai.config.loader import ConfigError, env_layer
     from ddi_ai.config.schema import PacingSection, VideoDemo
 
-    relevant = {k: v for k, v in env.items() if k.upper().startswith(_ENV_PREFIXES)}
+    canonical, notices = canonicalise(env)
+    log_notices(notices, logger)
+    relevant = {k: v for k, v in canonical.items() if k.upper().startswith(_ENV_PREFIXES)}
     if not relevant:
         return []
     try:
@@ -191,7 +197,8 @@ def render_input_problems(
     Both steps check every top-level pacing value (pauses, Slide_Dwell, reading
     allowance, speaking rate and engine values). ``render`` also checks the demo
     typing and hold values (``pace.demo``). ``env`` (e.g. ``os.environ``) adds the
-    ``DDI__PACING__*`` and ``DDI__VIDEO__DEMO__*`` overrides set at run time.
+    ``LUIM__PACING__*`` and ``LUIM__VIDEO__DEMO__*`` overrides set at run time; ``DDI__``
+    names in ``env`` are read as their LUIM names.
     """
     if step not in _STEPS:
         raise ValueError(f"step must be one of: {', '.join(_STEPS)}")

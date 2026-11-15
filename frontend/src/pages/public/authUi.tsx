@@ -1,21 +1,22 @@
 import type { InputHTMLAttributes, ReactNode } from 'react';
-import logo from '@brand/logo_full_color.png';
 import { ApiError, type FieldError } from '../../api/client';
+import { PublicHeader } from '../../components/PublicHeader';
 
 /** Shared layout and form pieces for the public account pages (sign-in, sign-up, verify, reset). */
 
 export const INPUT_CLASS =
-  'w-full rounded border border-slate-300 px-3 py-2 focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-gold';
+  'w-full rounded border border-field-border bg-panel px-3 py-2 text-fg focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus';
 export const BUTTON_CLASS =
-  'w-full rounded bg-brand-navy px-4 py-2 font-medium text-white hover:bg-brand-navy/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold disabled:opacity-60';
-export const LINK_CLASS = 'font-medium text-brand-navy underline hover:text-brand-navy/80';
+  'w-full rounded bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60';
+export const LINK_CLASS = 'font-medium text-fg underline hover:text-fg/80';
 
 export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-brand-surface px-4">
-      <div className="w-full max-w-sm rounded-lg bg-white p-8 shadow">
-        <img src={logo} alt="Desert Diamond" className="mx-auto mb-6 h-12 w-auto" />
-        <h1 className="mb-6 text-center font-heading text-2xl font-semibold text-brand-navy">{title}</h1>
+    <main className="flex min-h-screen items-center justify-center bg-panel px-4">
+      <div className="w-full max-w-sm rounded-2xl border border-line bg-panel p-5 shadow-card sm:p-8">
+        <PublicHeader>
+          <h1 className="mb-6 text-center font-heading text-2xl font-semibold text-fg">{title}</h1>
+        </PublicHeader>
         {children}
       </div>
     </main>
@@ -35,7 +36,7 @@ export function TextField({ id, label, value, onChange, error, ...rest }: TextFi
   const errorId = `${id}-error`;
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-slate-800">
+      <label htmlFor={id} className="mb-1 block text-sm font-medium text-fg">
         {label}
       </label>
       <input
@@ -48,7 +49,7 @@ export function TextField({ id, label, value, onChange, error, ...rest }: TextFi
         {...rest}
       />
       {error && (
-        <p id={errorId} role="alert" className="mt-1 text-sm text-red-700">
+        <p id={errorId} role="alert" className="mt-1 text-sm text-danger">
           {error}
         </p>
       )}
@@ -59,7 +60,7 @@ export function TextField({ id, label, value, onChange, error, ...rest }: TextFi
 export function FormAlert({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <p role="alert" className="text-sm text-red-700">
+    <p role="alert" className="text-sm text-danger">
       {message}
     </p>
   );
@@ -67,7 +68,7 @@ export function FormAlert({ message }: { message: string | null }) {
 
 export function FormStatus({ children }: { children: ReactNode }) {
   return (
-    <p role="status" className="text-sm text-slate-800">
+    <p role="status" className="text-sm text-fg">
       {children}
     </p>
   );
@@ -77,7 +78,8 @@ const RULE_MESSAGES: Record<string, string> = {
   email_invalid: 'Enter a valid email address of up to 254 characters.',
   password_policy: 'Use a password of 12 to 128 printable characters.',
   password_breached: 'This password appears in a known data breach. Choose a different one.',
-  display_name_length: 'Use a display name of 1 to 100 characters.',
+  display_name_length: 'Use a display name of 1 to 80 characters.',
+  display_name_control_characters: 'The display name must not contain control characters.',
   terms_acceptance_required: 'Accept the terms of service and the privacy policy to continue.',
 };
 

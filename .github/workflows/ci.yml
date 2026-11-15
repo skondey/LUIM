@@ -1,4 +1,4 @@
-# DDI-Ai CI (paid-access task 25.1; Req 14.10, 15.2, 15.6, 16.8, 23.4, 23.5, 23.8, 26.6, 28.1, 28.9).
+# LUIM CI (paid-access task 25.1; Req 14.10, 15.2, 15.6, 16.8, 23.4, 23.5, 23.8, 26.6, 28.1, 28.9).
 #
 # Every job must pass. There is no `continue-on-error` anywhere: a scanner that cannot run
 # (download, database or network failure, unparseable report) fails its job, the same as a finding.
@@ -117,6 +117,16 @@ jobs:
         run: npx tsc --noEmit
       - name: build
         run: npx vite build
+      - name: Built asset origins (no external origins, relative resources only)
+        run: node ../scripts/check-built-origins.mjs
+      - name: No Cloudflare challenge reference in the build
+        run: |
+          test -d dist || { echo "::error::frontend/dist was not produced"; exit 1; }
+          if grep -rIl --fixed-strings "cdn-cgi" dist; then
+            echo "::error::a cdn-cgi reference is present in frontend/dist"
+            exit 1
+          fi
+          echo "frontend/dist has no cdn-cgi reference"
       - name: Upload dist for the secret scan
         uses: actions/upload-artifact@v4.4.3
         with:
@@ -460,3 +470,67 @@ jobs:
             exit 1
           fi
           echo "Production secret check rejected .env.production.example as expected"
+      - name: Brand literal check
+        run: python scripts/check_brand_literals.py
+      - name: Tailwind legacy colour check
+        run: node scripts/check-tailwind-legacy.mjs
+      - name: Default branding image check
+        run: python -m ddi_ai.branding.check_images
+      - name: Brand_Kit matches Default_Branding
+        run: |
+          # build_kit --check compares the committed outputs under --out with a fresh build and
+          # writes nothing. Copy the committed outputs to a temp directory so that --out never
+          # names the repository root and the comparison has files to read.
+          out="$RUNNER_TEMP/brandkit-out"
+          rm -rf "$out"
+          mkdir -p "$out/discovery" "$out/assets"
+          cp discovery/brand_kit.json "$out/discovery/"
+          cp -r assets/brand "$out/assets/"
+          python -m ddi_ai.branding.build_kit --check --out "$out"
+      - name: Contrast test vectors are current
+        run: python scripts/gen_contrast_vectors.py --check
+      # luim-rename: guarded until scripts/rename_package.py runs
+      - name: Package_Rename_Check (Req 34.15)
+        if: hashFiles('luim/__init__.py') != ''
+        run: python scripts/check_package_rename.py
+      # luim-rename: guarded until scripts/rename_package.py runs
+      - name: Package rename pending check (Req 34.1)
+        if: hashFiles('luim/__init__.py') != ''
+        run: python scripts/rename_package.py --check
+
+  # Migrations and database-backed store tests. The Postgres image is the one from
+  # docker-compose.yml: migration 0001 runs CREATE EXTENSION vector, which plain postgres:16 lacks.
+  migrations:
+    name: Migrations and store integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: ddi_ai
+          POSTGRES_USER: ddi_ai
+          POSTGRES_PASSWORD: ddi_ai_dev_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ddi_ai -d ddi_ai"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DDI_PROFILE: test
+      DATABASE_URL: postgresql://ddi_ai:ddi_ai_dev_password@127.0.0.1:5432/ddi_ai
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.3.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt
+      - name: alembic upgrade head
+        run: python -m alembic upgrade head
+      - name: pytest integration (migrations and stores)
+        run: python -m pytest -m integration tests/migrations tests/branding/test_store_integration.py tests/learning/test_store_integration.py -q

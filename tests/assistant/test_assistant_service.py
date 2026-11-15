@@ -8,11 +8,14 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from decimal import Decimal
 
+import pytest
+
 from ddi_ai.access.model import ANONYMOUS, Subject
 from ddi_ai.assistant.handoff import SupportForm
 from ddi_ai.assistant.response import parse
 from ddi_ai.assistant.service import (
     FALLBACK_MESSAGE,
+    PROVIDER_CONFIG_MESSAGE,
     UNAVAILABLE_MESSAGE,
     MessageFieldStream,
     PreparedMessage,
@@ -21,6 +24,7 @@ from ddi_ai.assistant.service import (
     ServerEvent,
 )
 from ddi_ai.billing.caps import period_key
+from ddi_ai.llm.errors import LLMAccountError, LLMConfigError
 from ddi_ai.security.crypto import aad
 from tests.assistant.service_fakes import REPLY, REPLY_MESSAGE, ScriptedLLM, World, build_world
 
@@ -111,6 +115,26 @@ async def test_provider_error_records_no_cost_and_does_not_count() -> None:
     assert events[-1].event == "fallback" and events[-1].json()["reason"] == "provider_error"
     assert world.usage.rows() == []
     await prepared(world)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        LLMConfigError("ANTHROPIC_API_KEY is not set; it is required for LLM provider 'anthropic'"),
+        LLMAccountError("Anthropic API key was rejected (authentication failed)", kind="auth", provider="anthropic"),
+        LLMAccountError("Anthropic API credit balance is too low", kind="billing", provider="anthropic"),
+    ],
+    ids=["missing_key", "rejected_key", "no_credit"],
+)
+async def test_provider_key_or_account_problem_sends_the_specific_fallback(error: Exception) -> None:
+    world = build_world(llm=ScriptedLLM(error=error), rate_limits=RateLimits(anon_per_min=1))
+    events = await run(world, await prepared(world))
+    assert [e.event for e in events] == ["meta", "fallback"]
+    body = events[-1].json()
+    assert body["reason"] == "provider_config" and body["message"] == PROVIDER_CONFIG_MESSAGE
+    assert body["support_handoff"] is True and [a["id"] for a in body["actions"]] == ["contact_support"]
+    assert world.usage.rows() == []  # no cost, and the failed reply does not count (Req 27.9)
+    await prepared(world)  # the anonymous limit was released
 
 
 # ------------------------------------------------------------------ refusals

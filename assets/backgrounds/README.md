@@ -2,7 +2,7 @@
 
 Photos used behind the text of lesson video slides (title cards, concept
 slides, code slides around the code panel, outros). Rendering lives in
-`ddi_ai/video_pipeline/slides.py`; settings are `video.backgrounds` in
+`luim/video_pipeline/slides.py`; settings are `video.backgrounds` in
 `config/base.yaml`.
 
 ## Layout
@@ -15,7 +15,7 @@ assets/backgrounds/
 ```
 
 `<theme>` is a subject theme key from `discovery/brand_kit.json`
-(`ddi_ai.brand.kit.theme_for`): `default`, `technology`, `engineering`,
+(`luim.brand.kit.theme_for`): `default`, `technology`, `engineering`,
 `science`, `mathematics`, `health`, `psychology`, `business`, `law`,
 `humanities`, `language`, `arts`, `trades`, `other`. Software, cloud, data and
 security courses all use `technology`; finance uses `business`; education uses

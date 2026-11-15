@@ -1,0 +1,57 @@
+/*
+ * Self-hosted font faces (design Part F, "Fonts"; Req 31.1, 31.2). Each family's files and weight
+ * ranges come from assets/fonts/fonts.json. Vite copies and hashes the files these url() values
+ * point at, so nothing is loaded from a third-party host.
+ *
+ * Georgia and Arial are system fonts (`system: true` in the manifest) and need no @font-face.
+ * The family names here must match the names in fonts.json, because branding values select a
+ * family by name (src/branding/fonts.ts).
+ */
+
+@font-face {
+  font-family: 'DM Sans';
+  src: url('../../../assets/fonts/DMSans-VariableFont.ttf') format('truetype');
+  font-weight: 100 1000;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Manrope';
+  src: url('../../../assets/fonts/Manrope-VariableFont.ttf') format('truetype');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('../../../assets/fonts/Inter-VariableFont.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('../../../assets/fonts/Inter-Italic-VariableFont.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('../../../assets/fonts/Fraunces-VariableFont.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('../../../assets/fonts/Fraunces-Italic-VariableFont.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}

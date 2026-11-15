@@ -22,7 +22,7 @@ const Launcher = forwardRef<HTMLButtonElement, LauncherProps>(function Launcher(
       aria-label={expanded ? 'Close help assistant' : 'Open help assistant'}
       aria-expanded={expanded}
       aria-controls={controls}
-      className="fixed bottom-4 right-4 z-40 inline-flex h-14 w-14 items-center justify-center rounded-full bg-brand-navy text-white shadow-lg transition hover:bg-brand-blue focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-gold focus-visible:ring-offset-2 motion-reduce:transition-none"
+      className="fixed bottom-4 right-4 z-40 inline-flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg transition hover:bg-accent-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus focus-visible:ring-offset-2 motion-reduce:transition-none"
     >
       {expanded ? (
         <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2}>

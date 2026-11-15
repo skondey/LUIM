@@ -799,3 +799,37 @@ def test_find_account_error_walks_the_cause_chain():
     except RuntimeError as outer:
         assert find_account_error(outer) is account
     assert find_account_error(ValueError("x")) is None
+
+
+# ------------------------------------------------------- anthropic workspace header
+
+WORKSPACE_ID = "wrkspc_test_0123456789abcdef"
+WORKSPACE_HEADER = "anthropic-workspace-id"
+
+
+def test_anthropic_call_sends_workspace_header_when_set():
+    config = make_config({**KEYS_ENV, "ANTHROPIC_WORKSPACE_ID": WORKSPACE_ID})
+    fake = FakeLLM("hi")
+    asyncio.run(make_client(fake, config=config).complete(USER, route=SONNET_4_ROUTE))
+
+    call = fake.calls[0]
+    assert call["model"].startswith("anthropic/")
+    assert call["extra_headers"] == {WORKSPACE_HEADER: WORKSPACE_ID}
+
+
+def test_openai_call_never_sends_workspace_header_even_when_set():
+    config = make_config({**KEYS_ENV, "ANTHROPIC_WORKSPACE_ID": WORKSPACE_ID})
+    fake = FakeLLM("hi")
+    asyncio.run(make_client(fake, config=config).complete(USER, route=OPENAI_ROUTE))
+
+    call = fake.calls[0]
+    assert call["model"] == "openai/gpt-4.1-mini"
+    assert "extra_headers" not in call
+    assert WORKSPACE_ID not in repr(call)
+
+
+def test_anthropic_call_has_no_workspace_header_when_unset():
+    fake = FakeLLM("hi")
+    asyncio.run(make_client(fake).complete(USER, route=SONNET_4_ROUTE))
+
+    assert "extra_headers" not in fake.calls[0]

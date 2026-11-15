@@ -1,6 +1,6 @@
 /** Pure consent-form model, validation and payload building (Requirements 11.1, 11.4, 11.5). */
 
-export const CONSENT_TEXT_VERSION = 'voice-consent-v1';
+export const CONSENT_TEXT_VERSION = 'voice-consent-v2';
 /** Longest expiry the form accepts. Adjust to match the organisation's policy. */
 export const MAX_CONSENT_YEARS = 5;
 

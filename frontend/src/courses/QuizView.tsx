@@ -1,23 +1,25 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
-  hasPassed,
-  initialOrder,
-  moveItem,
-  rubricMatches,
-  scoreQuiz,
-  type Quiz,
-  type QuizQuestion,
-  type QuizResponse,
-  type QuizScore,
-} from './quiz';
+  submitQuizResponses,
+  type QuizQuestionResult,
+  type QuizScore as ServerQuizScore,
+  type QuizSubmissionAnswers,
+} from '../api/courses';
+import { initialOrder, moveItem, type Quiz, type QuizQuestion, type QuizResponse } from './quiz';
 
 interface Props {
+  /** Course that owns the quiz. */
+  slug: string;
+  /** Quiz file name without `.json`, e.g. `s01-quiz`. */
+  quizId: string;
   quiz: Quiz;
+  /** Called with the server score after each successful submission (Req 15.3). */
+  onSubmitted?: (score: ServerQuizScore) => void;
 }
 
 const DIFFICULTY_STYLE: Record<string, string> = {
   easy: 'bg-green-100 text-green-900',
-  medium: 'bg-brand-gold/30 text-brand-ink',
+  medium: 'bg-accent/30 text-fg',
   hard: 'bg-red-100 text-red-900',
 };
 
@@ -27,61 +29,108 @@ function initialResponses(quiz: Quiz): Record<string, QuizResponse | undefined> 
   return init;
 }
 
-/** Practice quiz: answers are scored locally and never submitted. */
-export default function QuizView({ quiz }: Props) {
+/** Responses in the shape the server expects. Unanswered questions are left out. */
+function toSubmissionAnswers(quiz: Quiz, responses: Record<string, QuizResponse | undefined>): QuizSubmissionAnswers {
+  const answers: QuizSubmissionAnswers = {};
+  for (const q of quiz.questions) {
+    const value = responses[q.id];
+    if (typeof value === 'string') {
+      if (value.trim() !== '') answers[q.id] = value;
+    } else if (value && value.length > 0) {
+      answers[q.id] = value;
+    }
+  }
+  return answers;
+}
+
+function scoreSummary(result: ServerQuizScore): string {
+  const percent = Math.round(result.score * 100);
+  const passMark = Math.round(result.pass_threshold * 100);
+  return `Quiz score: ${result.earned} / ${result.total} points (${percent}%). ${
+    result.passed ? 'Passed' : 'Not passed yet'
+  } (pass mark ${passMark}%).`;
+}
+
+/** Quiz view. The server grades the answers; the browser sends them and shows what the server returns (Req 13.5). */
+export default function QuizView({ slug, quizId, quiz, onSubmitted }: Props) {
   const [responses, setResponses] = useState(() => initialResponses(quiz));
-  const [score, setScore] = useState<QuizScore | null>(null);
+  const [result, setResult] = useState<ServerQuizScore | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (quiz.questions.length === 0) {
     return <p className="text-sm text-slate-600">This quiz has no questions yet.</p>;
   }
 
+  const locked = result !== null || submitting;
   const set = (id: string, value: QuizResponse) => setResponses((r) => ({ ...r, [id]: value }));
   const retry = () => {
     setResponses(initialResponses(quiz));
-    setScore(null);
+    setResult(null);
+    setError(null);
   };
-  const passMark = quiz.passThreshold ?? 0.8;
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const score = await submitQuizResponses(slug, quizId, toSubmissionAnswers(quiz, responses));
+      setResult(score);
+      onSubmitted?.(score);
+    } catch {
+      setError('Your answers could not be submitted. Check your connection and try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
-    <form
-      className="space-y-6"
-      onSubmit={(e) => {
-        e.preventDefault();
-        setScore(scoreQuiz(quiz.questions, responses));
-      }}
-    >
+    <form className="space-y-6" onSubmit={submit}>
       {quiz.title && <h3 className="text-lg font-semibold">{quiz.title}</h3>}
       <ol className="space-y-6">
-        {quiz.questions.map((q, i) => (
-          <li key={q.id} className="space-y-2">
-            <QuestionField
-              index={i}
-              q={q}
-              value={responses[q.id]}
-              locked={score !== null}
-              onChange={(v) => set(q.id, v)}
-            />
-            {score && <Feedback q={q} correct={score.results[q.id] ?? false} response={responses[q.id]} />}
-          </li>
-        ))}
+        {quiz.questions.map((q, i) => {
+          const outcome = result?.results.find((r) => r.question_id === q.id);
+          return (
+            <li key={q.id} className="space-y-2">
+              <QuestionField
+                index={i}
+                q={q}
+                value={responses[q.id]}
+                locked={locked}
+                onChange={(v) => set(q.id, v)}
+              />
+              {outcome && <Feedback q={q} outcome={outcome} />}
+            </li>
+          );
+        })}
       </ol>
-      <div className="flex flex-wrap items-center gap-4">
-        {score ? (
-          <button type="button" className="btn-secondary" onClick={retry}>
-            Try again
-          </button>
-        ) : (
-          <button type="submit" className="btn-primary">
-            Check answers
-          </button>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-4">
+          {result ? (
+            <button type="button" className="btn-secondary" onClick={retry}>
+              Try again
+            </button>
+          ) : (
+            // aria-disabled keeps focus on the button while the request is in flight; submit() ignores repeat presses.
+            <button
+              type="submit"
+              className={`btn-primary ${submitting ? 'opacity-60' : ''}`}
+              aria-disabled={submitting}
+            >
+              Check answers
+            </button>
+          )}
+          <p aria-live="polite" className="text-sm font-medium">
+            {submitting ? 'Checking your answers…' : result && scoreSummary(result)}
+          </p>
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
         )}
-        <p aria-live="polite" className="text-sm font-medium">
-          {score &&
-            `Practice score: ${score.correct} / ${score.total} (${score.percent}%). ${
-              hasPassed(score, passMark) ? 'Passed' : 'Not passed yet'
-            } (pass mark ${Math.round(passMark * 100)}%).`}
-        </p>
       </div>
     </form>
   );
@@ -93,41 +142,20 @@ function DifficultyBadge({ difficulty }: { difficulty?: string }) {
   return <span className={`ml-2 rounded px-2 py-0.5 text-xs font-semibold capitalize ${style}`}>{difficulty}</span>;
 }
 
-function Feedback({ q, correct, response }: { q: QuizQuestion; correct: boolean; response: QuizResponse | undefined }) {
-  const typed = typeof response === 'string' ? response : '';
-  const matches = q.kind === 'text' ? rubricMatches(q, typed) : [];
+/** The server's verdict for one question, with the correct answer(s) and explanation it returns after submission. */
+function Feedback({ q, outcome }: { q: QuizQuestion; outcome: QuizQuestionResult }) {
+  const label = q.kind === 'ordering' ? 'Correct order' : q.kind === 'multiple' ? 'Correct answers' : 'Correct answer';
+  const answers = (outcome.correct_answer ?? []).map((id) => q.options.find((o) => o.id === id)?.text ?? id);
   return (
-    <div className={`rounded-md p-3 text-sm ${correct ? 'bg-green-50 text-green-900' : 'bg-red-50 text-red-900'}`}>
+    <div className={`rounded-md p-3 text-sm ${outcome.correct ? 'bg-green-50 text-green-900' : 'bg-red-50 text-red-900'}`}>
       <p>
-        <strong>{correct ? 'Correct.' : 'Not quite.'}</strong>
-        {q.explanation && <span> {q.explanation}</span>}
+        <strong>{outcome.correct ? 'Correct.' : outcome.answered ? 'Not quite.' : 'Not answered.'}</strong>
+        {outcome.explanation && <span> {outcome.explanation}</span>}
       </p>
-      {q.kind === 'ordering' && !correct && q.correctOrder.length > 0 && (
+      {answers.length > 0 && (
         <p className="mt-2">
-          Correct order:{' '}
-          {q.correctOrder.map((id) => q.options.find((o) => o.id === id)?.text ?? id).join(' → ')}
+          <strong>{label}:</strong> {q.kind === 'ordering' ? answers.join(' → ') : answers.join(', ')}
         </p>
-      )}
-      {q.kind === 'text' && q.referenceAnswer && (
-        <p className="mt-2">
-          <strong>Reference answer:</strong> {q.referenceAnswer}
-        </p>
-      )}
-      {q.kind === 'text' && q.rubric.length > 0 && (
-        <div className="mt-2">
-          <p className="font-semibold">A good answer covers:</p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-5">
-            {q.rubric.map((r, i) => (
-              <li key={i}>
-                {r.criterion}
-                {r.points !== undefined && <span className="opacity-75"> ({r.points} pt)</span>}
-                {r.keywords.length > 0 && (
-                  <span className="opacity-75"> {matches[i] ? '· covered in your answer' : '· not found in your answer'}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
       )}
     </div>
   );
@@ -201,7 +229,7 @@ function QuestionField({
         <p className="field-hint">Use the Move up / Move down buttons to put the items in order.</p>
         <ol className="mt-2 space-y-1">
           {order.map((id, i) => (
-            <li key={id} className="flex items-center gap-2 rounded border border-slate-200 bg-brand-surface px-3 py-2">
+            <li key={id} className="flex items-center gap-2 rounded border border-slate-200 bg-panel px-3 py-2">
               <span className="flex-1">
                 {i + 1}. {byId.get(id)}
               </span>

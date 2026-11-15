@@ -1,5 +1,5 @@
 groups:
-  - name: ddi-ai
+  - name: luim
     rules:
       - alert: ServiceDown
         expr: up{job="ddi-api"} == 0
@@ -7,7 +7,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "DDI-Ai API is down"
+          summary: "LUIM API is down"
           description: "Prometheus cannot scrape {{ $labels.instance }} for 2 minutes."
 
       - alert: HighErrorRate

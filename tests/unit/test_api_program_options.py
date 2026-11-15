@@ -5,8 +5,10 @@ Offline: in-memory users and runs, local file storage, fake launcher (tests/unit
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
@@ -15,7 +17,9 @@ pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required
 
 from ddi_ai.api.routers.courses import PROGRAM_OPTION_KEYS  # noqa: E402
 from ddi_ai.models.course import Course  # noqa: E402
+from ddi_ai.models.voice import VoiceProfile  # noqa: E402
 from tests.unit.api_helpers import PASSWORD, build_env, make_config  # noqa: E402
+from tests.unit.voice_helpers import make_consent  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "topic_map_docker.json"
 
@@ -194,3 +198,116 @@ def test_change_password_without_stored_account(tmp_path):
         "/api/auth/change-password", json={"current_password": PASSWORD, "new_password": "another passphrase"}
     )
     assert r.status_code == 400
+
+
+# ------------------------------------------------------------------ course options
+
+VOICE_ID = "abcdefghij1234567890"  # made-up ElevenLabs voice id (test data)
+
+
+def _store_profile(env, owner: str, *, status: str = "active", provider_voice_id: str | None = VOICE_ID):
+    pid = uuid4()
+    consent = make_consent(speaker_id=owner, voice_profile_id=pid)  # an active profile needs a consent record
+    profile = VoiceProfile(
+        id=pid, owner_id=owner, name="Teaching voice", provider="elevenlabs",
+        provider_voice_id=provider_voice_id, status=status, consent=consent,
+    )
+    return asyncio.run(env.repos.profiles.create(profile))
+
+
+def test_course_options_are_stored_in_run_params(env):
+    a = env.add_user("a@example.com", "lecturer")
+    r = generate(
+        env, a, mode="plan", children_animation=True, labs=False,
+        certification={"enabled": True, "exam_name": "  Docker Associate  "},
+        voice={"mode": "luim"},
+    )
+    assert r.status_code == 202, r.text
+    params = env.launcher.launched[0].extra_params()
+    assert params["children_animation"] is True and params["labs"] is False
+    assert params["certification"] == {"enabled": True, "exam_name": "Docker Associate"}
+    assert params["voice"] == {"mode": "luim", "profile_id": None, "provider": None, "provider_voice_id": None}
+    run = env.client.get(f"/api/runs/{r.json()['run_id']}", headers=env.auth(a)).json()
+    assert run["params"]["labs"] is False and run["params"]["certification"]["enabled"] is True
+
+
+def test_course_option_defaults(env):
+    a = env.add_user("a@example.com", "lecturer")
+    assert generate(env, a, mode="plan").status_code == 202
+    params = env.launcher.launched[0].extra_params()
+    assert params["children_animation"] is False and params["labs"] is True
+    assert params["certification"] == {"enabled": False, "exam_name": None}
+    assert params["voice"] == {"mode": "luim", "profile_id": None, "provider": None, "provider_voice_id": None}
+    assert env.launcher.launched[0].voice_profile_id is None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"voice": {"mode": "azure"}},  # unknown voice mode
+        {"voice": {"mode": "profile"}},
+        {"voice": {"mode": "profile", "profile_id": "not-a-uuid"}},
+        {"voice": {"mode": "luim", "provider": "elevenlabs"}},
+        {"voice": {"mode": "provider", "provider": "elevenlabs"}},
+        {"voice": {"mode": "provider", "provider": "elevenlabs", "provider_voice_id": "not valid!"}},
+        {"voice": {"mode": "provider", "provider": "azure", "provider_voice_id": VOICE_ID}},
+        {"voice": {"mode": "provider", "provider": "elevenlabs", "provider_voice_id": VOICE_ID,
+                   "profile_id": str(uuid4())}},
+        {"voice": {"mode": "luim", "unexpected": 1}},
+        {"certification": {"enabled": True, "exam_name": "x" * 201}},
+        {"certification": {"enabled": "maybe"}},
+        {"children_animation": "maybe"},
+        {"labs": "maybe"},
+    ],
+)
+def test_course_options_are_validated(env, body):
+    a = env.add_user("a@example.com", "lecturer")
+    assert generate(env, a, **body).status_code == 422
+    assert env.launcher.launched == []
+
+
+def test_profile_mode_narrates_with_the_callers_own_profile(env):
+    a = env.add_user("a@example.com", "lecturer")
+    b = env.add_user("b@example.com", "lecturer")
+    mine = _store_profile(env, a)
+    theirs = _store_profile(env, b)
+    r = generate(env, a, mode="plan", voice={"mode": "profile", "profile_id": str(mine.id)})
+    assert r.status_code == 202, r.text
+    assert env.launcher.launched[0].voice_profile_id == str(mine.id)
+    assert env.launcher.launched[0].extra_params()["voice"]["profile_id"] == str(mine.id)
+
+    assert generate(env, a, voice={"mode": "profile", "profile_id": str(theirs.id)}).status_code == 404
+    assert generate(env, a, voice={"mode": "profile", "profile_id": str(uuid4())}).status_code == 404
+    assert len(env.launcher.launched) == 1
+
+
+def test_provider_mode_uses_only_a_voice_the_caller_owns(env):
+    a = env.add_user("a@example.com", "lecturer")
+    mine = _store_profile(env, a)
+    body = {"provider": "elevenlabs", "provider_voice_id": VOICE_ID}
+
+    r = generate(env, a, mode="plan", voice={"mode": "provider", **body})
+    assert r.status_code == 202, r.text
+    req = env.launcher.launched[0]
+    assert req.voice_profile_id == str(mine.id)  # narration goes through the profile: consent still applies
+    assert req.extra_params()["voice"] == {"mode": "provider", "profile_id": None, **body}
+
+    # A voice that is not linked to one of the caller's profiles.
+    other = generate(env, a, voice={"mode": "provider", "provider": "elevenlabs", "provider_voice_id": "premade0123456789"})
+    assert other.status_code == 403 and "link it to a profile first" in other.text
+
+    # A linked voice whose profile is not active yet.
+    pending_owner = env.add_user("c@example.com", "lecturer")
+    _store_profile(env, pending_owner, status="pending_verification", provider_voice_id="pendingvoice0123456")
+    pending = generate(env, pending_owner, voice={"mode": "provider", "provider": "elevenlabs",
+                                                  "provider_voice_id": "pendingvoice0123456"})
+    assert pending.status_code == 422 and "not active" in pending.text
+    assert len(env.launcher.launched) == 1
+
+
+def test_voice_profile_id_and_a_voice_mode_cannot_both_be_sent(env):
+    a = env.add_user("a@example.com", "lecturer")
+    mine = _store_profile(env, a)
+    r = generate(env, a, voice_profile_id=str(mine.id), voice={"mode": "profile", "profile_id": str(mine.id)})
+    assert r.status_code == 422
+    assert env.launcher.launched == []

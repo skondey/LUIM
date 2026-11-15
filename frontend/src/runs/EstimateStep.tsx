@@ -18,18 +18,18 @@ import {
 export function CreditPackList({ packs }: { packs: CreditPack[] }) {
   return (
     <div className="mt-3">
-      <p className="text-sm font-semibold text-brand-ink">Credit packs</p>
+      <p className="text-sm font-semibold text-fg">Credit packs</p>
       {packs.length > 0 ? (
         <ul className="mt-2 grid gap-2 sm:grid-cols-2" aria-label="Credit packs">
           {packs.map((p) => (
             <li key={p.id}>
               <Link
                 to="/pricing"
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white p-3 hover:border-brand-navy/60 focus:outline-none focus:ring-2 focus:ring-brand-gold"
+                className="flex items-center justify-between gap-3 rounded-xl border border-line bg-panel p-3 hover:border-muted focus:outline-none focus:ring-2 focus:ring-focus"
               >
                 <span>
-                  <span className="block font-semibold text-brand-ink">{p.name}</span>
-                  <span className="block text-sm text-slate-600">{credits(p.credits)}</span>
+                  <span className="block font-semibold text-fg">{p.name}</span>
+                  <span className="block text-sm text-muted">{credits(p.credits)}</span>
                 </span>
                 <span className="badge-gold">{p.price}</span>
               </Link>
@@ -37,8 +37,8 @@ export function CreditPackList({ packs }: { packs: CreditPack[] }) {
           ))}
         </ul>
       ) : (
-        <p className="mt-1 text-sm text-slate-600">
-          See <Link to="/pricing" className="font-semibold text-brand-navy underline">pricing</Link> for Credit packs.
+        <p className="mt-1 text-sm text-muted">
+          See <Link to="/pricing" className="font-semibold text-fg underline">pricing</Link> for Credit packs.
         </p>
       )}
     </div>
@@ -48,8 +48,8 @@ export function CreditPackList({ packs }: { packs: CreditPack[] }) {
 function Notice({ tone, children }: { tone: 'warn' | 'error'; children: ReactNode }) {
   const cls =
     tone === 'error'
-      ? 'border-red-700/30 bg-red-50 text-red-800'
-      : 'border-brand-gold/60 bg-brand-surface text-brand-ink';
+      ? 'border-danger bg-panel text-danger'
+      : 'border-accent/60 bg-panel text-fg';
   return (
     <div role="alert" className={`rounded-xl border p-3 text-sm ${cls}`}>
       {children}
@@ -134,31 +134,31 @@ export default function EstimateStep({ request, onStarted, onBack }: EstimateSte
   return (
     <section aria-labelledby="estimate-heading" aria-busy={phase !== 'ready'} className="card space-y-4">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">Estimate</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Estimate</p>
         <h2 id="estimate-heading" className="font-heading text-xl font-semibold">
           Confirm the Credits for this program
         </h2>
-        <p className="text-sm text-slate-600">Nothing is charged until you confirm.</p>
+        <p className="text-sm text-muted">Nothing is charged until you confirm.</p>
       </div>
 
       {phase === 'estimating' && (
-        <p role="status" className="text-sm text-slate-600">
+        <p role="status" className="text-sm text-muted">
           Estimating…
         </p>
       )}
 
       {estimate && phase !== 'estimating' && (
         <dl className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-brand-navy/10 bg-brand-surface p-3">
-            <dt className="text-sm text-slate-600">Credits needed</dt>
-            <dd className="font-heading text-2xl font-semibold text-brand-ink" data-testid="credits-needed">
+          <div className="rounded-xl border border-line bg-panel p-3">
+            <dt className="text-sm text-muted">Credits needed</dt>
+            <dd className="font-heading text-2xl font-semibold text-fg" data-testid="credits-needed">
               {estimate.credits.toLocaleString()}
             </dd>
           </div>
-          <div className="rounded-xl border border-brand-navy/10 bg-brand-surface p-3">
-            <dt className="text-sm text-slate-600">Your balance</dt>
+          <div className="rounded-xl border border-line bg-panel p-3">
+            <dt className="text-sm text-muted">Your balance</dt>
             <dd
-              className={`font-heading text-2xl font-semibold ${estimate.balance < 0 ? 'text-red-800' : 'text-brand-ink'}`}
+              className={`font-heading text-2xl font-semibold ${estimate.balance < 0 ? 'text-danger' : 'text-fg'}`}
               data-testid="credit-balance"
             >
               {estimate.balance.toLocaleString()}
@@ -168,7 +168,7 @@ export default function EstimateStep({ request, onStarted, onBack }: EstimateSte
       )}
 
       {estimate && estimate.sufficient && !error && phase !== 'estimating' && (
-        <p className="text-xs text-slate-600">
+        <p className="text-xs text-muted">
           This estimate is valid until {formatDateTime(estimate.expires_at)}. A run that needs more Credits pauses
           and asks for your approval.
         </p>

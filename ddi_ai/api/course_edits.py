@@ -241,9 +241,12 @@ def build_edit_run(
     }
     # A plan-only source would stop right after SPEC; an edit must build the changed parts.
     mode: RunMode = "review" if base.mode == "review" else "auto"
+    # The edit continues the base run, so it keeps the base run's Render_Branding_Snapshot (Req 27.8).
     run = GenerationRun(
         id=uuid4(), course_id=base.course_id, program_name=base.program_name, mode=mode, phase="spec",
-        status="queued", params=params, cost_cap_usd=base.cost_cap_usd, created_at=now, updated_at=now,
+        status="queued", params=params, cost_cap_usd=base.cost_cap_usd,
+        render_branding_snapshot=copy.deepcopy(base.render_branding_snapshot),
+        created_at=now, updated_at=now,
     )
     run.log(
         f"course edit queued ({kind}); continues run {base.id} from {EDIT_RESUME_PHASE}",

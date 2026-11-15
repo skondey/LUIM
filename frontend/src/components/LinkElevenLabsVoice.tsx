@@ -85,7 +85,7 @@ export default function LinkElevenLabsVoice({ profileId, onLinked }: LinkElevenL
   }
 
   return (
-    <section aria-labelledby={headingId} className="card space-y-4 border-2 border-brand-gold">
+    <section aria-labelledby={headingId} className="card space-y-4 border-2 border-accent">
       <h2 id={headingId} className="text-xl">
         Link an existing ElevenLabs voice
       </h2>

@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../../api/client';
+import { createAccountHeading } from '../../branding/strings';
+import { usePublicProductName } from '../../components/PublicHeader';
 import { AuthShell, BUTTON_CLASS, FormAlert, LINK_CLASS, TextField, errorMessage, fieldErrors } from './authUi';
 
 export const REGISTER_PATH = '/api/auth/register';
@@ -30,6 +32,7 @@ const KNOWN_FIELDS = new Set(['email', 'password', 'display_name', 'legal']);
  */
 export default function SignUpPage() {
   const navigate = useNavigate();
+  const productName = usePublicProductName();
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
@@ -86,7 +89,7 @@ export default function SignUpPage() {
   const legalErrorId = 'sign-up-legal-error';
 
   return (
-    <AuthShell title="Create your DDI-Ai account">
+    <AuthShell title={createAccountHeading(productName)}>
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <TextField
           id="sign-up-display-name"
@@ -130,7 +133,7 @@ export default function SignUpPage() {
               onChange={(e) => setTermsAccepted(e.target.checked)}
               className="mt-1"
             />
-            <label htmlFor="sign-up-terms" className="text-sm text-slate-800">
+            <label htmlFor="sign-up-terms" className="text-sm text-fg">
               I accept the{' '}
               <Link to="/legal/terms" target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
                 terms of service
@@ -145,7 +148,7 @@ export default function SignUpPage() {
               onChange={(e) => setPrivacyAccepted(e.target.checked)}
               className="mt-1"
             />
-            <label htmlFor="sign-up-privacy" className="text-sm text-slate-800">
+            <label htmlFor="sign-up-privacy" className="text-sm text-fg">
               I accept the{' '}
               <Link to="/legal/privacy" target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
                 privacy policy
@@ -153,7 +156,7 @@ export default function SignUpPage() {
             </label>
           </div>
           {errors.legal && (
-            <p id={legalErrorId} role="alert" className="text-sm text-red-700">
+            <p id={legalErrorId} role="alert" className="text-sm text-danger">
               {errors.legal}
             </p>
           )}
@@ -163,7 +166,7 @@ export default function SignUpPage() {
           {submitting ? 'Creating account…' : 'Create account'}
         </button>
       </form>
-      <p className="mt-6 text-center text-sm text-slate-700">
+      <p className="mt-6 text-center text-sm text-fg">
         Already registered?{' '}
         <Link to="/sign-in" className={LINK_CLASS}>
           Sign in

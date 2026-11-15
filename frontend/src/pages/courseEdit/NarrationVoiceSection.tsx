@@ -135,15 +135,15 @@ export default function NarrationVoiceSection({ slug, canEdit }: Props) {
         Narration voice
       </h2>
       <p className="text-sm text-slate-700">
-        Current narrator: <strong className="text-brand-navy">{describeNarrator(info.narrator)}</strong>
+        Current narrator: <strong className="text-fg">{describeNarrator(info.narrator)}</strong>
       </p>
       {!info.can_edit && (
-        <p className="rounded-xl bg-brand-surface p-3 text-sm text-slate-700">
+        <p className="rounded-xl bg-panel p-3 text-sm text-slate-700">
           Only the course owner or an Admin can change the narration voice.
         </p>
       )}
       {info.can_edit && info.edit_blocked_reason && (
-        <p className="rounded-xl bg-brand-surface p-3 text-sm text-slate-700">{info.edit_blocked_reason}</p>
+        <p className="rounded-xl bg-panel p-3 text-sm text-slate-700">{info.edit_blocked_reason}</p>
       )}
       <div>
         <label htmlFor="voice-profile" className="field-label">
@@ -191,22 +191,22 @@ export default function NarrationVoiceSection({ slug, canEdit }: Props) {
       </div>
 
       {estimate && (
-        <div role="region" aria-label="Voice change estimate" className="space-y-3 rounded-xl bg-brand-surface p-4">
+        <div role="region" aria-label="Voice change estimate" className="space-y-3 rounded-xl bg-panel p-4">
           <dl className="grid gap-2 text-sm sm:grid-cols-2">
             <div>
-              <dt className="font-semibold text-brand-ink">Narration characters</dt>
+              <dt className="font-semibold text-fg">Narration characters</dt>
               <dd data-testid="estimate-characters">{estimate.characters.toLocaleString('en-US')}</dd>
             </div>
             <div>
-              <dt className="font-semibold text-brand-ink">ElevenLabs credits</dt>
+              <dt className="font-semibold text-fg">ElevenLabs credits</dt>
               <dd data-testid="estimate-credits">{estimate.elevenlabs_credits.toLocaleString('en-US')}</dd>
             </div>
             <div>
-              <dt className="font-semibold text-brand-ink">Cost</dt>
+              <dt className="font-semibold text-fg">Cost</dt>
               <dd>{estimate.usd_known && estimate.usd ? `$${estimate.usd}` : 'No price configured'}</dd>
             </div>
             <div>
-              <dt className="font-semibold text-brand-ink">Lessons with scripts</dt>
+              <dt className="font-semibold text-fg">Lessons with scripts</dt>
               <dd>
                 {estimate.lessons_with_scripts} of {estimate.lessons}
               </dd>
@@ -254,7 +254,7 @@ export default function NarrationVoiceSection({ slug, canEdit }: Props) {
           {error}
         </p>
       )}
-      <p role="status" className="text-sm font-medium text-brand-navy">
+      <p role="status" className="text-sm font-medium text-fg">
         {started && (
           <>
             Voice change started.{' '}

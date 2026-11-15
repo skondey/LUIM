@@ -43,7 +43,7 @@ export default function BillingReviewPage() {
         lead="Payment events that could not be matched to a user, Plan or purchase. Check each one with the payment provider."
       />
       <div className="card space-y-4">
-        <label className="flex items-center gap-2 text-sm text-brand-ink">
+        <label className="flex items-center gap-2 text-sm text-fg">
           <input type="checkbox" checked={includeResolved} onChange={(e) => setIncludeResolved(e.target.checked)} />
           Show resolved events
         </label>

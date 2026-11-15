@@ -1,4 +1,4 @@
-# DDI-Ai API / worker image (task 35.2)
+# LUIM API / worker image (task 35.2)
 # Build:  docker build -t ddi-ai:latest .
 # Run:    docker run -p 8080:8080 --env-file .env.production ddi-ai:latest
 # Worker: same image, command: celery -A ddi_ai.workers.celery_app worker --loglevel=INFO

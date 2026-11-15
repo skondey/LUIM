@@ -1,6 +1,6 @@
 apiVersion: 1
 providers:
-  - name: ddi-ai
+  - name: luim
     type: file
     disableDeletion: true
     options:

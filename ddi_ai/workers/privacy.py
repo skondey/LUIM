@@ -240,6 +240,7 @@ def _gateway(config: AppConfig) -> Any:
 def _run_deletions_with_db(limit: int) -> dict[str, Any]:
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
+    from ddi_ai.branding.names import worker_product_name
     from ddi_ai.config.loader import load_config
     from ddi_ai.privacy.deletion import SqlAccountData, SqlDeletionStore
     from ddi_ai.storage.files import get_storage
@@ -271,6 +272,7 @@ def _run_deletions_with_db(limit: int) -> dict[str, Any]:
             mailer=mailer,
             alerts=alerts,
             app_name=config.app.name,
+            product_name=worker_product_name(config, maker),
         )
         # run_due_blocking opens its own event loop; NullPool connections are made inside it.
         return run_due_blocking(service, limit=limit)

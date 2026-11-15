@@ -85,6 +85,11 @@ categories:
       Optional display name used in greetings and the profile; speaker name on
       signed voice consent records; voice profile names sent to the voice
       provider.
+    note: >-
+      Display_Name (users.display_name_ct) is also shown in the dashboard
+      greeting, the avatar initials, the Profile_Button and on Certificates
+      (luim-rebrand-and-custom-branding, Req 24.12). No new column holds it.
+      The Log_Redactor masks values under display-name keys (Req 24.9).
     required: false
     required_for: none (display name is optional, Req 5.6)
     legal_basis: contract
@@ -345,3 +350,117 @@ categories:
       admin: all functions (Req 12.1)
     retention_key: null
     retention: Until the account is deleted (Req 21.2); anonymous requests have no configured period.
+
+  # --- luim-rebrand-and-custom-branding (migration 0012, Req 24.12, 15.9, 17.8) ---------
+
+  branding_overrides:
+    label: User branding overrides
+    purpose: >-
+      A user's own User_Branding_Override (theme colours, fonts, texts and
+      image choices) applied to that user's dashboard only.
+    required: false
+    required_for: none (overrides are optional; unset fields use the Org_Branding or Default_Branding)
+    legal_basis: contract
+    operator_confirm: true
+    operator_notes: Confirm contract as the basis for storing a user's own display settings.
+    locations:
+      - user_branding_override.values
+      - store_privacy_exports
+      - backup_staging
+      - backup_restic
+    recipients: []
+    encryption: >-
+      Not field-encrypted (cosmetic settings read on every effective-branding
+      request, design Data Models): plaintext JSONB in Postgres on the LUKS2
+      volume. Off-host backups: restic repository encryption.
+    roles:
+      student: own override only (read, change, reset)
+      lecturer: own override only (read, change, reset)
+      admin: >-
+        own override; may reset another user's override without seeing its
+        values (Req 24.4, 24.6, audit entry without values)
+    retention_key: retention.unverified_accounts
+    retention: >-
+      Unverified accounts: retention.unverified_accounts from account creation
+      (default 7 days). Otherwise until the user resets the override, an Admin
+      resets it, or the account is deleted (Req 21.2).
+
+  user_brand_assets:
+    label: User Brand_Assets (uploaded logo, brand mark and hero images)
+    purpose: >-
+      Images a user uploads for their own User_Branding_Override (Logo,
+      Brand_Mark, Hero_Art), served only to that user.
+    required: false
+    required_for: none (uploads are optional)
+    legal_basis: contract
+    operator_confirm: true
+    operator_notes: >-
+      Confirm the basis; uploaded images may show a person or a personal mark.
+      Org Brand_Assets in the same table and prefix are not personal data.
+    locations:
+      - brand_assets.storage_key   # user rows (owner_kind 'user'); the row names the file
+      - store_brand_assets
+      - store_privacy_exports
+      - backup_staging
+      - backup_restic
+    recipients: []
+    encryption: >-
+      Files are re-encoded without metadata (no EXIF, XMP, ICC or text chunks)
+      and stored under random UUID names on the LUKS2 volume; rows are
+      plaintext in Postgres on the same volume. Off-host backups: restic
+      repository encryption.
+    roles:
+      student: own uploads only
+      lecturer: own uploads only
+      admin: >-
+        no access to another user's uploads; resetting a user's override leaves
+        them unreferenced and the hourly GC job deletes them (Req 23.7)
+    retention_key: retention.unverified_accounts
+    retention: >-
+      Unverified accounts: retention.unverified_accounts from account creation
+      (default 7 days). Otherwise until the upload is no longer referenced by
+      the user's override (deleted by the hourly GC job after
+      branding.asset_gc_min_age_minutes) or the account is deleted (Req 21.2).
+
+  learning_records:
+    label: Learning records (completions, activity, saved courses, goals)
+    purpose: >-
+      Course_Progress, Learning_Streak and weekly activity, the Saved_List,
+      the Weekly_Goal and Milestone_Text, and Certificate completion dates
+      shown on the dashboard. Practice_Exam attempts (Exam_Runs): the question
+      ids of each run, its timings, status, score and per-question results
+      (question_id, answered, correct, earned and points). A run holds no
+      answers and no Answer_Key.
+    required: false
+    required_for: none (records exist only once the user learns, saves or sets a goal)
+    legal_basis: contract
+    operator_confirm: true
+    operator_notes: Confirm contract as the basis for keeping learning activity while the account exists.
+    locations:
+      - lesson_completions.course_slug
+      - learning_events.course_slug
+      - saved_courses.course_slug
+      - learner_goals.weekly_goal
+      - learner_goals.milestone_text_ct
+      - course_completions.course_slug
+      - practice_exam_runs.course_slug  # Exam_Run rows; question ids, timings, status and score
+      - store_privacy_exports
+      - backup_staging
+      - backup_restic
+    recipients: []
+    encryption: >-
+      learner_goals.milestone_text_ct: Envelope AES-256-GCM, DEK category
+      "profile", AAD learner_goals.milestone_text_ct.<user_id>. Completions,
+      events, saved courses, weekly goals, completion dates and Exam_Runs:
+      plaintext in Postgres on the LUKS2 volume. Off-host backups: restic
+      repository encryption.
+    roles:
+      student: own records only
+      lecturer: own records only
+      admin: own records only; no Admin_Console view of another user's records
+    retention_key: retention.unverified_accounts
+    retention: >-
+      Unverified accounts: retention.unverified_accounts from account creation
+      (default 7 days). Otherwise until the account is deleted; the deletion
+      removes every row of the learning tables and the user's practice_exam_runs
+      rows (Req 15.9, 17.8).

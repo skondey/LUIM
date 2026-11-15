@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "glyphs": ["⌂", "✧", "▤", "◈", "⛨", "⌘", "↗", "◉", "♬", "∑", "◎", "✺"],
+  "course_icons": {
+    "technology": "⌘",
+    "engineering": "◈",
+    "science": "◎",
+    "mathematics": "∑",
+    "health": "✺",
+    "psychology": "◉",
+    "business": "↗",
+    "law": "▤",
+    "humanities": "▤",
+    "language": "✧",
+    "arts": "◉",
+    "trades": "◈",
+    "other": "✧",
+    "default": "✧"
+  }
+}

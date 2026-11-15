@@ -28,7 +28,8 @@ budget:
 email:                     # local mail catcher (e.g. Mailpit / MailHog: SMTP 1025, web UI 8025)
   smtp_host: 127.0.0.1
   smtp_port: 1025
-  from_address: no-reply@ddi-ai.localhost
+  from_address: no-reply@luim.localhost
+  require_tls: false       # Mailpit offers no STARTTLS; dev only (strict checks refuse false in prod)
 
 billing:
   provider: fake           # offline Stripe stand-in: no keys, no real payments (refused in prod)
@@ -44,7 +45,7 @@ billing:
 
 assistant:
   support:
-    email: support@ddi-ai.localhost
+    email: support@luim.localhost
 
 retention:
   financial_records: 61320  # 7 years (dev stub; set your legal period in prod)

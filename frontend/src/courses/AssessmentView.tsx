@@ -35,7 +35,7 @@ export default function AssessmentView({ assessment }: { assessment: Assessment 
 
       {a.rubric.length > 0 && (
         <details>
-          <summary className="cursor-pointer font-semibold text-brand-navy">
+          <summary className="cursor-pointer font-semibold text-fg">
             Marking rubric{a.totalPoints > 0 ? ` (${a.totalPoints} points)` : ''}
           </summary>
           <table className="mt-2 w-full text-left text-sm">

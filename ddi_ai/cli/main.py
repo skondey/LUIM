@@ -70,9 +70,26 @@ EXIT_FAILURE = 1
 EXIT_USAGE = 2
 EXIT_ABORTED = 3
 
+
+def _cli_app_name() -> str:
+    """``app.name`` for the CLI help (Req 1.4).
+
+    The help text is built at import time, so this reads the configuration once. When the
+    configuration cannot be loaded the default app name is used and the help still renders.
+    """
+    from ddi_ai.config.schema import DEFAULT_APP_NAME
+
+    try:
+        from ddi_ai.config.loader import load_config
+
+        return load_config().app.name
+    except Exception:  # noqa: BLE001 - help text must render without a valid configuration
+        return DEFAULT_APP_NAME
+
+
 app = typer.Typer(
-    name="ddi",
-    help="DDI-Ai: turn a program name into a full course.",
+    name="luim",
+    help=f"{_cli_app_name()}: turn a program name into a full course.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -848,7 +865,10 @@ async def _link_voice_async(config: Any, ref: str, voice_id: str) -> tuple[Any, 
     from ddi_ai.api.deps import VoiceRepos, build_elevenlabs_provider
     from ddi_ai.api.deps import get_storage as storage_for
     from ddi_ai.api.routers.voice_verification import link_provider_voice
+    from ddi_ai.branding.service import BrandingService
+    from ddi_ai.branding.store import SqlBrandingStore
     from ddi_ai.db.session import get_async_engine, get_async_sessionmaker
+    from ddi_ai.security.audit import AuditLog
     from ddi_ai.storage.voice_repository import VoiceRepository
     from ddi_ai.storage.voice_stores import FileConsentStore, SqlVoiceProfileStore
 
@@ -862,9 +882,11 @@ async def _link_voice_async(config: Any, ref: str, voice_id: str) -> tuple[Any, 
         repos = VoiceRepos(
             consents=FileConsentStore(storage_for(config)), profiles=SqlVoiceProfileStore(get_async_sessionmaker())
         )
+        branding = BrandingService.from_config(config, SqlBrandingStore(get_async_sessionmaker(), audit_log=AuditLog()))
         return await link_provider_voice(
             config=config, repos=repos, user=owner, profile_id=chosen.id, provider_voice_id=voice_id,
             attest_own_voice=True, build_provider=build_elevenlabs_provider,
+            product_name=(await branding.org_names()).product_name,
         )
     finally:
         await get_async_engine().dispose()
@@ -1453,9 +1475,18 @@ def visuals_rerender(
     raise typer.Exit(worst)
 
 
+def main() -> None:
+    """The ``luim`` console command (``pyproject.toml`` ``[project.scripts]``).
+
+    ``prog_name`` is fixed so usage lines say ``luim`` however the program was started,
+    including through the deprecated ``ddi`` alias (Req 34.2, 34.3).
+    """
+    app(prog_name="luim")
+
+
 def run(argv: Sequence[str] | None = None) -> None:
     """Programmatic entry point (``python -m ddi_ai.cli.main``)."""
-    app(args=list(argv) if argv is not None else None)
+    app(args=list(argv) if argv is not None else None, prog_name="luim")
 
 
 if __name__ == "__main__":

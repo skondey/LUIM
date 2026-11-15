@@ -1,0 +1,1785 @@
+{
+  "pbtResults": {
+    "2.5 Write property test for the lab stage gate and order in `tests/orchestrator/test_lab_stage_gate_property.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794630308096
+    },
+    "11.3 Write property test for the prefill round trip in `frontend/src/advisor/prefill.property.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794630936110
+    },
+    "10.7 Write property test for unheld details in `tests/advisor/test_advisor_guard_property.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794632717009
+    },
+    "13.5 Write property test for outline visibility in `frontend/src/views/course-outline/PracticeExamCard.property.test.tsx`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794633313139
+    },
+    "7.4 Write property test for reloaded runs in `tests/api/test_exam_reload_property.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794633359814
+    },
+    "5.4 Write property test for the attempt state machine in `tests/assessment/test_exam_attempt_state_property.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794635515800
+    }
+  },
+  "executionHistory": {
+    "1.1 Add the ElevenLabs `style` setting to the configuration": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606450573
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606465713
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606573767
+      }
+    ],
+    "1.2 Take the loudness defaults from the configuration schema": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606450659
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606465798
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606573897
+      }
+    ],
+    "1.3 Read ElevenLabs voice settings from the configuration and send `style`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606450728
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794607162732
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615649189
+      }
+    ],
+    "1.4 Write property test for configured voice settings in `tests/voice/test_elevenlabs_settings_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606450791
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625970616
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626165254
+      }
+    ],
+    "1.5 Write property test for configured loudness in `tests/video/test_loudness_config_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606450867
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794607162864
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615649311
+      }
+    ],
+    "1.6 Write property test for the credit estimate in `tests/voice/test_credit_estimate_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606450936
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794607162959
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615961451
+      }
+    ],
+    "1.7 Write configuration example tests in `tests/config/test_voice_config_literals.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606450997
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625970801
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626165403
+      }
+    ],
+    "1.8 Write the measured loudness acceptance test in `tests/video/test_loudness_measured.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451044
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794607163065
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615649418
+      }
+    ],
+    "2.1 Add `lab_options` and the `include_labs` alias to `GenerateRequest`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451131
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606465880
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606573985
+      }
+    ],
+    "2.2 Write property test for lab switch and lab options resolution in `tests/api/test_course_labs_alias_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451183
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794607163235
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615649546
+      }
+    ],
+    "2.3 Write property test for any Discipline in `tests/api/test_any_discipline_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451233
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615649643
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615770713
+      }
+    ],
+    "2.4 Gate the lab stages and the children animation, and record each skip in the stage log": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451283
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615654312
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615771358
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626845002
+      },
+      {
+        "executionId": "41067559-2df7-4c52-84ef-1372212f8ca0",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794628227116
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630255572
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630259021
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630416646
+      }
+    ],
+    "2.5 Write property test for the lab stage gate and order in `tests/orchestrator/test_lab_stage_gate_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451332
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625970946
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626165702
+      }
+    ],
+    "2.6 Write example tests for labs-off and option-off runs in `tests/orchestrator/test_labs_off_run.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451382
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625971201
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626165852
+      }
+    ],
+    "2.7 Write example test that a labs-off children's course keeps its animation in `tests/orchestrator/test_labs_off_animation.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451434
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625971837
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626166548
+      }
+    ],
+    "3.1 Filter code and terminal modalities for non-code domains in the curriculum engine": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451493
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606466015
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606574101
+      }
+    ],
+    "3.2 Apply the same modality filter to the Curriculum Architect's refinement": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451550
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615654447
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615772002
+      }
+    ],
+    "3.3 Write property test for non-code modalities in `tests/curriculum/test_non_technical_modality_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451603
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626171904
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626547443
+      }
+    ],
+    "3.4 Write example tests for non-technical generation in `tests/curriculum/test_non_technical_course.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451660
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626172034
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626547604
+      }
+    ],
+    "4.1 Create the exam logic in `ddi_ai/assessment/exam.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451716
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606466461
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606574211
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626560350
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626843681
+      }
+    ],
+    "4.2 Add a public `score_questions` wrapper in `ddi_ai/assessment/quiz_generator.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451769
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606579480
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606714051
+      }
+    ],
+    "4.3 Create the learner projection in `ddi_ai/assessment/learner_view.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451825
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606579574
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606714180
+      }
+    ],
+    "4.4 Write property test for the first-attempt draw in `tests/assessment/test_exam_draw_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451882
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615654720
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615772631
+      }
+    ],
+    "4.5 Write property test for exam scoring in `tests/assessment/test_exam_scoring_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451934
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615779835
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615961600
+      }
+    ],
+    "4.6 Write property test for the strip rule in `tests/assessment/test_learner_view_strip_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606451994
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615780381
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615961718
+      }
+    ],
+    "4.7 Write property test for the repeat draw composition in `tests/assessment/test_exam_repeat_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452064
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615781085
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615961849
+      }
+    ],
+    "4.8 Write the acceptance example for the 10-kept, 10-new composition in `tests/assessment/test_exam_repeat_example.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452164
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615968135
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794616738243
+      }
+    ],
+    "5.1 Add the `practice_exam_runs` table and migration 0013": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452221
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606579690
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606714284
+      }
+    ],
+    "5.2 Create the run stores in `ddi_ai/assessment/exam_store.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626560182
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626843446
+      },
+      {
+        "executionId": "febbab5b-f416-4303-811a-9ef4bccd33eb",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794633751817
+      },
+      {
+        "executionId": "c6e83cfd-62dc-44cd-bdfb-dbab389c3571",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633763670
+      },
+      {
+        "executionId": "f1a04109-2e8b-4cd1-94ec-b0b4d9c93303",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794634622351
+      },
+      {
+        "executionId": "69455e9b-fb16-4d21-be02-05277b74570d",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794634799160
+      },
+      {
+        "executionId": "69455e9b-fb16-4d21-be02-05277b74570d",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794634957474
+      },
+      {
+        "executionId": "69455e9b-fb16-4d21-be02-05277b74570d",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794635092550
+      },
+      {
+        "executionId": "d0892f6c-bdc6-4933-be9e-ecb60f639115",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794637020216
+      },
+      {
+        "executionId": "d0892f6c-bdc6-4933-be9e-ecb60f639115",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794637371149
+      }
+    ],
+    "5.3 Include and remove the run rows in the privacy code": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452336
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615968244
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794616738435
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626844746
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794627043172
+      }
+    ],
+    "5.4 Write property test for the attempt state machine in `tests/assessment/test_exam_attempt_state_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452386
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626172648
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626547865
+      }
+    ],
+    "5.5 Write migration round-trip test in `tests/migrations/test_0013_roundtrip.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452442
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615968399
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794616738586
+      }
+    ],
+    "6. Checkpoint: assessment, orchestrator, voice, video, config and curriculum tests": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452496
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633626861
+      },
+      {
+        "executionId": "c6e83cfd-62dc-44cd-bdfb-dbab389c3571",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633763841
+      },
+      {
+        "executionId": "f1a04109-2e8b-4cd1-94ec-b0b4d9c93303",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794634622433
+      },
+      {
+        "executionId": "69455e9b-fb16-4d21-be02-05277b74570d",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794634799264
+      },
+      {
+        "executionId": "69455e9b-fb16-4d21-be02-05277b74570d",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794635094472
+      },
+      {
+        "executionId": "69455e9b-fb16-4d21-be02-05277b74570d",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794635522801
+      }
+    ],
+    "7.1 Create the practice exam routes in `ddi_ai/api/routers/practice_exam.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452554
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626173314
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626548134
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626844229
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794627042747
+      },
+      {
+        "executionId": "41067559-2df7-4c52-84ef-1372212f8ca0",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794628227366
+      },
+      {
+        "executionId": "1f964eb2-d0d4-4623-ae13-7c6075cec590",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794629016840
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630255660
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630421342
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630998691
+      }
+    ],
+    "7.2 Create the quiz grading route in `ddi_ai/api/routers/quiz_grading.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452617
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794615969099
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794616738721
+      },
+      {
+        "executionId": "41067559-2df7-4c52-84ef-1372212f8ca0",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794628227503
+      },
+      {
+        "executionId": "1f964eb2-d0d4-4623-ae13-7c6075cec590",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794629016972
+      },
+      {
+        "executionId": "1f964eb2-d0d4-4623-ae13-7c6075cec590",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794629017408
+      },
+      {
+        "executionId": "1f964eb2-d0d4-4623-ae13-7c6075cec590",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794629128180
+      }
+    ],
+    "7.3 Register both routers and add their snapshot rows": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452677
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632631055
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632895469
+      }
+    ],
+    "7.4 Write property test for reloaded runs in `tests/api/test_exam_reload_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452728
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633215262
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633398209
+      }
+    ],
+    "7.5 Write property test for answer release in `tests/api/test_answer_free_output_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452783
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633215398
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633398335
+      }
+    ],
+    "7.6 Write example API tests in `tests/api/test_practice_exam_api.py` and `tests/api/test_quiz_grading_api.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452834
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633215552
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633398471
+      }
+    ],
+    "8.1 Strip answer fields from learner-served documents in `ddi_ai/api/routers/courses.py`": [
+      {
+        "executionId": "41067559-2df7-4c52-84ef-1372212f8ca0",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794628227649
+      },
+      {
+        "executionId": "1f964eb2-d0d4-4623-ae13-7c6075cec590",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794629017068
+      },
+      {
+        "executionId": "1f964eb2-d0d4-4623-ae13-7c6075cec590",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794629017537
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630255446
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630255735
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630259156
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630416776
+      },
+      {
+        "executionId": "febbab5b-f416-4303-811a-9ef4bccd33eb",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794633752101
+      },
+      {
+        "executionId": "d0892f6c-bdc6-4933-be9e-ecb60f639115",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794637020592
+      },
+      {
+        "executionId": "d0892f6c-bdc6-4933-be9e-ecb60f639115",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794637371435
+      }
+    ],
+    "8.2 Add the course detail fields in `ddi_ai/api/routers/courses.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452937
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626173938
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626548294
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626560516
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626843972
+      }
+    ],
+    "8.3 Write property test for Answer_Bank access in `tests/access/test_answer_bank_paths_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606452992
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626548653
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626842928
+      },
+      {
+        "executionId": "41067559-2df7-4c52-84ef-1372212f8ca0",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794628227773
+      },
+      {
+        "executionId": "1f964eb2-d0d4-4623-ae13-7c6075cec590",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794629017178
+      },
+      {
+        "executionId": "1f964eb2-d0d4-4623-ae13-7c6075cec590",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794629018059
+      },
+      {
+        "executionId": "1f964eb2-d0d4-4623-ae13-7c6075cec590",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794629128289
+      }
+    ],
+    "8.4 Write example tests in `tests/api/test_course_files_answer_keys.py` and `tests/api/test_course_detail_fields.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453047
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632631195
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632895584
+      }
+    ],
+    "9. Checkpoint: API, access and config tests": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453151
+      },
+      {
+        "executionId": "f1a04109-2e8b-4cd1-94ec-b0b4d9c93303",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794634622528
+      },
+      {
+        "executionId": "69455e9b-fb16-4d21-be02-05277b74570d",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794634799317
+      },
+      {
+        "executionId": "69455e9b-fb16-4d21-be02-05277b74570d",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794635524832
+      },
+      {
+        "executionId": "69455e9b-fb16-4d21-be02-05277b74570d",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794635591487
+      }
+    ],
+    "10.1 Create the brief model and slot logic in `ddi_ai/advisor/brief.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453211
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606579777
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606714416
+      }
+    ],
+    "10.2 Write property test for slot order in `tests/advisor/test_brief_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453265
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794616743347
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625711956
+      }
+    ],
+    "10.3 Create the recommendation logic in `ddi_ai/advisor/recommend.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453331
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794616743468
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625712100
+      }
+    ],
+    "10.4 Write property test for recommendation rules in `tests/advisor/test_recommend_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453392
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626549246
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626843213
+      }
+    ],
+    "10.5 Write property test for catalogue facts in `tests/advisor/test_recommend_facts_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453448
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626850667
+      },
+      {
+        "executionId": "41067559-2df7-4c52-84ef-1372212f8ca0",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794628227234
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630255808
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630421500
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794631000740
+      }
+    ],
+    "10.6 Create the advisor prompt and service in `ddi_ai/advisor/prompt.py` and `ddi_ai/advisor/service.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453510
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630421665
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630998855
+      }
+    ],
+    "10.7 Write property test for unheld details in `tests/advisor/test_advisor_guard_property.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453564
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632631348
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632895745
+      }
+    ],
+    "10.8 Write example tests for the advisor service in `tests/advisor/test_advisor_service.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453627
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632631438
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632895885
+      }
+    ],
+    "10.9 Add the optional `advisor` field to the chat route in `ddi_ai/api/routers/assistant.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453694
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632631543
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632896004
+      }
+    ],
+    "10.10 Write route tests in `tests/api/test_advisor_route.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453754
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633215637
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633398697
+      }
+    ],
+    "11.1 Extend `prefillFromState` in `frontend/src/views/create/options.ts`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453812
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606580298
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606714748
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794681471674
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794684982784
+      }
+    ],
+    "11.2 Create the prefill builder in `frontend/src/advisor/prefill.ts`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453863
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794616743583
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625712291
+      }
+    ],
+    "11.3 Write property test for the prefill round trip in `frontend/src/advisor/prefill.property.test.ts`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453919
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630421763
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630998991
+      }
+    ],
+    "11.4 Write example tests for `prefillFromState` in `frontend/src/views/create/options.test.ts`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606453981
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794616744119
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625712997
+      }
+    ],
+    "11.5 Build the recommendation cards and wire them into the assistant": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454033
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630421870
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630999125
+      },
+      {
+        "executionId": "7128caf9-41ae-4076-b85e-94d48df732e1",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794638214185
+      },
+      {
+        "executionId": "801d1fd4-8faa-4d9c-85f2-08eab81e9d32",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794638359681
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794664781147
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794670596355
+      }
+    ],
+    "11.6 Write component tests in `frontend/src/advisor/RecommendationCards.test.tsx`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454087
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632631638
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633211431
+      }
+    ],
+    "12.1 Add `submitQuizResponses` in `frontend/src/api/courses.ts`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454136
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606737215
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794607033013
+      }
+    ],
+    "12.2 Make `frontend/src/courses/QuizView.tsx` grade on the server": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454187
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794616744586
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625713631
+      }
+    ],
+    "12.3 Write component tests in `frontend/src/courses/QuizView.test.tsx`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454242
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630421978
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632624419
+      }
+    ],
+    "13.1 Create `frontend/src/views/course-outline/PracticeExamCard.tsx`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454295
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606737610
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794607033148
+      }
+    ],
+    "13.2 Create `frontend/src/views/course-outline/SandboxLabNote.tsx`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454345
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606738116
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794607033265
+      }
+    ],
+    "13.3 Create the practice exam client and runner": [
+      {
+        "executionId": "febbab5b-f416-4303-811a-9ef4bccd33eb",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794633751989
+      },
+      {
+        "executionId": "c6e83cfd-62dc-44cd-bdfb-dbab389c3571",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633763752
+      },
+      {
+        "executionId": "c6e83cfd-62dc-44cd-bdfb-dbab389c3571",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633767870
+      },
+      {
+        "executionId": "f1a04109-2e8b-4cd1-94ec-b0b4d9c93303",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794634622603
+      },
+      {
+        "executionId": "f1a04109-2e8b-4cd1-94ec-b0b4d9c93303",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794634626548
+      },
+      {
+        "executionId": "69455e9b-fb16-4d21-be02-05277b74570d",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794634799385
+      },
+      {
+        "executionId": "69455e9b-fb16-4d21-be02-05277b74570d",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794634803087
+      },
+      {
+        "executionId": "69455e9b-fb16-4d21-be02-05277b74570d",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794634955488
+      },
+      {
+        "executionId": "d0892f6c-bdc6-4933-be9e-ecb60f639115",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794637020435
+      },
+      {
+        "executionId": "d0892f6c-bdc6-4933-be9e-ecb60f639115",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794637371309
+      }
+    ],
+    "13.4 Wire the card and note into `CourseOutlineView`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454445
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632631721
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633211643
+      }
+    ],
+    "13.5 Write property test for outline visibility in `frontend/src/views/course-outline/PracticeExamCard.property.test.tsx`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454495
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633215718
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633398975
+      }
+    ],
+    "13.6 Write component tests in `frontend/src/views/course-outline/SandboxLabNote.test.tsx`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454553
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633215797
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633622382
+      }
+    ],
+    "13.7 Write component tests in `frontend/src/views/course-outline/PracticeExamRunner.test.tsx`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454609
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625718263
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625911965
+      }
+    ],
+    "14.1 Write output-root test in `tests/branding/test_build_kit_output_root.py`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454661
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606739067
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794607033500
+      }
+    ],
+    "14.2 Write colour-literal scan in `frontend/src/test/luimColourLiterals.test.ts`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454717
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633215883
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633622583
+      }
+    ],
+    "15.1 Update the request mapping in `frontend/src/pages/newCourseForm.ts`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454767
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794607037696
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794607154944
+      }
+    ],
+    "15.2 Keep both lab toggles bound to one state, and show the lab sub-options, in `frontend/src/pages/newCourse/CourseOptionsFields.tsx`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454819
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625718354
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625964185
+      },
+      {
+        "executionId": "41067559-2df7-4c52-84ef-1372212f8ca0",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794628227888
+      },
+      {
+        "executionId": "1f964eb2-d0d4-4623-ae13-7c6075cec590",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794629017306
+      },
+      {
+        "executionId": "1f964eb2-d0d4-4623-ae13-7c6075cec590",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794629128045
+      },
+      {
+        "executionId": "4ffac1df-035f-4287-a30c-e722b2726e99",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794659352351
+      },
+      {
+        "executionId": "4ffac1df-035f-4287-a30c-e722b2726e99",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794659798850
+      }
+    ],
+    "15.3 Update the form request expectations in `frontend/src/pages/newCourseForm.test.ts`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454875
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625718686
+      },
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794625912161
+      },
+      {
+        "executionId": "7128caf9-41ae-4076-b85e-94d48df732e1",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794638214288
+      },
+      {
+        "executionId": "801d1fd4-8faa-4d9c-85f2-08eab81e9d32",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794638359836
+      },
+      {
+        "executionId": "801d1fd4-8faa-4d9c-85f2-08eab81e9d32",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794638456193
+      }
+    ],
+    "15.4 Write component tests in `frontend/src/pages/newCourse/LabOptions.test.tsx`": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454929
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794630422083
+      },
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632624646
+      }
+    ],
+    "16. Final checkpoint: full test suites": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794606454979
+      },
+      {
+        "executionId": "f1a04109-2e8b-4cd1-94ec-b0b4d9c93303",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794634622685
+      },
+      {
+        "executionId": "69455e9b-fb16-4d21-be02-05277b74570d",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794634799451
+      },
+      {
+        "executionId": "69455e9b-fb16-4d21-be02-05277b74570d",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794635596545
+      }
+    ],
+    "4. Practice exam logic, repeat draw and quiz scoring core (Requirements 12, 13, 15)": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794616738336
+      }
+    ],
+    "1. Voice settings and loudness from configuration (Requirements 9, 10.4)": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626165502
+      }
+    ],
+    "2. Lab switch, lab options and course creation for any Discipline (Requirements 5.1, 6, 11)": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626166649
+      }
+    ],
+    "3. Non-technical courses use no code sandbox (Requirement 5)": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626547700
+      }
+    ],
+    "5. Exam run storage, migration and privacy coverage (Requirements 10.2, 12, 15)": [
+      {
+        "executionId": "b8c00c17-a360-477d-a636-8c5e84e0ea3f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794626547997
+      }
+    ],
+    "12. Frontend server-side quiz grading (Requirements 13.2, 13.5)": [
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632624553
+      }
+    ],
+    "15. Lab options in the create form (Requirements 11.7, 16)": [
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632624722
+      }
+    ],
+    "8. Answer stripping, course detail fields and Answer_Bank access (Requirements 7.3, 8.1, 8.2, 13, 14)": [
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794632895650
+      }
+    ],
+    "11. Frontend advisor and create-form handoff (Requirements 2.5, 3)": [
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633211512
+      }
+    ],
+    "7. Practice exam and quiz grading routes (Requirements 7.5, 12, 13.1, 14.5, 15)": [
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633398571
+      }
+    ],
+    "10. Luim_Advisor backend (Requirements 1, 2, 3.4, 4)": [
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633398844
+      }
+    ],
+    "13. Course outline additions (Requirements 7, 8, 12)": [
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633622486
+      }
+    ],
+    "14. Brand_Kit output root and colour checks (Requirements 10.1, 10.9)": [
+      {
+        "executionId": "3bb6188f-8fa1-4928-a6a9-4caf4e211cbd",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1794633622661
+      }
+    ]
+  }
+}

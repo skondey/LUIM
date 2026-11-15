@@ -12,7 +12,13 @@ ffmpeg is missing; with ``visuals.enabled`` the visual pipeline of
 timeline, Visual_Gate and revision, see :func:`visual_rerender_hooks`)
 -> ``thumbnails`` (Thumbnail Designer; branded placeholder
 art without an image token) -> ``assessments`` (Assessment Designer, every
-season + capstone) -> ``widgets`` (Interactive Designer).
+season + capstone) -> ``practice_exam`` (question banks + timed exam, only for
+runs with ``certification.enabled``) -> ``widgets`` (Interactive Designer).
+
+Run params change the list for that run only (:func:`run_stage_names`):
+``labs`` false skips ``sandboxes`` and ``demos``, and a false ``lab_options`` key skips its
+lab stage while labs are on; each skip is recorded in the stage log. ``children_animation`` is
+recorded as ``state["execute"]["animation"]`` for the videos stage, with no lab gate.
 
 Every stage is built by an injectable :data:`StageFactory` (tests use fakes)
 and wrapped: a crash, a missing dependency (:class:`StageSkipped`) or failed
@@ -120,6 +126,83 @@ def run_lesson_filter(ctx: PhaseContext) -> list[str] | None:
     return [str(v) for v in value]
 
 
+PRACTICE_EXAM_STAGE = "practice_exam"
+# Stages that need sandboxes and recorded demos: skipped for a run with labs turned off.
+LAB_STAGES: tuple[str, ...] = ("sandboxes", "demos")
+LABS_OFF_REASON = "labs turned off for this run"
+CHILDREN_ANIMATION = "children"
+
+
+def run_params(ctx: PhaseContext) -> dict[str, Any]:
+    """The run's params as a plain dict (empty when the run has none)."""
+    params = getattr(ctx.run, "params", None)
+    return dict(params) if isinstance(params, Mapping) else {}
+
+
+def labs_enabled(params: Mapping[str, Any]) -> bool:
+    """``labs`` run param (default true): false skips the sandbox and demo stages for this run."""
+    return params.get("labs", True) is not False
+
+
+def lab_option_enabled(params: Mapping[str, Any], stage: str) -> bool:
+    """``lab_options[stage]`` (default true): false skips that Lab_Stage while labs are on."""
+    options = params.get("lab_options")
+    if not isinstance(options, Mapping):
+        return True
+    return options.get(stage, True) is not False
+
+
+def lab_skip_reasons(configured: Sequence[str], params: Mapping[str, Any]) -> dict[str, str]:
+    """Each configured Lab_Stage this run skips, with the reason to record in the stage log.
+
+    Labs off skips every Lab_Stage with :data:`LABS_OFF_REASON`. Labs on skips a Lab_Stage whose
+    ``lab_options`` key is false, and the reason names that key.
+    """
+    if not labs_enabled(params):
+        return {name: LABS_OFF_REASON for name in LAB_STAGES if name in configured}
+    return {
+        name: f"lab_options.{name} is false"
+        for name in LAB_STAGES
+        if name in configured and not lab_option_enabled(params, name)
+    }
+
+
+def certification_enabled(params: Mapping[str, Any]) -> bool:
+    cert = params.get("certification")
+    return isinstance(cert, Mapping) and cert.get("enabled") is True
+
+
+def certification_exam_name(params: Mapping[str, Any]) -> str | None:
+    cert = params.get("certification")
+    name = cert.get("exam_name") if isinstance(cert, Mapping) else None
+    return name.strip() if isinstance(name, str) and name.strip() else None
+
+
+def children_animation_requested(params: Mapping[str, Any]) -> bool:
+    return params.get("children_animation") is True
+
+
+def run_stage_names(configured: Sequence[str], params: Mapping[str, Any]) -> list[str]:
+    """The EXECUTE stages this run runs, in :data:`EXECUTE_STAGES` order.
+
+    ``configured`` is ``execute.stages`` (or the runner's override). Run params change the list
+    for this run only: ``labs`` false drops the lab stages, a false ``lab_options`` key drops its
+    lab stage while labs are on (see :func:`lab_skip_reasons`), and ``certification.enabled`` adds
+    ``practice_exam`` right after ``assessments``. ``children_animation`` is not a lab and never
+    changes the list.
+    """
+    skipped = lab_skip_reasons(configured, params)
+    certify = certification_enabled(params)
+    names: list[str] = []
+    for name in EXECUTE_STAGES:
+        if name == PRACTICE_EXAM_STAGE:
+            if certify:
+                names.append(name)
+        elif name in configured and name not in skipped:
+            names.append(name)
+    return names
+
+
 def run_items(items: Iterable[str], fn: Callable[[str], Any]) -> dict[str, Any]:
     """Run ``fn(item)`` (sync or async) for each item; one failure never stops the others.
 
@@ -198,8 +281,15 @@ class LessonStageRunner:
             ctx.run.log("no lesson scripts; execute stages not run")
             return
         configured = self.stages if self.stages is not None else list(ctx.config.execute.stages)
-        names = [n for n in EXECUTE_STAGES if n in configured]
+        params = run_params(ctx)
+        names = run_stage_names(configured, params)
         results: dict[str, Any] = execute.setdefault("stages", {})
+        for name, reason in lab_skip_reasons(configured, params).items():
+            results[name] = {"status": "skipped", "reason": reason}
+            ctx.run.log(f"stage {name} skipped: {reason}", stage=name)
+        # The children animation is a video style flag: read as-is, never gated on labs or lab_options.
+        if children_animation_requested(params):
+            execute["animation"] = CHILDREN_ANIMATION  # read by the videos stage
         sctx = self._context(ctx, execute)
         problems: list[str] = []
         for name in names:
@@ -313,14 +403,15 @@ def _log_reuse(s: StageContext, stage: str, out: dict[str, Any]) -> dict[str, An
     return {**out, "reused": reused, "total": total}
 
 
-def _kit() -> Any:
-    try:
-        from ddi_ai.brand.kit import load_brand_kit
+def _kit(ctx: PhaseContext) -> Any:
+    """The run's Brand_Kit (``PhaseContext.brand_kit``, Req 27.2); None when none could be built."""
+    return ctx.brand_kit
 
-        return load_brand_kit()
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("brand kit unavailable: %s", exc)
-        return None
+
+def _product_name(ctx: PhaseContext) -> str | None:
+    """The run's Product_Name for media text such as the demo truncation notice (Req 1.9, 27.2)."""
+    kit = _kit(ctx)
+    return kit.name if kit is not None else None
 
 
 def sandboxes_stage(config: AppConfig) -> StageFactory:
@@ -387,7 +478,7 @@ def demos_stage(config: AppConfig, *, docker_check: Callable[[], bool] = docker_
 
             # The LLM drives the off-camera setup planner (ddi_ai/agents/demo_setup.py).
             engineer = DemoEngineer(s.storage, sandbox_config=config.sandbox,
-                                    llm=_llm(config, ctx, "demo setup"))
+                                    llm=_llm(config, ctx, "demo setup"), product_name=_product_name(ctx))
 
             async def one(lid: str) -> dict[str, Any]:
                 res = await engineer.build(s.slug, lid)
@@ -436,7 +527,10 @@ def visual_rerender_hooks(
         if docker_available():
             from ddi_ai.agents.demo_engineer import DemoEngineer
 
-            recorder = DemoEngineer(storage, sandbox_config=config.sandbox, llm=llm).build
+            product = getattr(kit, "name", None)
+            recorder = DemoEngineer(
+                storage, sandbox_config=config.sandbox, llm=llm, product_name=product,
+            ).build
         else:
             unavailable = "Docker is unavailable; the hands-on lesson's demos cannot be (re)recorded"
     return VisualLessonHooks(
@@ -467,7 +561,8 @@ def _visual_videos(
 
     llm = (llm_factory or _llm)(config, ctx, "visual planning")
     hooks = hooks_factory(config, s.storage) if hooks_factory is not None else visual_rerender_hooks(
-        config, s.storage, demo_recorder=None  # the demos stage has recorded them already
+        config, s.storage, demo_recorder=None,  # the demos stage has recorded them already
+        kit=ctx.brand_kit,
     )
     pipeline = build_default_pipeline(config, s.storage, hooks, llm=llm)
     meter = getattr(ctx, "meter", None)
@@ -516,24 +611,101 @@ def videos_stage(
     otherwise the slide-based Video Producer runs unchanged."""
 
     def factory(ctx: PhaseContext) -> Stage:
+        animation = _animation_of(ctx)
+
         def stage(s: StageContext) -> dict[str, Any]:
             missing = ffmpeg_check(config)
             if missing:
                 raise StageSkipped(f"ffmpeg unavailable ({missing}); videos not rendered")
             from ddi_ai.visuals.pipeline import visuals_enabled
 
-            if visuals_enabled(config):
-                return _visual_videos(config, ctx, s, visual_hooks, visual_llm)
+            visual = visuals_enabled(config)
+            note = _animation_note(s, animation, applied=not visual)
+            if visual:
+                return {**_visual_videos(config, ctx, s, visual_hooks, visual_llm), **note}
             from ddi_ai.agents.video_producer import VideoProducer
 
-            producer = VideoProducer(s.storage, config.video, kit=_kit())
+            producer = VideoProducer(s.storage, config.video, kit=_kit(ctx), branding=config.branding)
+
+            anim_kw = {"animation": animation} if animation else {}
 
             def one(lid: str) -> dict[str, Any]:
-                res = producer.produce(s.slug, lid, force=_force(config))
+                res = producer.produce(s.slug, lid, force=_force(config), **anim_kw)
                 return {"rendered": True, "reused": bool(getattr(res, "reused", False)),
                         "warnings": [str(w) for w in getattr(res, "warnings", []) or []]}
 
-            return _log_reuse(s, "videos", run_items(s.lesson_ids, one))
+            return {**_log_reuse(s, "videos", run_items(s.lesson_ids, one)), **note}
+
+        return stage
+
+    return factory
+
+
+def _animation_of(ctx: PhaseContext) -> str | None:
+    """``state["execute"]["animation"]`` recorded by the stage runner (None = no animation style)."""
+    execute = ctx.state.get("execute") if isinstance(ctx.state, Mapping) else None
+    value = execute.get("animation") if isinstance(execute, Mapping) else None
+    return value if isinstance(value, str) and value else None
+
+
+ANIMATION_DESCRIPTION = "animated GIF logo on title cards and outro, slow background motion, text fade-in"
+
+
+def _animation_note(s: StageContext, animation: str | None, *, applied: bool = True) -> dict[str, Any]:
+    """Videos summary entry for the run's animation style (``state["execute"]["animation"]``).
+
+    ``applied`` is False for visual-pipeline lessons, which the slide renderer does not draw.
+    """
+    if not animation:
+        return {}
+    if not applied:
+        msg = f"animation style {animation!r} applies to slide lessons only; visual lessons render unanimated"
+        s.log(msg, level="WARNING", stage="videos")
+        return {"animation": animation, "animation_applied": False}
+    s.log(f"animation style {animation!r}: {ANIMATION_DESCRIPTION}", stage="videos")
+    return {"animation": animation, "animation_style": ANIMATION_DESCRIPTION, "animation_applied": True}
+
+
+def practice_exam_stage(config: AppConfig) -> StageFactory:
+    """Certification prep (run param ``certification.enabled``): a question bank per season, then one
+    timed practice exam drawn from the banks (``courses/<slug>/assessments/``)."""
+
+    def factory(ctx: PhaseContext) -> Stage:
+        def stage(s: StageContext) -> dict[str, Any]:
+            from ddi_ai.agents.assessment_designer import AssessmentDesigner, build_practice_exam, save_practice_exam
+
+            settings = config.execute.practice_exam
+            exam_name = certification_exam_name(run_params(ctx)) or s.course.title
+            llm = _llm(config, ctx, "practice exam")
+            designer = AssessmentDesigner(llm)
+            scripts = {lid: s.script(lid) for lid in s.lesson_ids}
+            seasons = {season.id: season.number for season in s.course.seasons}
+            banks: dict[str, Any] = {}
+
+            async def one(season_id: str) -> dict[str, Any]:
+                res = await designer.design_question_bank(
+                    s.course, seasons[season_id], count=settings.bank_questions_per_season,
+                    topic_map=s.topic_map, scripts=scripts, storage=s.storage, force=_force(config),
+                )  # fmt: skip
+                banks[season_id] = res.bank
+                for w in res.warnings:
+                    s.log(w, level="WARNING", stage=PRACTICE_EXAM_STAGE)
+                return {"questions": len(res.bank.questions), "reused": res.reused}
+
+            out = run_items(list(seasons), one)
+            s.add_cost(_llm_cost(llm))
+            summary = _log_reuse(s, PRACTICE_EXAM_STAGE, out)
+            ordered = [banks[sid] for sid in seasons if sid in banks]
+            if not ordered:
+                return summary
+            exam = build_practice_exam(
+                s.course, ordered, exam_name=exam_name, question_count=settings.question_count,
+                pass_mark=settings.pass_mark,
+            )  # fmt: skip
+            key = save_practice_exam(s.storage, exam)
+            s.log(f"practice exam: {len(exam.questions)} questions, "
+                  f"pass mark {exam.pass_mark:g}", stage=PRACTICE_EXAM_STAGE)  # fmt: skip
+            return {**summary, "exam": key, "questions": len(exam.questions), "warnings": exam.warnings}
 
         return stage
 
@@ -547,7 +719,7 @@ def thumbnails_stage(config: AppConfig) -> StageFactory:
             from ddi_ai.image.generator import get_image_provider
 
             provider = get_image_provider(config)  # branded placeholder without a token
-            designer = ThumbnailDesigner(provider, s.storage, kit=_kit())
+            designer = ThumbnailDesigner(provider, s.storage, kit=_kit(ctx))
 
             counts: dict[str, int] = {}
 
@@ -629,6 +801,7 @@ def live_stage_factories(config: AppConfig) -> dict[str, StageFactory]:
         "videos": videos_stage(config),
         "thumbnails": thumbnails_stage(config),
         "assessments": assessments_stage(config),
+        "practice_exam": practice_exam_stage(config),
         "widgets": widgets_stage(config),
     }
 
@@ -641,6 +814,8 @@ __all__ = [
     "StagePhaseError",
     "StageSkipped",
     "assessments_stage",
+    "practice_exam_stage",
+    "run_stage_names",
     "demos_stage",
     "docker_available",
     "ffmpeg_available",

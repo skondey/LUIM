@@ -221,7 +221,7 @@ export default function UsersPage() {
               <ul aria-label="Search results" className="space-y-2">
                 {results.map((u) => (
                   <li key={u.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                    <SafeText className="font-mono text-brand-ink" text={u.masked_email ?? '(no address)'} />
+                    <SafeText className="font-mono text-fg" text={u.masked_email ?? '(no address)'} />
                     <SafeText text={roleLabel(u.role)} />
                     <SafeText className="text-slate-700" text={statusLabel(u)} />
                     {u.id !== selectedId && (
@@ -301,10 +301,10 @@ function RevealEmail({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-2">
-      <h3 className="font-semibold text-brand-ink">Email address</h3>
+      <h3 className="font-semibold text-fg">Email address</h3>
       {email ? (
         <p className="text-sm">
-          <SafeText className="font-mono text-brand-ink" text={email} />
+          <SafeText className="font-mono text-fg" text={email} />
         </p>
       ) : (
         <button type="button" className="btn-secondary" onClick={onReveal} disabled={busy}>
@@ -336,7 +336,7 @@ function RoleForm({ user, onDone }: { user: AdminUser; onDone: () => void }) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-3" aria-label="Change role" noValidate>
-      <h3 className="font-semibold text-brand-ink">Role</h3>
+      <h3 className="font-semibold text-fg">Role</h3>
       <FieldShell id="admin-role" label="New role" error={f.errors.role}>
         <select value={f.values.role} onChange={(e) => f.set('role', e.target.value)} {...inputProps('admin-role', f.errors.role)}>
           {(Object.keys(ROLE_LABELS) as AdminRole[]).map((r) => (
@@ -381,7 +381,7 @@ function DeactivateForm({ user, onDone }: { user: AdminUser; onDone: () => void 
 
   return (
     <form onSubmit={onSubmit} className="space-y-3" aria-label="Deactivate account" noValidate>
-      <h3 className="font-semibold text-brand-ink">Deactivate</h3>
+      <h3 className="font-semibold text-fg">Deactivate</h3>
       {user.is_active ? (
         <>
           <ReasonField id="admin-deactivate-reason" value={f.values.reason} error={f.errors.reason} onChange={(v) => f.set('reason', v)} />
@@ -436,7 +436,7 @@ function GrantForm({ userId, onGranted }: { userId: string; onGranted: (e: Admin
   const scopeError = f.errors.scope;
   return (
     <form onSubmit={onSubmit} className="space-y-3" aria-label="Grant Entitlement" noValidate>
-      <h3 className="font-semibold text-brand-ink">Grant Entitlement</h3>
+      <h3 className="font-semibold text-fg">Grant Entitlement</h3>
       <FieldShell id="admin-grant-kind" label="Scope" error={isCourse ? undefined : scopeError}>
         <select value={f.values.kind} onChange={(e) => f.set('kind', e.target.value)} {...inputProps('admin-grant-kind', isCourse ? undefined : scopeError)}>
           {(Object.keys(SCOPE_LABELS) as ScopeKind[]).map((k) => (
@@ -498,7 +498,7 @@ function RevokeForm({
 
   return (
     <form onSubmit={onSubmit} className="space-y-3" aria-label="Revoke Entitlement" noValidate>
-      <h3 className="font-semibold text-brand-ink">Revoke Entitlement</h3>
+      <h3 className="font-semibold text-fg">Revoke Entitlement</h3>
       {granted.length > 0 && (
         <ul aria-label="Entitlements granted here" className="space-y-1 text-sm">
           {granted.map((g) => (
@@ -542,7 +542,7 @@ function CreditForm({ userId }: { userId: string }) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-3" aria-label="Adjust Credits" noValidate>
-      <h3 className="font-semibold text-brand-ink">Adjust Credits</h3>
+      <h3 className="font-semibold text-fg">Adjust Credits</h3>
       <FieldShell id="admin-credit-amount" label="Amount" error={f.errors.amount} hint="A whole number from -100,000 to +100,000, other than 0. Negative removes Credits.">
         <input type="text" inputMode="numeric" value={f.values.amount} onChange={(e) => f.set('amount', e.target.value)} {...inputProps('admin-credit-amount', f.errors.amount, true)} />
       </FieldShell>

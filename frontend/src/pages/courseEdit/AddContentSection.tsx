@@ -195,7 +195,7 @@ export default function AddContentSection({ slug, canEdit }: Props) {
     ) : null;
   const errorFor = (form: 'add' | 'extend') =>
     error?.form === form ? (
-      <p role="alert" className="text-sm text-red-800">
+      <p role="alert" className="text-sm text-danger">
         {error.message}
       </p>
     ) : null;
@@ -208,7 +208,7 @@ export default function AddContentSection({ slug, canEdit }: Props) {
         </span>
         Add content
       </h2>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-muted">
         Only the new or changed lessons are generated: script, narration in the course&apos;s voice, demos, video and quality
         checks. Published lessons stay as they are.
       </p>
@@ -218,14 +218,14 @@ export default function AddContentSection({ slug, canEdit }: Props) {
         </p>
       )}
       {load.state === 'error' && (
-        <p role="alert" className="text-sm text-red-800">
+        <p role="alert" className="text-sm text-danger">
           {load.message}
         </p>
       )}
       {load.state === 'ready' && (
         <>
           <form onSubmit={onAdd} noValidate className="space-y-4" aria-labelledby="add-lessons-title">
-            <h3 id="add-lessons-title" className="font-heading text-lg font-semibold text-brand-navy">
+            <h3 id="add-lessons-title" className="font-heading text-lg font-semibold text-fg">
               Add lessons
             </h3>
             <div>
@@ -283,8 +283,8 @@ export default function AddContentSection({ slug, canEdit }: Props) {
               </div>
             )}
             {values.lessons.map((row, i) => (
-              <fieldset key={i} className="space-y-3 rounded-xl border border-brand-navy/10 p-4">
-                <legend className="px-1 text-sm font-semibold text-brand-ink">Lesson {i + 1}</legend>
+              <fieldset key={i} className="space-y-3 rounded-xl border border-line p-4">
+                <legend className="px-1 text-sm font-semibold text-fg">Lesson {i + 1}</legend>
                 <div>
                   <label htmlFor={`add-lesson-${i}-title`} className="field-label">
                     Title
@@ -324,7 +324,7 @@ export default function AddContentSection({ slug, canEdit }: Props) {
                   </div>
                   <div>
                     <label htmlFor={`add-lesson-${i}-summary`} className="field-label">
-                      Summary <span className="font-normal text-slate-600">(optional)</span>
+                      Summary <span className="font-normal text-muted">(optional)</span>
                     </label>
                     <input
                       id={`add-lesson-${i}-summary`}
@@ -367,13 +367,13 @@ export default function AddContentSection({ slug, canEdit }: Props) {
               </button>
             </div>
             {errorFor('add')}
-            <p role="status" className="text-sm font-medium text-brand-navy">
+            <p role="status" className="text-sm font-medium text-fg">
               {runLink('add', `Lessons ${started?.run.lesson_ids?.join(', ') ?? ''} added; generation started.`)}
             </p>
           </form>
 
           <form onSubmit={onExtend} noValidate className="space-y-4" aria-labelledby="extend-lesson-title">
-            <h3 id="extend-lesson-title" className="font-heading text-lg font-semibold text-brand-navy">
+            <h3 id="extend-lesson-title" className="font-heading text-lg font-semibold text-fg">
               Extend a lesson
             </h3>
             <div>
@@ -424,7 +424,7 @@ export default function AddContentSection({ slug, canEdit }: Props) {
               {busy === 'extend' ? 'Starting…' : 'Extend lesson'}
             </button>
             {errorFor('extend')}
-            <p role="status" className="text-sm font-medium text-brand-navy">
+            <p role="status" className="text-sm font-medium text-fg">
               {runLink('extend', 'Lesson update started.')}
             </p>
           </form>

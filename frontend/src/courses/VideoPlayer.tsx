@@ -16,13 +16,15 @@ export interface VideoPlayerProps {
   title: string;
   /** When given, used as the starting speed instead of loading the saved one. */
   initialSpeed?: Speed;
+  /** Called when playback reaches the end, after continuous play or after seeking to the end. */
+  onEnded?: () => void;
 }
 
 export const SAVE_FAILED_MESSAGE = "Couldn't save your playback speed";
 const TOAST_MS = 5000;
 
 const focusRing =
-  'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold focus-visible:ring-offset-2';
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2';
 
 export default function VideoPlayer({
   src,
@@ -30,6 +32,7 @@ export default function VideoPlayer({
   captionsLang = 'en',
   title,
   initialSpeed,
+  onEnded,
 }: VideoPlayerProps) {
   const [speed, setSpeed] = useState<Speed>(toSpeed(initialSpeed));
   const [open, setOpen] = useState(false);
@@ -165,6 +168,7 @@ export default function VideoPlayer({
         aria-label={title}
         title={title}
         onLoadedMetadata={applyRate}
+        onEnded={onEnded}
         className="w-full rounded-lg bg-black"
       >
         {captionsSrc && (
@@ -185,7 +189,7 @@ export default function VideoPlayer({
           onKeyUp={(e) => {
             if (e.key === ' ') e.preventDefault();
           }}
-          className={`rounded-md border border-brand-navy px-3 py-1.5 text-sm font-medium text-brand-navy hover:bg-brand-navy/5 ${focusRing}`}
+          className={`rounded-md border border-field-border px-3 py-1.5 text-sm font-medium text-fg hover:bg-hover ${focusRing}`}
         >
           Speed {speedLabel(speed)}
         </button>
@@ -197,7 +201,7 @@ export default function VideoPlayer({
             aria-label="Playback speed"
             aria-activedescendant={`${baseId}-opt-${activeIndex}`}
             onKeyDown={onListKeyDown}
-            className="absolute left-0 z-10 mt-1 min-w-full rounded-md border border-brand-navy/20 bg-white py-1 shadow-lg"
+            className="absolute left-0 z-10 mt-1 min-w-full rounded-md border border-line bg-panel py-1 shadow-lg"
           >
             {SPEEDS.map((s, i) => (
               <li
@@ -212,8 +216,8 @@ export default function VideoPlayer({
                 onClick={() => choose(s)}
                 onMouseEnter={() => setActiveIndex(i)}
                 className={`cursor-pointer px-3 py-1.5 text-sm ${
-                  s === speed ? 'font-semibold text-brand-navy' : 'text-brand-navy/80'
-                } ${i === activeIndex ? 'bg-brand-navy/5' : ''} ${focusRing}`}
+                  s === speed ? 'font-semibold text-fg' : 'text-fg/80'
+                } ${i === activeIndex ? 'bg-hover' : ''} ${focusRing}`}
               >
                 {speedLabel(s)}
               </li>
@@ -229,7 +233,7 @@ export default function VideoPlayer({
       {toast && (
         <div
           role="status"
-          className="fixed bottom-4 right-4 z-50 rounded-md bg-brand-navy px-4 py-2 text-sm text-white shadow-lg"
+          className="fixed bottom-4 right-4 z-50 rounded-md bg-chrome px-4 py-2 text-sm text-fg shadow-lg"
         >
           {toast}
         </div>

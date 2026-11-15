@@ -28,6 +28,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any, TypeVar
 
+from ddi_ai.compat.legacy_names import to_legacy_path
 from ddi_ai.models.base import utc_now
 from ddi_ai.storage.files import FileStorage
 
@@ -197,7 +198,8 @@ class CachedLLMClient:
         if not self.enabled:
             return await self.inner.complete_json(messages, schema, role, route=route, **overrides)
         key = llm_cache_key(kind="complete_json", model=self._model(role, route), messages=messages,
-                            schema_name=f"{schema.__module__}.{schema.__qualname__}", params=overrides, role=role)
+                            schema_name=to_legacy_path(f"{schema.__module__}.{schema.__qualname__}"),
+                            params=overrides, role=role)
         hit = self.cache.get(key)
         if isinstance(hit, Mapping):
             try:

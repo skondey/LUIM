@@ -352,10 +352,11 @@ def test_search_and_fetch_warns_once_per_skipped_url(caplog: pytest.LogCaptureFi
 
 
 def test_user_agent_is_descriptive_with_contact() -> None:
-    ua = search_mod.USER_AGENT
-    assert ua.startswith("DDI-Ai/0.1 (+https://desertdiamondinc.com; educational course research)")
+    ua = search_mod.research_user_agent("LUIM", "https://learn.example.com")
+    assert ua.startswith("LUIM/0.1 (+https://learn.example.com; educational course research)")
     assert f"httpx/{httpx.__version__}" in ua
     assert "Mozilla" not in ua and "bot" not in ua.lower()
+    assert search_mod.research_user_agent("My App", None).startswith("My-App/0.1 (educational course research)")
 
 
 def test_fetch_user_agent_overridable() -> None:

@@ -75,7 +75,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -100,6 +100,7 @@ from ddi_ai.api.routers.voice import (
     _read_capped,
     _summary,
     clone_verified_voice,
+    org_product_name,
     record_self_attestation,
     require_self_attestation,
     studio_user,
@@ -406,7 +407,7 @@ async def verify_profile(
     consent = ConsentRecord.model_validate({**signed.model_dump(), "verification": verification})
     provider_voice_id = await clone_verified_voice(
         provider, datas=datas, keys=keys, name=profile.name, consent=consent, now=verified_at,
-        description=f"DDI-Ai voice profile {profile_id}", on_error=lambda: _discard(storage, [clip_key]),
+        description=clone_description(profile_id), on_error=lambda: _discard(storage, [clip_key]),
     )
     updated = await _activate(
         repos, storage, provider, profile, consent, provider_voice_id, on_error=lambda: _discard(storage, [clip_key])
@@ -461,7 +462,7 @@ async def attest_own_voice(
     datas = [vault.read(k) for k in keys]  # decrypted; 503 (audited) without the key, nothing recorded
     provider_voice_id = await clone_verified_voice(
         provider, datas=datas, keys=keys, name=profile.name, consent=consent, now=now,
-        description=f"DDI-Ai voice profile {profile_id}",
+        description=clone_description(profile_id),
     )
     updated = await _activate(repos, storage, provider, profile, consent, provider_voice_id)
     record_self_attestation(repos.consents, consent, profile_id=profile_id)
@@ -479,9 +480,42 @@ _PROVIDER_VOICE_ID = re.compile(PROVIDER_VOICE_ID_PATTERN)
 LINK_PROVIDER = "elevenlabs"
 # Voices cloned in the API key's own account (Instant / Professional Voice Clone).
 LINKABLE_CATEGORIES: frozenset[str] = frozenset({"cloned", "professional"})
-# Description clone_verified_voice gives the voices DDI-Ai clones (see the endpoints above).
-APP_CLONE_DESCRIPTION_PREFIX = "DDI-Ai voice profile "
+# Description of the voices the Platform clones (Req 5.1). New clones get the LUIM prefix; the
+# pre-rename prefix is still read (Req 5.2) so voices cloned before the rename keep linking.
+LUIM_CLONE_PREFIX = "LUIM voice profile "
+LEGACY_CLONE_PREFIX = "DDI-Ai voice profile "
 ELEVENLABS_MY_VOICES_HINT = "copy the voice id from ElevenLabs > Voices > My Voices"
+
+
+def clone_description(profile_id: uuid.UUID | str) -> str:
+    """Description of a clone for ``profile_id``: the LUIM prefix and the canonical id, nothing else (Req 5.1)."""
+    return f"{LUIM_CLONE_PREFIX}{uuid.UUID(str(profile_id))}"
+
+
+def parse_clone_description(text: object) -> uuid.UUID | None:
+    """The voice profile id a Platform clone description names, or None (Req 5.2).
+
+    Either prefix is accepted, case-sensitively and with its trailing space. The text after the
+    prefix must be the canonical lower-case hyphenated id, otherwise the result is None.
+    """
+    if not isinstance(text, str):
+        return None
+    for prefix in (LUIM_CLONE_PREFIX, LEGACY_CLONE_PREFIX):
+        if text.startswith(prefix):
+            rest = text[len(prefix):]
+            try:
+                parsed = uuid.UUID(rest)
+            except ValueError:
+                return None
+            return parsed if str(parsed) == rest else None
+    return None
+
+
+def _names_other_profile(description: str, profile_id: uuid.UUID) -> bool:
+    """True when a Platform clone description (either prefix) names a different profile (Req 5.3, 5.5, 5.6)."""
+    if not description.startswith((LUIM_CLONE_PREFIX, LEGACY_CLONE_PREFIX)):
+        return False  # empty or not a Platform clone: the remaining link checks decide (Req 5.6)
+    return parse_clone_description(description) != profile_id
 
 
 class LinkProviderVoiceRequest(BaseModel):
@@ -560,7 +594,7 @@ async def _describe_elevenlabs_voice(build_provider: ProviderBuilder, config: Ap
         await provider.aclose()
 
 
-def _check_own_cloned_voice(info: Any, voice_id: str, profile_id: uuid.UUID) -> str:
+def _check_own_cloned_voice(info: Any, voice_id: str, profile_id: uuid.UUID, product_name: str) -> str:
     """The voice must be cloned in the key's own account; returns its category (422 / 409 otherwise)."""
     category = info.category
     if category not in LINKABLE_CATEGORIES:
@@ -576,11 +610,10 @@ def _check_own_cloned_voice(info: Any, voice_id: str, profile_id: uuid.UUID) -> 
             f"ElevenLabs voice {voice_id} comes from the Voice Library or another account; only a voice you "
             "cloned in your own ElevenLabs account can be linked",
         )
-    description = info.description or ""
-    own_clone = f"{APP_CLONE_DESCRIPTION_PREFIX}{profile_id}"
-    if description.startswith(APP_CLONE_DESCRIPTION_PREFIX) and description != own_clone:
+    if _names_other_profile(info.description or "", profile_id):
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "this ElevenLabs voice was cloned by DDI-Ai for another voice profile"
+            status.HTTP_409_CONFLICT,
+            f"this ElevenLabs voice was cloned by {product_name} for another voice profile",
         )
     return str(category)
 
@@ -594,6 +627,7 @@ async def link_provider_voice(
     provider_voice_id: str,
     attest_own_voice: bool,
     build_provider: ProviderBuilder,
+    product_name: str,
 ) -> tuple[VoiceProfile, str]:
     """Attach an ElevenLabs voice the speaker cloned themself to their profile; return ``(profile, category)``.
 
@@ -624,7 +658,7 @@ async def link_provider_voice(
         raise HTTPException(status.HTTP_409_CONFLICT, "this ElevenLabs voice is already linked to another voice profile")
 
     info = await _describe_elevenlabs_voice(build_provider, config, provider_voice_id)
-    category = _check_own_cloned_voice(info, provider_voice_id, profile_id)
+    category = _check_own_cloned_voice(info, provider_voice_id, profile_id, product_name)
 
     consent = with_self_attestation(signed, user_id=user.id, at=now)
     try:
@@ -654,6 +688,7 @@ async def link_provider_voice(
 async def link_existing_provider_voice(
     profile_id: uuid.UUID,
     body: LinkProviderVoiceRequest,
+    request: Request,
     config: AppConfig = Depends(get_config),
     repos: VoiceRepos = Depends(get_repos),
     build_provider: ProviderBuilder = Depends(get_elevenlabs_builder),
@@ -664,6 +699,7 @@ async def link_existing_provider_voice(
         config=config, repos=repos, user=user, profile_id=profile_id,
         provider_voice_id=body.provider_voice_id, attest_own_voice=body.attest_own_voice,
         build_provider=build_provider,
+        product_name=await org_product_name(request, config),
     )
     attestation = updated.consent.attestation if updated.consent is not None else None
     assert attestation is not None  # just recorded
@@ -673,3 +709,42 @@ async def link_existing_provider_voice(
         voice_category=category,
         attested_at=attestation.attested_at.isoformat(),
     )
+
+
+# ------------------------------------------------------- voice library picker
+
+
+class ProviderVoiceItem(BaseModel):
+    """One ElevenLabs voice for the course voice picker. The API key is never part of it."""
+
+    id: str
+    name: str
+    category: str | None
+    preview_url: str | None
+
+
+@router.get("/voice/provider-voices", response_model=list[ProviderVoiceItem])
+async def list_provider_voices(
+    config: AppConfig = Depends(get_config),
+    build_provider: ProviderBuilder = Depends(get_elevenlabs_builder),
+    user: AuthUser = Depends(studio_user),
+) -> list[ProviderVoiceItem]:
+    """ElevenLabs voices that ``ELEVENLABS_API_KEY`` can use (Studio role). 503 names the key when it is unset."""
+    try:
+        provider = build_provider(config)
+    except (VoiceProviderConfigError, ProviderNotFoundError) as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"ElevenLabs is unavailable: {exc}") from exc
+    try:
+        if provider.name != LINK_PROVIDER or not callable(getattr(provider, "list_voices", None)):
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "the ElevenLabs client cannot list voices")
+        voices = await provider.list_voices()
+    except VoiceProviderAuthError as exc:  # the message never contains the key
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            f"ElevenLabs rejected ELEVENLABS_API_KEY (HTTP {exc.status_code}); check the key in .env",
+        ) from exc
+    except VoiceProviderError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"ElevenLabs voice list failed: {exc}") from exc
+    finally:
+        await provider.aclose()
+    return [ProviderVoiceItem(id=v.id, name=v.name, category=v.category, preview_url=v.preview_url) for v in voices]

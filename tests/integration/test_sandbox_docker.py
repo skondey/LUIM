@@ -4,7 +4,7 @@ Skipped when the ``docker`` package is missing or no Docker Engine answers
 (start Docker Desktop first). The first run pulls ``python:3.12-slim``.
 
 The Docker-in-Docker test starts a PRIVILEGED container, so it also needs
-``DDI_TEST_DIND=1``.
+``LUIM_TEST_DIND=1`` (the deprecated ``DDI_TEST_DIND=1`` still works).
 
     pytest tests/integration/test_sandbox_docker.py -m integration -v
 """
@@ -16,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from ddi_ai.config.env_names import read
 from ddi_ai.config.schema import SandboxSection
 from ddi_ai.sandbox.models import SandboxSpec, SandboxTask
 from ddi_ai.sandbox.starter import load_reference_solution, load_starter_files, load_validator
@@ -130,7 +131,7 @@ def test_reaper_removes_expired_sandbox(backend, docker_client):
     assert not docker_client.containers.list(all=True, filters={"label": f"ddi.sandbox.id={handle.sandbox_id}"})
 
 
-@pytest.mark.skipif(os.environ.get("DDI_TEST_DIND") != "1", reason="privileged dind test: set DDI_TEST_DIND=1")
+@pytest.mark.skipif(read(os.environ, "TEST_DIND") != "1", reason="privileged dind test: set LUIM_TEST_DIND=1")
 def test_docker_lesson_pushes_to_local_registry(backend):
     from ddi_ai.sandbox.manager import SandboxManager
 

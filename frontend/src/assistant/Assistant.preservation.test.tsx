@@ -87,7 +87,7 @@ function panel(): HTMLElement {
 }
 
 function conversation(): HTMLElement {
-  return within(panel()).getByRole('list', { name: 'Conversation' });
+  return within(panel()).getByRole('log', { name: 'Conversation' });
 }
 
 function open() {

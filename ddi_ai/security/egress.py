@@ -6,9 +6,12 @@ that client's :attr:`EgressClient.id` under ``recipients`` in
 ``docs/privacy/pii_inventory.yaml``. Storage locations (logs, file stores,
 backups) live in :mod:`ddi_ai.security.locations`.
 
-The PII categories are the Glossary list (requirements "PII"). Their ids are
-the values used in ``info={"pii": <category>}`` on SQLAlchemy columns and as
-category keys in the inventory file.
+The PII categories are the Glossary list (requirements "PII"), plus the three
+categories added by the luim-rebrand-and-custom-branding feature (design Data
+Models, Req 24.12): ``branding_overrides``, ``user_brand_assets`` and
+``learning_records``. Their ids are the values used in
+``info={"pii": <category>}`` on SQLAlchemy columns and as category keys in the
+inventory file.
 
 Rules for this file:
 
@@ -41,8 +44,13 @@ VOICE_EMBEDDINGS = "voice_embeddings"
 CONSENT_RECORDS = "consent_records"
 ASSISTANT_CONVERSATIONS = "assistant_conversations"
 SUPPORT_MESSAGES = "support_messages"
+# luim-rebrand-and-custom-branding (migration 0012, Req 24.12, 15.9, 17.8).
+BRANDING_OVERRIDES = "branding_overrides"  # user_branding_override.values
+USER_BRAND_ASSETS = "user_brand_assets"  # brand_assets rows and files of owner_kind 'user'
+# Lesson_Completions, Learning_Events, Saved_List, Weekly_Goal, Milestone_Text, completion dates.
+LEARNING_RECORDS = "learning_records"
 
-# Glossary order.
+# Glossary order, then the categories added by later features.
 PII_CATEGORIES: tuple[str, ...] = (
     EMAIL_ADDRESSES,
     NAMES,
@@ -53,6 +61,9 @@ PII_CATEGORIES: tuple[str, ...] = (
     CONSENT_RECORDS,
     ASSISTANT_CONVERSATIONS,
     SUPPORT_MESSAGES,
+    BRANDING_OVERRIDES,
+    USER_BRAND_ASSETS,
+    LEARNING_RECORDS,
 )
 
 PII_CATEGORY_LABELS: Mapping[str, str] = MappingProxyType(
@@ -66,6 +77,9 @@ PII_CATEGORY_LABELS: Mapping[str, str] = MappingProxyType(
         CONSENT_RECORDS: "Consent records",
         ASSISTANT_CONVERSATIONS: "Assistant conversations",
         SUPPORT_MESSAGES: "Support messages",
+        BRANDING_OVERRIDES: "User branding overrides",
+        USER_BRAND_ASSETS: "User Brand_Assets (uploaded logo, brand mark and hero images)",
+        LEARNING_RECORDS: "Learning records (completions, activity, saved courses, goals)",
     }
 )
 
@@ -265,16 +279,19 @@ def recipients_by_category() -> dict[str, tuple[str, ...]]:
 
 __all__ = [
     "ASSISTANT_CONVERSATIONS",
+    "BRANDING_OVERRIDES",
     "CONSENT_RECORDS",
     "EGRESS_CLIENTS",
     "EMAIL_ADDRESSES",
     "EgressClient",
     "IP_ADDRESSES",
+    "LEARNING_RECORDS",
     "NAMES",
     "PAYMENT_PROVIDER_IDS",
     "PII_CATEGORIES",
     "PII_CATEGORY_LABELS",
     "SUPPORT_MESSAGES",
+    "USER_BRAND_ASSETS",
     "VOICE_EMBEDDINGS",
     "VOICE_RECORDINGS",
     "clients_by_id",

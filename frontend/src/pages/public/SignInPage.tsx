@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../api/client';
+import { signInHeading } from '../../branding/strings';
+import { usePublicProductName } from '../../components/PublicHeader';
 import { useAuth } from '../../auth/AuthContext';
 import { isSafeAppPath } from '../../routes/safePath';
 import { AuthShell, BUTTON_CLASS, FormAlert, LINK_CLASS, TextField, errorMessage } from './authUi';
@@ -15,6 +17,7 @@ function redirectTarget(next: unknown): string {
 
 export default function SignInPage() {
   const { signIn, completeMfa, isAuthenticated } = useAuth();
+  const productName = usePublicProductName();
   const navigate = useNavigate();
   const location = useLocation();
   const target = redirectTarget(
@@ -61,7 +64,7 @@ export default function SignInPage() {
   }
 
   return (
-    <AuthShell title="Sign in to DDI-Ai">
+    <AuthShell title={signInHeading(productName)}>
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {challengeId ? (
           <TextField
@@ -102,7 +105,7 @@ export default function SignInPage() {
         </button>
       </form>
       {!challengeId && (
-        <div className="mt-6 space-y-2 text-center text-sm text-slate-700">
+        <div className="mt-6 space-y-2 text-center text-sm text-fg">
           <p>
             <Link to="/reset" className={LINK_CLASS}>
               Forgot your password?

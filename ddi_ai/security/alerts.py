@@ -66,6 +66,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Protocol
 
 from ddi_ai.accounts.mailer import MailerUnavailable, MailMessage
+from ddi_ai.config.schema import DEFAULT_APP_NAME
 from ddi_ai.security.audit import AuditEntry, InMemoryAuditStore
 from ddi_ai.security.redactor import API_KEY_RE, IPV4_RE, JWT_RE, REDACTED, is_sensitive_key
 
@@ -315,7 +316,7 @@ def _one_line(text: str) -> str:
     return " ".join(str(text).split())
 
 
-def build_alert_email(record: AlertRecord, to: str, *, app_name: str = "DDI-AI") -> MailMessage:
+def build_alert_email(record: AlertRecord, to: str, *, app_name: str = DEFAULT_APP_NAME) -> MailMessage:
     """Plain-text alert mail; the payload is already PII-free."""
     subject = _one_line(f"[{app_name}] Admin alert: {record.kind}")[:200]
     lines = [
@@ -397,7 +398,7 @@ class AlertDispatcher:
         recipients: AdminRecipients | None = None,
         *,
         out_of_band: OutOfBandQueue | None = None,
-        app_name: str = "DDI-AI",
+        app_name: str = DEFAULT_APP_NAME,
         deliver_inline: bool = False,
         clock: Callable[[], datetime] = _utc_now,
     ) -> None:

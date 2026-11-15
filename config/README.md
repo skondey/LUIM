@@ -10,6 +10,12 @@ config/
 
 Sections: `app`, `database`, `redis`, `storage`, `llm`, `voice`, `video`, `sandbox`, `budget`, `modes`, `orchestrator`. Schemas and value ranges live in `ddi_ai/config/schema.py`. Unknown keys are rejected, so typos fail loudly.
 
+Branding and learning records add three sections:
+
+- `branding`: paths to the Default_Branding file (`config/branding/default.json`), the Allowed_Icon_Set (`config/branding/icon_set.json`), the shared sRGB table (`config/branding/srgb_linear.json`) and the font manifest (`assets/fonts/fonts.json`); `asset_root` (Default image paths resolve against it); `allowed_fonts`; Brand_Asset limits `asset_max_bytes` (1..10485760), `asset_max_px` (1..8192) and `asset_gc_min_age_minutes` (10..1440). Relative paths resolve against the repository root.
+- `learning`: `write_rate_limit_per_minute` (1..600 per user), `search_max_results` (1..500), `search_max_query_chars` (1..1000).
+- `research.user_agent_contact`: optional http(s) URL or email address for the research client User-Agent. When unset, `app.public_base_url` is used.
+
 ## Merge order (lowest to highest)
 
 1. `base.yaml`

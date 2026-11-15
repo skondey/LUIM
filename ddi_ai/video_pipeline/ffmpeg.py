@@ -40,6 +40,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ddi_ai.config.schema import VideoAudio
+
 logger = logging.getLogger(__name__)
 
 SAMPLE_RATE = 48_000
@@ -173,7 +175,7 @@ class EncodeSettings:
     crf: int = 23
     audio_codec: str = "aac"
     audio_bitrate: str = "192k"
-    target_lufs: float = -16.0
+    target_lufs: float = VideoAudio.model_fields["target_lufs"].default
     caption_font: str = "Arial"
     caption_size: int = 24
     caption_position: str = "bottom"

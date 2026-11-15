@@ -9,7 +9,8 @@
   renderer's QA data), not over pixels or pixel coordinates. Golden values
   live in ``tests/visuals/golden/visual_render_hashes.json``; a missing entry
   is recorded and the test is skipped once (commit the file), and
-  ``DDI_UPDATE_GOLDEN=1`` re-records after an intended change.
+  ``LUIM_UPDATE_GOLDEN=1`` (or the deprecated ``DDI_UPDATE_GOLDEN=1``) re-records
+  after an intended change.
 * Missing-icon fallback, Brand_Kit failure, frame-diff on a 3-second synthetic
   MP4 (skipped when ffmpeg is not on PATH), an offline visual re-render over
   fixture scripts, and declining the ``--force-scripts`` cost confirmation.
@@ -36,6 +37,7 @@ from unittest.mock import patch
 import pytest
 
 from ddi_ai.brand.kit import load_brand_kit
+from ddi_ai.config.env_names import read
 from ddi_ai.storage.files import LocalFileStorage
 from ddi_ai.video_pipeline.ffmpeg import FFmpegRunner
 from ddi_ai.video_pipeline.slides import SlideStyle
@@ -138,12 +140,12 @@ def test_golden_render_hash_per_visual_type(vtype: str, empty_icons: Path) -> No
     assert _digest(again) == digest
 
     golden = json.loads(GOLDEN.read_text(encoding="utf-8")) if GOLDEN.exists() else {}
-    if vtype not in golden or os.environ.get("DDI_UPDATE_GOLDEN") == "1":
+    if vtype not in golden or read(os.environ, "UPDATE_GOLDEN") == "1":
         golden[vtype] = digest
         GOLDEN.parent.mkdir(parents=True, exist_ok=True)
         GOLDEN.write_text(json.dumps(golden, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         pytest.skip(f"recorded golden render hash for {vtype} in {GOLDEN.name}; commit it")
-    assert digest == golden[vtype], f"render of {vtype} changed; re-record with DDI_UPDATE_GOLDEN=1 if intended"
+    assert digest == golden[vtype], f"render of {vtype} changed; re-record with LUIM_UPDATE_GOLDEN=1 if intended"
 
 
 def test_each_visual_type_has_its_own_render_hash(empty_icons: Path) -> None:

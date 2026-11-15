@@ -69,11 +69,11 @@ describe('LegalDocumentPage', () => {
   });
 
   it('shows markup in the content literally and never creates elements from it', async () => {
-    const { container } = mount();
+    mount();
     expect(await screen.findByRole('heading', { level: 2, name: 'Terms <b>bold</b>' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Section <img src=x onerror=alert(1)>' })).toBeInTheDocument();
     expect(screen.getByText('Hello <script>alert(1)</script> world.')).toBeInTheDocument();
-    expect(container.querySelector('script, img, b')).toBeNull();
+    expect(screen.getByTestId('legal-document-content').querySelector('script, img, b')).toBeNull();
   });
 
   it('reports an unknown document without asking the API for it', async () => {

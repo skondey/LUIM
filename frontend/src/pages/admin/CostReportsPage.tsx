@@ -183,7 +183,7 @@ export default function CostReportsPage() {
                   )}
                 </dl>
 
-                <h3 className="font-semibold text-brand-ink">Reconciliation</h3>
+                <h3 className="font-semibold text-fg">Reconciliation</h3>
                 <p className="text-sm text-slate-800">
                   {report.reconciliation.checked} Program_Builder runs checked; {report.reconciliation.mismatches} mismatched.
                 </p>

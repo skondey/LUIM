@@ -62,6 +62,7 @@ from ddi_ai.api.routers.voice import (
     studio_user,
     with_self_attestation,
 )
+from ddi_ai.api.routers.voice_verification import clone_description
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.models.base import utc_now
 from ddi_ai.models.voice import ConsentRecord, VoiceProfile
@@ -397,7 +398,7 @@ async def approve_upload_clips(
         try:
             provider_voice_id = await clone_verified_voice(
                 provider, datas=datas, keys=keys, name=name, consent=consent, now=now,
-                description=f"DDI-Ai voice profile {profile_id} (upload)", on_error=lambda: _discard(storage, keys),
+                description=clone_description(profile_id), on_error=lambda: _discard(storage, keys),
             )
         except HTTPException as exc:
             if exc.status_code in (status.HTTP_502_BAD_GATEWAY, status.HTTP_503_SERVICE_UNAVAILABLE):

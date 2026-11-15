@@ -8,9 +8,10 @@ endpoint under the same load.
 Each simulated user alternates, with equal weight, between:
 
 * ``gated``: ``GET /api/access/check?route=/courses`` with the Bearer token
-  from ``DDI_PERF_TOKEN`` (token verification, Subject load and the full
-  ``decide`` path). Anything other than ``200`` with ``{"allow": true}`` is
-  counted as a failure, so the token must belong to a user who may open
+  from ``LUIM_PERF_TOKEN`` (the deprecated ``DDI_PERF_TOKEN`` also works); it
+  exercises token verification, Subject load and the full ``decide`` path.
+  Anything other than ``200`` with ``{"allow": true}`` is counted as a failure,
+  so the token must belong to a user who may open
   ``/courses``.
 * ``baseline``: ``GET /health``, a public route that skips the Gate checks.
 
@@ -18,10 +19,10 @@ Both endpoints share the same users, wait times and server, so they see the
 same load.
 
 Run (the target's global rate limit must allow the load, e.g. set
-``DDI_RATE_LIMIT_PER_MINUTE=1000000`` on the perf instance, or ``gated``
+``LUIM_RATE_LIMIT_PER_MINUTE=1000000`` on the perf instance, or ``gated``
 requests fail with 429)::
 
-    set DDI_PERF_TOKEN=<access token>            # PowerShell: $env:DDI_PERF_TOKEN = "..."
+    set LUIM_PERF_TOKEN=<access token>           # PowerShell: $env:LUIM_PERF_TOKEN = "..."
     locust -f tests/perf/locustfile.py --headless -u 50 -r 10 --run-time 5m \
         --host http://127.0.0.1:8000 --csv perf/gate
 
@@ -46,9 +47,11 @@ import sys
 from locust import HttpUser, between, events, task
 from locust.runners import WorkerRunner
 
+from ddi_ai.config.env_names import read
+
 logger = logging.getLogger(__name__)
 
-TOKEN_ENV = "DDI_PERF_TOKEN"
+TOKEN_ENV = "LUIM_PERF_TOKEN"  # read through env_names.read, which also accepts DDI_PERF_TOKEN
 GATED_NAME = "gated"
 BASELINE_NAME = "baseline"
 GATED_PATH = "/api/access/check?route=/courses"
@@ -57,9 +60,13 @@ MAX_OVERHEAD_MS = 50.0
 MIN_REQUESTS = 1_000
 
 
+def _token() -> str:
+    return (read(os.environ, "PERF_TOKEN") or "").strip()
+
+
 @events.init.add_listener
 def _require_token(environment, **_kwargs) -> None:  # noqa: ANN001 - Locust hook signature
-    if not os.environ.get(TOKEN_ENV, "").strip():
+    if not _token():
         sys.exit(f"{TOKEN_ENV} is not set: export a Bearer access token for a user allowed to open /courses")
 
 
@@ -67,7 +74,7 @@ class GateUser(HttpUser):
     wait_time = between(0.05, 0.2)
 
     def on_start(self) -> None:
-        self.auth_headers = {"Authorization": f"Bearer {os.environ[TOKEN_ENV].strip()}"}
+        self.auth_headers = {"Authorization": f"Bearer {_token()}"}
 
     @task
     def gated(self) -> None:

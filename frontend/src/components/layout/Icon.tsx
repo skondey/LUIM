@@ -22,9 +22,17 @@ export type IconName =
   | 'palette'
   | 'wallet'
   | 'check'
-  | 'sparkle';
+  | 'sparkle'
+  | 'bell'
+  | 'search'
+  | 'chevron-left'
+  | 'chevron-right';
 
 const PATHS: Record<IconName, string[]> = {
+  bell: ['M6 16v-5a6 6 0 1112 0v5l2 2H4z', 'M10 20a2 2 0 004 0'],
+  search: ['M11 4a7 7 0 110 14 7 7 0 010-14z', 'M20 20l-4.2-4.2'],
+  'chevron-left': ['M15 6l-6 6 6 6'],
+  'chevron-right': ['M9 6l6 6-6 6'],
   grid: ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z'],
   plus: ['M12 5v14', 'M5 12h14'],
   activity: ['M3 12h4l3-8 4 16 3-8h4'],

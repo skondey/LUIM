@@ -139,6 +139,31 @@ class PhaseContext:
     # Program_Builder meter (:class:`ddi_ai.billing.run_meter.RunMeter`) for metered runs only;
     # None for Catalogue / Admin runs (paid-access task 10.7).
     meter: Any = None
+    # The Brand_Kit the run renders with (Req 27.2): built from its Render_Branding_Snapshot by
+    # :func:`run_brand_kit`. None only when the committed Brand_Kit cannot be loaded.
+    brand_kit: Any = None
+
+
+def run_brand_kit(run: GenerationRun) -> Any:
+    """The run's Brand_Kit: its Render_Branding_Snapshot, else the Default_Branding (Req 27.2, 32.4).
+
+    A snapshot that cannot be turned into a kit falls back to the committed Brand_Kit with a
+    warning, so the run still renders. Returns None when the committed Brand_Kit cannot be loaded.
+    """
+    from ddi_ai.brand.kit import load_brand_kit
+
+    try:
+        base = load_brand_kit()
+    except Exception as exc:  # noqa: BLE001 - media falls back to no kit, as before
+        logger.warning("brand kit unavailable: %s", exc)
+        return None
+    from ddi_ai.branding.render import kit_for_run  # lazy: Pillow and the renderer
+
+    try:
+        return kit_for_run(run, base)
+    except Exception as exc:  # noqa: BLE001 - a broken snapshot must not stop the run
+        logger.warning("render branding of run %s unusable (%s); the committed Brand_Kit is used", run.id, exc)
+        return base
 
 
 class PhaseHandler(Protocol):
@@ -342,6 +367,7 @@ class OrchestratorAgent:
         *,
         run_id: UUID | None = None,
         extra_params: Mapping[str, Any] | None = None,
+        render_branding_snapshot: Mapping[str, Any] | None = None,
     ) -> CourseGenerationResult:
         """Execute the (simplified) agentic loop and return the in-memory result.
 
@@ -351,6 +377,9 @@ class OrchestratorAgent:
         ``extra_params`` (JSON-safe) are stored in ``run.params`` next to
         level/language/voice_profile_id, which they cannot override (the web
         API records ``owner_id`` this way, task 28).
+        ``render_branding_snapshot`` is the Render_Branding_Snapshot captured for a new run
+        (``ddi_ai.branding.render.capture_render_snapshot``); it is stored on the run and its QA
+        notes go to the run log. Resumes never pass one.
 
         ``voice_profile_id=None`` uses ``voice.default_profile_id`` (None: stock voice);
         ``"stock"`` forces the stock voice.
@@ -380,9 +409,12 @@ class OrchestratorAgent:
                 "level": level, "language": language, "voice_profile_id": voice_profile_id,
             },
             cost_cap_usd=_cost_cap(self.config),
+            render_branding_snapshot=None if render_branding_snapshot is None else dict(render_branding_snapshot),
             created_at=now,
             updated_at=now,
         )
+        for note in (render_branding_snapshot or {}).get("notes", []):
+            run.log(f"render branding: {note}", level="WARNING")
         if default_voice:
             run.log(f"using default voice profile {default_voice}", voice_profile_id=default_voice)
         self._start(run)
@@ -534,7 +566,9 @@ class OrchestratorAgent:
     ) -> CourseGenerationResult:
         result = CourseGenerationResult(run=run, state=state)
         meter = self.meter if self.meter is not None and is_metered_params(run.params) else None
-        ctx = PhaseContext(run=run, state=state, config=self.config, meter=meter)
+        ctx = PhaseContext(
+            run=run, state=state, config=self.config, meter=meter, brand_kit=run_brand_kit(run),
+        )
         current: RunPhase | None = completed[-1] if completed else None
         stop_reason: str | None = None
         if run.mode == "plan-only" and SPEC_GATE_PHASE in completed:
@@ -770,7 +804,7 @@ class OrchestratorAgent:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m ddi_ai.orchestrator.agent",
-        description="Run the DDI-Ai orchestrator (live research in UNDERSTAND; later phases are placeholders).",
+        description="Run the LUIM orchestrator (live research in UNDERSTAND; later phases are placeholders).",
     )
     parser.add_argument("--program", help='program name, e.g. "Docker" (required unless --resume)')
     parser.add_argument("--mode", choices=list(get_args(RunMode)), help="default: modes.default from config")
@@ -924,6 +958,7 @@ def main(
             print(f"error: checkpoint store unavailable: {exc}. {STATE_STORE_HINT}", file=sys.stderr)
             return 2
 
+    from ddi_ai.branding.render import RenderSnapshotError, capture_render_snapshot
     from ddi_ai.orchestrator.phases import build_default_handlers  # avoids a circular import
 
     handlers = build_default_handlers(
@@ -954,6 +989,8 @@ def main(
                 force_scripts=args.force_scripts,
             )
         else:
+            # Req 27.1: the run's branding is recorded before the run is first saved.
+            snapshot = capture_render_snapshot(UUID(run_id), config=config)
             print(
                 f"run id: {run_id} (store: {store_kind}; research: {research_kind}; {hint})",
                 file=sys.stderr,
@@ -962,7 +999,11 @@ def main(
                 args.program, level=args.level, language=args.language, mode=args.mode,
                 voice_profile_id=args.voice_profile, run_id=UUID(run_id),
                 extra_params={"lesson_ids": lesson_ids} if lesson_ids else None,
+                render_branding_snapshot=snapshot,
             )
+    except RenderSnapshotError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     except OrchestratorError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

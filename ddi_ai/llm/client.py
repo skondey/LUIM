@@ -58,6 +58,8 @@ PROVIDER_KEYS: dict[str, tuple[str, str]] = {
     "openai": ("openai_api_key", "OPENAI_API_KEY"),
     "azure": ("azure_api_key", "AZURE_API_KEY"),
 }
+# Header that scopes an Anthropic request to a workspace (ANTHROPIC_WORKSPACE_ID).
+ANTHROPIC_WORKSPACE_HEADER = "anthropic-workspace-id"
 # Providers where LiteLLM accepts response_format={"type": "json_schema", ...}.
 JSON_SCHEMA_PROVIDERS = frozenset({"openai", "azure", "anthropic"})
 
@@ -506,7 +508,11 @@ class LLMClient:
         )
 
     def _credentials(self, provider: str) -> dict[str, Any]:
-        """Call kwargs with the provider's key. Raises LLMConfigError before any network call."""
+        """Call kwargs with the provider's key. Raises LLMConfigError before any network call.
+
+        For Anthropic, a configured ``ANTHROPIC_WORKSPACE_ID`` is sent as the
+        ``anthropic-workspace-id`` extra header. No other provider gets it.
+        """
         if provider not in PROVIDER_KEYS:
             raise LLMConfigError(f"unsupported LLM provider {provider!r}; expected one of {sorted(PROVIDER_KEYS)}")
         field_name, env_name = PROVIDER_KEYS[provider]
@@ -515,6 +521,11 @@ class LLMClient:
         if not value:
             raise LLMConfigError(f"{env_name} is not set; it is required for LLM provider {provider!r} (add it to .env)")
         creds: dict[str, Any] = {"api_key": value}
+        if provider == "anthropic":
+            workspace = self._config.secrets.anthropic_workspace_id
+            workspace_id = workspace.get_secret_value().strip() if workspace is not None else ""
+            if workspace_id:
+                creds["extra_headers"] = {ANTHROPIC_WORKSPACE_HEADER: workspace_id}
         if provider == "azure":
             azure = self._config.llm.azure
             if not azure.api_base:

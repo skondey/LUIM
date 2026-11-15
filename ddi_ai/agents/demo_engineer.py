@@ -561,9 +561,11 @@ class DemoEngineer:
         sandbox_config: SandboxSection | None = None,
         llm: LLMClient | None = None,
         setup_timeout: float = DEFAULT_SETUP_TIMEOUT,
+        product_name: str | None = None,
     ) -> None:
         self.storage = storage
         self._manager = manager
+        self.product_name = product_name  # the run's Product_Name for demo notices (Req 1.9)
         self.sandbox_config = sandbox_config
         self.browser_runner = browser_runner
         self.enable_browser = enable_browser
@@ -1179,7 +1181,8 @@ class DemoEngineer:
                     )
                     return run
             executor = DemoExecutor(
-                manager, command_timeout=self.command_timeout, max_wait_seconds=self.max_wait_seconds
+                manager, command_timeout=self.command_timeout, max_wait_seconds=self.max_wait_seconds,
+                product_name=self.product_name,
             )
             run.terminal = executor.record(handle, commands, title=title)
             for command in plan.teardown_commands if plan else []:

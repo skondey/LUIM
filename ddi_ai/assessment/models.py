@@ -292,6 +292,61 @@ class ReferenceSolution(DomainModel):
     explanation: str = ""
 
 
+# ------------------------------------------------------------ certification
+
+
+class QuestionBank(DomainModel):
+    """One season's question bank, ``courses/<slug>/assessments/question-bank-<season>.json``.
+
+    Every question carries its learning outcome (``learning_outcome_id``) and source citation.
+    """
+
+    course_slug: str = Field(pattern=_SLUG, max_length=255)
+    scope_id: str = Field(pattern=r"^s\d{2}$")  # season id
+    questions: list[Question] = Field(min_length=1)
+    learning_outcome_ids: list[Identifier] = Field(default_factory=list)  # outcomes the season teaches
+    review_required: bool = False
+    review_reason: str | None = None
+
+    @model_validator(mode="after")
+    def _structure(self) -> QuestionBank:
+        if dupes := find_duplicates([q.id for q in self.questions]):
+            raise ValueError(f"question bank {self.scope_id!r}: duplicate question ids {dupes}")
+        if self.review_required and not (self.review_reason or "").strip():
+            raise ValueError(f"question bank {self.scope_id!r}: review_reason is required when review_required is true")
+        return self
+
+
+class PracticeExam(DomainModel):
+    """The certification practice exam, ``courses/<slug>/assessments/practice_exam.json``.
+
+    Drawn from the season question banks. ``pass_mark`` is the share of points needed to pass.
+    The exam has no time limit.
+    """
+
+    id: Identifier  # "practice-exam"
+    course_slug: str = Field(pattern=_SLUG, max_length=255)
+    title: NonEmptyStr  # certification.exam_name, else the course title
+    question_count: int = Field(ge=1, le=200)  # configured size; questions may be fewer (see warnings)
+    pass_mark: float = Field(gt=0.0, le=1.0)
+    questions: list[Question] = Field(min_length=1)
+    learning_outcome_ids: list[Identifier] = Field(default_factory=list)
+    seed: int = Field(ge=0)
+    warnings: list[str] = Field(default_factory=list)
+    review_required: bool = False
+    review_reason: str | None = None
+
+    @model_validator(mode="after")
+    def _structure(self) -> PracticeExam:
+        if dupes := find_duplicates([q.id for q in self.questions]):
+            raise ValueError(f"practice exam {self.id!r}: duplicate question ids {dupes}")
+        if len(self.questions) > self.question_count:
+            raise ValueError(f"practice exam {self.id!r} has {len(self.questions)} questions, more than {self.question_count}")
+        if self.review_required and not (self.review_reason or "").strip():
+            raise ValueError(f"practice exam {self.id!r}: review_reason is required when review_required is true")
+        return self
+
+
 # -------------------------------------------------------------------- coverage
 
 
@@ -352,8 +407,10 @@ __all__ = [
     "Milestone",
     "Option",
     "OutcomeCoverageRow",
+    "PracticeExam",
     "ProjectSpec",
     "Question",
+    "QuestionBank",
     "QuestionDifficulty",
     "QuestionType",
     "QuizKind",

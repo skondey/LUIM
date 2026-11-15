@@ -404,11 +404,11 @@ class Researcher(SubAgent):
 # ---------------------------------------------------------------- CLI
 
 
-def _make_web_tool(storage: FileStorage) -> Any:
+def _make_web_tool(storage: FileStorage, user_agent: str | None = None) -> Any:
     # Picks Brave automatically when BRAVE_SEARCH_API_KEY is configured.
-    from ddi_ai.research.search import FileSearchCache, WebResearchTool
+    from ddi_ai.research.search import USER_AGENT, FileSearchCache, WebResearchTool
 
-    return WebResearchTool(cache=FileSearchCache(storage))
+    return WebResearchTool(cache=FileSearchCache(storage), user_agent=user_agent or USER_AGENT)
 
 
 def _print_result(result: ResearchResult) -> None:
@@ -478,10 +478,13 @@ async def _run(args: argparse.Namespace, state: dict[str, Any] | None = None) ->
     from ddi_ai.config.loader import load_config
     from ddi_ai.storage.files import get_storage
 
+    from ddi_ai.research.search import research_user_agent_for
+
     storage = get_storage()
-    web = _make_web_tool(storage)
+    config = load_config()
+    web = _make_web_tool(storage, research_user_agent_for(config))
     try:
-        llm = LLMClient(load_config())
+        llm = LLMClient(config)
         if state is not None:
             state["llm"] = llm
         profiler = None if getattr(args, "no_profiler", False) else SubjectProfiler(llm, storage)

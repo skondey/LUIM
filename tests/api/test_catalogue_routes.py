@@ -158,7 +158,14 @@ def test_my_courses_follows_entitlements_and_ownership(client: TestClient, world
 
     body = client.get("/api/me/courses", headers=alice_h).json()
     assert [c["slug"] for c in body["courses"]] == ["mine"]
-    assert body["previews"] == [{"slug": "docker", "title": "Docker", "lesson_ids": ["s01e01"]}]
+    assert body["previews"] == [
+        {
+            "slug": "docker",
+            "title": "Docker",
+            "lesson_ids": ["s01e01"],
+            "lessons": [{"id": "s01e01", "title": ""}],  # the fixture lesson has no title
+        }
+    ]
     assert my_slugs(client, bob_h) == []  # never another user's custom course
 
     change = world.entitlements.grant(

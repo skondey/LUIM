@@ -1,56 +1,56 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
 /*
- * Desert Diamond theme (discovery/brand_kit.json): deep navy shell with brand-blue and
- * bronze glows, gold accents, and light elevated surfaces for all reading content so body
- * text keeps WCAG AA contrast. Pages keep using the shared class names below.
+ * LUIM theme (design Part F, "Tailwind"). Every colour below is a semantic Tailwind colour that
+ * reads a `--luim-*` token written by applyBranding, so the shared classes follow the active
+ * Org or Default branding. Pages keep using the shared class names below.
  */
-
 @layer base {
   html {
-    @apply bg-brand-surface text-brand-ink font-sans antialiased;
+    @apply bg-bg text-fg font-sans antialiased;
+  }
+  /* Long words wrap inside their box at large text sizes instead of pushing the page wider (Req 29.7). */
+  html {
+    overflow-wrap: anywhere;
   }
   h1,
   h2,
   h3 {
-    @apply font-heading text-brand-navy;
+    @apply font-heading text-fg;
   }
   h1 {
     @apply tracking-tight;
   }
   /* Visible keyboard focus everywhere; mouse clicks stay clean via :focus-visible. */
   :focus-visible {
-    @apply outline outline-2 outline-offset-2 outline-brand-navy;
+    @apply outline outline-2 outline-offset-2 outline-focus;
   }
-  /* Dark bands (sidebar, hero) switch the focus ring to gold so it stays visible. */
+  /* Dark bands (sidebar, hero) use the same focus token, which stays visible on them. */
   .on-dark :focus-visible,
   .hero-band :focus-visible {
-    @apply outline-brand-gold;
+    @apply outline-focus;
   }
   ::selection {
-    @apply bg-brand-gold text-brand-navy;
+    @apply bg-accent text-on-accent;
   }
 }
-
 @layer components {
   /* ------------------------------------------------------------- shell */
   .app-shell {
-    @apply min-h-screen bg-brand-night bg-brand-shell bg-fixed text-brand-ink;
+    @apply min-h-screen bg-chrome bg-shell-gradient bg-fixed text-fg;
   }
-  /* Light reading surface that holds every page. */
+  /* Panel surface that holds every page. */
   .content-surface {
-    @apply rounded-3xl border border-white/10 bg-brand-surface p-4 shadow-card sm:p-6 lg:p-8;
+    @apply rounded-3xl border border-line bg-panel p-4 shadow-card sm:p-6 lg:p-8;
   }
-
   /* ------------------------------------------------------------- hero bands */
   .hero-band {
-    @apply relative isolate overflow-hidden rounded-2xl bg-brand-navy bg-brand-hero px-6 py-8 text-white shadow-glow-blue sm:px-8 sm:py-10;
+    @apply relative isolate overflow-hidden rounded-2xl bg-chrome bg-hero-gradient px-6 py-8 text-white shadow-glow-blue sm:px-8 sm:py-10;
   }
   .hero-band::before {
     content: '';
-    @apply pointer-events-none absolute inset-0 -z-10 bg-brand-dots bg-dots opacity-80;
+    @apply pointer-events-none absolute inset-0 -z-10 bg-dot-grid bg-dots opacity-80;
   }
   .hero-band h1,
   .hero-band h2,
@@ -64,94 +64,89 @@
     @apply mt-3 max-w-2xl text-base text-white/80 sm:text-lg;
   }
   .eyebrow {
-    @apply text-xs font-semibold uppercase tracking-[0.18em] text-brand-gold;
+    @apply text-xs font-semibold uppercase tracking-[0.18em] text-accent;
   }
-  /* Gold underline highlight for a key word in a heading. */
+  /* Accent underline highlight for a key word in a heading. */
   .text-highlight {
-    @apply bg-gradient-to-r from-brand-gold to-brand-bronze bg-[length:100%_0.3em] bg-bottom bg-no-repeat;
+    @apply bg-gradient-to-r from-accent to-accent-2 bg-[length:100%_0.3em] bg-bottom bg-no-repeat;
   }
   /* ------------------------------------------------------------- buttons */
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-brand-navy text-white shadow-sm hover:bg-brand-blue hover:shadow-glow-blue;
+    @apply btn bg-accent text-on-accent shadow-sm hover:bg-accent-2 hover:shadow-glow-blue;
   }
   .btn-accent {
-    @apply btn bg-brand-gold bg-brand-accent text-brand-navy shadow-sm hover:shadow-glow motion-safe:hover:-translate-y-px;
+    @apply btn bg-accent bg-accent-gradient text-on-accent shadow-sm hover:shadow-glow motion-safe:hover:-translate-y-px;
   }
   .btn-secondary {
-    @apply btn border border-brand-navy/70 bg-white text-brand-navy hover:border-brand-navy hover:bg-brand-surface;
+    @apply btn border border-field-border bg-panel text-fg hover:border-accent hover:bg-hover;
   }
   .btn-danger {
     @apply btn bg-red-700 text-white hover:bg-red-800;
   }
   /* For dark bands: outlined light button. */
   .btn-ghost {
-    @apply btn border border-white/30 bg-white/5 text-white hover:border-brand-gold hover:bg-white/10;
+    @apply btn border border-white/30 bg-white/5 text-white hover:border-accent hover:bg-white/10;
   }
-
   /* ------------------------------------------------------------- cards */
   .card {
-    @apply rounded-2xl border border-brand-navy/10 bg-white p-6 shadow-card;
+    @apply rounded-2xl border border-line bg-panel p-6 shadow-card;
   }
   .card-interactive {
-    @apply card transition hover:border-brand-gold/60 hover:shadow-card-hover motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none;
+    @apply card transition hover:border-accent/60 hover:shadow-card-hover motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none;
   }
   /* Small icon tile used in card and section headings. */
   .icon-tile {
-    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-brand-gold shadow-sm;
+    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-chrome text-accent shadow-sm;
   }
   .section-title {
-    @apply flex items-center gap-3 font-heading text-xl font-semibold text-brand-navy;
+    @apply flex items-center gap-3 font-heading text-xl font-semibold text-fg;
   }
-
   /* ------------------------------------------------------------- badges */
   .badge {
     @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
   }
   .badge-gold {
-    @apply badge bg-brand-gold text-brand-navy;
+    @apply badge bg-accent text-on-accent;
   }
   .badge-navy {
-    @apply badge bg-brand-navy text-white;
+    @apply badge bg-chrome text-white;
   }
   .badge-outline {
-    @apply badge border border-brand-navy/30 bg-white text-brand-navy;
+    @apply badge border border-line bg-panel text-fg;
   }
   .badge-on-dark {
     @apply badge border border-white/20 bg-white/10 text-white;
   }
-
   /* ------------------------------------------------------------- forms */
   .field-label {
-    @apply mb-1 block text-sm font-semibold text-brand-ink;
+    @apply mb-1 block text-sm font-semibold text-fg;
   }
   .field-input {
-    @apply block w-full rounded-lg border border-slate-400 bg-white px-3 py-2 text-brand-ink shadow-sm transition placeholder:text-slate-500 hover:border-brand-navy/60 focus-visible:border-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold motion-reduce:transition-none aria-[invalid=true]:border-red-700;
+    @apply block w-full rounded-lg border border-field-border bg-panel px-3 py-2 text-fg shadow-sm transition placeholder:text-muted hover:border-muted focus-visible:border-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none aria-[invalid=true]:border-danger;
   }
   .field-error {
-    @apply mt-1 text-sm text-red-700;
+    @apply mt-1 text-sm text-danger;
   }
   .field-hint {
-    @apply mt-1 text-sm text-slate-600;
+    @apply mt-1 text-sm text-muted;
   }
-
   /* ------------------------------------------------------------- sidebar */
   .nav-link {
     @apply flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white motion-reduce:transition-none;
   }
   .nav-link[aria-current='page'] {
-    @apply border-brand-gold/40 bg-white/10 text-white shadow-glow;
+    @apply border-accent/40 bg-white/10 text-white shadow-glow;
   }
   .nav-link[aria-current='page'] svg {
-    @apply text-brand-gold;
+    @apply text-accent;
   }
   .nav-heading {
-    @apply px-3 pb-1 pt-4 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-brand-bronze;
+    @apply px-3 pb-1 pt-4 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-accent-2;
   }
 }
-
 /* Respect reduced motion everywhere, including third-party transitions. */
 @media (prefers-reduced-motion: reduce) {
   *,

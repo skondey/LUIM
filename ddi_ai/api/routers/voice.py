@@ -64,7 +64,7 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -122,6 +122,9 @@ MAX_CONSENT_YEARS = 5  # mirrors frontend MAX_CONSENT_YEARS
 MAX_COURSE_IDS = 200
 DURATION_TOLERANCE_SECONDS = 0.5
 CONSENT_TEXT_VERSION_PATTERN = r"^[A-Za-z0-9._-]{1,64}$"
+# Wording version of the current consent form (Req 1.8). Matches CONSENT_TEXT_VERSION in
+# frontend/src/consent/validation.ts. The route stores the version the client sends; it does not reject others.
+CONSENT_TEXT_VERSION = "voice-consent-v2"
 
 # Frontend use names -> ConsentRecord uses (Req 11.5).
 USE_MAP: dict[str, ConsentUse] = {
@@ -193,9 +196,28 @@ def _expiry(expires_on: date, now: datetime) -> datetime:
     return expires_at
 
 
+async def org_product_name(request: Request, config: AppConfig) -> str:
+    """The Org-resolved Product_Name: Org_Branding, else the Default_Branding (Req 1.7, 5.3).
+
+    Without a Branding_Service (no platform database) no Org value exists, so the
+    Default_Branding name applies.
+    """
+    from ddi_ai.api.routers.branding import branding_service_from_state
+    from ddi_ai.branding.defaults import load_configured_default_branding
+
+    service = branding_service_from_state(request.app.state)
+    if service is not None:
+        return (await service.org_names()).product_name
+    default = getattr(request.app.state, "default_branding", None)
+    if default is None:
+        default = load_configured_default_branding(config)
+    return str(default.value("product_name"))
+
+
 @router.post("/voice/consent", status_code=status.HTTP_201_CREATED, response_model=ConsentResponse)
-def create_consent(
+async def create_consent(
     body: ConsentRequest,
+    request: Request,
     config: AppConfig = Depends(get_config),
     repos: VoiceRepos = Depends(get_repos),
     user: AuthUser = Depends(studio_user),
@@ -245,8 +267,10 @@ def create_consent(
         "revocation_acknowledged": True,
         "agreed": True,
         "payload_sha256": record.payload_digest(),
+        # The Org-resolved name shown on the form, so the signed wording can be reproduced (Req 1.8).
+        "product_name": await org_product_name(request, config),
     }
-    stored = repos.consents.save(record, signature_png=png, form=form)
+    stored = await run_in_threadpool(repos.consents.save, record, signature_png=png, form=form)
     logger.info("consent %s stored (scope=%s, uses=%s)", stored.id, body.course_scope, uses)
     return ConsentResponse(
         consent_id=str(stored.id),
@@ -596,9 +620,12 @@ async def enroll_microphone(
     provider_voice_id: str | None = None
     profile_status = "pending_verification"
     if consent.verified:
+        # Imported here: voice_verification imports this module, so a top-level import would be circular.
+        from ddi_ai.api.routers.voice_verification import clone_description
+
         provider_voice_id = await clone_verified_voice(
             provider, datas=processed, keys=keys, name=name, consent=consent, now=now,
-            description=f"DDI-Ai voice profile {profile_id}", on_error=lambda: _discard(storage, keys),
+            description=clone_description(profile_id), on_error=lambda: _discard(storage, keys),
         )
         profile_status = "active"
     else:

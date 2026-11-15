@@ -1,21 +1,19 @@
 import { Route } from 'react-router-dom';
 import RequireAccess from '../../auth/RequireAccess';
-import CataloguePage from './CataloguePage';
 import CheckoutReturnPage from './CheckoutReturnPage';
 import ManageBillingPage from './ManageBillingPage';
 import MyCoursesPage from './MyCoursesPage';
 import PricingPage from './PricingPage';
 
 /**
- * Public pricing and Catalogue pages; mount inside `<Routes>` without `RequireAccess`
- * (both are Public_Pages, Req 7.1). `/pricing?plan=<id>` is the 402 redirect target
- * (ddi_ai/api/routers/access.py) and highlights that Plan; `/pricing?cancelled=1`
- * shows the "no payment was taken" message.
+ * The public pricing page; mount inside `<Routes>` without `RequireAccess` (a Public_Page, Req 7.1).
+ * `/pricing?plan=<id>` is the 402 redirect target (ddi_ai/api/routers/access.py) and highlights that
+ * Plan; `/pricing?cancelled=1` shows the "no payment was taken" message. `/catalogue` is routed in
+ * `App.tsx` because its signed-in and signed-out pages differ.
  */
 export const billingCatalogueRoutes = (
   <>
     <Route path="/pricing" element={<PricingPage />} />
-    <Route path="/catalogue" element={<CataloguePage />} />
   </>
 );
 

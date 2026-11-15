@@ -1,6 +1,6 @@
-﻿# DDI-Ai Deployment Guide
+﻿# Luim Deployment Guide
 
-DDI-Ai ships as one Docker image (`Dockerfile`: FastAPI under gunicorn/uvicorn on port 8080; the same image runs the Celery worker and Celery beat) plus an nginx image for the web UI (`frontend/Dockerfile`). Files are stored on local disk (`STORAGE_PATH`). In production, Postgres, Redis, `storage/` and the backup staging directory are bind mounts under `DDI_SECURE_ROOT`, an opened LUKS2 volume (see [Encrypted volume](#encrypted-volume-luks2)). No MinIO or object store is required.
+Luim ships as one Docker image (`Dockerfile`: FastAPI under gunicorn/uvicorn on port 8080; the same image runs the Celery worker and Celery beat) plus an nginx image for the web UI (`frontend/Dockerfile`). Files are stored on local disk (`STORAGE_PATH`). In production, Postgres, Redis, `storage/` and the backup staging directory are bind mounts under `LUIM_SECURE_ROOT`, an opened LUKS2 volume (see [Encrypted volume](#encrypted-volume-luks2)). No MinIO or object store is required.
 
 ## Pick a target
 
@@ -29,16 +29,16 @@ The sections below cover the single-VPS stack in `docker-compose.prod.yml`.
 ## Deployment order
 
 1. [Secrets](#secrets): fill in `.env.production`.
-2. [Encrypted volume](#encrypted-volume-luks2): create, open and mount the LUKS2 volume at `DDI_SECURE_ROOT`.
+2. [Encrypted volume](#encrypted-volume-luks2): create, open and mount the LUKS2 volume at `LUIM_SECURE_ROOT`.
 3. [Operator-supplied configuration](#operator-supplied-configuration): plans, caps, legal documents, Knowledge_Base, CORS origins and the rest. The prod profile refuses to start without them.
 4. [GeoLite2 database](#geolite2-database) (optional) and [analytics](#analytics-and-the-cookie-banner) (optional).
-5. Start the stack, then run the [migrations in order](#database-migrations), including the PII migration.
+5. Start the stack, then run the [migrations in order](#database-migrations), including the PII migration. Take the [backup](#back-up-before-you-migrate) first.
 6. [Bootstrap the first Admin](#bootstrap-the-first-admin).
 7. [Stripe webhook](#stripe-webhook).
 8. [restic backups](#backups-with-restic).
 9. [Verify encryption](#verify-encryption).
 
-All commands below run from the repository root on the VPS (e.g. `/opt/ddi-ai`). The examples use this alias:
+All commands below run from the repository root on the VPS (e.g. `/opt/luim`). The examples use this alias:
 
 ```bash
 alias dc='docker compose --env-file .env.production -f docker-compose.prod.yml -f docker-compose.operator.yml'
@@ -50,19 +50,19 @@ alias dc='docker compose --env-file .env.production -f docker-compose.prod.yml -
 
 ```bash
 cp .env.production.example .env.production && chmod 600 .env.production   # fill in values (see Secrets)
-# LUKS2 volume opened and mounted at DDI_SECURE_ROOT, operator config filled in (see below)
+# LUKS2 volume opened and mounted at LUIM_SECURE_ROOT, operator config filled in (see below)
 dc up -d --build
 dc exec api alembic upgrade 0010                 # not head: see "Database migrations"
-dc exec api ddi security migrate-pii
-dc exec api ddi admin bootstrap --email <admin-email>
+dc exec api luim security migrate-pii
+dc exec api luim admin bootstrap --email <admin-email>
 curl -fsS https://<your-domain>/health
 ```
 
 ## Secrets
 
-All secrets live in `.env.production` (never committed, `chmod 600`). Keep that file, and a copy of `DDI_DATA_KEK` and `DDI_INDEX_KEY` in a password manager, **off** the LUKS volume and out of the backups (Req 16.3): a copy of the database, storage and backups alone must not be enough to decrypt anything.
+All secrets live in `.env.production` (never committed, `chmod 600`). Keep that file, and a copy of `LUIM_DATA_KEK` and `LUIM_INDEX_KEY` in a password manager, **off** the LUKS volume and out of the backups (Req 16.3): a copy of the database, storage and backups alone must not be enough to decrypt anything.
 
-`docker-compose.prod.yml` refuses to start while `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `DDI_DOMAIN`, `ACME_EMAIL`, `JWT_SECRET`, `SECRET_KEY`, `DDI_SIGNING_KEY`, `DDI_DATA_KEK`, `DDI_INDEX_KEY`, `STRIPE_SECRET_KEY` or `STRIPE_WEBHOOK_SECRET` is empty. The prod profile also exits at startup if a required secret is missing, still equals a placeholder from the example files, or is shorter than 32 characters; it names the setting, never the value.
+`docker-compose.prod.yml` refuses to start while `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `LUIM_DOMAIN`, `ACME_EMAIL`, `JWT_SECRET`, `SECRET_KEY`, `LUIM_SIGNING_KEY`, `LUIM_DATA_KEK`, `LUIM_INDEX_KEY`, `STRIPE_SECRET_KEY` or `STRIPE_WEBHOOK_SECRET` is empty. The prod profile also exits at startup if a required secret is missing, still equals a placeholder from the example files, or is shorter than 32 characters; it names the setting, never the value.
 
 Generate random values with either command (both give URL-safe output, which matters for the two passwords that end up inside `DATABASE_URL` and `REDIS_URL`):
 
@@ -73,21 +73,21 @@ openssl rand -hex 32                                             # 64 hex charac
 
 | Key | Purpose | How to get it |
 |-----|---------|---------------|
-| `DDI_DOMAIN`, `ACME_EMAIL` | Public host name served by Caddy; contact address for Let's Encrypt | your DNS name and an email address |
+| `LUIM_DOMAIN`, `ACME_EMAIL` | Public host name served by Caddy; contact address for Let's Encrypt | your DNS name and an email address |
 | `POSTGRES_PASSWORD` | Postgres password (interpolated into `DATABASE_URL`) | `openssl rand -hex 32` |
 | `REDIS_PASSWORD` | Redis password (interpolated into `REDIS_URL`) | `openssl rand -hex 32` |
 | `DOCKER_GID` | gid owning `/var/run/docker.sock` (worker sandboxes) | `stat -c %g /var/run/docker.sock` |
 | `JWT_SECRET` | Signs session tokens; >= 32 characters | `token_urlsafe(48)` |
 | `SECRET_KEY` | Application secret; >= 32 characters | `token_urlsafe(48)` |
-| `DDI_SIGNING_KEY` | Signs course-file URLs; >= 32 characters | `token_urlsafe(48)` |
-| `DDI_DATA_KEK` | Key-encryption key that wraps the data keys for emails, voice recordings and embeddings, MFA secrets and other encrypted fields; >= 32 characters (an AES-256 key is derived from it with HKDF) | `token_urlsafe(48)`. Never change or lose it once data is encrypted: every encrypted field becomes unreadable. |
-| `DDI_INDEX_KEY` | HMAC key for the email blind index used by sign-in lookups; >= 32 characters | `token_urlsafe(48)`. Changing it breaks every email lookup. |
+| `LUIM_SIGNING_KEY` | Signs course-file URLs; >= 32 characters | `token_urlsafe(48)` |
+| `LUIM_DATA_KEK` | Key-encryption key that wraps the data keys for emails, voice recordings and embeddings, MFA secrets and other encrypted fields; >= 32 characters (an AES-256 key is derived from it with HKDF) | `token_urlsafe(48)`. Never change or lose it once data is encrypted: every encrypted field becomes unreadable. |
+| `LUIM_INDEX_KEY` | HMAC key for the email blind index used by sign-in lookups; >= 32 characters | `token_urlsafe(48)`. Changing it breaks every email lookup. |
 | `STRIPE_SECRET_KEY` | Stripe API key | Stripe Dashboard → Developers → API keys (live mode) |
 | `STRIPE_WEBHOOK_SECRET` | Verifies webhook signatures (`whsec_...`) | shown when you create the endpoint in [Stripe webhook](#stripe-webhook) |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | Outgoing mail login (host, port and from address are `email.*` settings) | your mail provider |
 | `BOOTSTRAP_ADMIN_PASSWORD` | Optional, with `auth.bootstrap_admin_email`; remove after first start | choose a strong password |
 | `ANTHROPIC_API_KEY`, `ELEVENLABS_API_KEY`, `BRAVE_SEARCH_API_KEY`, optional `OPENAI_API_KEY`, `CARTESIA_API_KEY`, `REPLICATE_API_TOKEN` | LLM (including the Platform Assistant), voice and search providers | provider dashboards |
-| `DDI_API_KEYS` | Optional: comma-separated **sha256 hex digests** of API keys, not the raw keys | `printf %s "$KEY" \| sha256sum` |
+| `LUIM_API_KEYS` | Optional: comma-separated **sha256 hex digests** of API keys, not the raw keys | `printf %s "$KEY" \| sha256sum` |
 | `GRAFANA_ADMIN_PASSWORD` | Monitoring stack | `token_urlsafe(48)` |
 | `ASSISTANT_EVAL_API_KEY` | CI only (live adversarial Assistant run); leave unset in production | — |
 
@@ -95,7 +95,7 @@ The restic repository password is **not** in `.env.production`; see [Backups wit
 
 ## Encrypted volume (LUKS2)
 
-Postgres, Redis, `storage/` and the backup staging directory must sit on a LUKS2 volume mounted at `DDI_SECURE_ROOT` (default `/srv/ddi-secure`) (Req 16.2). Use a spare disk if the plan has one, otherwise a loop image file. Keep the passphrase in a password manager; without it the data is lost.
+Postgres, Redis, `storage/` and the backup staging directory must sit on a LUKS2 volume mounted at `LUIM_SECURE_ROOT` (default `/srv/ddi-secure`) (Req 16.2). Use a spare disk if the plan has one, otherwise a loop image file. Keep the passphrase in a password manager; without it the data is lost.
 
 ```bash
 sudo apt install cryptsetup
@@ -122,7 +122,7 @@ sudo chown 10001:10001 /srv/ddi-secure/storage                                  
 sudo chown 999:999 /srv/ddi-secure/backups && sudo chmod 700 /srv/ddi-secure/backups  # postgres uid
 ```
 
-Set `DDI_SECURE_ROOT` in `.env.production` if you mount somewhere other than `/srv/ddi-secure`.
+Set `LUIM_SECURE_ROOT` in `.env.production` if you mount somewhere other than `/srv/ddi-secure`.
 
 **After every reboot** the volume is locked. Docker restarts the containers (`restart: unless-stopped`); without the `chattr +i` above, Docker would create empty bind-mount directories on the unencrypted root disk and Postgres would initialise a new, unencrypted database there. Unlock and restart:
 
@@ -163,10 +163,10 @@ These are not enforced at startup but should be set before going live:
 
 Where to set them:
 
-- `config/profiles/prod.yaml` (or a copy pointed to by `DDI_CONFIG_DIR`). The `config/` directory is copied into the image, so rebuild after a change (`dc up -d --build`).
-- Or scalar values as `DDI__SECTION__KEY` variables in `.env.production`, e.g. `DDI__BILLING__USD_PER_CREDIT=<value>`.
+- `config/profiles/prod.yaml` (or a copy pointed to by `LUIM_CONFIG_DIR`). The `config/` directory is copied into the image, so rebuild after a change (`dc up -d --build`).
+- Or scalar values as `LUIM__SECTION__KEY` variables in `.env.production`, e.g. `LUIM__BILLING__USD_PER_CREDIT=<value>`.
 
-Shape of the list settings (placeholders, not suggested values; per-type plan rules are in `ddi_ai/billing/plans.py`, and invalid plan entries are left off the pricing page and logged):
+Shape of the list settings (placeholders, not suggested values; per-type plan rules are in `luim/billing/plans.py`, and invalid plan entries are left off the pricing page and logged):
 
 ```yaml
 billing:
@@ -190,7 +190,7 @@ Do not put prices or Credit amounts in Knowledge_Base markdown: the Assistant st
 Check the configuration before starting:
 
 ```bash
-dc run --rm --no-deps api python -m ddi_ai.config.loader --validate --profile prod --strict
+dc run --rm --no-deps api python -m luim.config.loader --validate --profile prod --strict
 ```
 
 ### Operator files in the containers
@@ -215,13 +215,21 @@ services:
       - ./legal:/app/legal:ro
 ```
 
+## Replacing the Default branding
+
+The Default branding comes from `config/branding/default.json` and the image files it references under `design/luim/assets/`. The API image carries `config/`, and the web UI image carries the first-paint fallback. After you replace `config/branding/default.json` or a Default image file, rebuild **both** images, or the first-paint fallback in the web UI stops matching the server:
+
+```bash
+dc up -d --build      # rebuilds the api, worker, beat and frontend images and restarts them
+```
+
 ## GeoLite2 database
 
-Sign-in records an approximate location ("City, Country") for the session list, looked up offline in a MaxMind GeoLite2-City database (`ddi_ai/accounts/device.py`). It is optional: without it, sessions show no location and sign-in works normally.
+Sign-in records an approximate location ("City, Country") for the session list, looked up offline in a MaxMind GeoLite2-City database (`luim/accounts/device.py`). It is optional: without it, sessions show no location and sign-in works normally.
 
 1. Create a free MaxMind account, accept the GeoLite2 licence, and download `GeoLite2-City.mmdb` (or keep it current with `geoipupdate`).
 2. Place it at `./geoip/GeoLite2-City.mmdb` on the host and mount `./geoip` into the api container (override file above).
-3. Set `DDI_GEOIP_CITY_DB=/app/geoip/GeoLite2-City.mmdb` in `.env.production`.
+3. Set `LUIM_GEOIP_CITY_DB=/app/geoip/GeoLite2-City.mmdb` in `.env.production`.
 
 The lookup needs the optional `geoip2` Python package. It is not in the requirements files, so the current image logs `GeoLite2 lookup disabled` once and records no location until `geoip2` is added to `requirements-prod.txt` and the image is rebuilt.
 
@@ -236,19 +244,45 @@ With only the frontend flag set, the banner shows but the backend answers 404 on
 
 ## Database migrations
 
-Run the migrations in this order. Take a backup first on an existing deployment (`scripts/backup.sh`). The `docker-compose.prod.yml` header comment points here.
+Run the migrations in this order. The backup comes first.
+
+### Back up before you migrate
+
+On an existing deployment, take a database and storage backup before you run any migration in production, and before the upgrade step. Run it from the repository root:
+
+```bash
+scripts/backup.sh
+```
+
+The script writes a Postgres dump and a storage tarball to `BACKUP_DIR`. Check that both files exist, then keep a copy off the host with restic (see [Backups with restic](#backups-with-restic)) before you continue.
+
+### Restore the backup
+
+Use this procedure if the upgrade must be undone or the data must be recovered. Restoring replaces the current database and the contents of the storage volume:
+
+1. List the backups that are on the host: `scripts/restore.sh` with no argument prints the available stamps.
+2. Restore the stamp you need: `scripts/restore.sh <STAMP>`. Add `--yes` to skip the confirmation prompt.
+3. If the backup exists only in the restic repository, first load the restic environment and run `restic restore latest --target /tmp/restore`. The files are then under `/tmp/restore/srv/ddi-secure/backups`. Set `BACKUP_DIR=/tmp/restore/srv/ddi-secure/backups` and run step 2 again.
+
+Restoring also needs the same `LUIM_DATA_KEK` and `LUIM_INDEX_KEY` from your password manager.
+
+### Data loss from the downgrade
+
+Running the downgrade of this release's migration deletes all Org_Branding, User_Branding_Override, Brand_Asset, Lesson_Completion, Learning_Event, Saved_List, Weekly_Goal, Milestone_Text, Display_Name and Certificate completion data recorded after the upgrade. Restore the backup instead of downgrading if you need that data.
+
+### Steps
 
 ```bash
 # 1. Schema up to 0010 (0005 accounts/sessions ... 0010 voice encryption)
 dc exec api alembic upgrade 0010
 
-# 2. Encrypt existing plaintext PII with DDI_DATA_KEK: emails (email_ct + email_hmac blind index),
+# 2. Encrypt existing plaintext PII with LUIM_DATA_KEK: emails (email_ct + email_hmac blind index),
 #    display names, voice files (*.enc) and voice embeddings (embedding_ct). Prints counts only.
-dc exec api ddi security migrate-pii --dry-run
-dc exec api ddi security migrate-pii            # resumable and idempotent; exits non-zero until complete
+dc exec api luim security migrate-pii --dry-run
+dc exec api luim security migrate-pii            # resumable and idempotent; exits non-zero until complete
 
 # 3. Verify: both must report nothing left
-dc exec api ddi security migrate-pii --dry-run
+dc exec api luim security migrate-pii --dry-run
 dc exec postgres psql -U ddi_ai -d ddi_ai -c \
   "SELECT count(*) AS users_without_ciphertext FROM users WHERE email_ct IS NULL OR email_hmac IS NULL;"   # expect 0
 
@@ -258,12 +292,12 @@ dc exec api alembic upgrade head
 
 Migration 0011 refuses to run (and changes nothing) while any `users` row has `email_ct IS NULL`. After it, plaintext emails are gone from the database; a downgrade cannot restore them (decrypt `email_ct` with the KEK or restore a pre-upgrade backup).
 
-The application no longer reads or writes `users.email`: accounts are looked up by `email_hmac` and the address is decrypted from `email_ct`. Apply 0011 (step 4) once `migrate-pii` has run and step 3 reports nothing left. Only `ddi security migrate-pii` reads the plaintext column, and only while it exists. On a fresh install 0011 passes its check with zero users, so `alembic upgrade head` can follow `migrate-pii` directly.
+The application no longer reads or writes `users.email`: accounts are looked up by `email_hmac` and the address is decrypted from `email_ct`. Apply 0011 (step 4) once `migrate-pii` has run and step 3 reports nothing left. Only `luim security migrate-pii` reads the plaintext column, and only while it exists. On a fresh install 0011 passes its check with zero users, so `alembic upgrade head` can follow `migrate-pii` directly.
 
 ## Bootstrap the first Admin
 
 ```bash
-dc exec api ddi admin bootstrap --email <admin-email>
+dc exec api luim admin bootstrap --email <admin-email>
 ```
 
 The command prompts for the password (hidden, asked twice), applies the password policy and breach check, and creates the Admin only when no active Admin exists. Enrol MFA at the first sign-in.
@@ -275,7 +309,7 @@ Alternative without a shell: set `auth.bootstrap_admin_email` in the config and 
 In the Stripe Dashboard (live mode) → Developers → Webhooks → Add endpoint:
 
 - Endpoint URL: `https://<your-domain>/api/billing/webhook`
-- Events to send (the ones `ddi_ai/billing/webhooks.py` handles):
+- Events to send (the ones `luim/billing/webhooks.py` handles):
   - `checkout.session.completed`
   - `checkout.session.async_payment_succeeded`
   - `invoice.paid`
@@ -304,33 +338,34 @@ sudo apt install restic
 
 # Repository password: root-only file, NOT on the LUKS volume, NOT in .env.production.
 # Keep a copy in a password manager; without it the backups cannot be restored.
-sudo install -m 600 /dev/null /root/.ddi-restic-password
-python3 -c "import secrets; print(secrets.token_urlsafe(48))" | sudo tee /root/.ddi-restic-password > /dev/null
+sudo install -m 600 /dev/null /root/.luim-restic-password
+python3 -c "import secrets; print(secrets.token_urlsafe(48))" | sudo tee /root/.luim-restic-password > /dev/null
 
 # Repository settings (root-only)
-sudo install -m 600 /dev/null /root/.ddi-restic.env
-sudoedit /root/.ddi-restic.env
-#   RESTIC_REPOSITORY=sftp:backup@<backup-host>:/srv/restic/ddi-ai    # or s3:..., b2:..., rclone:<remote>:<path>
-#   RESTIC_PASSWORD_FILE=/root/.ddi-restic-password
+sudo install -m 600 /dev/null /root/.luim-restic.env
+sudoedit /root/.luim-restic.env
+#   RESTIC_REPOSITORY=sftp:backup@<backup-host>:/srv/restic/luim    # or s3:..., b2:..., rclone:<remote>:<path>
+#   RESTIC_PASSWORD_FILE=/root/.luim-restic-password
 #   plus the backend credentials, e.g. AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY or B2_ACCOUNT_ID / B2_ACCOUNT_KEY
 
-sudo bash -c 'set -a; . /root/.ddi-restic.env; set +a; restic init'
+sudo bash -c 'set -a; . /root/.luim-restic.env; set +a; restic init'
 ```
 
-Nightly job, e.g. `/usr/local/sbin/ddi-backup` (`chmod 700`), run from root's crontab (`15 3 * * * /usr/local/sbin/ddi-backup >> /var/log/ddi-ai-backup.log 2>&1`):
+Nightly job, e.g. `/usr/local/sbin/luim-backup` (`chmod 700`), run from root's crontab (`15 3 * * * /usr/local/sbin/luim-backup >> /var/log/luim-backup.log 2>&1`):
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
 mountpoint -q /srv/ddi-secure                       # never back up an unmounted volume
-cd /opt/ddi-ai && scripts/backup.sh
-set -a; . /root/.ddi-restic.env; set +a
+cd /opt/luim && scripts/backup.sh
+set -a; . /root/.luim-restic.env; set +a
+# The tag stays "ddi-ai" so existing snapshots remain in the same retention set.
 restic backup /srv/ddi-secure/backups --tag ddi-ai
 restic forget --tag ddi-ai --keep-daily 14 --keep-weekly 8 --prune   # pick your own retention
 restic check
 ```
 
-Restore and disaster recovery: [docs/BACKUP_RECOVERY.md](docs/BACKUP_RECOVERY.md) (`restic restore latest --target <dir>`, then `scripts/restore.sh`). Restoring also needs the same `DDI_DATA_KEK` and `DDI_INDEX_KEY` from your password manager.
+Restore and disaster recovery: [docs/BACKUP_RECOVERY.md](docs/BACKUP_RECOVERY.md) (`restic restore latest --target <dir>`, then `scripts/restore.sh`). Restoring also needs the same `LUIM_DATA_KEK` and `LUIM_INDEX_KEY` from your password manager.
 
 ## Verify encryption
 
@@ -338,7 +373,7 @@ Restore and disaster recovery: [docs/BACKUP_RECOVERY.md](docs/BACKUP_RECOVERY.md
 
 | Check | What it asserts |
 |-------|-----------------|
-| `tls` | `testssl.sh` against `https://$DDI_DOMAIN`: SSLv2, SSLv3, TLS 1.0 and TLS 1.1 refused, TLS 1.2 or 1.3 offered; `Strict-Transport-Security` with `max-age >= 31536000` and `includeSubDomains` on `/` and `/health`; plain HTTP gets a permanent redirect to the same URL over HTTPS |
+| `tls` | `testssl.sh` against the `--domain` host over HTTPS: SSLv2, SSLv3, TLS 1.0 and TLS 1.1 refused, TLS 1.2 or 1.3 offered; `Strict-Transport-Security` with `max-age >= 31536000` and `includeSubDomains` on `/` and `/health`; plain HTTP gets a permanent redirect to the same URL over HTTPS |
 | `raw` | the raw device or image under the volume has a LUKS2 header, and `grep -a` over the raw bytes does not find the test email |
 | `restic` | `restic snapshots` opens the repository with the password from the environment and lists at least one snapshot; the raw repository files do not contain the test email |
 
@@ -359,7 +394,7 @@ sudo bash scripts/ops/verify_encryption.sh --only tls,raw \
   --canary-dir /srv/ddi-secure/storage
 
 # restic, with the repository settings loaded from the root-only env file
-sudo bash -c 'set -a; . /root/.ddi-restic.env; set +a; \
+sudo bash -c 'set -a; . /root/.luim-restic.env; set +a; \
   bash scripts/ops/verify_encryption.sh --only restic --email encryption-test@<your-domain>'
 ```
 
@@ -378,3 +413,114 @@ Pass the spare disk (e.g. `/dev/sdb`) instead of the image for option A; never t
 - [docs/RUNBOOK.md](docs/RUNBOOK.md): checks, alerts, common problems
 - [docs/BACKUP_RECOVERY.md](docs/BACKUP_RECOVERY.md): backups, restore, disaster recovery
 - [docs/SECURITY.md](docs/SECURITY.md): hardening, scans (bandit, pip-audit, Trivy), secrets
+
+## Upgrading from the ddi-ai names
+
+This upgrade renames the code package to `luim`, the CLI to `luim`, the env variables to `LUIM_`, and the images, containers and networks to `luim` names. No data moves. Existing env files work without edits. The old `DDI_` names still work, but they are deprecated: the app logs a warning for each `DDI_` variable it reads, once per process start. If a `DDI_` name and its `LUIM_` name are both set, the `LUIM_` value is used and the `DDI_` value is ignored with a warning. Rename the variables in `.env.production` when convenient.
+
+Run the steps of this section during the upgrade. The backup comes first: see [Back up before you migrate](#back-up-before-you-migrate).
+
+### Renamed variables
+
+| Previous name | Current name | Notes |
+|---|---|---|
+| `DDI__<SECTION>__<KEY>` | `LUIM__<SECTION>__<KEY>` | Nested settings, e.g. `LUIM__BILLING__USD_PER_CREDIT` |
+| `DDI_PROFILE` | `LUIM_PROFILE` | |
+| `DDI_CONFIG_DIR` | `LUIM_CONFIG_DIR` | |
+| `DDI_DATA_KEK` | `LUIM_DATA_KEK` | Same value, new name |
+| `DDI_INDEX_KEY` | `LUIM_INDEX_KEY` | Same value, new name |
+| `DDI_SIGNING_KEY` | `LUIM_SIGNING_KEY` | Same value, new name |
+| `DDI_WEBHOOK_SECRET` | `LUIM_WEBHOOK_SECRET` | Same value, new name |
+| `DDI_API_KEYS` | `LUIM_API_KEYS` | Same value, new name |
+| `DDI_API_KEY_REQUIRED` | `LUIM_API_KEY_REQUIRED` | |
+| `DDI_RATE_LIMIT_PER_MINUTE` | `LUIM_RATE_LIMIT_PER_MINUTE` | |
+| `DDI_GEOIP_CITY_DB` | `LUIM_GEOIP_CITY_DB` | |
+| `DDI_E2E`, `DDI_E2E_UI_URL`, `DDI_UPDATE_SNAPSHOT`, `DDI_UPDATE_GOLDEN`, `DDI_TEST_DIND` | `LUIM_E2E`, `LUIM_E2E_UI_URL`, `LUIM_UPDATE_SNAPSHOT`, `LUIM_UPDATE_GOLDEN`, `LUIM_TEST_DIND` | Test runs only |
+| `DDI_SECURE_ROOT` | `LUIM_SECURE_ROOT` | Compose. Default `/srv/ddi-secure` is unchanged. |
+| `DDI_DOMAIN` | `LUIM_DOMAIN` | Compose and Caddy |
+| `DDI_IMAGE_TAG` | `LUIM_IMAGE_TAG` | Compose |
+
+The image's built-in default profile moves from `ENV DDI_PROFILE=prod` to `ENV LUIM_DEFAULT_PROFILE=prod`. Operators do not set it.
+
+### The `luim` command and the `ddi` alias
+
+Use `luim` in every command, for example `dc exec api luim security migrate-pii`. The `ddi` command still runs. It writes one deprecation line to standard error and then behaves exactly like `luim`. It is kept in the first release that ships `luim`. The earliest release that removes it is the second release that ships `luim`, and the changelog announces the removal first. The `DDI_` env fallbacks follow the same schedule.
+
+### Keep the checkout directory, the project name and the bind-mount root
+
+Compose names each named volume `<project>_<volume>`. The project name is `COMPOSE_PROJECT_NAME`, or the checkout directory name when that variable is unset. The upgraded stack finds its data only when both stay the same. Keep these unchanged:
+
+- the checkout directory name, or `COMPOSE_PROJECT_NAME`;
+- the bind-mount root, `LUIM_SECURE_ROOT` (or `DDI_SECURE_ROOT`), default `/srv/ddi-secure`, with its `postgres`, `redis`, `storage` and `backups` folders.
+
+Postgres and Redis data in the production file sit in bind mounts under the secure root, so they do not depend on the project name. The named volumes `caddy_data`, `caddy_config`, `prometheus_data` and `grafana_data` do. In the local `docker-compose.yml`, `postgres_data` and `redis_data` are named volumes too.
+
+If you must change the checkout directory name or `COMPOSE_PROJECT_NAME`, copy the named volumes before you start the renamed stack. This is a different step from the one-time copy into the LUKS volume in [Encrypted volume](#encrypted-volume-luks2).
+
+1. Take the backup described in [Back up before you migrate](#back-up-before-you-migrate).
+2. With the old stack still running, record the originals. Use the Postgres row count per table and the Redis key count:
+
+   ```bash
+   dc exec postgres psql -U ddi_ai -d ddi_ai -At -c "SELECT table_name, (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I', table_name), false, true, '')))[1]::text::bigint FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name;"
+   dc exec redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli DBSIZE'
+   ```
+
+3. Stop the old stack with `dc down`. The named volumes stay.
+4. Copy each named volume to its new name. Find the names with `docker volume ls`:
+
+   ```bash
+   docker run --rm -v <old-project>_caddy_data:/from -v <new-project>_caddy_data:/to alpine cp -a /from/. /to/
+   ```
+
+   Repeat the command for `caddy_config`, `prometheus_data` and `grafana_data`. In the local `docker-compose.yml`, repeat it for `postgres_data` and `redis_data` too.
+
+5. Compare the copies with the originals from step 2 before you start the renamed stack. For the local file, run a temporary container on each copied volume and run the same queries. Stop each container when you are done:
+
+   ```bash
+   docker run -d --rm --name luim-copy-check-pg -v <new-project>_postgres_data:/var/lib/postgresql/data pgvector/pgvector:pg16
+   docker exec luim-copy-check-pg psql -U ddi_ai -d ddi_ai -At -c "<the query from step 2>"
+   docker stop luim-copy-check-pg
+
+   docker run -d --rm --name luim-copy-check-redis -v <new-project>_redis_data:/data redis:7-alpine redis-server --appendonly yes
+   docker exec luim-copy-check-redis redis-cli DBSIZE
+   docker stop luim-copy-check-redis
+   ```
+
+   In the production file, Postgres and Redis do not move, so compare their counts with step 2 after the stack starts.
+
+6. Start the renamed stack only when every count matches. If a count differs, do not start the stack. Restore from the backup instead.
+7. Remove the old volumes with `docker volume rm` after the renamed stack has run and you have checked it.
+
+### Containers and networks
+
+- Local development: `docker compose up -d postgres redis` recreates the containers as `luim-postgres` and `luim-redis` on the same volumes. The production file sets no container names, so its containers keep their names.
+- Compose creates the `luim-edge` and `luim-backend` networks. The old `ddi-edge` and `ddi-backend` networks stay in place, unused, until you remove them.
+- After the renamed stack and the monitoring stack run, remove the old networks: `docker network rm ddi-edge ddi-backend ddi-monitoring`.
+
+### Monitoring stack
+
+The monitoring stack joins the edge network, so restart it around the upgrade:
+
+```bash
+# before the upgrade: stop the monitoring stack
+docker compose --env-file .env.production -f docker-compose.monitoring.yml down
+
+# after the main stack is up on luim-edge: start it again
+docker compose --env-file .env.production -f docker-compose.monitoring.yml up -d
+```
+
+The Grafana dashboard uid changes from `ddi-ai-api` to `luim-api`. Its URL changes from `/d/ddi-ai-api/...` to `/d/luim-api/...`, so update any bookmarks.
+
+### Logs and your own scripts
+
+- Logger names are now under `luim.*`, for example `luim.orchestrator`. The audit logger keeps the name `ddi_ai.access.audit`. Update any log filter or routing rule that matches on logger names.
+- Replace `ddi_ai` module paths in scripts, cron jobs and aliases that you own:
+
+| Previous | Replacement |
+|---|---|
+| `python -m ddi_ai.<module>` | `python -m luim.<module>` |
+| `celery -A ddi_ai.workers.celery_app ...` | `celery -A luim.workers.celery_app ...` |
+| `from ddi_ai.<module> import ...` | `from luim.<module> import ...` |
+| `ddi <command>` | `luim <command>` |
+
+`ddi_ai` import paths keep working only in a release that ships the compatibility shim. `python -m ddi_ai` never works through the shim.

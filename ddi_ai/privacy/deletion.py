@@ -28,14 +28,21 @@ Steps, in order (:data:`DELETION_STEPS`, the CHECK of migration 0008)
         Voice recordings under ``voice/profiles/<profile id>`` (through the
         :class:`~ddi_ai.voice_engine.encryption.VoiceVault`, which removes the
         ``.enc`` and any legacy plaintext copy), export archives
-        (``privacy_requests.file_key``) and Custom_Course media under
-        ``courses/<slug>``.
+        (``privacy_requests.file_key``), Custom_Course media under
+        ``courses/<slug>`` and the user's Brand_Asset files
+        (``brand_assets.storage_key`` of ``owner_kind = 'user'`` rows).
     ``delete_rows``
         One transaction: assistant conversations, support requests, Sessions,
         auth tokens, MFA recovery codes, legal acceptances, preferences,
         Entitlements, Credit_Ledger (under ``ddi.ledger_erase``), credit account,
         program run billing, cost usage, subscriptions, voice profiles,
-        Custom_Courses and their listings, other privacy requests. The ``users``
+        Custom_Courses and their listings, other privacy requests, and the seven
+        user-scoped tables of migration 0012 (:data:`BRANDING_AND_LEARNING_TABLES`:
+        User_Branding_Override, the user's Brand_Asset rows, Lesson_Completions,
+        Learning_Events, Saved_List, goals and completion dates; Req 15.9, 17.8), and the
+        user's ``practice_exam_runs`` rows (migration 0013).
+        The user's id is cleared from ``brand_assets.uploaded_by`` and
+        ``org_branding.updated_by``. The ``users``
         row stays as a tombstone (it carries the deletion state, the address for
         the confirmation and the FK of the open request); its name, MFA secret,
         Payment_Provider customer id and password hash are cleared.
@@ -101,6 +108,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from ddi_ai.accounts.mailer import MailerUnavailable, MailMessage
+from ddi_ai.config.schema import DEFAULT_APP_NAME
 from ddi_ai.security.audit import AuditEntry
 from ddi_ai.security.crypto import aad
 
@@ -108,6 +116,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from ddi_ai.accounts.service import InMemoryAccountStore
     from ddi_ai.accounts.sessions import SessionManager
     from ddi_ai.billing.stripe_client import StripeGateway
+    from ddi_ai.branding.names import ProductNameSource
     from ddi_ai.security.crypto import Envelope
     from ddi_ai.storage.files import FileStorage
     from ddi_ai.voice_engine.encryption import VoiceVault
@@ -118,6 +127,7 @@ __all__ = [
     "ACTION_DELETION_STEP",
     "ALERT_INTERVAL",
     "ALERT_KIND_STEP_FAILED",
+    "BRANDING_AND_LEARNING_TABLES",
     "CONFIRM_EMAIL_MAX_ATTEMPTS",
     "CONFIRM_EMAIL_RETRY",
     "DELETION_STEPS",
@@ -144,6 +154,7 @@ __all__ = [
     "StepState",
     "SubscriptionRef",
     "build_confirmation",
+    "is_brand_asset_key",
     "retry_delay",
     "revoke_sessions_via",
     "run_due_blocking",
@@ -188,6 +199,29 @@ MAX_ERROR_LENGTH = 300
 RUN_DUE_LIMIT = 100
 
 _EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
+# The user-scoped tables of luim-rebrand-and-custom-branding (migration 0012, the seven
+# listed first) and of the practice exam feature (migration 0013) that ``delete_rows`` empties
+# for the user (brand_assets: the rows of owner_kind 'user').
+BRANDING_AND_LEARNING_TABLES: tuple[str, ...] = (
+    "user_branding_override",
+    "brand_assets",
+    "lesson_completions",
+    "learning_events",
+    "saved_courses",
+    "learner_goals",
+    "course_completions",
+    "practice_exam_runs",
+)
+# ddi_ai.branding.assets.storage_key: branding/assets/<uuid>.<ext>
+_BRAND_ASSET_KEY_RE = re.compile(
+    r"branding/assets/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:png|jpg|jpeg|webp)"
+)
+
+
+def is_brand_asset_key(key: object) -> bool:
+    """A Brand_Asset storage key (``branding/assets/<uuid>.<ext>``); nothing else is deleted as one."""
+    return isinstance(key, str) and _BRAND_ASSET_KEY_RE.fullmatch(key) is not None
 
 Clock = Callable[[], datetime]
 AuditSink = Callable[[AuditEntry], Awaitable[Any]]
@@ -481,7 +515,7 @@ def revoke_sessions_via(sessions: SessionManager) -> SecurityEvent:
 
 def build_confirmation(to: str, *, app_name: str) -> MailMessage:
     """Deletion confirmation: the recipient address is the only personal data in it."""
-    name = " ".join(app_name.split()) or "DDI-AI"
+    name = " ".join(app_name.split()) or DEFAULT_APP_NAME
     body = (
         f"Your {name} account has been deleted.\n\n"
         "Your profile, courses you created, voice recordings, assistant conversations and sessions "
@@ -512,7 +546,8 @@ class DeletionService:
         vault: VoiceVault | None = None,
         mailer: Mailer | None = None,
         alerts: AlertSink | None = None,
-        app_name: str = "DDI-AI",
+        app_name: str = DEFAULT_APP_NAME,
+        product_name: ProductNameSource | None = None,
         clock: Clock = _utc_now,
         retry_base: timedelta = RETRY_BASE,
         retry_max: timedelta = RETRY_MAX,
@@ -532,6 +567,8 @@ class DeletionService:
         self.mailer = mailer
         self.alerts = alerts
         self.app_name = app_name
+        # Org-resolved Product_Name for the confirmation mail (Req 1.7); app_name when absent.
+        self.product_name = product_name
         self.clock = clock
         self.retry_base = retry_base
         self.retry_max = retry_max
@@ -829,7 +866,8 @@ class DeletionService:
             return {"sent": False, "reason": "no_address"}
         if self.mailer is None:
             raise MailerUnavailable("no mailer configured")
-        await self.mailer.send(build_confirmation(address, app_name=self.app_name))
+        name = self.app_name if self.product_name is None else await self.product_name()
+        await self.mailer.send(build_confirmation(address, app_name=name))
         return {"sent": True}
 
 
@@ -1374,10 +1412,11 @@ class SqlAccountData:
     async def media(self, user_id: uuid.UUID) -> MediaRefs:
         from sqlalchemy import select
 
-        from ddi_ai.db.tables import CourseListing, PrivacyRequest, VoiceProfile
+        from ddi_ai.db.tables import BrandAsset, CourseListing, PrivacyRequest, VoiceProfile
         from ddi_ai.storage.voice_stores import profile_audio_prefix
 
         v, r, c = VoiceProfile.__table__, PrivacyRequest.__table__, CourseListing.__table__
+        a = BrandAsset.__table__
         async with self._maker()() as session:
             profiles = (await session.execute(select(v.c.id).where(v.c.owner_id == str(user_id)))).all()
             exports = (
@@ -1392,10 +1431,16 @@ class SqlAccountData:
                     select(c.c.slug).where(c.c.owner_user_id == user_id, c.c.kind == "custom")
                 )
             ).all()
+            brand_files = (
+                await session.execute(
+                    select(a.c.storage_key).where(a.c.owner_kind == "user", a.c.owner_user_id == user_id)
+                )
+            ).all()
         return MediaRefs(
             voice_prefixes=tuple(profile_audio_prefix(row[0]) for row in profiles),
             file_prefixes=tuple(f"courses/{row[0]}" for row in courses if row[0]),
-            file_keys=tuple(row[0] for row in exports if row[0]),
+            file_keys=tuple(row[0] for row in exports if row[0])
+            + tuple(row[0] for row in brand_files if is_brand_asset_key(row[0])),
         )
 
     async def delete_rows(self, user_id: uuid.UUID, *, keep_request_id: uuid.UUID) -> dict[str, int]:
@@ -1437,6 +1482,35 @@ class SqlAccountData:
             )
             for name, table in by_user:
                 await run(session, name, delete(table).where(table.c.user_id == user_id))
+            # Learning records and branding (migration 0012; Req 15.9, 17.8, 24.12). The user's
+            # Brand_Asset files were removed by delete_media; Org assets the user uploaded and
+            # Org_Branding the user last changed stay, without the user's id.
+            for name, table in (
+                ("user_branding_override", t.UserBrandingOverride.__table__),
+                ("lesson_completions", t.LessonCompletion.__table__),
+                ("learning_events", t.LearningEvent.__table__),
+                ("saved_courses", t.SavedCourse.__table__),
+                ("learner_goals", t.LearnerGoal.__table__),
+                ("course_completions", t.CourseCompletion.__table__),
+                # Practice exam runs (migration 0013): no answers are stored, only ids, timings and scores.
+                ("practice_exam_runs", t.PracticeExamRun.__table__),
+            ):
+                await run(session, name, delete(table).where(table.c.user_id == user_id))
+            brand_assets = t.BrandAsset.__table__
+            await run(
+                session,
+                "brand_assets",
+                delete(brand_assets).where(
+                    brand_assets.c.owner_kind == "user", brand_assets.c.owner_user_id == user_id
+                ),
+            )
+            await session.execute(
+                update(brand_assets).where(brand_assets.c.uploaded_by == user_id).values(uploaded_by=None)
+            )
+            org_branding = t.OrgBranding.__table__
+            await session.execute(
+                update(org_branding).where(org_branding.c.updated_by == user_id).values(updated_by=None)
+            )
             usage = t.CostUsage.__table__
             await run(
                 session, "cost_usage",

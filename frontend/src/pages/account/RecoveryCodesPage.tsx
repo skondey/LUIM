@@ -72,7 +72,7 @@ export default function RecoveryCodesPage() {
             onChange={setCode}
           />
           {error && (
-            <p role="alert" className="text-sm text-red-800">
+            <p role="alert" className="text-sm text-danger">
               {error}
             </p>
           )}

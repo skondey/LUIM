@@ -8,6 +8,7 @@ import {
   deleteVoiceConfirmText,
   formatCountdown,
   listConsents,
+  listProviderVoices,
   remainingMs,
   submitVerification,
   uploadMicrophoneEnrollment,
@@ -17,6 +18,43 @@ import {
 function res(status: number, body: unknown) {
   return { status, ok: status >= 200 && status < 300, text: async () => JSON.stringify(body) } as Response;
 }
+
+describe('listProviderVoices', () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessToken('tok');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('GETs the ElevenLabs library with the bearer token and returns the voices', async () => {
+    const voices = [{ id: 'AbCdEfGh1234', name: 'Rachel', category: 'premade', preview_url: null }];
+    fetchMock.mockResolvedValueOnce(res(200, voices));
+
+    await expect(listProviderVoices()).resolves.toEqual(voices);
+
+    const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe('/api/voice/provider-voices');
+    expect(init.method ?? 'GET').toBe('GET');
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer tok');
+  });
+
+  it('rejects with the server message when ELEVENLABS_API_KEY is missing (503)', async () => {
+    fetchMock.mockResolvedValueOnce(
+      res(503, { error: 'service_unavailable', message: 'ElevenLabs is unavailable: ELEVENLABS_API_KEY is not set.' }),
+    );
+
+    await expect(listProviderVoices()).rejects.toMatchObject({
+      status: 503,
+      message: 'ElevenLabs is unavailable: ELEVENLABS_API_KEY is not set.',
+    });
+  });
+});
 
 describe('live verification API calls', () => {
   const fetchMock = vi.fn();

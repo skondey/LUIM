@@ -39,6 +39,9 @@ EXPECTED_TABLES = {
     "billing_review", "course_listings", "program_runs_billing", "cost_usage",
     "privacy_requests", "deletion_steps", "pseudonym_financial",
     "assistant_conversations", "assistant_messages", "support_requests", "admin_alerts", "cap_changes",
+    # 0012 (luim-rebrand-and-custom-branding): branding and learning records.
+    "org_branding", "user_branding_override", "brand_assets",
+    "lesson_completions", "learning_events", "saved_courses", "learner_goals", "course_completions",
 }
 
 

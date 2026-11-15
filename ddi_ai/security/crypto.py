@@ -5,7 +5,7 @@ Envelope encryption
 :class:`Envelope` holds one random 256-bit data key (DEK) per category
 (``email``, ``voice``, ``mfa`` ...). Each DEK is stored only in wrapped form
 (``encryption_keys.wrapped_dek``), encrypted under the key-encryption key (KEK)
-that comes from ``DDI_DATA_KEK`` in the environment and never from Postgres,
+that comes from ``LUIM_DATA_KEK`` in the environment (``DDI_DATA_KEK`` is still read) and never from Postgres,
 storage or backups (Req 16.3).
 
 Both layers use AES-256-GCM with a fresh 96-bit random nonce per message:
@@ -28,13 +28,14 @@ long secret format works.
 
 Blind index
 -----------
-:func:`blind_index` = HMAC-SHA256(``DDI_INDEX_KEY``, trimmed + casefolded email)
+:func:`blind_index` = HMAC-SHA256(``LUIM_INDEX_KEY``, trimmed + casefolded email)
 as 64 lowercase hex characters (``users.email_hmac CHAR(64)``). Equal lookup on
 it gives exact, case-insensitive matching and nothing else: no partial or
 prefix search is possible (Req 13.3).
 
-This module is pure: no database or config imports. Callers load and persist
-wrapped DEKs themselves.
+This module is pure: no database imports. Its only ddi_ai import is
+:mod:`ddi_ai.config.env_names`, which reads the two key variables. Callers load
+and persist wrapped DEKs themselves.
 """
 
 from __future__ import annotations
@@ -49,6 +50,8 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+from ddi_ai.config.env_names import read
+
 __all__ = [
     "DATA_KEK_ENV",
     "INDEX_KEY_ENV",
@@ -61,8 +64,11 @@ __all__ = [
     "normalise_email",
 ]
 
-DATA_KEK_ENV = "DDI_DATA_KEK"
-INDEX_KEY_ENV = "DDI_INDEX_KEY"
+DATA_KEK_ENV = "LUIM_DATA_KEK"
+INDEX_KEY_ENV = "LUIM_INDEX_KEY"
+# Names used in error messages: the LUIM name, then the deprecated DDI_ name that is still read.
+_DATA_KEK_LABEL = f"{DATA_KEK_ENV} (or its deprecated name DDI_DATA_KEK)"
+_INDEX_KEY_LABEL = f"{INDEX_KEY_ENV} (or its deprecated name DDI_INDEX_KEY)"
 MIN_SECRET_LENGTH = 32  # same floor as secrets_check (Req 16.5)
 
 _FORMAT_VERSION = 1
@@ -157,7 +163,7 @@ class Envelope:
         *,
         kek_version: int = 1,
     ) -> None:
-        self._kek = _derive_key(_secret_bytes(kek, DATA_KEK_ENV), _KEK_HKDF_INFO)
+        self._kek = _derive_key(_secret_bytes(kek, _DATA_KEK_LABEL), _KEK_HKDF_INFO)
         self.kek_version = kek_version
         self._deks: dict[str, bytes] = {}
         self._wrapped: dict[str, bytes] = {}
@@ -171,8 +177,11 @@ class Envelope:
     def from_env(
         cls, wrapped_keys: Mapping[str, bytes] | None = None, *, kek_version: int = 1
     ) -> Envelope:
-        """Build from ``DDI_DATA_KEK``; raise :class:`KeyUnavailableError` if it is unset/short."""
-        return cls(os.environ.get(DATA_KEK_ENV), wrapped_keys, kek_version=kek_version)
+        """Build from ``LUIM_DATA_KEK`` (or ``DDI_DATA_KEK``).
+
+        Raises :class:`KeyUnavailableError` if it is unset or too short.
+        """
+        return cls(read(os.environ, "DATA_KEK"), wrapped_keys, kek_version=kek_version)
 
     # -- data keys -------------------------------------------------------
 
@@ -251,11 +260,11 @@ def normalise_email(email: str) -> str:
 def blind_index(email: str, key: bytes | str | object | None = None) -> str:
     """HMAC-SHA256(index key, normalised email) as 64 lowercase hex chars.
 
-    ``key`` defaults to ``DDI_INDEX_KEY`` from the environment and is used as
-    the HMAC key as-is (UTF-8 bytes); a missing or short key raises
+    ``key`` defaults to ``LUIM_INDEX_KEY`` (or ``DDI_INDEX_KEY``) from the environment
+    and is used as the HMAC key as-is (UTF-8 bytes); a missing or short key raises
     :class:`KeyUnavailableError`.
     """
     if key is None:
-        key = os.environ.get(INDEX_KEY_ENV)
-    hmac_key = _secret_bytes(key, INDEX_KEY_ENV)
+        key = read(os.environ, "INDEX_KEY")
+    hmac_key = _secret_bytes(key, _INDEX_KEY_LABEL)
     return hmac.new(hmac_key, normalise_email(email).encode("utf-8"), hashlib.sha256).hexdigest()

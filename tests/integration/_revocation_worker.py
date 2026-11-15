@@ -32,8 +32,28 @@ PROBE_PATH = "/api/test-probe/subject"
 PROBE_POLICY = Policy(allow_unverified=True, allow_terms_pending=True, allow_mfa_pending=True)
 
 
+def _use_test_branding() -> None:
+    """Point the app's branding startup checks at a generated tree, as tests/conftest.py does.
+
+    This process runs outside pytest, so the suite fixture does not apply; without this the
+    app would need the operator's real Logo and font downloads (task 6) to start.
+    """
+    import tempfile
+    from pathlib import Path
+
+    from ddi_ai.branding import defaults, fonts
+    from tests.fixtures.branding.default_tree import write_default_branding_tree
+
+    tree = write_default_branding_tree(Path(tempfile.mkdtemp(prefix="ddi-test-branding-")))
+    paths = (tree.default_file, tree.asset_root)
+    manifest = tree.font_manifest
+    defaults.configured_paths = lambda _config_or_section: paths  # type: ignore[assignment]
+    fonts.configured_manifest_path = lambda _config_or_section: manifest  # type: ignore[assignment,return-value]
+
+
 def build_app() -> Any:
     config = load_config("test", overrides={"api": {"auth": {"disabled": False}}})
+    _use_test_branding()
     app = create_app(config)
 
     @app.get(PROBE_PATH, include_in_schema=False)

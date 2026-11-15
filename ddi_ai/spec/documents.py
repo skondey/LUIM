@@ -18,7 +18,7 @@ as "to be confirmed" instead of being invented.
 Storage location (deviation from tasks.md 7.3, which says
 ``.kiro/specs/{course-id}/``): course specs are run artifacts, so they are
 saved through the configured :class:`~ddi_ai.storage.files.FileStorage` under
-``courses/<slug>/spec/``. ``.kiro/specs/`` stays reserved for DDI-Ai's own
+``courses/<slug>/spec/``. ``.kiro/specs/`` stays reserved for LUIM's own
 development spec.
 """
 
@@ -668,12 +668,16 @@ def write_spec(
     theme: Any = None,
     architect: Any = None,
     audience: str | None = None,
+    kit: Any = None,
 ) -> list[str]:
-    """Save requirements.md, design.md, tasks.md and course.json; return their keys."""
+    """Save requirements.md, design.md, tasks.md and course.json; return their keys.
+
+    ``kit`` is the run's Brand_Kit (``PhaseContext.brand_kit``) for the design brand section.
+    """
     prefix = spec_prefix(course.slug)
     documents = {
         "requirements.md": render_requirements(course, topic_map, plan, audience=audience),
-        "design.md": render_design(course, topic_map, plan, theme=theme, architect=architect),
+        "design.md": render_design(course, topic_map, plan, theme=theme, architect=architect, kit=kit),
         "tasks.md": render_tasks(course, plan, topic_map=topic_map),
         "course.json": course.to_json() + "\n",
     }

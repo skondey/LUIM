@@ -8,7 +8,8 @@
 * ``GET /api/courses`` - courses planned so far (``courses/<slug>/spec/course.json``
   in file storage).
 * ``GET /api/courses/{slug}`` - ``course.json`` plus an index of the stored
-  assets under ``courses/<slug>/``.
+  assets under ``courses/<slug>/``, and the Current_Run fields
+  (``current_run_sandbox_labs``, ``current_run_certification``, ``exam_settings``; Req 8.1, 8.2, 8.5).
 * ``GET /api/courses/{slug}/status`` - whether the course exists and the
   caller's newest run for it.
 * ``GET /api/courses/{slug}/meta`` / ``PATCH /api/courses/{slug}`` (admin/lecturer)
@@ -38,12 +39,17 @@
 * Generate also accepts program options (audience, goals, prerequisites,
   focus/exclude topics, include_quizzes/labs, demo_emphasis, visual_style);
   they are stored in ``run.params`` (:data:`PROGRAM_OPTION_KEYS`) for the agents.
+* Course options, also stored in ``run.params``: ``children_animation`` (style
+  recorded only), ``voice`` (:class:`VoiceChoice`: ``luim`` / ``profile`` /
+  ``provider``), ``certification`` (practice exam stage) and ``labs`` (false skips
+  the sandbox and demo stages for that run).
 * ``GET /api/courses/{slug}/files/{path}`` (task 29.2) - one stored asset
   (video, captions, quiz/widget JSON, ...). Strict path validation; answer
   keys / QA artefacts are admin-only. Stored files are no longer served here
   (Req 7.6): the route answers ``307`` to a short-lived signed
   ``/api/media/f/...`` URL (:mod:`ddi_ai.api.routers.media`). Only the learner
-  view of a sandbox spec, which is derived data, is returned directly.
+  views of a sandbox spec, of a quiz file and of ``spec/course.json`` are derived
+  data with the answer fields removed, so they are returned directly (Req 13.3).
 * Lessons marked ``quality_failed`` (``spec/lesson_status.json``, paid-access
   task 18.15, Req 32.6) are listed as unavailable in ``GET /api/courses/{slug}``
   (``lesson_availability``), and their files answer 409 to Learners; the
@@ -101,6 +107,8 @@ from ddi_ai.api.deps import (
 from ddi_ai.api.launcher import RunLauncher, RunRequest
 from ddi_ai.api.policies import STUDIO
 from ddi_ai.api.routers.runs import course_slug_of, run_summary, visible_runs
+from ddi_ai.api.routers.voice_verification import PROVIDER_VOICE_ID_PATTERN
+from ddi_ai.assessment.learner_view import strip_answer_fields
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.models.base import utc_now
 from ddi_ai.models.course import (
@@ -113,6 +121,7 @@ from ddi_ai.models.course import (
 )
 from ddi_ai.models.run import GenerationRun, RunMode
 from ddi_ai.orchestrator.agent import OrchestratorError, normalize_program_name
+from ddi_ai.orchestrator.stages import certification_enabled, lab_option_enabled, labs_enabled
 from ddi_ai.orchestrator.state_manager import StateManager, StateStoreError
 from ddi_ai.publisher.packager import QUALITY_FAILED, QUALITY_FAILED_MESSAGE, lesson_id_of, read_lesson_status
 from ddi_ai.storage.files import FileStorage, StorageError
@@ -199,6 +208,72 @@ def _dedupe(items: list[str]) -> list[str]:
     return out
 
 
+VoiceMode = Literal["luim", "profile", "provider"]
+
+
+class VoiceChoice(BaseModel):
+    """Narrator of the course.
+
+    ``luim`` (default): Luim's default voice, as before. ``profile``: one of the caller's voice
+    profiles (``profile_id``). ``provider``: an ElevenLabs voice (``provider_voice_id``) that the
+    caller owns, i.e. linked to one of their voice profiles.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: VoiceMode = "luim"
+    profile_id: str | None = Field(default=None, max_length=64)
+    provider: Literal["elevenlabs"] | None = None
+    provider_voice_id: str | None = Field(default=None, pattern=PROVIDER_VOICE_ID_PATTERN)
+
+    @model_validator(mode="after")
+    def _fields_match_mode(self) -> VoiceChoice:
+        given = [
+            name for name, value in (
+                ("profile_id", self.profile_id), ("provider", self.provider),
+                ("provider_voice_id", self.provider_voice_id),
+            ) if value is not None
+        ]  # fmt: skip
+        if self.mode == "luim":
+            if given:
+                raise ValueError(f"voice mode 'luim' takes no {', '.join(given)}")
+        elif self.mode == "profile":
+            if self.profile_id is None or given != ["profile_id"]:
+                raise ValueError("voice mode 'profile' takes only profile_id")
+            try:
+                self.profile_id = str(UUID(self.profile_id))
+            except ValueError as exc:
+                raise ValueError("voice.profile_id must be a voice profile id") from exc
+        elif self.provider is None or self.provider_voice_id is None or given != ["provider", "provider_voice_id"]:
+            raise ValueError("voice mode 'provider' takes provider and provider_voice_id only")
+        return self
+
+
+class CertificationOptions(BaseModel):
+    """Certification prep: when enabled, the run adds a question bank and a practice exam."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    exam_name: str | None = Field(default=None, max_length=200)
+
+    @field_validator("exam_name")
+    @classmethod
+    def _blank_to_none(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or None
+
+
+class LabOptions(BaseModel):
+    """Lab sub-options, used only while the Labs_Flag (``labs``) is on (Requirement 11)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sandboxes: bool = True  # sandbox labs stage
+    demos: bool = True  # demo recordings stage
+
+
 class GenerateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -219,6 +294,12 @@ class GenerateRequest(BaseModel):
     include_labs: bool = True
     demo_emphasis: DemoEmphasis = "demo_heavy"
     visual_style: VisualStyle = "brand_gradient"
+    # -- course options (run params, see RUN_OPTION_KEYS)
+    children_animation: bool = False  # animated style for children's courses (style recorded only, see stages)
+    voice: VoiceChoice = Field(default_factory=VoiceChoice)
+    certification: CertificationOptions = Field(default_factory=CertificationOptions)
+    labs: bool = True  # false: no sandbox labs or demo recordings for this run
+    lab_options: LabOptions = Field(default_factory=LabOptions)  # sub-options, used while labs is on
 
     @field_validator("audience", "prerequisites")
     @classmethod
@@ -240,9 +321,27 @@ class GenerateRequest(BaseModel):
             raise ValueError(f"topics cannot be both focused and excluded: {sorted(both)}")
         return self
 
+    @model_validator(mode="after")
+    def _labs_from_alias(self) -> GenerateRequest:
+        # Deprecated alias: include_labs sets labs only when labs was not sent. labs wins when both are sent.
+        if "labs" not in self.model_fields_set and "include_labs" in self.model_fields_set:
+            self.labs = self.include_labs
+        return self
+
     def program_options(self) -> dict[str, Any]:
-        """JSON-safe options for ``run.params``."""
-        return {key: getattr(self, key) for key in PROGRAM_OPTION_KEYS}
+        """JSON-safe options for ``run.params`` (program options and course options).
+
+        ``include_labs`` is stored as the request sent it; ``labs`` and ``lab_options`` hold the resolved values.
+        """
+        options: dict[str, Any] = {key: getattr(self, key) for key in PROGRAM_OPTION_KEYS}
+        options.update(
+            children_animation=self.children_animation,
+            voice=self.voice.model_dump(mode="json"),
+            certification=self.certification.model_dump(mode="json"),
+            labs=self.labs,
+            lab_options=self.lab_options.model_dump(mode="json"),
+        )
+        return options
 
 
 @dataclass(frozen=True)
@@ -254,6 +353,54 @@ class ProgramRunRequest(RunRequest):
     def extra_params(self) -> dict[str, Any]:
         # Options never override the launcher's own keys (owner_id, hours, cost cap).
         return {**dict(self.options), **super().extra_params()}
+
+
+async def _narrator_profile_id(
+    body: GenerateRequest, user: AuthUser, repos: VoiceRepos, config: AppConfig
+) -> str | None:
+    """The voice profile that narrates the run; None leaves the configured stock voice to the handler.
+
+    * ``luim`` (default): ``voice_profile_id`` when sent, else ``voice.default_profile_id``.
+    * ``profile``: ``voice.profile_id``, checked like ``voice_profile_id`` (the caller's, or Admin).
+    * ``provider``: the caller's own profile linked to ``voice.provider_voice_id``. A voice the
+      caller does not own is refused (403); a profile that is not active is refused (422).
+      Consent is still checked when narration starts (VoiceHandler), never bypassed here.
+    """
+    voice = body.voice
+    if voice.mode != "luim" and body.voice_profile_id is not None:
+        raise HTTPException(HTTP_422, "send voice_profile_id only with voice mode 'luim'")
+    if voice.mode == "provider":
+        return await _owned_provider_profile(voice, user, repos)
+    requested = UUID(voice.profile_id) if voice.mode == "profile" else body.voice_profile_id
+    if requested is not None:
+        profile = await repos.profiles.get(requested)
+        if profile is None or (profile.owner_id != user.id and not user.is_admin):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "voice profile not found")
+        return str(requested)
+    if config.voice.default_profile_id:
+        # Operator-configured default; VoiceHandler still enforces status + consent scope
+        # (an unusable profile skips narration, it never falls back to the stock voice).
+        logger.info("using default voice profile %s", config.voice.default_profile_id)
+        return config.voice.default_profile_id
+    return None
+
+
+async def _owned_provider_profile(voice: VoiceChoice, user: AuthUser, repos: VoiceRepos) -> str:
+    """The caller's active voice profile for an ElevenLabs voice (``mode: provider``)."""
+    mine = [
+        p for p in await repos.profiles.list_by_owner(user.id)
+        if p.provider == voice.provider and p.provider_voice_id == voice.provider_voice_id
+    ]  # fmt: skip
+    if not mine:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "this ElevenLabs voice is not one of your voice profiles; link it to a profile first "
+            "(POST /api/voice/profiles/{profile_id}/link-provider-voice), or use mode 'profile'",
+        )
+    active = [p for p in mine if p.status == "active"]
+    if not active:
+        raise HTTPException(HTTP_422, f"your voice profile for this voice is {mine[0].status}, not active")
+    return str(active[0].id)
 
 
 @router.post("/generate", status_code=status.HTTP_202_ACCEPTED)
@@ -276,17 +423,7 @@ async def generate_course(
     if body.cost_cap is not None and body.cost_cap > ceiling:
         raise HTTPException(HTTP_422, f"cost_cap exceeds the configured per-run ceiling ({ceiling:g} USD)")
 
-    voice_profile_id: str | None = None
-    if body.voice_profile_id is not None:
-        profile = await repos.profiles.get(body.voice_profile_id)
-        if profile is None or (profile.owner_id != user.id and not user.is_admin):
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "voice profile not found")
-        voice_profile_id = str(body.voice_profile_id)
-    elif config.voice.default_profile_id:
-        # Operator-configured default; VoiceHandler still enforces status + consent scope
-        # (an unusable profile skips narration, it never falls back to the stock voice).
-        voice_profile_id = config.voice.default_profile_id
-        logger.info("using default voice profile %s", voice_profile_id)
+    voice_profile_id = await _narrator_profile_id(body, user, repos, config)
 
     request = ProgramRunRequest(
         run_id=uuid4(), program=program, owner_id=user.id, level=body.level, language=body.language,
@@ -370,10 +507,64 @@ async def list_courses(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "course storage unavailable") from exc
 
 
-def _asset_index(storage: FileStorage, slug: str) -> list[dict[str, str]]:
+def _asset_index(storage: FileStorage, slug: str, *, admin: bool) -> list[dict[str, str]]:
     prefix = f"{COURSES_PREFIX}/{slug}/"
-    keys = [k for k in storage.list(prefix) if k.startswith(prefix)][:MAX_ASSETS]
-    return [{"key": k, "path": k[len(prefix):]} for k in keys]
+    keys = [k for k in storage.list(prefix) if k.startswith(prefix)]
+    # Non-admins get no listing of restricted files: the file route answers 404 for them too.
+    visible = [k for k in keys if admin or not is_restricted_asset(k[len(prefix):])][:MAX_ASSETS]
+    return [{"key": k, "path": k[len(prefix):]} for k in visible]
+
+
+def current_run_fields(run: GenerationRun | None, config: AppConfig) -> dict[str, Any]:
+    """Current_Run fields of ``GET /api/courses/{slug}`` (Req 7.3, 8.1, 8.2, 8.5).
+
+    ``current_run_sandbox_labs`` is true only when the Labs_Flag and ``lab_options.sandboxes`` are both
+    on. ``exam_settings`` comes from ``config.execute.practice_exam`` and is set only while
+    certification is on for the run. Without a Current_Run every field is null, so the outline hides
+    the Sandbox_Lab_Note and the Practice_Exam_Card.
+    """
+    if run is None:
+        return {"current_run_sandbox_labs": None, "current_run_certification": None, "exam_settings": None}
+    params = run.params
+    certify = certification_enabled(params)
+    exam = config.execute.practice_exam
+    exam_settings = (
+        {
+            "question_count": exam.question_count,
+            "pass_mark": exam.pass_mark,
+        }
+        if certify
+        else None
+    )
+    return {
+        "current_run_sandbox_labs": labs_enabled(params) and lab_option_enabled(params, "sandboxes"),
+        "current_run_certification": certify,
+        "exam_settings": exam_settings,
+    }
+
+
+def course_current_run(state_manager: StateManager, slug: str) -> GenerationRun | None:
+    """The Current_Run of ``slug``: its newest run whose status is ``completed``, whatever the owner.
+
+    A run that is queued, running, paused, failed or cancelled does not count. The newest run is
+    the one with the latest ``created_at``, the order :func:`~ddi_ai.api.routers.runs.visible_runs`
+    uses. Every checkpoint in the run store is read, because the Author who created the run is
+    usually not the caller. Callers must not return run data to a Learner: only the fields built
+    by :func:`current_run_fields` leave the server. If no completed run exists, this returns None.
+
+    Blocking: call it through ``run_in_threadpool``. Raises :class:`StateStoreError` when the store fails.
+    """
+    newest: GenerationRun | None = None
+    for run_id in state_manager.list_run_ids():
+        loaded = state_manager.load(run_id)
+        if loaded is None:
+            continue
+        run = loaded[0]
+        if run.status != "completed" or course_slug_of(run) != slug:
+            continue
+        if newest is None or run.created_at > newest.created_at:
+            newest = run
+    return newest
 
 
 @router.get("/{slug}")
@@ -381,21 +572,39 @@ async def get_course(
     slug: str,
     user: AuthUser = Depends(require_user(COURSE_CONTENT)),
     storage: FileStorage = Depends(get_storage),
+    state_manager: StateManager = Depends(get_state_manager),
+    config: AppConfig = Depends(get_config),
 ) -> dict[str, Any]:
+    """Course document, asset index, lesson availability and the Current_Run fields.
+
+    The Current_Run is the newest completed run of the course (:func:`course_current_run`). It is
+    looked up for every caller, not only the caller's own runs. Without one, the three Current_Run
+    fields are null (Req 8.5).
+    """
     slug = safe_slug(slug)
     try:
         course = await run_in_threadpool(_read_course, storage, slug)
         if course is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "course not found")
-        assets = await run_in_threadpool(_asset_index, storage, slug)
+        assets = await run_in_threadpool(_asset_index, storage, slug, admin=user.is_admin)
         failed = await run_in_threadpool(read_lesson_status, storage, slug)
     except StorageError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "course storage unavailable") from exc
+    try:
+        current = await run_in_threadpool(course_current_run, state_manager, slug)
+    except StateStoreError as exc:
+        logger.error("run store unavailable: %s", exc)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "run store unavailable") from exc
+    document = course.to_dict()
+    if not user.is_admin:
+        # Only the quiz questions of each season lose their answer fields; rubrics stay (Req 13.3).
+        document = strip_course_quiz_answers(document)
     return {
-        "course": course.to_dict(),
+        "course": document,
         "assets": assets,
         "assets_truncated": len(assets) >= MAX_ASSETS,
         "lesson_availability": lesson_availability(course, failed),
+        **current_run_fields(current, config),
     }
 
 
@@ -1135,10 +1344,31 @@ def safe_asset_path(path: str) -> str:
     return path
 
 
+_ANSWER_BANK_PATH = re.compile(r"assessments/(?:practice_exam|question-bank-[^/]+)\.json")
+
+
+def _canonical_asset(path: str) -> str:
+    """Lower-case, with trailing dots and spaces dropped from every segment.
+
+    Windows strips those characters from names, so ``practice_exam.json.`` and
+    ``assessments./practice_exam.json`` open the stored file ``practice_exam.json``.
+    """
+    return "/".join(segment.rstrip(". ").lower() for segment in path.split("/"))
+
+
 def is_restricted_asset(path: str) -> bool:
-    """Answer keys and QA artefacts are admin-only."""
-    lowered = path.lower()
-    return "solution" in lowered or lowered.startswith("qa/") or lowered.startswith("assessments/solutions")
+    """Answer keys and QA artefacts are admin-only.
+
+    Single rule for the course file route, the asset index and media signing (``is_admin_only``).
+    Covers the practice exam and the season question banks under ``assessments/``.
+    """
+    lowered = _canonical_asset(path)
+    return (
+        "solution" in lowered
+        or lowered.startswith("qa/")
+        or lowered.startswith("assessments/solutions")
+        or _ANSWER_BANK_PATH.fullmatch(lowered) is not None
+    )
 
 
 _SANDBOX_SPEC_PATH = re.compile(r"^sandboxes/[^/]+\.json$")
@@ -1150,7 +1380,7 @@ _PUBLIC_VALIDATOR_KEYS = ("id", "filename", "timeout_seconds")
 
 def is_sandbox_spec(path: str) -> bool:
     """``sandboxes/<lesson>.json``: lab specs that embed the answer key and validator scripts."""
-    return bool(_SANDBOX_SPEC_PATH.fullmatch(path))
+    return bool(_SANDBOX_SPEC_PATH.fullmatch(_canonical_asset(path)))
 
 
 def validator_checks(validator: Mapping[str, Any]) -> list[str]:
@@ -1190,6 +1420,92 @@ def media_type_for(path: str) -> str:
     return MEDIA_TYPES.get(ext, DEFAULT_MEDIA_TYPE)
 
 
+def is_learner_answer_document(path: str) -> bool:
+    """A JSON document a non-Admin reads with answer fields removed: a quiz file or the course document.
+
+    Matches the canonical spelling, so case and trailing-dot variants that the file system resolves to
+    the same stored file are covered too. Quiz files include the language subfolders.
+    """
+    lowered = _canonical_asset(path)
+    if lowered == "spec/course.json":
+        return True
+    return lowered.startswith("quizzes/") and lowered.endswith(".json")
+
+
+# ``Course.QuizQuestion`` stores its answer key as ``answers`` while learner quiz files
+# use the assessment field names handled by ``strip_answer_fields``.  Both shapes are
+# answer data when they occur inside a quiz question.
+_COURSE_QUIZ_ANSWER_FIELDS = frozenset({"answers"})
+
+
+def _strip_quiz_question(value: Any) -> Any:
+    """Remove assessment and course-model answer fields from one quiz question."""
+    value = strip_answer_fields(value)
+    if isinstance(value, dict):
+        return {key: child for key, child in value.items() if key not in _COURSE_QUIZ_ANSWER_FIELDS}
+    return value
+
+
+def _strip_season_quiz(season: Any) -> Any:
+    """A season object with answer fields removed from its ``quiz.questions`` only.
+
+    Every other key of the season, and every other key of its quiz, stays as it is.
+    """
+    if not isinstance(season, dict) or not isinstance(season.get("quiz"), dict):
+        return season
+    quiz = season["quiz"]
+    questions = quiz.get("questions")
+    if not isinstance(questions, list):
+        # Not the expected shape: strip answer fields from the quiz object, but do not
+        # touch sibling season data such as project or practice rubrics.
+        return {**season, "quiz": _strip_quiz_question(quiz)}
+    return {**season, "quiz": {**quiz, "questions": [_strip_quiz_question(q) for q in questions]}}
+
+
+def strip_course_quiz_answers(course: Any) -> Any:
+    """Copy of ``course.json`` with the answer fields removed from its quiz questions only (Req 13.3).
+
+    The quiz questions are the ``quiz.questions`` lists of the seasons. Project rubrics, practice
+    rubrics and their explanations are not quiz questions, so they stay. Every other key stays too.
+    """
+    if not isinstance(course, dict):
+        # Not the expected shape: strip everywhere, fail closed.
+        return strip_answer_fields(course)
+    seasons = course.get("seasons")
+    if not isinstance(seasons, list):
+        return course
+    return {**course, "seasons": [_strip_season_quiz(season) for season in seasons]}
+
+
+def strip_quiz_file_answers(quiz_file: Any) -> Any:
+    """Copy of a Learner_Quiz_File with the answer fields removed from its questions (Req 13.3).
+
+    The questions are the top-level ``questions`` list of the file. A file without that list does not
+    have the expected shape, so the whole file goes through ``strip_answer_fields``.
+    """
+    questions = quiz_file.get("questions") if isinstance(quiz_file, dict) else None
+    if not isinstance(questions, list):
+        return _strip_quiz_question(quiz_file)
+    return {**quiz_file, "questions": [_strip_quiz_question(q) for q in questions]}
+
+
+def strip_answer_document(data: bytes, path: str) -> bytes:
+    """Parse a stored learner JSON document, remove its quiz answer fields, and serialise it again.
+
+    ``spec/course.json`` goes through :func:`strip_course_quiz_answers`; a quiz file goes through
+    :func:`strip_quiz_file_answers`. The raw bytes are never returned. Unreadable JSON answers 409.
+    """
+    try:
+        document = json.loads(data)
+    except ValueError as exc:  # json.JSONDecodeError and UnicodeDecodeError
+        raise HTTPException(status.HTTP_409_CONFLICT, "stored course document is unreadable") from exc
+    if _canonical_asset(path) == "spec/course.json":
+        document = strip_course_quiz_answers(document)
+    else:
+        document = strip_quiz_file_answers(document)
+    return json.dumps(document, ensure_ascii=False).encode("utf-8")
+
+
 @router.get("/{slug}/files/{path:path}")
 async def get_course_file(
     slug: str,
@@ -1202,8 +1518,9 @@ async def get_course_file(
 
     Stored bytes are never streamed from here: the answer is a ``307`` to
     ``/api/media/f/<key>?u=&exp=&sig=`` (valid ``access.signed_url_ttl_minutes``),
-    which ``fetch``/``<video>`` follow. The learner view of a sandbox spec is
-    derived (answer key removed), so it is returned directly.
+    which ``fetch``/``<video>`` follow. The learner views of a sandbox spec, of a
+    quiz file and of ``spec/course.json`` are derived (answer fields removed), so
+    they are returned directly (Req 13.3). Admins always get the stored bytes.
     """
     slug = safe_slug(slug)
     path = safe_asset_path(path)
@@ -1223,15 +1540,22 @@ async def get_course_file(
     key = f"{COURSES_PREFIX}/{slug}/{path}"
     media_type = media_type_for(path)
     redact = is_sandbox_spec(path) and not user.is_admin
+    strip = is_learner_answer_document(path) and not user.is_admin
     try:
         if not await run_in_threadpool(storage.exists, key):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "file not found")
-        if redact:
+        if redact or strip:
             data = await run_in_threadpool(storage.read_bytes, key)
     except StorageError as exc:
         raise HTTPException(HTTP_422, "invalid file path") from exc
     except FileNotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "file not found") from exc
+
+    if strip:
+        # Quiz answers stay on disk; a non-Admin gets the document with them removed (Req 13.3, 13.4).
+        body = strip_answer_document(data, path)
+        headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300"}
+        return Response(content=body, media_type=media_type, headers=headers)
 
     if not redact:
         try:

@@ -120,7 +120,7 @@ export default function SessionsPage() {
       <section aria-labelledby="sessions-heading">
         <PageHero headingId="sessions-heading" eyebrow="Account security" title="Signed out" />
         <div className="card space-y-4">
-          <p role="status" className="text-sm font-medium text-brand-navy">
+          <p role="status" className="text-sm font-medium text-fg">
             This device was signed out.
           </p>
           <a href="/sign-in" className="btn-primary">
@@ -150,18 +150,18 @@ export default function SessionsPage() {
       />
 
       {error && (
-        <p role="alert" className="mb-4 text-sm text-red-800">
+        <p role="alert" className="mb-4 text-sm text-danger">
           {error}
         </p>
       )}
-      <p role="status" className="mb-4 text-sm font-medium text-brand-navy">
+      <p role="status" className="mb-4 text-sm font-medium text-fg">
         {notice}
       </p>
 
-      {load.kind === 'loading' && sessions.length === 0 && <p className="text-slate-600">Loading sessions…</p>}
+      {load.kind === 'loading' && sessions.length === 0 && <p className="text-muted">Loading sessions…</p>}
       {load.kind === 'error' && (
         <div className="card space-y-3">
-          <p role="alert" className="text-sm text-red-800">
+          <p role="alert" className="text-sm text-danger">
             {load.message}
           </p>
           <button type="button" onClick={() => void refresh()} className="btn-secondary">
@@ -169,21 +169,21 @@ export default function SessionsPage() {
           </button>
         </div>
       )}
-      {load.kind === 'ready' && sessions.length === 0 && <p className="text-slate-600">No active sessions.</p>}
+      {load.kind === 'ready' && sessions.length === 0 && <p className="text-muted">No active sessions.</p>}
 
       {sessions.length > 0 && (
         <ul aria-label="Sessions" className="space-y-3">
           {sessions.map((s) => (
             <li key={s.id} className="card flex flex-wrap items-center justify-between gap-4">
               <div className="min-w-0 space-y-1">
-                <p className="flex flex-wrap items-center gap-2 font-semibold text-brand-ink">
+                <p className="flex flex-wrap items-center gap-2 font-semibold text-fg">
                   <SafeText text={s.device || 'Unknown device'} />
                   {s.current && <span className="badge-gold">This device</span>}
                 </p>
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-muted">
                   <SafeText text={s.approx_location || 'Location unknown'} />
                 </p>
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-muted">
                   Last used <time dateTime={s.last_used_at}>{formatTime(s.last_used_at)}</time>
                 </p>
               </div>

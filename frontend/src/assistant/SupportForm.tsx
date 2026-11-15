@@ -119,7 +119,7 @@ export default function SupportForm({ conversation, onBack }: SupportFormProps) 
   if (sent) {
     return (
       <div className="space-y-4">
-        <p ref={sentRef} tabIndex={-1} className="rounded-lg bg-green-50 p-3 text-sm text-green-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold">
+        <p ref={sentRef} tabIndex={-1} className="rounded-lg bg-green-50 p-3 text-sm text-green-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
           {sent}
         </p>
         <button type="button" onClick={onBack} className="btn-secondary">
@@ -131,7 +131,7 @@ export default function SupportForm({ conversation, onBack }: SupportFormProps) 
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4" aria-label="Contact support">
-      <h3 className="font-heading text-base font-semibold text-brand-navy">Contact support</h3>
+      <h3 className="font-heading text-base font-semibold text-fg">Contact support</h3>
       <div>
         <label htmlFor={emailId} className="field-label">
           Your email
@@ -183,10 +183,10 @@ export default function SupportForm({ conversation, onBack }: SupportFormProps) 
           checked={attach}
           onChange={(e) => setAttach(e.target.checked)}
           aria-describedby={`${consentId}-hint`}
-          className="mt-1 h-4 w-4 shrink-0 rounded border-slate-500 text-brand-navy focus-visible:ring-2 focus-visible:ring-brand-gold"
+          className="mt-1 h-4 w-4 shrink-0 rounded border-slate-500 text-fg focus-visible:ring-2 focus-visible:ring-focus"
         />
         <div>
-          <label htmlFor={consentId} className="text-sm font-medium text-brand-ink">
+          <label htmlFor={consentId} className="text-sm font-medium text-fg">
             Attach this conversation's transcript
           </label>
           <p id={`${consentId}-hint`} className="field-hint">

@@ -112,7 +112,7 @@ export default function EnrollUploadPage() {
           {!manual && consents !== null && usable.length === 0 && (
             <p>
               You have no unused consent in force.{' '}
-              <Link to="/consent" className="font-semibold text-brand-navy underline">
+              <Link to="/consent" className="font-semibold text-fg underline">
                 Sign a new consent
               </Link>
             </p>
@@ -149,7 +149,7 @@ export default function EnrollUploadPage() {
             {manual && usable.length > 0 ? (
               <button
                 type="button"
-                className="text-brand-navy underline"
+                className="text-fg underline"
                 onClick={() => {
                   setManual(false);
                   if (!inList) choose(usable[0].consent_id);
@@ -161,7 +161,7 @@ export default function EnrollUploadPage() {
               !manual && (
                 <button
                   type="button"
-                  className="text-brand-navy underline"
+                  className="text-fg underline"
                   onClick={() => {
                     touched.current = true;
                     setManual(true);
@@ -172,7 +172,7 @@ export default function EnrollUploadPage() {
               )
             )}
             {usable.length > 0 && (
-              <Link to="/consent" className="text-brand-navy underline">
+              <Link to="/consent" className="text-fg underline">
                 Sign a new consent
               </Link>
             )}

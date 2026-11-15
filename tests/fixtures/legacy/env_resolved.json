@@ -1,0 +1,12 @@
+{
+  "description": "Values set by env.ddi, resolved by the pre-rename loader. Secrets are SHA-256 digests.",
+  "fields": {
+    "app.log_level": "WARNING",
+    "profile": "dev",
+    "secrets.ddi_data_kek": "sha256:dba9f41ebd2f25ca9cad10e9ea254608d795ec4748c0b54d9a7ce36f84023a04",
+    "secrets.ddi_index_key": "sha256:cf7abcff219f4314c5b1732acca917991c8cfb30a5e9dcd6769743d1fbe82e3b",
+    "secrets.ddi_signing_key": "sha256:78b069a5ef42384a1e336eaa5c1ead33115a317ef9b54200b6abfade579a154a",
+    "secrets.jwt_secret": "sha256:44e94c2f114ac3e5f2a57b0f5e0b6217ffd3698be11b8875a30e3f53159d2c34",
+    "secrets.secret_key": "sha256:79ac0be3e967e27cd11db81befceb8b668a2105543c9c0fd3da050538468e8ae"
+  }
+}

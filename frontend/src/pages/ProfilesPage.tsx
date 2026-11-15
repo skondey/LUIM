@@ -80,7 +80,7 @@ export default function ProfilesPage() {
           <ul className="divide-y divide-slate-200">
             {data.voices.map((v) => (
               <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <Link to={`/profiles/${encodeURIComponent(v.id)}`} className="font-medium text-brand-navy hover:underline">
+                <Link to={`/profiles/${encodeURIComponent(v.id)}`} className="font-medium text-fg hover:underline">
                   {v.name}
                   {v.version ? <span className="text-slate-600"> (v{v.version})</span> : null}
                 </Link>

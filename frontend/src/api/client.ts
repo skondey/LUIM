@@ -1,5 +1,5 @@
 /**
- * Fetch wrapper for the DDI-Ai backend.
+ * Fetch wrapper for the LUIM backend.
  * All paths are relative ("/api/..."); in dev the Vite proxy forwards them to FastAPI.
  *
  * Session model (ddi_ai/api/routers/auth.py, ddi_ai/security/csrf.py):

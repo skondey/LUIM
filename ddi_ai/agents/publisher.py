@@ -39,6 +39,7 @@ from typing import Any, Protocol, runtime_checkable
 
 import httpx
 
+from ddi_ai.compat.legacy_names import WEBHOOK_SIGNATURE_HEADER, WEBHOOK_TIMESTAMP_HEADER
 from ddi_ai.publisher.packager import (
     SUMMARY_NAME,
     CoursePackager,
@@ -52,8 +53,8 @@ from ddi_ai.storage.files import FileStorage
 
 logger = logging.getLogger(__name__)
 
-SIGNATURE_HEADER = "X-DDI-Signature"
-TIMESTAMP_HEADER = "X-DDI-Timestamp"
+SIGNATURE_HEADER = WEBHOOK_SIGNATURE_HEADER
+TIMESTAMP_HEADER = WEBHOOK_TIMESTAMP_HEADER
 
 
 class PublisherError(Exception):
@@ -315,9 +316,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         config = load_config(args.profile)
         try:
+            # A standalone CLI has no run: it packages with the Default_Branding render fields (Req 32.4).
             from ddi_ai.brand.kit import load_brand_kit
+            from ddi_ai.branding.render import default_render_snapshot, kit_from_snapshot
 
-            kit = load_brand_kit()
+            base = load_brand_kit()
+            kit = kit_from_snapshot(default_render_snapshot(base_kit=base), base)
         except Exception as exc:  # noqa: BLE001 - packaging works without the kit
             logger.warning("brand kit unavailable: %s", exc)
             kit = None

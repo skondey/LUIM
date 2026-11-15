@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
+import { PublicHeader } from '../../components/PublicHeader';
 import { SafeText } from '../../components/SafeText';
 import {
   CHECKOUT_ERRORS,
@@ -49,16 +50,16 @@ function planDetails(plan: Plan): string[] {
 }
 
 function PlanCard({ plan, action, highlighted }: { plan: Plan; action: ReactNode; highlighted: boolean }) {
-  const ring = highlighted ? ' ring-2 ring-brand-gold' : '';
+  const ring = highlighted ? ' ring-2 ring-focus' : '';
   return (
     <article className={`${CARD_CLASS}${ring}`} aria-labelledby={`plan-${plan.id}-name`}>
-      <h3 id={`plan-${plan.id}-name`} className="font-heading text-lg font-semibold text-brand-navy">
+      <h3 id={`plan-${plan.id}-name`} className="font-heading text-lg font-semibold text-fg">
         <SafeText text={plan.name} />
       </h3>
-      <p className="mt-2 text-2xl font-semibold text-slate-900">
+      <p className="mt-2 text-2xl font-semibold text-fg">
         <SafeText text={`${plan.price} ${plan.currency}`} />
       </p>
-      <ul className="mt-2 space-y-1 text-sm text-slate-700">
+      <ul className="mt-2 space-y-1 text-sm text-fg">
         {planDetails(plan).map((line) => (
           <li key={line}>{line}</li>
         ))}
@@ -150,16 +151,18 @@ export default function PricingPage() {
 
   return (
     <main className={PAGE_CLASS}>
-      <h1 className={HEADING_CLASS}>Pricing</h1>
+      <PublicHeader logoClassName="mb-6 block h-12 w-auto">
+        <h1 className={HEADING_CLASS}>Pricing</h1>
+      </PublicHeader>
 
       {cancelled && (
-        <p role="status" className="mt-4 rounded border border-slate-200 bg-brand-surface p-3 text-slate-800">
+        <p role="status" className="mt-4 rounded border border-line bg-panel p-3 text-fg">
           {CANCELLED_MESSAGE}
         </p>
       )}
 
       {feedback?.kind === 'owned' && (
-        <p role="status" className="mt-4 rounded border border-slate-200 bg-brand-surface p-3 text-slate-800">
+        <p role="status" className="mt-4 rounded border border-line bg-panel p-3 text-fg">
           <span>{ALREADY_OWNED_MESSAGE}</span>{' '}
           <Link to="/courses" className={SECONDARY_LINK_CLASS}>
             Go to your courses
@@ -167,12 +170,12 @@ export default function PricingPage() {
         </p>
       )}
       {feedback?.kind === 'gone' && (
-        <p role="alert" className="mt-4 text-red-700">
+        <p role="alert" className="mt-4 text-danger">
           {PLAN_GONE_MESSAGE}
         </p>
       )}
       {feedback?.kind === 'error' && (
-        <div role="alert" className="mt-4 flex flex-wrap items-center gap-4 text-red-700">
+        <div role="alert" className="mt-4 flex flex-wrap items-center gap-4 text-danger">
           <span>{feedback.message}</span>
           <button
             type="button"
@@ -187,12 +190,12 @@ export default function PricingPage() {
 
       <div className="mt-6">
         {state.kind === 'loading' && (
-          <p role="status" className="text-slate-700">
+          <p role="status" className="text-fg">
             Loading plans…
           </p>
         )}
         {state.kind === 'error' && (
-          <div role="alert" className="flex items-center gap-4 text-red-700">
+          <div role="alert" className="flex items-center gap-4 text-danger">
             <span>Plans could not be loaded.</span>
             <button type="button" onClick={load} className={PRIMARY_BUTTON_CLASS}>
               Try again
@@ -200,14 +203,14 @@ export default function PricingPage() {
           </div>
         )}
 
-        {nothingToBuy && <p className="text-slate-700">{NO_PLANS_MESSAGE}</p>}
+        {nothingToBuy && <p className="text-fg">{NO_PLANS_MESSAGE}</p>}
 
         {otherPlans.length > 0 && (
           <section aria-labelledby="plans-heading">
-            <h2 id="plans-heading" className="mb-4 font-heading text-xl font-semibold text-brand-navy">
+            <h2 id="plans-heading" className="mb-4 font-heading text-xl font-semibold text-fg">
               Plans
             </h2>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {otherPlans.map((plan) => (
                 <PlanCard key={plan.id} plan={plan} highlighted={plan.id === highlight} action={buyButton(plan.id, 'Buy')} />
               ))}
@@ -216,7 +219,7 @@ export default function PricingPage() {
         )}
 
         {ready?.catalogueFailed && (
-          <div role="alert" className="mt-8 flex items-center gap-4 text-red-700">
+          <div role="alert" className="mt-8 flex items-center gap-4 text-danger">
             <span>Courses could not be loaded.</span>
             <button type="button" onClick={load} className={PRIMARY_BUTTON_CLASS}>
               Try again
@@ -226,10 +229,10 @@ export default function PricingPage() {
 
         {courses.length > 0 && (
           <section aria-labelledby="courses-heading" className="mt-8">
-            <h2 id="courses-heading" className="mb-4 font-heading text-xl font-semibold text-brand-navy">
+            <h2 id="courses-heading" className="mb-4 font-heading text-xl font-semibold text-fg">
               Courses
             </h2>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {courses.map((course) => (
                 <CatalogueCard
                   key={course.slug}

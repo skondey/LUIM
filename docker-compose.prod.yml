@@ -1,8 +1,8 @@
-# DDI-Ai production stack (tasks 33.1 / 35.3) for a single VPS (e.g. Hostinger KVM 4: 4 vCPU, 16 GB).
+# LUIM production stack (tasks 33.1 / 35.3) for a single VPS (e.g. Hostinger KVM 4: 4 vCPU, 16 GB).
 #
 #   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
 #   then run the migrations in the order of DEPLOYMENT_GUIDE.md "Database migrations"
-#   (alembic upgrade 0010, ddi security migrate-pii and verify, then alembic upgrade head)
+#   (alembic upgrade 0010, luim security migrate-pii and verify, then alembic upgrade head)
 #
 # `--env-file` is required: it feeds ${...} interpolation below (passwords, domain).
 # `env_file` additionally passes every key to the app containers.
@@ -10,12 +10,12 @@
 # See docs/DEPLOY_HOSTINGER.md.
 #
 # Encryption at rest (Req 16.2, 16.7): Postgres, Redis, storage/ and backups are bind mounts
-# under DDI_SECURE_ROOT, which must be an opened and mounted LUKS2 volume
-# (default /srv/ddi-secure). Create the directories before the first start:
-#   mkdir -p $DDI_SECURE_ROOT/{postgres,redis,storage,backups}
-#   chown 10001:10001 $DDI_SECURE_ROOT/storage        # the app image runs as uid 10001
-#   chown 999:999 $DDI_SECURE_ROOT/backups && chmod 700 $DDI_SECURE_ROOT/backups   # postgres uid
-# Keep DDI_DATA_KEK / DDI_INDEX_KEY (in .env.production) OFF that volume and out of backups.
+# under LUIM_SECURE_ROOT (or DDI_SECURE_ROOT, still read), which must be an opened and mounted
+# LUKS2 volume (default /srv/ddi-secure). Create the directories before the first start:
+#   mkdir -p $LUIM_SECURE_ROOT/{postgres,redis,storage,backups}
+#   chown 10001:10001 $LUIM_SECURE_ROOT/storage        # the app image runs as uid 10001
+#   chown 999:999 $LUIM_SECURE_ROOT/backups && chmod 700 $LUIM_SECURE_ROOT/backups   # postgres uid
+# Keep LUIM_DATA_KEK / LUIM_INDEX_KEY (in .env.production) OFF that volume and out of backups.
 
 x-logging: &logging
   driver: json-file
@@ -27,10 +27,10 @@ x-app: &app
   build:
     context: .
     dockerfile: Dockerfile
-  image: ddi-ai:${DDI_IMAGE_TAG:-latest}
+  image: luim:${LUIM_IMAGE_TAG:-${DDI_IMAGE_TAG:-latest}}
   env_file: .env.production
   environment: &app-env
-    DDI_PROFILE: prod
+    LUIM_PROFILE: prod
     DATABASE_URL: postgresql://ddi_ai:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/ddi_ai
     REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
     STORAGE_BACKEND: local
@@ -39,15 +39,15 @@ x-app: &app
     # (--env-file interpolation); compose refuses to start when one is missing.
     JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
     SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
-    DDI_SIGNING_KEY: ${DDI_SIGNING_KEY:?set DDI_SIGNING_KEY}
-    DDI_DATA_KEK: ${DDI_DATA_KEK:?set DDI_DATA_KEK}
-    DDI_INDEX_KEY: ${DDI_INDEX_KEY:?set DDI_INDEX_KEY}
+    LUIM_SIGNING_KEY: ${LUIM_SIGNING_KEY:-${DDI_SIGNING_KEY:?set LUIM_SIGNING_KEY}}
+    LUIM_DATA_KEK: ${LUIM_DATA_KEK:-${DDI_DATA_KEK:?set LUIM_DATA_KEK}}
+    LUIM_INDEX_KEY: ${LUIM_INDEX_KEY:-${DDI_INDEX_KEY:?set LUIM_INDEX_KEY}}
     STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?set STRIPE_SECRET_KEY}
     STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:?set STRIPE_WEBHOOK_SECRET}
     # Optional keys (SMTP_USERNAME/SMTP_PASSWORD, provider API keys incl. the Assistant's LLM
     # key, BOOTSTRAP_ADMIN_PASSWORD, ...) reach the containers through env_file only.
   volumes:
-    - ${DDI_SECURE_ROOT:-/srv/ddi-secure}/storage:/app/storage
+    - ${LUIM_SECURE_ROOT:-${DDI_SECURE_ROOT:-/srv/ddi-secure}}/storage:/app/storage
   depends_on:
     postgres:
       condition: service_healthy
@@ -93,7 +93,7 @@ services:
     # (remove the socket mount and group_add, mount the client certs read-only).
     # If sandboxes are not needed, delete the two lines below.
     volumes:
-      - ${DDI_SECURE_ROOT:-/srv/ddi-secure}/storage:/app/storage
+      - ${LUIM_SECURE_ROOT:-${DDI_SECURE_ROOT:-/srv/ddi-secure}}/storage:/app/storage
       - /var/run/docker.sock:/var/run/docker.sock
     group_add:
       - "${DOCKER_GID:-999}"   # gid of /var/run/docker.sock on the host: stat -c %g /var/run/docker.sock
@@ -130,7 +130,7 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
-    image: ddi-ai-frontend:${DDI_IMAGE_TAG:-latest}
+    image: luim-frontend:${LUIM_IMAGE_TAG:-${DDI_IMAGE_TAG:-latest}}
     networks: [edge]
     restart: unless-stopped
     logging: *logging
@@ -147,9 +147,9 @@ services:
       POSTGRES_USER: ddi_ai
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     volumes:
-      - ${DDI_SECURE_ROOT:-/srv/ddi-secure}/postgres:/var/lib/postgresql/data
+      - ${LUIM_SECURE_ROOT:-${DDI_SECURE_ROOT:-/srv/ddi-secure}}/postgres:/var/lib/postgresql/data
       # Dump target for backups (scripts/backup.sh, restic); on the LUKS volume too.
-      - ${DDI_SECURE_ROOT:-/srv/ddi-secure}/backups:/backups
+      - ${LUIM_SECURE_ROOT:-${DDI_SECURE_ROOT:-/srv/ddi-secure}}/backups:/backups
     networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ddi_ai -d ddi_ai"]
@@ -169,7 +169,7 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
     command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
     volumes:
-      - ${DDI_SECURE_ROOT:-/srv/ddi-secure}/redis:/data
+      - ${LUIM_SECURE_ROOT:-${DDI_SECURE_ROOT:-/srv/ddi-secure}}/redis:/data
     networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
@@ -189,7 +189,7 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      DDI_DOMAIN: ${DDI_DOMAIN:?set DDI_DOMAIN}
+      LUIM_DOMAIN: ${LUIM_DOMAIN:-${DDI_DOMAIN:?set LUIM_DOMAIN}}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
@@ -209,12 +209,12 @@ services:
 
 networks:
   edge:
-    name: ddi-edge
+    name: luim-edge
   backend:
-    name: ddi-backend
+    name: luim-backend
     internal: true   # no outbound internet from postgres/redis
 
-# Postgres, Redis, storage and backups are bind mounts under DDI_SECURE_ROOT (see top).
+# Postgres, Redis, storage and backups are bind mounts under LUIM_SECURE_ROOT (see top).
 volumes:
   caddy_data:
   caddy_config:

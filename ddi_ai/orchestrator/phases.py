@@ -9,7 +9,7 @@ SPEC (task 7.3, Req 2.6 / 2.7) turns that topic map into a curriculum (the
 deterministic engine, optionally refined by the Curriculum Architect) and
 writes ``requirements.md``, ``design.md``, ``tasks.md`` and ``course.json``
 under ``courses/<slug>/spec/`` in the configured file storage (not
-``.kiro/specs/``, which holds DDI-Ai's own development spec).
+``.kiro/specs/``, which holds LUIM's own development spec).
 
 EXECUTE (tasks 9.2 / 9.3, Req 2.8 / 5.3 / 5.14) starts with :class:`ScriptHandler`:
 one Scriptwriter job per lesson, fanned out through Celery or the local asyncio
@@ -388,7 +388,7 @@ class CurriculumSpecHandler:
 
         course = self._with_language(ctx, plan.course, run.params.get("language") or "en")
         storage = self.storage_factory()
-        keys = write_spec(storage, course, topic_map, plan, architect=architect_result)
+        keys = write_spec(storage, course, topic_map, plan, architect=architect_result, kit=ctx.brand_kit)
         self._store(ctx, course, plan, keys, architect_result, cost)
         _add_cost(ctx, cost)
 
@@ -1708,7 +1708,8 @@ def live_critic_factory(config: AppConfig) -> CriticFactory:
         llm = LLMClient(config, tracker=_remaining_budget_tracker(config, ctx, "QA review"))
         # Per-lesson accuracy reviews are cached by fingerprint (qa/accuracy_cache/);
         # execute.force_regenerate re-reviews every lesson.
-        return QACritic(storage, llm=llm, force_review=bool(config.execute.force_regenerate))
+        return QACritic(storage, llm=llm, brand_kit=ctx.brand_kit,
+                        force_review=bool(config.execute.force_regenerate))
 
     return factory
 
@@ -1780,14 +1781,9 @@ def live_publisher_factory(config: AppConfig) -> PublisherFactory:
         from ddi_ai.agents.publisher import Publisher, notifier_from_config
         from ddi_ai.publisher.uploader import signer_from_config
 
-        try:
-            from ddi_ai.brand.kit import load_brand_kit
-
-            kit = load_brand_kit()
-        except Exception:  # noqa: BLE001 - packaging works without the kit
-            kit = None
+        # The run's Brand_Kit; None when it could not be built (packaging works without it).
         return Publisher(storage, signer_from_config(config), notifier=notifier_from_config(config),
-                         kit=kit, prefix=config.publish.prefix)
+                         kit=ctx.brand_kit, prefix=config.publish.prefix)
 
     return factory
 

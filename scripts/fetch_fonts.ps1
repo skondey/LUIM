@@ -4,7 +4,8 @@
 # Usage (from the repo root):  .\scripts\fetch_fonts.ps1 [-Force]
 #
 # Note: the Google Fonts repo ships *variable* fonts, not static Regular/Bold
-# files, e.g. `Fraunces[SOFT,WONK,opsz,wght].ttf` and `Inter[opsz,wght].ttf`.
+# files. They are saved under bracket-free local names (`<Family>-VariableFont.ttf`,
+# `<Family>-Italic-VariableFont.ttf`), the names listed in assets/fonts/fonts.json.
 # ddi_ai/video_pipeline/slides.py looks fonts up by glob (`Fraunces*.ttf`,
 # `Inter*.ttf`, also `.otf`; non-italic files preferred), so these variable
 # files are picked up as-is; Pillow renders their default instance.
@@ -20,11 +21,11 @@ New-Item -ItemType Directory -Force -Path $fontsDir | Out-Null
 $base = "https://github.com/google/fonts/raw/main/ofl"
 # remote path (URL-encoded) -> local file name
 $files = [ordered]@{
-    "fraunces/Fraunces%5BSOFT%2CWONK%2Copsz%2Cwght%5D.ttf"        = "Fraunces[SOFT,WONK,opsz,wght].ttf"
-    "fraunces/Fraunces-Italic%5BSOFT%2CWONK%2Copsz%2Cwght%5D.ttf" = "Fraunces-Italic[SOFT,WONK,opsz,wght].ttf"
+    "fraunces/Fraunces%5BSOFT%2CWONK%2Copsz%2Cwght%5D.ttf"        = "Fraunces-VariableFont.ttf"
+    "fraunces/Fraunces-Italic%5BSOFT%2CWONK%2Copsz%2Cwght%5D.ttf" = "Fraunces-Italic-VariableFont.ttf"
     "fraunces/OFL.txt"                                            = "Fraunces-OFL.txt"
-    "inter/Inter%5Bopsz%2Cwght%5D.ttf"                            = "Inter[opsz,wght].ttf"
-    "inter/Inter-Italic%5Bopsz%2Cwght%5D.ttf"                     = "Inter-Italic[opsz,wght].ttf"
+    "inter/Inter%5Bopsz%2Cwght%5D.ttf"                            = "Inter-VariableFont.ttf"
+    "inter/Inter-Italic%5Bopsz%2Cwght%5D.ttf"                     = "Inter-Italic-VariableFont.ttf"
     "inter/OFL.txt"                                               = "Inter-OFL.txt"
 }
 

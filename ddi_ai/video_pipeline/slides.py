@@ -15,8 +15,9 @@ Templates: :func:`render_title_card`, :func:`render_concept` (bullets, with a
 
 Branding comes only from the brand kit (``discovery/brand_kit.json``): the
 subject theme's background and accents, the kit's text colors, the
-contrast-selected logo (:func:`ddi_ai.brand.kit.pick_logo`) and the outro's
-name / tagline / website. Nothing about the brand is invented here.
+logo (:func:`ddi_ai.brand.kit.pick_logo` on lesson slides; the full-colour
+:func:`ddi_ai.brand.kit.pick_full_logo` on title cards and the outro), and the
+outro's name / tagline / website. Nothing about the brand is invented here.
 
 Backgrounds (``video.backgrounds``, :class:`BackgroundSettings`):
 
@@ -43,6 +44,13 @@ Fonts: Fraunces (headings) and Inter (body) when their font files are present
 under ``assets/fonts/``; otherwise the kit's fallbacks found on the system
 (Georgia / Segoe UI / Arial / DejaVu), else Pillow's bundled default font.
 Each fallback is reported once as a warning.
+
+Children animation (``animation=SlideAnimation(...)`` on every template): the same
+slide drawn as a frame sequence (:class:`SlideAnimation`, :mod:`ddi_ai.video_pipeline.animation`).
+The background drifts slowly, the text fades in, and on title cards and the outro the
+Default_Branding GIF logo plays its own frames. Text words and colours are fixed for all frames;
+each text colour is chosen against the first and last background, and the checks sample those
+two frames. Without ``animation`` the output is the static slide, byte for byte.
 
 Accessibility: every text color is checked with the WCAG 2.1 formula
 (:func:`ddi_ai.brand.kit.contrast_ratio`) against the *effective* background:
@@ -78,12 +86,15 @@ from ddi_ai.brand.kit import (
     SubjectTheme,
     contrast_ratio,
     load_brand_kit,
+    pick_full_logo,
     pick_logo,
     relative_luminance,
     text_color_for,
     theme_for,
 )
+from ddi_ai.branding.fonts import FontManifestError, load_font_manifest
 from ddi_ai.pacing import formulas as _pacing
+from ddi_ai.video_pipeline.animation import LogoAnimation, SlideAnimation, logo_needs_plate
 
 logger = logging.getLogger(__name__)
 
@@ -111,8 +122,12 @@ SAMPLE_BLOCK = 8
 # Lesson progress indicator (bugfix 2.10): a thin bar above the heading / logo area.
 PROGRESS_BOX = (MARGIN, 36, WIDTH - MARGIN, 46)
 PROGRESS_OUTLINE = 2
+# Children animation (SlideAnimation): background zoom up to MOTION_ZOOM (x1.04) over a slide,
+# panned across the spare width by MOTION_PAN (0..1 of the spare width).
+MOTION_ZOOM = 0.04
+MOTION_PAN = 1.0
 # Bump when slide drawing changes so stored lesson videos re-render (part of the video fingerprint).
-# 1: lesson progress indicator.
+# 1: lesson progress indicator. Children animation adds no bump: static slides are byte-identical.
 SLIDE_RENDER_VERSION = 1
 
 FontKind = Literal["heading", "body", "mono"]
@@ -547,7 +562,7 @@ def _load_font(path: str, size: int) -> Font:
         return ImageFont.load_default()
 
 
-_FONTSET_CACHE: dict[str, FontSet] = {}
+_FONTSET_CACHE: dict[tuple[str, str | None, str | None], FontSet] = {}
 # Font fallback warnings already logged in this process (each is logged once).
 _LOGGED_FONT_WARNINGS: set[str] = set()
 
@@ -561,16 +576,47 @@ def _log_font_warning_once(message: str) -> bool:
     return True
 
 
-def find_fonts(fonts_dir: str | Path | None = None) -> FontSet:
-    """Brand fonts from ``assets/fonts`` (Fraunces / Inter), else system / default fallbacks."""
+def _manifest_font(directory: Path, family: str) -> Path | None:
+    """The TTF file that the font manifest in ``directory`` gives ``family`` (Req 27.10), else None."""
+    try:
+        manifest = load_font_manifest(directory / "fonts.json")
+    except FontManifestError:
+        return None
+    return manifest.font_file(family)
+
+
+def find_fonts(
+    fonts_dir: str | Path | None = None,
+    *,
+    heading_family: str | None = None,
+    body_family: str | None = None,
+) -> FontSet:
+    """Brand fonts from ``assets/fonts``, else system / default fallbacks.
+
+    Without families the heading and body files come from the Fraunces and Inter globs. A
+    ``heading_family`` or ``body_family`` (Allowed_Font_List names) takes the TTF file the font
+    manifest gives that family, so the renderer draws the file the dashboard serves (Req 27.10).
+    A family with no usable file falls back to the glob lookup for its role, with a warning.
+    The result is cached per (directory, families).
+    """
     directory = Path(fonts_dir) if fonts_dir is not None else FONTS_DIR
-    cached = _FONTSET_CACHE.get(str(directory))
+    key = (str(directory), heading_family, body_family)
+    cached = _FONTSET_CACHE.get(key)
     if cached is not None:
         return cached
     fs = FontSet()
     wanted = {"heading": "Fraunces", "body": "Inter", "mono": "a monospace font"}
+    families = {"heading": heading_family, "body": body_family}
     for kind in ("heading", "body", "mono"):
-        path = _brand_font(kind, directory)  # type: ignore[arg-type]
+        requested = families.get(kind)
+        path = _manifest_font(directory, requested) if requested else None
+        if requested and path is None:
+            fs.warnings.append(
+                f"{requested} has no usable font file under {directory}; "
+                f"using the {wanted[kind]} lookup for {kind} text"
+            )
+        if path is None:
+            path = _brand_font(kind, directory)  # type: ignore[arg-type]
         if path is None:
             path = _find_system_font(_SYSTEM_FONTS[kind])  # type: ignore[index]
             where = path.name if path else "Pillow default font"
@@ -579,7 +625,7 @@ def find_fonts(fonts_dir: str | Path | None = None) -> FontSet:
         setattr(fs, kind, path)
     for w in fs.warnings:
         _log_font_warning_once(w)
-    _FONTSET_CACHE[str(directory)] = fs
+    _FONTSET_CACHE[key] = fs
     return fs
 
 
@@ -644,7 +690,7 @@ class SlideStyle:
 
 @dataclass
 class SlideRender:
-    image: Image.Image
+    image: Image.Image  # the still: the static slide, or the first frame of an animated one
     template: str
     checks: list[ContrastCheck] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
@@ -652,6 +698,11 @@ class SlideRender:
     background_source: str | None = None  # "<folder>/<file>" of the photo in image mode
     background_image: Image.Image | None = None  # the background behind the text (incl. panels), no text
     visible_text: list[str] = field(default_factory=list)  # every text line drawn on the slide (Req 2.3)
+    # Animated slides (SlideAnimation): one frame per entry, shown for ``frame_counts[i]`` video frames.
+    # Frames go to ``frame_paths`` when the animation has a sink, else stay in ``frames``.
+    frames: list[Image.Image] = field(default_factory=list)
+    frame_paths: list[Path] = field(default_factory=list)
+    frame_counts: list[int] = field(default_factory=list)
 
     @property
     def contrast_ok(self) -> bool:
@@ -667,6 +718,14 @@ class SlideRender:
         p.parent.mkdir(parents=True, exist_ok=True)
         self.image.save(p, format="PNG", optimize=False)
         return p
+
+
+def write_frame(image: Image.Image, path: str | Path) -> Path:
+    """One animated frame as PNG (fast compression: frames are intermediate, FFmpeg reads them once)."""
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    image.save(p, format="PNG", compress_level=1)
+    return p
 
 
 def _text_box(font: Font, text: str, x: float, y: float) -> tuple[float, float, float, float]:
@@ -690,6 +749,20 @@ def _text_op(xy: tuple[float, float], text: str, font: Font, color: str) -> _Op:
     return op
 
 
+def _drift_frame(image: Image.Image, progress: float) -> Image.Image:
+    """``image`` zoomed in slowly (up to :data:`MOTION_ZOOM`) and panned across the spare width.
+
+    Only pixels of ``image`` are moved (no colour is added), so a theme background stays in its palette.
+    """
+    zoom = 1.0 + MOTION_ZOOM * progress
+    w, h = WIDTH / zoom, HEIGHT / zoom
+    x0 = (WIDTH - w) * MOTION_PAN * progress
+    y0 = (HEIGHT - h) / 2
+    return image.transform(
+        (WIDTH, HEIGHT), Image.Transform.EXTENT, (x0, y0, x0 + w, y0 + h), resample=Image.Resampling.BILINEAR
+    )
+
+
 class _Canvas:
     """A slide being drawn.
 
@@ -699,7 +772,15 @@ class _Canvas:
     against the effective background behind them and re-verified at the end.
     """
 
-    def __init__(self, style: SlideStyle, template: str, *, lesson: str = "", slide_index: int = 0) -> None:
+    def __init__(
+        self,
+        style: SlideStyle,
+        template: str,
+        *,
+        lesson: str = "",
+        slide_index: int = 0,
+        animation: SlideAnimation | None = None,
+    ) -> None:
         self.style = style
         self.background = style.background  # theme background: solid fill, photo wash, panel color
         layer = slide_background(style, lesson=lesson, slide_index=slide_index)
@@ -707,6 +788,15 @@ class _Canvas:
         self.bg = layer.image.copy()  # base + panels
         self.mask: Image.Image | None = None  # panel alpha (max of all panels)
         self.ops: list[_Op] = []
+        self._text: list[bool] = []  # parallel to ops: True for text (faded in on animated slides)
+        self._deciders: list[Callable[[Sequence[Image.Image]], None]] = []  # animated: fix each colour once
+        self.animation = animation
+        # Animated frames only: the background the checks sample (the frame without text), no checks
+        # on the frames in between, and the logo frame being drawn.
+        self._sample_image: Image.Image | None = None
+        self._record_checks = True
+        self._logo_animated: tuple[LogoAnimation, list[Image.Image]] | None = None
+        self._logo_frame: Image.Image | None = None
         self.render = SlideRender(
             self.bg, template, warnings=list(layer.warnings), background_mode=layer.mode,
             background_source=layer.source,
@@ -792,17 +882,49 @@ class _Canvas:
 
     # ------------------------------------------------------------ drawing
 
-    def later(self, op: _Op) -> None:
-        """Foreground op, run in order by :meth:`finish`."""
+    def later(self, op: _Op, *, text: bool = False) -> None:
+        """Foreground op, run in order by :meth:`finish`. ``text``: a text op (fades in on animated slides)."""
         self.ops.append(op)
+        self._text.append(text)
 
     def _item(
-        self, element: str, fg: str, chosen: str, box: Sequence[float], draw_fn: Callable[[ImageDraw.ImageDraw, str], None]
+        self,
+        element: str,
+        fg: str,
+        chosen: str,
+        box: Sequence[float],
+        draw_fn: Callable[[ImageDraw.ImageDraw, str], None],
+        *,
+        text: bool = False,
     ) -> None:
-        """Contrast-checked foreground element: verified against the final background, then drawn."""
+        """Contrast-checked foreground element: verified against the final background, then drawn.
+
+        Static slides re-check against the background and may recolour (the original rule). On
+        animated slides the colour chosen at build time stays for every frame, and the check
+        samples the frame without text on the first and the last frame only.
+        """
         region = _clamp_box(box)
+        colour = {"color": chosen}  # animated slides: fixed by _decide_colours before the first frame
+
+        def decide(sources: Sequence[Image.Image]) -> None:
+            # The static rule, applied to the backgrounds of the first and the last frame together: the
+            # colour every frame then uses passes at both ends of the slide's motion.
+            samples = [s for source in sources for s in _samples(source, region)]
+            color = chosen
+            if samples and min(_ratio(_lum(_rgb(color)), s[0]) for s in samples) < AA_TEXT:
+                color = self._best(fg, samples)
+            colour["color"] = color
 
         def op(image: Image.Image, draw: ImageDraw.ImageDraw) -> None:
+            if self.animation is not None:
+                color = colour["color"]
+                if self._record_checks:
+                    source = self._sample_image if self._sample_image is not None else self.bg
+                    samples = _samples(source, region)
+                    worst = _hex(_worst(_lum(_rgb(color)), samples)[1]) if samples else self.background.lower()
+                    self.render.checks.append(ContrastCheck(element, color, worst, contrast_ratio(color, worst), region))
+                draw_fn(draw, color)
+                return
             samples = _samples(self.bg, region)
             color = chosen
             if samples and min(_ratio(_lum(_rgb(color)), s[0]) for s in samples) < AA_TEXT:
@@ -811,7 +933,8 @@ class _Canvas:
             self.render.checks.append(ContrastCheck(element, color, worst, contrast_ratio(color, worst), region))
             draw_fn(draw, color)
 
-        self.ops.append(op)
+        self._deciders.append(decide)
+        self.later(op, text=text)
 
     def text(self, xy: tuple[float, float], text: str, font: Font, fill: str, element: str, bg: str | None = None) -> None:
         """One line of text; ``bg`` = drawn on a solid panel of that color (code panel)."""
@@ -819,7 +942,7 @@ class _Canvas:
             return
         if bg is not None:
             self.render.visible_text.append(text)
-            self.later(_text_op(xy, text, font, self.color(element, fill, bg)))
+            self.later(_text_op(xy, text, font, self.color(element, fill, bg)), text=True)
             return
         self.lines([(xy[0], text)], font, xy[1], fill, element)
 
@@ -850,7 +973,7 @@ class _Canvas:
             )
             color = self.fit(fill, block)
             for (x, ly, line), box in zip(placed, boxes, strict=True):
-                self._item(element, fill, color, box, _text_drawer((x, ly), line, font))
+                self._item(element, fill, color, box, _text_drawer((x, ly), line, font), text=True)
         return y + lh * len(rows)
 
     def shape(self, element: str, fg: str, box: Sequence[float], draw_fn: Callable[[ImageDraw.ImageDraw, str], None]) -> None:
@@ -891,14 +1014,33 @@ class _Canvas:
 
         self._item("progress", self.style.text, chosen, box, draw_bar)
 
-    def logo(self, box: tuple[int, int, int, int], align: Literal["right", "center"] = "right") -> None:
-        """Logo variant picked against the average final background color in ``box``."""
+    def logo(
+        self,
+        box: tuple[int, int, int, int],
+        align: Literal["right", "center"] = "right",
+        *,
+        full_color: bool = False,
+    ) -> None:
+        """Logo variant picked against the average final background color in ``box``.
+
+        ``full_color`` draws the full-colour Logo through ``pick_full_logo`` (title cards and outros,
+        Req 27.13). Other slides keep ``pick_logo``, which may choose the black or white variant.
+
+        Animated slides draw the animated GIF logo instead when ``full_color`` is set and the
+        animation has one (:meth:`_animated_logo`).
+        """
+        if self.animation is not None and full_color and self.animation.logo is not None:
+            self._animated_logo(box, align, self.animation.logo)
+            return
         kit = self.style.kit
         if kit is None:
             return
 
         def op(image: Image.Image, draw: ImageDraw.ImageDraw) -> None:
-            variant = pick_logo(kit, _mean_hex(self.bg, _clamp_box(box)), self.style.theme)
+            background = _mean_hex(self.bg, _clamp_box(box))
+            variant = (
+                pick_full_logo(kit, background) if full_color else pick_logo(kit, background, self.style.theme)
+            )
             path = kit.resolve(variant.prepared)
             if not path.is_file():
                 self.render.warnings.append(f"logo file missing: {variant.prepared}; slide has no logo")
@@ -922,7 +1064,96 @@ class _Canvas:
 
         self.later(op)
 
+    def _animated_logo(self, box: tuple[int, int, int, int], align: Literal["right", "center"], logo: LogoAnimation) -> None:
+        """The GIF logo for an animated slide: its frame at each tick, placed and plated like the still.
+
+        The plate decision and the position come from the first frame, so they do not change
+        while the logo plays.
+        """
+        x0, y0, x1, y1 = box
+        frames = logo.fitted((x1 - x0, y1 - y0))
+        w, h = frames[0].size
+        x = x1 - w if align == "right" else x0 + (x1 - x0 - w) // 2
+        y = y0 + (y1 - y0 - h) // 2
+        plate = logo_needs_plate(logo.still, _mean_hex(self.bg, _clamp_box(box)))
+        self._logo_animated = (logo, frames)
+
+        def op(image: Image.Image, draw: ImageDraw.ImageDraw) -> None:
+            frame = self._logo_frame
+            if frame is None:
+                return
+            if plate:
+                pad = 16
+                draw.rounded_rectangle([x - pad, y - pad, x + w + pad, y + h + pad], radius=18, fill=(255, 255, 255))
+            image.paste(frame, (x, y), frame)
+
+        self.later(op)
+
+    def _moving_background(self, progress: float, fill: Image.Image | None) -> Image.Image:
+        """The slide background at ``progress`` (0..1): the photo / gradient / solid base drifted, panels fixed.
+
+        A new image every call (the base is shared). At progress 0 this is :attr:`bg` unchanged.
+        """
+        if progress <= 0:
+            return self.bg.copy()
+        warped = _drift_frame(self.base, progress)
+        if self.mask is None or fill is None:
+            return warped
+        return Image.composite(fill, warped, self.mask)
+
+    def _finish_animated(self) -> SlideRender:
+        """One frame per tick. Each frame: the moving background, the non-text ops, then every op with the text
+        blended in by :meth:`SlideAnimation.fade_alpha`. The text colour and words never change between frames."""
+        anim = self.animation
+        if anim is None:  # pragma: no cover - finish() routes here only with an animation
+            raise RuntimeError("no animation")
+        fill = Image.new("RGB", self.bg.size, self._panel_rgb) if self.mask is not None else None
+        times = anim.tick_times()
+        last = anim.ticks - 1
+        # Colours are chosen against the first and the last background (the motion's two ends).
+        ends = [self.bg, self._moving_background(anim.progress(times[last]), fill)]
+        for decide in self._deciders:
+            decide(ends)
+        frames: list[Image.Image] = []
+        first: Image.Image | None = None
+        for k, t in enumerate(times):
+            base = self._moving_background(anim.progress(t), fill)
+            if self._logo_animated is not None:
+                logo, logo_frames = self._logo_animated
+                self._logo_frame = logo_frames[logo.frame_at(t)]
+            plain = base.copy()  # non-text ops only: the text fades in over this
+            plain_draw = ImageDraw.Draw(plain)
+            self._record_checks = False
+            for op, is_text in zip(self.ops, self._text, strict=True):
+                if not is_text:
+                    op(plain, plain_draw)
+            full = base.copy()
+            full_draw = ImageDraw.Draw(full)
+            # Checks sample the background alone, as the static path does (base is not drawn on).
+            self._sample_image = base
+            self._record_checks = k in (0, last)
+            for op in self.ops:
+                op(full, full_draw)
+            alpha = anim.fade_alpha(t)
+            frame = full if alpha >= 1 else Image.blend(plain, full, alpha)
+            if first is None:
+                first = frame
+            if anim.sink is not None:
+                self.render.frame_paths.append(anim.sink(k, frame))
+            else:
+                self.render.frames.append(frame)
+        self._sample_image = None
+        self._record_checks = True
+        self._logo_frame = None
+        self.render.frame_counts = anim.tick_frames()
+        self.render.image = first if first is not None else self.bg
+        self.render.background_image = self.bg
+        self.render.warnings += self.style.warnings
+        return self.render
+
     def finish(self) -> SlideRender:
+        if self.animation is not None:
+            return self._finish_animated()
         image = self.bg.copy()
         draw = ImageDraw.Draw(image)
         for op in self.ops:
@@ -1010,16 +1241,18 @@ def render_title_card(
     lesson: str = "",
     slide_index: int = 0,
     progress: tuple[int, int] | None = None,
+    animation: SlideAnimation | None = None,
 ) -> SlideRender:
     """Lesson title card: label (e.g. ``Lesson s01e01``), title, course title, logo top-right.
 
     ``lesson`` / ``slide_index`` select the background (deterministic per lesson and slide).
     ``progress`` = ``(step, total)`` draws the lesson progress bar (None: no bar).
+    ``animation`` (children style): animated frames, see :class:`SlideAnimation`.
     """
-    c = _Canvas(style, "title_card", lesson=lesson, slide_index=slide_index)
+    c = _Canvas(style, "title_card", lesson=lesson, slide_index=slide_index, animation=animation)
     c.accent_bar()
     _progress(c, progress)
-    c.logo((WIDTH - MARGIN - 420, 70, WIDTH - MARGIN, 210))
+    c.logo((WIDTH - MARGIN - 420, 70, WIDTH - MARGIN, 210), full_color=True)
     max_w = WIDTH - 2 * MARGIN
     y = 360.0
     if label:
@@ -1043,9 +1276,10 @@ def render_concept(
     lesson: str = "",
     slide_index: int = 0,
     progress: tuple[int, int] | None = None,
+    animation: SlideAnimation | None = None,
 ) -> SlideRender:
     """Heading + bullets. ``reveal`` shows only the first n bullets (progressive animation)."""
-    c = _Canvas(style, "concept", lesson=lesson, slide_index=slide_index)
+    c = _Canvas(style, "concept", lesson=lesson, slide_index=slide_index, animation=animation)
     c.accent_bar()
     _progress(c, progress)
     c.logo((WIDTH - MARGIN - 220, HEIGHT - 150, WIDTH - MARGIN, HEIGHT - 60))
@@ -1098,9 +1332,10 @@ def render_code(
     lesson: str = "",
     slide_index: int = 0,
     progress: tuple[int, int] | None = None,
+    animation: SlideAnimation | None = None,
 ) -> SlideRender:
     """Code highlight: solid dark panel over the slide background, monospace lines with token colors."""
-    c = _Canvas(style, "code", lesson=lesson, slide_index=slide_index)
+    c = _Canvas(style, "code", lesson=lesson, slide_index=slide_index, animation=animation)
     c.accent_bar()
     _progress(c, progress)
     max_w = WIDTH - 2 * MARGIN
@@ -1145,7 +1380,7 @@ def render_code(
                 while text and _text_width(f_mono, text + "…") > remaining:
                     text = text[:-1]
                 text += "…"
-            c.later(_text_op((x, ty), text, f_mono, colors[kind]))
+            c.later(_text_op((x, ty), text, f_mono, colors[kind]), text=True)
             drawn.append(text)
             x += _text_width(f_mono, text)
         if drawn:
@@ -1169,12 +1404,13 @@ def render_outro(
     lesson: str = "",
     slide_index: int = 0,
     progress: tuple[int, int] | None = None,
+    animation: SlideAnimation | None = None,
 ) -> SlideRender:
     """Outro: logo, brand name / tagline / website from the kit, course title."""
-    c = _Canvas(style, "outro", lesson=lesson, slide_index=slide_index)
+    c = _Canvas(style, "outro", lesson=lesson, slide_index=slide_index, animation=animation)
     c.accent_bar()
     _progress(c, progress)
-    c.logo((WIDTH // 2 - 360, 150, WIDTH // 2 + 360, 470), align="center")
+    c.logo((WIDTH // 2 - 360, 150, WIDTH // 2 + 360, 470), align="center", full_color=True)
     kit = style.kit
     y = 540.0
     max_w = WIDTH - 2 * MARGIN
@@ -1271,4 +1507,5 @@ __all__ = [
     "slide_background",
     "slide_frames",
     "wrap_text",
+    "write_frame",
 ]

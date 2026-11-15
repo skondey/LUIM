@@ -115,11 +115,11 @@ export default function ConsentPage() {
           {hasActiveConsent && consent && (
             <div role="status" className="card text-sm">
               Consent on file for {consent.fullName}, valid until {consent.expiresOn}.{' '}
-              <Link to={uploadPath(consent.consentId)} className="font-semibold text-brand-navy underline">
+              <Link to={uploadPath(consent.consentId)} className="font-semibold text-fg underline">
                 Upload a recording
               </Link>{' '}
               or{' '}
-              <Link to="/enroll/microphone" className="font-semibold text-brand-navy underline">
+              <Link to="/enroll/microphone" className="font-semibold text-fg underline">
                 record with microphone
               </Link>
               .

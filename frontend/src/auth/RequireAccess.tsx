@@ -36,14 +36,33 @@ export function redirectFor(check: Exclude<AccessCheck, { allow: true }>, from: 
   return isSafeAppPath(server) && (server === fallback || server.startsWith(`${fallback}?`)) ? server : fallback;
 }
 
+/** A refused check as the course pages see it: the reason and the server's purchase target, if any. */
+export interface AccessDenial {
+  reason: string;
+  redirect: string | null;
+}
+
+/** Refusals that a page may render itself instead of redirecting (course pages, Req 13.6, 13.8). */
+const PAGE_HANDLED_REASONS: ReadonlySet<string> = new Set(['payment_required', 'not_found']);
+
+type Refused = Exclude<AccessCheck, { allow: true }>;
+
 type State =
   | { kind: 'loading' }
   | { kind: 'allowed' }
-  | { kind: 'redirect'; to: string }
-  | { kind: 'denied'; reason: string }
+  | { kind: 'refused'; check: Refused; from: string }
   | { kind: 'error' };
 
-export default function RequireAccess({ children }: { children: ReactNode }) {
+interface RequireAccessProps {
+  children: ReactNode;
+  /**
+   * Renders the page's own denial for `payment_required` and `not_found` refusals instead of the
+   * redirect. Other refusals still redirect or show the access message.
+   */
+  onDenied?: (denial: AccessDenial) => ReactNode;
+}
+
+export default function RequireAccess({ children, onDenied }: RequireAccessProps) {
   const { initializing, user } = useAuth();
   const location = useLocation();
   const { pathname } = location;
@@ -67,8 +86,7 @@ export default function RequireAccess({ children }: { children: ReactNode }) {
           settle({ kind: 'allowed' });
           return;
         }
-        const to = redirectFor(check, from);
-        settle(to ? { kind: 'redirect', to } : { kind: 'denied', reason: check.reason });
+        settle({ kind: 'refused', check, from });
       })
       .catch(() => settle({ kind: 'error' }));
     return () => {
@@ -85,13 +103,16 @@ export default function RequireAccess({ children }: { children: ReactNode }) {
       </p>
     );
   }
-  if (state.kind === 'redirect') {
-    return <Navigate to={state.to} replace state={{ from }} />;
-  }
-  if (state.kind === 'denied') {
+  if (state.kind === 'refused') {
+    const { check } = state;
+    if (onDenied && PAGE_HANDLED_REASONS.has(check.reason)) {
+      return <>{onDenied({ reason: check.reason, redirect: check.redirect })}</>;
+    }
+    const to = redirectFor(check, state.from);
+    if (to) return <Navigate to={to} replace state={{ from: state.from }} />;
     return (
       <p role="alert" className="py-8 text-center text-slate-700">
-        {state.reason === 'not_found' ? 'This page was not found.' : 'You do not have access to this page.'}
+        {check.reason === 'not_found' ? 'This page was not found.' : 'You do not have access to this page.'}
       </p>
     );
   }

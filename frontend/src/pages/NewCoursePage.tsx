@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../api/client';
-import {
-  generateCourse,
-  listVoices,
-  PROGRAM_LIMITS,
-  type GenerateCourseRequest,
-  type VoiceSummary,
-} from '../api/courses';
+import { generateCourse, listVoices, PROGRAM_LIMITS } from '../api/courses';
+import { listProviderVoices, type ProviderVoice, type VoiceProfileSummary } from '../api/voice';
 import { useAuth } from '../auth/AuthContext';
+import { useOrgProductName } from '../branding/useOrgProductName';
 import Icon, { type IconName } from '../components/layout/Icon';
 import PageHero from '../components/layout/PageHero';
 import { getDefaultVoiceId, setLastRunId } from '../profile/preferences';
@@ -17,30 +13,34 @@ import type { ProgramRequest } from '../runs/programsApi';
 import {
   DEFAULT_COURSE_FORM,
   DEMO_EMPHASIS,
-  FIELD_ORDER,
   FIELD_STEP,
   LANGUAGES,
   LEVELS,
   MODES,
   STEPS,
   VISUAL_STYLES,
+  courseOptionErrors,
+  firstErrorField,
   parseList,
+  toCourseOptions,
+  toGenerateRequest,
   toRequest,
   validateCourseForm,
   type CourseFormErrors,
   type CourseFormValues,
   type StepId,
 } from './newCourseForm';
+import CourseOptionsFields, { narratorLabel } from './newCourse/CourseOptionsFields';
+import { ChoiceCards, Field, fieldAttrs, fieldId, Toggle } from './newCourse/formParts';
 
 const STEP_ICONS: Record<StepId, IconName> = {
   program: 'book',
   audience: 'target',
   content: 'layers',
+  course: 'mic',
   voice: 'palette',
   budget: 'wallet',
 };
-
-const fieldId = (key: keyof CourseFormValues) => `course-${key}`;
 
 function StepCard({ id, index, children }: { id: StepId; index: number; children: ReactNode }) {
   const step = STEPS.find((s) => s.id === id)!;
@@ -63,132 +63,6 @@ function StepCard({ id, index, children }: { id: StepId; index: number; children
   );
 }
 
-function Field({
-  name,
-  label,
-  hint,
-  error,
-  optional,
-  children,
-}: {
-  name: keyof CourseFormValues;
-  label: string;
-  hint?: string;
-  error?: string;
-  optional?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div>
-      <label htmlFor={fieldId(name)} className="field-label">
-        {label} {optional ? <span className="font-normal text-slate-600">(optional)</span> : null}
-      </label>
-      {children}
-      {hint && (
-        <p id={`${fieldId(name)}-hint`} className="field-hint">
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={`${fieldId(name)}-error`} className="field-error">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function ChoiceCards<T extends string>({
-  name,
-  legend,
-  value,
-  options,
-  onChange,
-}: {
-  name: keyof CourseFormValues;
-  legend: string;
-  value: T;
-  options: { value: T; title: string; description: string }[];
-  onChange: (v: T) => void;
-}) {
-  return (
-    <fieldset>
-      <legend className="field-label">{legend}</legend>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {options.map((o, i) => {
-          const checked = value === o.value;
-          return (
-            <label
-              key={o.value}
-              className={[
-                'flex cursor-pointer gap-3 rounded-xl border p-3 transition motion-reduce:transition-none',
-                'focus-within:ring-2 focus-within:ring-brand-gold',
-                checked
-                  ? 'border-brand-navy bg-brand-surface shadow-glow'
-                  : 'border-slate-300 bg-white hover:border-brand-navy/60',
-              ].join(' ')}
-            >
-              <input
-                // The first radio carries the field id so error focus lands in the group.
-                id={i === 0 ? fieldId(name) : undefined}
-                type="radio"
-                name={name}
-                value={o.value}
-                checked={checked}
-                onChange={() => onChange(o.value)}
-                aria-describedby={`${name}-${o.value}-desc`}
-                className="mt-1 accent-brand-navy"
-              />
-              <span>
-                <span className="block font-semibold text-brand-ink">{o.title}</span>
-                <span id={`${name}-${o.value}-desc`} className="block text-sm text-slate-600">
-                  {o.description}
-                </span>
-              </span>
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
-
-function Toggle({
-  name,
-  label,
-  description,
-  checked,
-  onChange,
-}: {
-  name: keyof CourseFormValues;
-  label: string;
-  description: string;
-  checked: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <label
-      htmlFor={fieldId(name)}
-      className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-300 bg-white p-3 focus-within:ring-2 focus-within:ring-brand-gold hover:border-brand-navy/60"
-    >
-      <input
-        id={fieldId(name)}
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        aria-describedby={`${fieldId(name)}-desc`}
-        className="mt-1 h-4 w-4 accent-brand-navy"
-      />
-      <span>
-        <span className="block font-semibold text-brand-ink">{label}</span>
-        <span id={`${fieldId(name)}-desc`} className="block text-sm text-slate-600">
-          {description}
-        </span>
-      </span>
-    </label>
-  );
-}
-
 function SummaryRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex justify-between gap-3 border-b border-white/10 py-2 last:border-0">
@@ -198,15 +72,38 @@ function SummaryRow({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-export default function NewCoursePage() {
+const onOff = (on: boolean) => (on ? 'On' : 'Off');
+
+/** Moves focus to the first field with an error. Returns false when there is none. */
+function focusFirstError(errors: CourseFormErrors): boolean {
+  const first = firstErrorField(errors);
+  if (first === undefined) return false;
+  document.getElementById(fieldId(first))?.focus();
+  return true;
+}
+
+/** The message for a failed generate call that is not about the course options. */
+function genericSubmitMessage(err: unknown): string {
+  if (err instanceof ApiError && err.status === 422) return 'The server rejected some fields. Check the form and try again.';
+  return err instanceof Error ? err.message : 'Could not start the program.';
+}
+
+/**
+ * The Program_Builder form. `prefill` sets the initial values, such as the goal, level, hours and
+ * demo emphasis that the Create view passes (Req 11.5). Every other field keeps its default.
+ */
+export default function NewCoursePage({ prefill }: { prefill?: Partial<CourseFormValues> } = {}) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [values, setValues] = useState<CourseFormValues>(DEFAULT_COURSE_FORM);
+  const productName = useOrgProductName();
+  const [values, setValues] = useState<CourseFormValues>(() => ({ ...DEFAULT_COURSE_FORM, ...prefill }));
   const [errors, setErrors] = useState<CourseFormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [voices, setVoices] = useState<VoiceSummary[]>([]);
+  const [voices, setVoices] = useState<VoiceProfileSummary[]>([]);
   const [voicesError, setVoicesError] = useState<string | null>(null);
+  const [providerVoices, setProviderVoices] = useState<ProviderVoice[] | null>(null);
+  const [providerVoicesError, setProviderVoicesError] = useState<string | null>(null);
   // Learners build metered Custom_Courses: estimate, then an explicit confirm (Req 11.1).
   // Stored roles are student/lecturer/admin (`/api/auth/me`); 'learner' is kept as an alias.
   const isLearner = user?.role === 'student' || user?.role === 'learner';
@@ -218,7 +115,8 @@ export default function NewCoursePage() {
       .then((list) => {
         const active = (Array.isArray(list) ? list : []).filter((v) => v.status === 'active');
         setVoices(active);
-        // Pre-select the Profile page's default voice if it is still active.
+        // Pre-select the Profile page's default voice if it is still active. It is used once the
+        // narrator is set to "One of my voice profiles".
         const preferred = getDefaultVoiceId(user?.id);
         if (preferred && active.some((v) => v.id === preferred)) {
           setValues((prev) => (prev.voiceProfileId ? prev : { ...prev, voiceProfileId: preferred }));
@@ -227,8 +125,18 @@ export default function NewCoursePage() {
       .catch((err) => {
         if (!ctrl.signal.aborted) setVoicesError(err instanceof Error ? err.message : 'Could not load voices.');
       });
+    // The library is only offered to Studio users; learners do not see the narrator choice.
+    if (!isLearner) {
+      listProviderVoices(ctrl.signal)
+        .then((list) => setProviderVoices(list))
+        .catch((err) => {
+          if (!ctrl.signal.aborted) {
+            setProviderVoicesError(err instanceof Error ? err.message : 'Could not load the voice library.');
+          }
+        });
+    }
     return () => ctrl.abort();
-  }, [user?.id]);
+  }, [user?.id, isLearner]);
 
   function set<K extends keyof CourseFormValues>(key: K, value: CourseFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -251,54 +159,39 @@ export default function NewCoursePage() {
     e.preventDefault();
     const found = validateCourseForm(values);
     setErrors(found);
-    const first = FIELD_ORDER.find((k) => found[k]);
-    if (first) {
-      document.getElementById(fieldId(first))?.focus();
-      return;
-    }
+    if (focusFirstError(found)) return;
     if (isLearner) {
-      // Program_Builder runs are always auto mode with the stock voice.
-      const body: GenerateCourseRequest = { ...toRequest(values) };
-      delete body.voice_profile_id;
-      setProgramRequest({ ...body, mode: 'auto' } as ProgramRequest);
+      // Program_Builder runs are always auto mode with the stock voice. Learners send the animation
+      // and lab options only (no voice or certification). `include_labs` comes from toRequest and
+      // carries the same lab state as `labs`.
+      const { children_animation, labs, lab_options } = toCourseOptions(values);
+      setProgramRequest({ ...toRequest(values), children_animation, labs, lab_options, mode: 'auto' } as ProgramRequest);
       return;
     }
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const res = await generateCourse(toRequest(values));
+      const res = await generateCourse(toGenerateRequest(values));
       setLastRunId(user?.id, res.run_id);
       navigate(`/runs/${encodeURIComponent(res.run_id)}`);
     } catch (err) {
-      setSubmitError(
-        err instanceof ApiError && err.status === 422
-          ? 'The server rejected some fields. Check the form and try again.'
-          : err instanceof Error
-            ? err.message
-            : 'Could not start the program.',
-      );
+      const optionErrors = courseOptionErrors(err, values);
+      if (optionErrors) {
+        // The server message goes next to the control it is about.
+        setErrors(optionErrors);
+        focusFirstError(optionErrors);
+      } else {
+        setSubmitError(genericSubmitMessage(err));
+      }
       setSubmitting(false);
     }
   }
 
-  const describedBy = (key: keyof CourseFormValues, withHint = false) =>
-    [withHint ? `${fieldId(key)}-hint` : undefined, errors[key] ? `${fieldId(key)}-error` : undefined]
-      .filter(Boolean)
-      .join(' ') || undefined;
-
-  const inputProps = (key: keyof CourseFormValues, withHint = false) => ({
-    id: fieldId(key),
-    'aria-invalid': errors[key] ? true : undefined,
-    'aria-describedby': describedBy(key, withHint),
-    className: 'field-input',
-  });
+  const inputProps = (key: keyof CourseFormValues, withHint = false) => fieldAttrs(key, errors[key], withHint);
 
   const goals = parseList(values.goals);
   const focus = parseList(values.focusTopics, { commas: true });
   const exclude = parseList(values.excludeTopics, { commas: true });
-  const voiceName = !isLearner && values.voiceProfileId
-    ? (voices.find((v) => v.id === values.voiceProfileId)?.name ?? 'Selected voice')
-    : 'Stock voice';
   const errorCount = Object.keys(errors).length;
 
   return (
@@ -308,10 +201,10 @@ export default function NewCoursePage() {
         eyebrow="New program"
         title={
           <>
-            Build a <span className="text-brand-gold">demo-rich</span> course
+            Build a <span className="text-accent">demo-rich</span> course
           </>
         }
-        lead="Describe the program and DDI-Ai researches, plans and produces it. Only the program name is required; every other option has a sensible default."
+        lead={`Describe the program and ${productName} researches, plans and produces it. Only the program name is required; every other option has a sensible default.`}
       >
         <nav aria-label="Form steps" className="mt-6">
           <ol className="flex flex-wrap gap-2">
@@ -320,8 +213,8 @@ export default function NewCoursePage() {
                 <a
                   href={`#step-${s.id}`}
                   className={[
-                    'badge-on-dark px-3 py-1 text-sm hover:border-brand-gold',
-                    stepsWithErrors.has(s.id) ? 'border-brand-gold text-brand-gold' : '',
+                    'badge-on-dark px-3 py-1 text-sm hover:border-accent',
+                    stepsWithErrors.has(s.id) ? 'border-accent text-accent' : '',
                   ].join(' ')}
                 >
                   <span aria-hidden="true">{i + 1}.</span> {s.title}
@@ -480,7 +373,7 @@ export default function NewCoursePage() {
               name="hours"
               label="Target hours"
               optional
-              hint="Leave blank to let DDI-Ai size the course."
+              hint={`Leave blank to let ${productName} size the course.`}
               error={errors.hours}
             >
               <input
@@ -507,8 +400,8 @@ export default function NewCoursePage() {
                 name="includeLabs"
                 label="Include labs"
                 description="Hands-on practice tasks and season projects."
-                checked={values.includeLabs}
-                onChange={(v) => set('includeLabs', v)}
+                checked={values.sandboxLabs}
+                onChange={(v) => set('sandboxLabs', v)}
               />
             </div>
             <ChoiceCards
@@ -520,34 +413,21 @@ export default function NewCoursePage() {
             />
           </StepCard>
 
-          <StepCard id="voice" index={3}>
-            {isLearner ? (
-              <p className="text-sm text-slate-600">Your program is narrated with the stock voice.</p>
-            ) : (
-            <Field
-              name="voiceProfileId"
-              label="Narration voice"
-              hint={
-                voicesError
-                  ? `Voice profiles are unavailable: ${voicesError}`
-                  : 'Only active voice profiles are listed. Set a default on your Profile page.'
-              }
-            >
-              <select
-                {...inputProps('voiceProfileId', true)}
-                value={values.voiceProfileId}
-                onChange={(e) => set('voiceProfileId', e.target.value)}
-              >
-                <option value="">Stock voice</option>
-                {voices.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                    {v.language ? ` (${v.language})` : ''}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            )}
+          <StepCard id="course" index={3}>
+            <CourseOptionsFields
+              values={values}
+              errors={errors}
+              set={set}
+              voices={voices}
+              voicesError={voicesError}
+              providerVoices={providerVoices}
+              providerVoicesError={providerVoicesError}
+              showNarrator={!isLearner}
+              showCertification={!isLearner}
+            />
+          </StepCard>
+
+          <StepCard id="voice" index={4}>
             <ChoiceCards
               name="visualStyle"
               legend="Visual style"
@@ -557,7 +437,7 @@ export default function NewCoursePage() {
             />
           </StepCard>
 
-          <StepCard id="budget" index={4}>
+          <StepCard id="budget" index={5}>
             <Field
               name="costCap"
               label="Cost cap in USD"
@@ -600,12 +480,19 @@ export default function NewCoursePage() {
               </SummaryRow>
               <SummaryRow label="Length">{values.hours.trim() ? `${values.hours} h` : 'Auto'}</SummaryRow>
               <SummaryRow label="Quizzes / labs">
-                {values.includeQuizzes ? 'Yes' : 'No'} / {values.includeLabs ? 'Yes' : 'No'}
+                {values.includeQuizzes ? 'Yes' : 'No'} / {values.sandboxLabs ? 'Yes' : 'No'}
               </SummaryRow>
               <SummaryRow label="Demos">
                 {DEMO_EMPHASIS.find((d) => d.value === values.demoEmphasis)?.title}
               </SummaryRow>
-              <SummaryRow label="Voice">{voiceName}</SummaryRow>
+              {!isLearner && <SummaryRow label="Narrator">{narratorLabel(values, voices, providerVoices)}</SummaryRow>}
+              <SummaryRow label="Animated lessons">{onOff(values.childrenAnimation)}</SummaryRow>
+              {!isLearner && (
+                <SummaryRow label="Certification">
+                  {values.certification ? values.examName.trim() || 'On' : 'Off'}
+                </SummaryRow>
+              )}
+              <SummaryRow label="Sandbox labs">{onOff(values.sandboxLabs)}</SummaryRow>
               <SummaryRow label="Style">{VISUAL_STYLES.find((s) => s.value === values.visualStyle)?.title}</SummaryRow>
               <SummaryRow label="Cost cap">{values.costCap.trim() ? `$${values.costCap}` : 'Default'}</SummaryRow>
             </dl>

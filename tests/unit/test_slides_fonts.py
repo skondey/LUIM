@@ -12,13 +12,13 @@ from ddi_ai.video_pipeline.slides import find_fonts
 
 
 def test_variable_google_fonts_are_found_by_glob(tmp_path: Path) -> None:
-    # File names as shipped by github.com/google/fonts (variable fonts).
-    for name in ("Fraunces[SOFT,WONK,opsz,wght].ttf", "Fraunces-Italic[SOFT,WONK,opsz,wght].ttf",
-                 "Inter[opsz,wght].ttf", "Inter-Italic[opsz,wght].ttf"):
+    # Bracket-free names of the vendored variable fonts, as listed in assets/fonts/fonts.json.
+    for name in ("Fraunces-VariableFont.ttf", "Fraunces-Italic-VariableFont.ttf",
+                 "Inter-VariableFont.ttf", "Inter-Italic-VariableFont.ttf"):
         (tmp_path / name).write_bytes(b"not a real font; lookup only")
     fonts = find_fonts(tmp_path)
-    assert fonts.heading == tmp_path / "Fraunces[SOFT,WONK,opsz,wght].ttf"  # upright preferred over italic
-    assert fonts.body == tmp_path / "Inter[opsz,wght].ttf"
+    assert fonts.heading == tmp_path / "Fraunces-VariableFont.ttf"  # upright preferred over italic
+    assert fonts.body == tmp_path / "Inter-VariableFont.ttf"
     assert not any("Fraunces" in w or "Inter" in w for w in fonts.warnings)
 
 

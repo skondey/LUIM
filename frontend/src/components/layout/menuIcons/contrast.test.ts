@@ -3,9 +3,9 @@
  *
  * Sidebar surfaces mirror the CSS in Layout.tsx / index.css:
  *  - `colors.primary`: design reference background for the Sidebar;
- *  - `subject_themes.technology.background_dark` (`bg-brand-night`): the <aside> fill;
- *  - `subject_themes.business.background_dark` (`brand-deep`): darkest stop of the app-shell gradient;
- *  - blue glow: desktop <aside> is brand-night at 70 % over the shell, whose top-right radial is
+ *  - `subject_themes.technology.background_dark`: the <aside> fill (`bg-chrome` in the theme);
+ *  - `subject_themes.business.background_dark`: darkest stop of the app-shell gradient;
+ *  - blue glow: desktop <aside> is the dark fill at 70 % over the shell, whose top-right radial is
  *    `logo_colors.blue` at 45 % (the lightest surface a tile can sit on).
  * States: `.nav-link` adds a 10 % `colors.text_on_dark` wash on hover and on the active item; focus
  * is checked with the same wash. Collapsing the Sidebar does not change any of these colours.

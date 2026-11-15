@@ -45,6 +45,7 @@ from typing import Any, Literal, Protocol
 from ddi_ai.access.decide import FORBIDDEN
 from ddi_ai.access.model import Deny
 from ddi_ai.access.registry import match_route
+from ddi_ai.compat.legacy_names import AUDIT_LOGGER
 
 Scope = MutableMapping[str, Any]
 Message = MutableMapping[str, Any]
@@ -53,7 +54,6 @@ Send = Callable[[Message], Awaitable[None]]
 ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 logger = logging.getLogger(__name__)
-AUDIT_LOGGER = "ddi_ai.access.audit"
 audit_logger = logging.getLogger(AUDIT_LOGGER)
 
 DEFAULT_DENY = Deny(403, FORBIDDEN)

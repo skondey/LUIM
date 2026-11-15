@@ -151,3 +151,8 @@
     - `ddi visuals rerender --course docker --course devops`
   - Check the QA reports: DevOps narrated with captions; `s01e03` shows a recorded install or fails the demo-presence gate with a named reason
   - Ensure all tests pass; ask the user if questions arise
+
+
+
+Task
+Add animation on the classes that needs it: add to the options under content to check if the user need.

@@ -50,7 +50,10 @@ from ddi_ai.assessment.models import (
     AssessmentQuiz,
     CoverageReport,
     Milestone,
+    PracticeExam,
     ProjectSpec,
+    Question,
+    QuestionBank,
     ReferenceSolution,
     RubricCriterion,
     SourceCitation,
@@ -62,10 +65,13 @@ from ddi_ai.assessment.quiz_generator import (
     QuizGenerator,
     QuizIssue,
     RubricDraft,
+    answer_position_issue,
+    arrange_questions,
     load_quiz,
     material_from_lesson,
     material_from_script,
     save_quiz,
+    stable_seed,
 )
 from ddi_ai.cache.reuse import fingerprint, forget, remember, reusable_outputs, route_model
 from ddi_ai.llm.client import LLMClient
@@ -194,6 +200,14 @@ class AssessmentResult:
         return ([self.season_quiz] if self.season_quiz else []) + self.lesson_quizzes
 
 
+@dataclass
+class QuestionBankResult:
+    bank: QuestionBank
+    warnings: list[str] = field(default_factory=list)
+    saved: list[str] = field(default_factory=list)
+    reused: bool = False  # loaded from storage: same inputs as the saved bank, no LLM call
+
+
 # ------------------------------------------------------------------ storage
 
 
@@ -243,6 +257,79 @@ def load_result(storage: FileStorage, course_slug: str, scope_id: str) -> Assess
         lesson_quizzes=[q for q in quizzes if q.kind == "lesson"],
         solutions=solutions,
         reused=True,
+    )
+
+
+def question_bank_key(course_slug: str, season_id: str) -> str:
+    return f"{assessments_prefix(course_slug)}/question-bank-{season_id}.json"
+
+
+def practice_exam_key(course_slug: str) -> str:
+    return f"{assessments_prefix(course_slug)}/practice_exam.json"
+
+
+def save_question_bank(storage: FileStorage, bank: QuestionBank) -> str:
+    return storage.save(question_bank_key(bank.course_slug, bank.scope_id), _json_bytes(bank))
+
+
+def load_question_bank(storage: FileStorage, course_slug: str, season_id: str) -> QuestionBank:
+    return QuestionBank.from_json(storage.read_bytes(question_bank_key(course_slug, season_id)))
+
+
+def save_practice_exam(storage: FileStorage, exam: PracticeExam) -> str:
+    return storage.save(practice_exam_key(exam.course_slug), _json_bytes(exam))
+
+
+def select_exam_questions(banks: Sequence[QuestionBank], count: int) -> list[Question]:
+    """Up to ``count`` questions from the banks, spread across learning outcomes.
+
+    Round-robin over the outcomes (in order of first appearance), taking each outcome's
+    questions in bank order: every outcome is asked once before any is asked twice.
+    """
+    pools: dict[str, list[Question]] = {}
+    for bank in banks:
+        for q in bank.questions:
+            pools.setdefault(q.learning_outcome_id, []).append(q)
+    picked: list[Question] = []
+    while len(picked) < count and any(pools.values()):
+        for outcome in list(pools):
+            if pools[outcome] and len(picked) < count:
+                picked.append(pools[outcome].pop(0))
+    return picked
+
+
+def build_practice_exam(
+    course: Course,
+    banks: Sequence[QuestionBank],
+    *,
+    exam_name: str,
+    question_count: int,
+    pass_mark: float,
+) -> PracticeExam:
+    """One practice exam drawn from the question banks (no LLM call, deterministic)."""
+    picked = select_exam_questions(banks, question_count)
+    if not picked:
+        raise AssessmentDesignError(f"course {course.slug!r}: no question bank has questions for the practice exam")
+    seed = stable_seed(course.slug, "practice-exam")
+    questions = arrange_questions(picked, seed)
+    warnings: list[str] = []
+    if len(questions) < question_count:
+        warnings.append(f"the question banks hold {len(questions)} questions; the exam asks {question_count}")
+    if issue := answer_position_issue(questions):
+        warnings.append(issue)
+    reviewed = [b for b in banks if b.review_required]
+    return PracticeExam(
+        id="practice-exam",
+        course_slug=course.slug,
+        title=exam_name.strip() or course.title,
+        question_count=question_count,
+        pass_mark=pass_mark,
+        questions=questions,
+        learning_outcome_ids=list(dict.fromkeys(q.learning_outcome_id for q in questions)),
+        seed=seed,
+        warnings=warnings,
+        review_required=bool(reviewed),
+        review_reason=reviewed[0].review_reason if reviewed else None,
     )
 
 
@@ -551,6 +638,70 @@ class AssessmentDesigner(SubAgent):
         return self._finish(
             course, "capstone", "capstone", outcome_ids, [], project, solution, source, [], warnings, reason, storage
         )
+
+    # ------------------------------------------------------- question bank
+
+    async def design_question_bank(
+        self,
+        course: Course,
+        season_number: int,
+        *,
+        count: int,
+        topic_map: TopicMap | None = None,
+        scripts: Mapping[str, Any] | None = None,
+        storage: FileStorage | None = None,
+        force: bool = False,
+    ) -> QuestionBankResult:
+        """A season's question bank: ``count`` questions, each tagged with its learning outcome.
+
+        With ``storage``, a bank made from the same inputs is loaded instead of calling the
+        LLM, unless ``force``. A failed generation raises (the caller records it).
+        """
+        season = next((s for s in course.seasons if s.number == season_number), None)
+        if season is None:
+            raise AssessmentDesignError(f"course {course.slug!r} has no season {season_number}")
+        scope_id = f"{season.id}-bank"
+        fp = self.fingerprint(
+            course, scope_id, {"count": count, "season": season.model_dump(mode="json")},
+            [les.id for les in season.lessons], scripts=scripts, topic_map=topic_map,
+        )  # fmt: skip
+        if not force and (reused := self._reusable_bank(storage, course.slug, season.id, scope_id, fp)) is not None:
+            return reused
+        reason = review_reason(topic_map)
+        materials = self.materials(course, season.lessons, scripts=scripts, topic_map=topic_map)
+        questions, warnings = await self.quizzes.generate_question_bank(
+            materials, course_slug=course.slug, season_number=season.number, count=count, review_reason=reason,
+        )
+        outcome_ids = list(dict.fromkeys(o for les in season.lessons for o in les.learning_outcome_ids))
+        taught = {q.learning_outcome_id for q in questions}
+        if missing := [o for o in outcome_ids if o not in taught]:
+            warnings.append(f"{season.id}: outcomes with no question in the bank: {missing}")
+        bank = QuestionBank(
+            course_slug=course.slug,
+            scope_id=season.id,
+            questions=questions,
+            learning_outcome_ids=outcome_ids,
+            review_required=bool(reason),
+            review_reason=reason,
+        )
+        saved = [save_question_bank(storage, bank)] if storage is not None else []
+        if storage is not None:
+            remember(storage, course.slug, REUSE_STAGE, scope_id, fp, saved)
+        return QuestionBankResult(bank=bank, warnings=warnings, saved=saved)
+
+    def _reusable_bank(
+        self, storage: FileStorage | None, slug: str, season_id: str, scope_id: str, fp: str
+    ) -> QuestionBankResult | None:
+        outputs = reusable_outputs(storage, slug, REUSE_STAGE, scope_id, fp)
+        if outputs is None or storage is None:
+            return None
+        try:
+            bank = load_question_bank(storage, slug, season_id)
+        except (OSError, ValueError) as exc:  # ValidationError is a ValueError
+            logger.info("%s/%s: saved question bank unreadable (%s); regenerating", slug, scope_id, exc)
+            return None
+        logger.info("%s/%s: question bank inputs unchanged; reused", slug, scope_id)
+        return QuestionBankResult(bank=bank, saved=outputs, reused=True)
 
     # ------------------------------------------------------------ project
 
@@ -950,14 +1101,21 @@ __all__ = [
     "AssessmentResult",
     "MilestoneDraft",
     "ProjectDraft",
+    "QuestionBankResult",
     "SolutionDraft",
     "assessments_prefix",
+    "build_practice_exam",
+    "load_question_bank",
     "load_result",
     "load_scripts",
+    "practice_exam_key",
     "project_key",
+    "question_bank_key",
     "report_key",
     "review_reason",
+    "save_practice_exam",
     "save_result",
+    "select_exam_questions",
     "solution_key",
     "topic_sources",
 ]

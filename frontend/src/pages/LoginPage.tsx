@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import logo from '@brand/logo_full_color.png';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { signInHeading } from '../branding/strings';
+import { PublicHeader, usePublicProductName } from '../components/PublicHeader';
 import { isSafeAppPath } from '../routes/safePath';
 
 function safeRedirect(from: unknown): string {
@@ -15,6 +16,7 @@ function safeRedirect(from: unknown): string {
 
 export default function LoginPage() {
   const { signIn, completeMfa, isAuthenticated } = useAuth();
+  const productName = usePublicProductName();
   const navigate = useNavigate();
   const location = useLocation();
   const target = safeRedirect(
@@ -62,14 +64,17 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-brand-surface px-4">
-      <div className="w-full max-w-sm rounded-lg bg-white p-8 shadow">
-        <img src={logo} alt="Desert Diamond" className="mx-auto mb-6 h-12 w-auto" />
-        <h1 className="mb-6 text-center font-heading text-2xl font-semibold text-brand-navy">Sign in to DDI-Ai</h1>
+    <main className="flex min-h-screen items-center justify-center bg-panel px-4">
+      <div className="w-full max-w-sm rounded-2xl border border-line bg-panel p-5 shadow-card sm:p-8">
+        <PublicHeader>
+          <h1 className="mb-6 text-center font-heading text-2xl font-semibold text-fg">
+            {signInHeading(productName)}
+          </h1>
+        </PublicHeader>
         <form onSubmit={onSubmit} noValidate className="space-y-4">
           {challengeId ? (
             <div>
-              <label htmlFor="login-mfa-code" className="mb-1 block text-sm font-medium text-slate-800">
+              <label htmlFor="login-mfa-code" className="mb-1 block text-sm font-medium text-fg">
                 Authentication code or recovery code
               </label>
               <input
@@ -80,13 +85,13 @@ export default function LoginPage() {
                 required
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                className="w-full rounded border border-slate-300 px-3 py-2 focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-gold"
+                className="w-full rounded border border-line px-3 py-2 focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus"
               />
             </div>
           ) : (
           <>
           <div>
-            <label htmlFor="login-email" className="mb-1 block text-sm font-medium text-slate-800">
+            <label htmlFor="login-email" className="mb-1 block text-sm font-medium text-fg">
               Email
             </label>
             <input
@@ -96,11 +101,11 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded border border-slate-300 px-3 py-2 focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-gold"
+              className="w-full rounded border border-line px-3 py-2 focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus"
             />
           </div>
           <div>
-            <label htmlFor="login-password" className="mb-1 block text-sm font-medium text-slate-800">
+            <label htmlFor="login-password" className="mb-1 block text-sm font-medium text-fg">
               Password
             </label>
             <input
@@ -110,20 +115,20 @@ export default function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded border border-slate-300 px-3 py-2 focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-gold"
+              className="w-full rounded border border-line px-3 py-2 focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus"
             />
           </div>
           </>
           )}
           {error && (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-danger">
               {error}
             </p>
           )}
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded bg-brand-navy px-4 py-2 font-medium text-white hover:bg-brand-navy/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold disabled:opacity-60"
+            className="w-full rounded bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60"
           >
             {submitting ? 'Signing in…' : 'Sign in'}
           </button>

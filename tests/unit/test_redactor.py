@@ -156,10 +156,19 @@ def test_structured_record_is_redacted_without_mutating_input():
 @pytest.mark.parametrize(
     "key",
     ["password", "accessToken", "refresh_tokens", "X-API-Key", "Set-Cookie", "mfa_code", "otp",
-     "recovery_codes", "STRIPE_WEBHOOK_SECRET", "DDI_DATA_KEK", "authorization"],
+     "recovery_codes", "STRIPE_WEBHOOK_SECRET", "DDI_DATA_KEK", "authorization",
+     # Display_Name and Milestone_Text (luim design Data Models, Req 24.9).
+     "display_name", "displayName", "DISPLAY_NAME", "milestone_text", "milestoneText", "milestone_text_ct"],
 )
 def test_sensitive_keys(key):
     assert is_sensitive_key(key)
+
+
+def test_display_name_and_milestone_text_are_masked():
+    # Req 24.9: structured values are replaced whole; quoted free-text values too.
+    record = {"user": {"displayName": "Ada Lovelace", "milestone_text": "Finish season 2"}, "course": "docker"}
+    assert redact(record) == {"user": {"displayName": REDACTED, "milestone_text": REDACTED}, "course": "docker"}
+    assert redact_text('saved display_name="Ada Lovelace"') == f'saved display_name="{REDACTED}"'
 
 
 @pytest.mark.parametrize(
@@ -273,3 +282,24 @@ def test_replacement_record_fields():
         "component": "ddi.api",
         "message": REDACTION_FAILED,
     }
+
+def test_uvicorn_access_record_keeps_args_and_still_redacts_token():
+    """uvicorn's AccessFormatter unpacks five args; the filter must keep them, redacted, not empty them."""
+    from uvicorn.logging import AccessFormatter
+
+    record = logging.LogRecord(
+        "uvicorn.access",
+        logging.INFO,
+        __file__,
+        0,
+        '%s - "%s %s HTTP/%s" %d',
+        ("203.0.113.9:5000", "GET", "/api/auth/verify?token=abc123SECRET", "1.1", 200),
+        None,
+    )
+    assert RedactingFilter().filter(record) is True
+    assert len(record.args) == 5
+
+    line = AccessFormatter('%(client_addr)s - "%(request_line)s" %(status_code)s', use_colors=False).format(record)
+    assert "200 OK" in line and "GET /api/auth/verify?token=" in line
+    assert f"token={REDACTED}" in line and "abc123SECRET" not in line
+    assert "Traceback" not in line and REDACTION_FAILED not in line

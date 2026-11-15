@@ -1,0 +1,41 @@
+{
+  "cache_path": "cache/llm/41/41defc6baf7d88f713eee9d62608ce26b20c138d4bad670ecd7d04314254da35.json",
+  "envelope": {
+    "data": {
+      "instance": {
+        "categories": [],
+        "concepts": [],
+        "domain": "other",
+        "resolved_name": "Legacy fixture topic",
+        "scope_notes": [],
+        "summary": ""
+      },
+      "response": {
+        "completion_tokens": 20,
+        "cost_known": true,
+        "cost_usd": "0.0001",
+        "finish_reason": "stop",
+        "latency_s": 0.0,
+        "max_tokens": null,
+        "model": "legacy-fixture-model",
+        "prompt_tokens": 10,
+        "provider": "legacy-fixture",
+        "role": "researcher",
+        "text": "{}"
+      }
+    },
+    "stored_at": "2027-03-01T09:00:00+00:00"
+  },
+  "key": "41defc6baf7d88f713eee9d62608ce26b20c138d4bad670ecd7d04314254da35",
+  "kind": "complete_json",
+  "messages": [
+    {
+      "content": "Map the topic: legacy fixture",
+      "role": "user"
+    }
+  ],
+  "model": "legacy-fixture-model",
+  "params": {},
+  "role": "researcher",
+  "schema": "ddi_ai.agents.research_models.TopicMapDraft"
+}

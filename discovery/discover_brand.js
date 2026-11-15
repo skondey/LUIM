@@ -1,30 +1,27 @@
 ﻿'use strict';
 /**
- * DDI-Ai Phase 0 brand discovery (Requirement 25).
+ * LUIM Phase 0 brand discovery (Requirement 25).
  *
  * Renders a site with headless Chromium (Playwright), extracts brand evidence
  * (logo, colors, fonts, tone evidence, programs) from the REAL rendered page and
- * writes discovery/brand.json + discovery/programs.json.
+ * prints {"brand": ..., "programs": ...} as JSON on stdout. Status lines go to stderr.
  *
  * Nothing is invented: every value comes from the rendered DOM / computed styles,
  * and carries evidence. If the site is blocked, login-gated, empty or parked the
  * status says so and role fields stay null.
  *
- * Usage: node discovery/discover_brand.js [url] [--headed] [--timeout <ms>]
- * Exit codes: 0 = ok, 2 = login_required/blocked/empty/parked_or_placeholder, 1 = error
+ * Usage: node discovery/discover_brand.js <url> [--headed] [--timeout <ms>]
+ * The URL is the first argument and has no default. Exit codes: 0 = ok or --help,
+ * 2 = usage error (missing or invalid URL) or login_required/blocked/empty/parked_or_placeholder,
+ * 1 = error
  */
 
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+// Playwright is required in main(), after the arguments are checked, so a usage error never loads it.
 let chromium;
-try {
-  ({ chromium } = require('playwright'));
-} catch (e) {
-  console.error('Cannot load "playwright". Run `npm install` in the project root first.');
-  process.exit(1);
-}
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -33,10 +30,7 @@ const ROOT = path.resolve(__dirname, '..');
 const DISCOVERY_DIR = __dirname;
 const OUT_DIR = path.join(DISCOVERY_DIR, 'output');
 const LOGO_DIR = path.join(OUT_DIR, 'logo');
-const BRAND_JSON = path.join(DISCOVERY_DIR, 'brand.json');
-const PROGRAMS_JSON = path.join(DISCOVERY_DIR, 'programs.json');
 
-const DEFAULT_URL = 'https://desertdiamondinc.com/';
 const DEFAULT_TIMEOUT = 45000;
 const RUNTIME_CAP_MS = 180000; // hard cap for the whole run
 const SAFETY_MARGIN_MS = 15000; // time reserved for writing outputs
@@ -92,29 +86,46 @@ const sameSite = (a, b) => {
 };
 
 function printUsage() {
-  console.log('Usage: node discovery/discover_brand.js [url] [--headed] [--timeout <ms>]');
-  console.log(`  url        default ${DEFAULT_URL}`);
+  console.log('Usage: node discovery/discover_brand.js <url> [--headed] [--timeout <ms>]');
+  console.log('  url        absolute http(s) URL to render (required, first argument)');
   console.log('  --headed   show the browser window');
   console.log(`  --timeout  navigation timeout in ms (default ${DEFAULT_TIMEOUT})`);
 }
 
+/** Returns the href of an absolute http(s) URL, or throws. */
+function parseUrl(raw) {
+  let u;
+  if (/[\s\u0000-\u001f]/.test(raw)) throw new Error('URL must be an absolute http(s) URL');
+  try {
+    u = new URL(raw);
+  } catch (e) {
+    throw new Error('URL must be an absolute http(s) URL');
+  }
+  if (!/^https?:$/.test(u.protocol)) throw new Error('URL must be an absolute http(s) URL');
+  return u.href;
+}
+
+/** The URL is taken only from the first argument. Options may follow it. */
 function parseArgs(argv) {
-  const opts = { url: DEFAULT_URL, headed: false, timeout: DEFAULT_TIMEOUT, help: false };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
+  const opts = { url: null, headed: false, timeout: DEFAULT_TIMEOUT, help: false };
+  const [first, ...rest] = argv;
+  if (first === undefined) throw new Error('a URL is required');
+  if (first === '--help' || first === '-h') {
+    opts.help = true;
+    return opts;
+  }
+  opts.url = parseUrl(first);
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i];
     if (a === '--headed') opts.headed = true;
     else if (a === '--help' || a === '-h') opts.help = true;
     else if (a === '--timeout' || a.startsWith('--timeout=')) {
-      const raw = a.includes('=') ? a.split('=')[1] : argv[++i];
+      const raw = a.includes('=') ? a.split('=')[1] : rest[++i];
       const v = Number(raw);
       if (!Number.isFinite(v) || v <= 0) throw new Error('--timeout expects a positive number of milliseconds');
       opts.timeout = Math.round(v);
-    } else if (a.startsWith('--')) throw new Error(`Unknown option ${a}`);
-    else opts.url = a;
+    } else throw new Error(`Unknown argument ${a}`);
   }
-  const u = new URL(opts.url);
-  if (!/^https?:$/.test(u.protocol)) throw new Error('URL must be http(s)');
-  opts.url = u.href;
   return opts;
 }
 
@@ -1266,8 +1277,7 @@ function finalize(state) {
     state.errors.push({ step: 'write_network', message: errMsg(e) });
   }
   const out = buildOutputs(state);
-  fs.writeFileSync(BRAND_JSON, JSON.stringify(out.brand, null, 2) + '\n');
-  fs.writeFileSync(PROGRAMS_JSON, JSON.stringify(out.programsDoc, null, 2) + '\n');
+  process.stdout.write(JSON.stringify({ brand: out.brand, programs: out.programsDoc }, null, 2) + '\n');
   return out;
 }
 
@@ -1278,22 +1288,22 @@ function printSummary(state, out) {
   const top = (b.colors.palette || []).slice(0, 5).map((p) => `${p.hex}${roleOf[p.hex] ? ` (${roleOf[p.hex].join('/')})` : ''}`);
   const fams = (b.fonts.families || []).filter((f) => !f.generic).slice(0, 4).map((f) => f.family);
   const bestLogo = b.logo.best ? b.logo.best.file || b.logo.best.src || b.logo.best.element : null;
-  console.log('');
-  console.log('DDI brand discovery');
-  console.log(`  status:    ${b.status} - ${b.status_detail}`);
-  console.log(`  url:       ${b.final_url || b.source_url}`);
-  console.log(`  title:     ${(b.content && b.content.title) || '(none)'}`);
-  console.log(`  name:      ${b.name.value || '(not determined)'}`);
-  console.log(`  best logo: ${bestLogo || '(none)'}`);
-  console.log(`  palette:   ${top.join(', ') || '(none)'}`);
-  console.log(`  fonts:     ${fams.join(', ') || '(none)'}`);
-  console.log(`  programs:  ${out.programsDoc.programs.length} (pages checked: ${out.programsDoc.pages_checked.length})`);
-  console.log(`  output:    ${rel(OUT_DIR)}/  +  ${rel(BRAND_JSON)}, ${rel(PROGRAMS_JSON)}`);
-  if (b.errors.length) console.log(`  warnings:  ${b.errors.length} (see "errors" in brand.json)`);
+  console.error('');
+  console.error('DDI brand discovery');
+  console.error(`  status:    ${b.status} - ${b.status_detail}`);
+  console.error(`  url:       ${b.final_url || b.source_url}`);
+  console.error(`  title:     ${(b.content && b.content.title) || '(none)'}`);
+  console.error(`  name:      ${b.name.value || '(not determined)'}`);
+  console.error(`  best logo: ${bestLogo || '(none)'}`);
+  console.error(`  palette:   ${top.join(', ') || '(none)'}`);
+  console.error(`  fonts:     ${fams.join(', ') || '(none)'}`);
+  console.error(`  programs:  ${out.programsDoc.programs.length} (pages checked: ${out.programsDoc.pages_checked.length})`);
+  console.error(`  output:    ${rel(OUT_DIR)}/  +  JSON on stdout`);
+  if (b.errors.length) console.error(`  warnings:  ${b.errors.length} (see "errors" in the JSON on stdout)`);
   if (b.status !== 'ok') {
-    console.log('');
-    console.log('  The site could not be used as a brand source. Please provide brand assets manually');
-    console.log('  (logo SVG/PNG, hex colors, font names, program list) - see discovery/README.md.');
+    console.error('');
+    console.error('  The site could not be used as a brand source. Please provide brand assets manually');
+    console.error('  (logo SVG/PNG, hex colors, font names, program list) - see discovery/README.md.');
   }
 }
 
@@ -1307,11 +1317,19 @@ async function main() {
   } catch (e) {
     console.error(`Argument error: ${errMsg(e)}`);
     printUsage();
-    process.exit(1);
+    process.exit(2);
   }
   if (opts.help) {
     printUsage();
-    process.exit(0);
+    process.exitCode = 0;
+    return;
+  }
+
+  try {
+    ({ chromium } = require('playwright'));
+  } catch (e) {
+    console.error('Cannot load "playwright". Run `npm install` in the project root first.');
+    process.exit(1);
   }
 
   const startedAt = Date.now();
@@ -1359,7 +1377,7 @@ async function main() {
     setTimeout(() => process.exit(1), 2000).unref();
   }, RUNTIME_CAP_MS);
 
-  console.log(`Rendering ${opts.url} (timeout ${opts.timeout} ms)...`);
+  console.error(`Rendering ${opts.url} (timeout ${opts.timeout} ms)...`);
   try {
     browser = await chromium.launch({ headless: !opts.headed });
   } catch (e) {
@@ -1391,7 +1409,7 @@ async function main() {
     }
     const probe = nav.error ? null : await step('probe', () => probePage(page));
     [state.status, state.statusDetail] = classify(nav, probe);
-    console.log(`Status: ${state.status} - ${state.statusDetail}`);
+    console.error(`Status: ${state.status} - ${state.statusDetail}`);
 
     if (!nav.error) {
       // Artifacts are captured even for blocked pages (as evidence of the blocker).
@@ -1492,7 +1510,7 @@ async function main() {
   if (!out) return; // the hard timer already wrote outputs
   printSummary(state, out);
   const code = state.status === 'ok' ? 0 : state.status === 'error' ? 1 : 2;
-  process.exit(code);
+  process.exitCode = code;
 }
 
 main().catch((e) => {

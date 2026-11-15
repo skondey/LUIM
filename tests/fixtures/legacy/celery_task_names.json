@@ -1,0 +1,20 @@
+[
+  "auth.lockout_mail",
+  "auth.password_changed_mail",
+  "auth.registration_mail",
+  "auth.reset_mail",
+  "auth.verification_mail",
+  "billing.cancel_expired_approvals",
+  "billing.expire_entitlements",
+  "billing.monthly_cost_report",
+  "billing.process_event",
+  "billing.purge_webhook_events",
+  "branding.gc_assets",
+  "ddi_ai.scripts.generate_lesson_script",
+  "privacy.build_export",
+  "privacy.export_notice",
+  "privacy.purge_exports",
+  "privacy.retention_purge",
+  "privacy.run_deletions",
+  "security.alerts_tick"
+]

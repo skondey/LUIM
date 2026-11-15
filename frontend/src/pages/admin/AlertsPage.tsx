@@ -68,7 +68,7 @@ export default function AlertsPage() {
         lead="Security and cost alerts sent to Admins. Acknowledge an alert once it has been handled."
       />
       <div className="card space-y-4">
-        <label className="flex items-center gap-2 text-sm text-brand-ink">
+        <label className="flex items-center gap-2 text-sm text-fg">
           <input type="checkbox" checked={showAcknowledged} onChange={(e) => setShowAcknowledged(e.target.checked)} />
           Show acknowledged alerts
         </label>
@@ -84,7 +84,7 @@ export default function AlertsPage() {
             {alerts.map((a) => (
               <li key={a.id} className="space-y-1 border-b border-slate-200 pb-3 text-sm">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <SafeText className="font-semibold text-brand-ink" text={a.kind} />
+                  <SafeText className="font-semibold text-fg" text={a.kind} />
                   <SafeText className="text-slate-700" text={when(a.created_at)} />
                   <SafeText
                     className="text-slate-700"

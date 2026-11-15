@@ -1,0 +1,12 @@
+{
+  "algorithm": "HS256",
+  "epoch": 0,
+  "expires_at": "2027-03-01T09:15:00+00:00",
+  "issued_at": "2027-03-01T09:00:00+00:00",
+  "issuer": "ddi-ai",
+  "kid": "env-1",
+  "session_id": "c7340300-f04b-44dd-871e-8e1c8804abd0",
+  "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImVudi0xIiwidHlwIjoiSldUIn0.eyJzdWIiOiI1ZjBlN2MxYS0zYjJkLTRlOGYtOWE2MS0wMDAwMDAwMDAwYTEiLCJzaWQiOiJjNzM0MDMwMC1mMDRiLTQ0ZGQtODcxZS04ZTFjODgwNGFiZDAiLCJlcCI6MCwidHlwZSI6ImFjY2VzcyIsImlzcyI6ImRkaS1haSIsImlhdCI6MTgwMzg5MTYwMCwiZXhwIjoxODAzODkyNTAwLCJqdGkiOiI5OWVjNzBlMTg3NGY0Mjg1YTdjMWZiYjQyMmQ3OGQzZiJ9.V6aavgftt3mnwHopRei3F6e5MgQREbqk8IRvofZjO64",
+  "token_type": "access",
+  "user_id": "5f0e7c1a-3b2d-4e8f-9a61-0000000000a1"
+}

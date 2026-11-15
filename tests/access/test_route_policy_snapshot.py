@@ -3,7 +3,8 @@
 Builds the app like ``ddi_ai.api.app`` does (no database: test config, in-memory
 stores, no readiness checks), then checks that every route declares exactly one
 access Policy and that the method/path/policy table matches the committed
-snapshot. Record or refresh the snapshot with ``DDI_UPDATE_SNAPSHOT=1``.
+snapshot. Record or refresh the snapshot with ``LUIM_UPDATE_SNAPSHOT=1`` (the
+deprecated ``DDI_UPDATE_SNAPSHOT=1`` still works).
 """
 
 from __future__ import annotations
@@ -22,12 +23,13 @@ from ddi_ai.access.model import Policy  # noqa: E402
 from ddi_ai.access.registry import RouteEntry, check_route_policies, route_table  # noqa: E402
 from ddi_ai.api.app import build_app  # noqa: E402
 from ddi_ai.api.routers import ROUTERS  # noqa: E402
+from ddi_ai.config.env_names import read  # noqa: E402
 from tests.unit.api_helpers import make_config  # noqa: E402
 
 SNAPSHOT = Path(__file__).with_name("route_policies.snapshot.json")
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def app():
     return build_app(make_config(), environ={}, readiness_checks=[])
 
@@ -79,7 +81,7 @@ def _keyed(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 def test_route_policy_table_matches_snapshot(app) -> None:
     table = policy_table(app)
-    if os.environ.get("DDI_UPDATE_SNAPSHOT") == "1" or not SNAPSHOT.exists():
+    if read(os.environ, "UPDATE_SNAPSHOT") == "1" or not SNAPSHOT.exists():
         SNAPSHOT.write_text(json.dumps(table, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         pytest.skip("recorded snapshot; review and commit it")
 
@@ -93,5 +95,5 @@ def test_route_policy_table_matches_snapshot(app) -> None:
     lines += [f"~ {k}: {expected[k]} -> {actual[k]}" for k in changed]
     assert not lines, (
         "route policy table differs from tests/access/route_policies.snapshot.json "
-        "(rerun with DDI_UPDATE_SNAPSHOT=1 after review):\n" + "\n".join(lines)
+        "(rerun with LUIM_UPDATE_SNAPSHOT=1 after review):\n" + "\n".join(lines)
     )

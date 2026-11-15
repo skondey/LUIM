@@ -1,0 +1,10 @@
+{
+  "aad": "users.email.5f0e7c1a-3b2d-4e8f-9a61-0000000000d4",
+  "category": "email",
+  "ciphertext": "AVPXZcXha4ap1W506HnlCaIMdtY4Ds+MWxZMbtdksc3aVMDJIUOclmJ/joO6zL5RHVkC0hA=",
+  "column": "email",
+  "expected_plaintext": "legacy.user@example.test",
+  "row_id": "5f0e7c1a-3b2d-4e8f-9a61-0000000000d4",
+  "table": "users",
+  "wrapped_dek": "Af2D2zKKyc2IBPyKCRVqzcugP9MKT7vKyEg54XPEKZ6HbHGMoWbESkt/3vJSRXzGm28YaQfpvS97B/dfww=="
+}

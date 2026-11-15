@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { VOICE_CONSENT_KEY as STORAGE_KEY } from '../storage/keys';
 import { isConsentActive, type StoredConsent } from './validation';
 
 interface ConsentContextValue {
@@ -9,7 +10,6 @@ interface ConsentContextValue {
   clearConsent: () => void;
 }
 
-const STORAGE_KEY = 'ddi.voice.consent';
 const ConsentContext = createContext<ConsentContextValue | null>(null);
 
 function load(): StoredConsent | null {

@@ -113,11 +113,11 @@ export default function AccountPage() {
             );
           })}
           {submitError && (
-            <p role="alert" className="text-sm text-red-800">
+            <p role="alert" className="text-sm text-danger">
               {submitError}
             </p>
           )}
-          <p role="status" className="text-sm font-medium text-brand-navy">
+          <p role="status" className="text-sm font-medium text-fg">
             {done ? 'Password changed. Use the new password next time you sign in.' : ''}
           </p>
           <button type="submit" disabled={submitting} className="btn-primary">
@@ -132,7 +132,7 @@ export default function AccountPage() {
             </span>
             Sign out
           </h2>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-muted">
             Ends the session in this browser tab. Sessions on other devices expire on their own.
           </p>
           <button type="button" onClick={signOut} className="btn-secondary mt-4 w-full">

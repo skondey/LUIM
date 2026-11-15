@@ -25,7 +25,7 @@ export default function ProgressBar({ completed, total, label }: ProgressBarProp
         aria-valuetext={`${completed} of ${total} prompts recorded`}
         className="h-3 w-full overflow-hidden rounded bg-slate-200"
       >
-        <div className="h-full bg-brand-navy transition-[width]" style={{ width: `${pct}%` }} />
+        <div className="h-full bg-chrome transition-[width]" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );

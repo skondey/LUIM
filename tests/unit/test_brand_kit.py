@@ -25,7 +25,6 @@ from ddi_ai.brand.kit import (
     theme_for,
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
 NAVY = "#081a45"
 LIGHT = "#f4f7fc"
 
@@ -62,15 +61,6 @@ def test_brand_kit_has_confirmed_values(kit):
         assert name in kit.subject_themes
 
 
-def test_curated_courses_are_the_five_real_ones(kit):
-    data = json.loads((REPO_ROOT / "discovery" / "programs.json").read_text("utf-8"))
-    titles = [c["title"] for c in data["courses"]]
-    assert len(titles) == 5
-    assert "Search courses" not in titles and "Verify Certificate" not in titles
-    for course in data["courses"]:
-        assert course["theme"] == "technology"
-
-
 # Themes the five curated titles resolve to via classify_program.
 CURATED_THEMES = {
     "Cyber Security Protection and Monitoring": "technology",  # security
@@ -82,11 +72,10 @@ CURATED_THEMES = {
 
 
 def test_curated_course_themes_follow_research_domain(kit):
-    data = json.loads((REPO_ROOT / "discovery" / "programs.json").read_text("utf-8"))
-    for course in data["courses"]:
-        title = course["title"]
+    # The titles are the CURATED_THEMES keys: discovery/programs.json was deleted in task 10.6.
+    for title, expected_theme in CURATED_THEMES.items():
         expected = DOMAIN_TO_THEME[classify_program(title)]
-        assert theme_for(kit, None, title).name == expected == CURATED_THEMES[title], title
+        assert theme_for(kit, None, title).name == expected == expected_theme, title
 
 
 # --------------------------------------------------------------------------- #

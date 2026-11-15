@@ -312,7 +312,7 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
                 noise. Stay quiet while it runs.
               </p>
               {measuring && (
-                <p role="status" className="rounded-md bg-brand-surface px-3 py-2 text-brand-navy">
+                <p role="status" className="rounded-md bg-panel px-3 py-2 text-fg">
                   Measuring room noise. Stay silent for {PRE_ROLL_MS / 1000} seconds…
                 </p>
               )}
@@ -375,11 +375,11 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
           of audio overall.
         </p>
 
-        <div className="rounded-lg border border-slate-200 bg-brand-surface p-5">
+        <div className="rounded-lg border border-slate-200 bg-panel p-5">
           <p className="text-sm font-medium text-slate-600">
             Prompt {index + 1} of {PROMPTS.length}
           </p>
-          <p className="mt-2 font-heading text-2xl leading-snug text-brand-navy">{prompt.text}</p>
+          <p className="mt-2 font-heading text-2xl leading-snug text-fg">{prompt.text}</p>
           <p className="mt-2 text-sm text-slate-700">{prompt.direction}</p>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -484,7 +484,7 @@ export default function VoiceEnrollmentMicrophone({ consentId }: VoiceEnrollment
                     disabled={busy}
                     aria-current={i === index ? 'step' : undefined}
                     className={`w-full rounded-md border px-3 py-2 text-left text-sm ${
-                      i === index ? 'border-brand-navy bg-brand-navy text-white' : 'border-slate-300 bg-white'
+                      i === index ? 'border-field-border bg-chrome text-white' : 'border-slate-300 bg-white'
                     } disabled:cursor-not-allowed`}
                   >
                     <span className="font-semibold">Prompt {i + 1}</span>

@@ -324,9 +324,12 @@ class DemoExecutor:
         command_timeout: float = DEFAULT_COMMAND_TIMEOUT,
         stop_on_failure: bool = True,
         clock: Clock = _utc_now,
+        product_name: str | None = None,
     ) -> None:
         if typing_delay < 0 or max_wait_seconds <= 0 or command_timeout <= 0:
             raise ValueError("typing_delay must be >= 0; max_wait_seconds and command_timeout > 0")
+        # Product_Name for the truncation notice (Req 1.9). None: the Default_Branding name.
+        self.product_name = product_name
         self.manager = manager
         self.width = width
         self.height = height
@@ -335,6 +338,14 @@ class DemoExecutor:
         self.command_timeout = command_timeout
         self.stop_on_failure = stop_on_failure
         self.clock = clock
+
+    def _product_name(self) -> str:
+        """The name in the truncation notice: the run's Product_Name, else the Default_Branding's."""
+        if self.product_name is not None:
+            return self.product_name
+        from ddi_ai.branding.render import default_render_snapshot  # lazy: avoids an import cycle
+
+        return str(default_render_snapshot()["product_name"])
 
     def record(
         self, handle: SandboxHandle, commands: Sequence[str], *, title: str | None = None
@@ -374,7 +385,7 @@ class DemoExecutor:
                 if not output.endswith("\n"):
                     output += "\n"
                 if capture.truncated:
-                    output += "[output truncated by DDI-Ai]\n"
+                    output += f"[output truncated by {self._product_name()}]\n"
                 writer.output(t, _terminal_text(output))
             t += POST_OUTPUT_PAUSE
             writer.output(t, PROMPT)

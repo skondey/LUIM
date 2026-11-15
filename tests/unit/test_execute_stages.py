@@ -18,13 +18,24 @@ from ddi_ai.orchestrator.agent import DEFAULT_ENABLED_PHASES, OrchestratorAgent,
 from ddi_ai.orchestrator.state_manager import InMemoryStateManager
 from ddi_ai.orchestrator.phases import DeliverHandler, VerifyHandler
 from ddi_ai.orchestrator.stages import (
+    LABS_OFF_REASON,
     LessonStageRunner,
     StagePhaseError,
     demos_stage,
+    practice_exam_stage,
     run_items,
+    run_stage_names,
     videos_stage,
 )
 from ddi_ai.storage.files import LocalFileStorage
+from tests.unit.test_assessment_designer import FakeLLM
+
+KEYS_ENV = {"ANTHROPIC_API_KEY": "sk-ant-test-0123456789abcdef", "OPENAI_API_KEY": "sk-openai-test-0123456789abcdef"}
+
+
+async def _no_sleep_async(_delay: float) -> None:
+    return None
+
 
 SLUG = "docker-fundamentals"
 T0 = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
@@ -95,6 +106,7 @@ def test_stages_run_in_fixed_order(storage):
     calls: list[str] = []
     factories = {n: recorder(calls, n) for n in EXECUTE_STAGES}
     ctx = make_ctx()
+    ctx.run.params["certification"] = {"enabled": True}  # practice_exam runs only for certification runs
     LessonStageRunner(factories, storage_factory=lambda: storage, stages=list(reversed(EXECUTE_STAGES)))(ctx)
     assert calls == list(EXECUTE_STAGES)
     stages = ctx.state["execute"]["stages"]
@@ -136,7 +148,7 @@ def test_demos_stage_passes_llm_and_records_setup_cost(storage, monkeypatch):
         return llm
 
     class FakeEngineer:
-        def __init__(self, storage, *, sandbox_config=None, llm=None):
+        def __init__(self, storage, *, sandbox_config=None, llm=None, product_name=None):
             self.llm = llm
 
         async def build(self, slug, lesson_id):
@@ -388,3 +400,133 @@ def test_partial_run_blocks_publish_even_if_critic_allows(storage):
     pub = FakePublisher()
     DeliverHandler(lambda c, st: pub, storage_factory=lambda: storage)(ctx)
     assert pub.calls == [] and ctx.state["deliver"]["refused"] is True
+
+
+# ------------------------------------------------------------ run options
+
+
+def test_run_stage_names_follow_the_run_params():
+    base = [n for n in EXECUTE_STAGES if n != "practice_exam"]
+    assert run_stage_names(EXECUTE_STAGES, {}) == base  # no certification: practice_exam is not run
+    assert run_stage_names(EXECUTE_STAGES, {"certification": {"enabled": True}}) == list(EXECUTE_STAGES)
+    assert run_stage_names(EXECUTE_STAGES, {"certification": {"enabled": True}, "labs": False}) == [
+        "videos", "thumbnails", "assessments", "practice_exam", "widgets",
+    ]
+    # practice_exam is added after assessments even when the configured list leaves it out.
+    assert run_stage_names(["widgets"], {"certification": {"enabled": True}}) == ["practice_exam", "widgets"]
+
+
+def test_labs_off_skips_lab_stages_for_this_run_only(storage):
+    calls: list[str] = []
+    ctx = make_ctx()
+    ctx.run.params["labs"] = False
+    LessonStageRunner({n: recorder(calls, n) for n in EXECUTE_STAGES}, storage_factory=lambda: storage)(ctx)
+    assert calls == ["videos", "thumbnails", "assessments", "widgets"]
+    stages = ctx.state["execute"]["stages"]
+    assert stages["sandboxes"] == {"status": "skipped", "reason": LABS_OFF_REASON}
+    assert stages["demos"] == {"status": "skipped", "reason": LABS_OFF_REASON}
+    assert "sandboxes" in ctx.config.execute.stages  # the global config is untouched
+
+    calls.clear()
+    other = make_ctx()  # another run with labs left on
+    LessonStageRunner({n: recorder(calls, n) for n in EXECUTE_STAGES}, storage_factory=lambda: storage)(other)
+    assert calls[:2] == ["sandboxes", "demos"]
+
+
+def test_children_animation_is_recorded_and_reaches_the_videos_stage(storage, monkeypatch):
+    import ddi_ai.agents.video_producer as video_producer
+
+    produced: list[str] = []
+    animations: list[str | None] = []
+
+    class FakeProducer:
+        def __init__(self, storage, video_config, *, kit=None, branding=None):
+            pass
+
+        def produce(self, slug, lesson_id, *, force=False, animation=None):
+            produced.append(lesson_id)
+            animations.append(animation)
+            return SimpleNamespace(reused=False, warnings=[])
+
+    monkeypatch.setattr(video_producer, "VideoProducer", FakeProducer)
+    ctx = make_ctx()
+    ctx.run.params["children_animation"] = True
+    LessonStageRunner({"videos": videos_stage(ctx.config, ffmpeg_check=lambda c: None)},
+                      storage_factory=lambda: storage, stages=["videos"])(ctx)
+    assert ctx.state["execute"]["animation"] == "children"
+    result = ctx.state["execute"]["stages"]["videos"]
+    assert result["status"] == "ok" and result["animation"] == "children"
+    assert animations == ["children"] * len(LESSONS)  # the animation reaches each lesson's produce call
+    assert produced == list(LESSONS)
+
+
+def test_no_animation_style_without_children_animation(storage, monkeypatch):
+    import ddi_ai.agents.video_producer as video_producer
+
+    class FakeProducer:
+        def __init__(self, storage, video_config, *, kit=None):
+            pass
+
+        def produce(self, slug, lesson_id, *, force=False):
+            return SimpleNamespace(reused=True, warnings=[])
+
+    monkeypatch.setattr(video_producer, "VideoProducer", FakeProducer)
+    ctx = make_ctx()
+    LessonStageRunner({"videos": videos_stage(ctx.config, ffmpeg_check=lambda c: None)},
+                      storage_factory=lambda: storage, stages=["videos"])(ctx)
+    assert "animation" not in ctx.state["execute"]
+    assert "animation" not in ctx.state["execute"]["stages"]["videos"]
+
+
+# ------------------------------------------------------- practice exam stage
+
+
+def bank_reply(kwargs) -> str:
+    """Twelve single-choice questions, all on the course's only learning outcome (lo-01)."""
+    questions = [
+        {
+            "type": "multiple_choice", "stem": f"Which statement about containers is correct (item {n})?",
+            "options": ["Containers share the host kernel", "They are full virtual machines", "They need a GPU"],
+            "correct": ["Containers share the host kernel"], "explanation": "Containers share the kernel.",
+            "learning_outcome_id": "lo-01",
+        }
+        for n in range(12)
+    ]
+    return json.dumps({"questions": questions})
+
+
+def test_practice_exam_stage_writes_banks_and_one_timed_exam(storage, monkeypatch):
+    import ddi_ai.orchestrator.stages as stages_mod
+    from ddi_ai.assessment.models import PracticeExam
+    from ddi_ai.llm import LLMClient
+
+    fake = FakeLLM(bank_reply)
+    llm = LLMClient(load_config("test", env=KEYS_ENV), fake, sleep=_no_sleep_async)
+    monkeypatch.setattr(stages_mod, "_llm", lambda config, ctx, purpose: llm)
+    slug = SLUG
+
+    ctx = make_ctx()
+    ctx.run.params["certification"] = {"enabled": True, "exam_name": "Docker Associate"}
+    LessonStageRunner({"practice_exam": practice_exam_stage(ctx.config)}, storage_factory=lambda: storage,
+                      stages=["practice_exam"])(ctx)
+    result = ctx.state["execute"]["stages"]["practice_exam"]
+    assert result["status"] == "ok", result
+    assert set(result["items"]) == {f"s{n:02d}" for n in range(1, 8)}  # one bank per season
+    for n in range(1, 8):
+        assert storage.exists(f"courses/{slug}/assessments/question-bank-s{n:02d}.json")
+    exam = PracticeExam.from_json(storage.read_bytes(f"courses/{slug}/assessments/practice_exam.json"))
+    assert exam.title == "Docker Associate"
+    assert (exam.question_count, exam.pass_mark) == (20, 0.75)
+    assert len(exam.questions) == 20 and len({q.id for q in exam.questions}) == 20
+    assert all(q.learning_outcome_id == "lo-01" for q in exam.questions)
+    calls_after_first = len(fake.calls)
+
+    # Same inputs, no exam name: banks are reused (no LLM call), the exam takes the course title.
+    again = make_ctx()
+    again.run.params["certification"] = {"enabled": True}
+    LessonStageRunner({"practice_exam": practice_exam_stage(again.config)}, storage_factory=lambda: storage,
+                      stages=["practice_exam"])(again)
+    assert again.state["execute"]["stages"]["practice_exam"]["status"] == "ok"
+    assert len(fake.calls) == calls_after_first
+    exam = PracticeExam.from_json(storage.read_bytes(f"courses/{slug}/assessments/practice_exam.json"))
+    assert exam.title == "Docker Fundamentals"

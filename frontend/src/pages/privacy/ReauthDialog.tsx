@@ -131,7 +131,7 @@ export default function ReauthDialog({ open, onClose, onSuccess }: ReauthDialogP
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-navy/60 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-chrome/60 p-4">
       <div
         ref={dialogRef}
         role="dialog"
@@ -144,7 +144,7 @@ export default function ReauthDialog({ open, onClose, onSuccess }: ReauthDialogP
         <h2 id={titleId} className="section-title">
           Confirm it is you
         </h2>
-        <p id={descId} className="text-sm text-brand-navy">
+        <p id={descId} className="text-sm text-fg">
           Enter your password to continue. This confirmation lasts 5 minutes.
         </p>
         <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -192,13 +192,13 @@ export default function ReauthDialog({ open, onClose, onSuccess }: ReauthDialogP
                 setShowCode(true);
                 setFocusCode(true);
               }}
-              className="text-sm font-medium text-brand-navy underline"
+              className="text-sm font-medium text-fg underline"
             >
               I use two-factor authentication
             </button>
           )}
           {error && (
-            <p role="alert" className="text-sm text-red-800">
+            <p role="alert" className="text-sm text-danger">
               {error}
             </p>
           )}

@@ -1,12 +1,13 @@
-﻿# DDI-Ai local infrastructure
+﻿# LUIM local infrastructure
 # postgres: main database (courses, voice profiles, runs) + pgvector for AI search
 # redis:    fast in-memory store for job queues, run checkpoints, caching
 # Large files (videos, audio, thumbnails) are stored on disk in ./storage (STORAGE_BACKEND=local)
+# The database name, user and password stay "ddi_ai" (Internal_Identifier, see CHANGELOG.md).
 
 services:
   postgres:
     image: pgvector/pgvector:pg16
-    container_name: ddi-ai-postgres
+    container_name: luim-postgres
     environment:
       POSTGRES_DB: ddi_ai
       POSTGRES_USER: ddi_ai
@@ -23,7 +24,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: ddi-ai-redis
+    container_name: luim-redis
     command: ["redis-server", "--appendonly", "yes"]   # persist data to disk
     ports:
       - "127.0.0.1:6380:6379"   # host port 6380 (6379 is already used on this PC)

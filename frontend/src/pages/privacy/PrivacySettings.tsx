@@ -184,7 +184,7 @@ export default function PrivacySettings() {
       <section aria-labelledby="privacy-heading">
         <PageHero headingId="privacy-heading" eyebrow="Privacy" title="Account deletion requested" />
         <div className="card">
-          <p role="status" className="text-sm font-medium text-brand-navy">
+          <p role="status" className="text-sm font-medium text-fg">
             Your account deletion has been requested
           </p>
         </div>
@@ -208,10 +208,10 @@ export default function PrivacySettings() {
         <h2 id="privacy-categories" className="section-title">
           What we hold
         </h2>
-        {categories.kind === 'loading' && <p className="text-slate-600">Loading…</p>}
+        {categories.kind === 'loading' && <p className="text-muted">Loading…</p>}
         {categories.kind === 'error' && (
           <div className="space-y-3">
-            <p role="alert" className="text-sm text-red-800">
+            <p role="alert" className="text-sm text-danger">
               {categories.message}
             </p>
             <button type="button" onClick={() => void loadCategories()} className="btn-secondary">
@@ -220,19 +220,19 @@ export default function PrivacySettings() {
           </div>
         )}
         {categories.kind === 'ready' && categories.data.length === 0 && (
-          <p className="text-slate-600">No personal data categories are listed.</p>
+          <p className="text-muted">No personal data categories are listed.</p>
         )}
         {categories.kind === 'ready' && categories.data.length > 0 && (
           <ul aria-label="Data categories" className="space-y-3">
             {categories.data.map((c) => (
-              <li key={c.id} className="rounded-lg border border-brand-navy/20 p-3">
-                <p className="font-semibold text-brand-ink">
+              <li key={c.id} className="rounded-lg border border-line p-3">
+                <p className="font-semibold text-fg">
                   <SafeText text={c.label} />
                 </p>
-                <p className="text-sm text-slate-700">
+                <p className="text-sm text-fg">
                   Purpose: <SafeText text={c.purpose || 'Not stated'} />
                 </p>
-                <p className="text-sm text-slate-700">
+                <p className="text-sm text-fg">
                   Kept for: <SafeText text={c.retention || 'Not stated'} />
                 </p>
               </li>
@@ -246,7 +246,7 @@ export default function PrivacySettings() {
         <h2 id="privacy-export" className="section-title">
           Download your data
         </h2>
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-fg">
           We prepare an archive of your data. You can download it once it is ready, until it expires.
         </p>
         <button
@@ -261,16 +261,16 @@ export default function PrivacySettings() {
           <p className="field-hint">An export is already being prepared. You can request another once it finishes.</p>
         )}
         {exportError && (
-          <p role="alert" className="text-sm text-red-800">
+          <p role="alert" className="text-sm text-danger">
             <SafeText text={exportError} />
           </p>
         )}
-        <p role="status" className="text-sm font-medium text-brand-navy">
+        <p role="status" className="text-sm font-medium text-fg">
           {exportNotice}
         </p>
         {exports.kind === 'error' && (
           <div className="space-y-3">
-            <p role="alert" className="text-sm text-red-800">
+            <p role="alert" className="text-sm text-danger">
               {exports.message}
             </p>
             <button type="button" onClick={() => void loadExports()} className="btn-secondary">
@@ -281,9 +281,9 @@ export default function PrivacySettings() {
         {exports.kind === 'ready' && exports.data.exports.length > 0 && (
           <ul aria-label="Exports" className="space-y-3">
             {exports.data.exports.map((e) => (
-              <li key={e.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-brand-navy/20 p-3">
-                <div className="space-y-1 text-sm text-slate-700">
-                  <p className="font-semibold text-brand-ink">
+              <li key={e.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-line p-3">
+                <div className="space-y-1 text-sm text-fg">
+                  <p className="font-semibold text-fg">
                     <SafeText text={statusLabel(e.status)} />
                   </p>
                   <p>
@@ -316,16 +316,16 @@ export default function PrivacySettings() {
         <h2 id="privacy-delete" className="section-title">
           Delete your account
         </h2>
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-fg">
           Your account and personal data are deleted and you are signed out on every device.
         </p>
         {deletionInProgress ? (
-          <p role="status" className="text-sm font-medium text-brand-navy">
+          <p role="status" className="text-sm font-medium text-fg">
             Your account deletion has been requested
           </p>
         ) : (
           <>
-            <label className="flex items-center gap-2 text-sm font-medium text-brand-ink">
+            <label className="flex items-center gap-2 text-sm font-medium text-fg">
               <input type="checkbox" checked={confirmDelete} onChange={(e) => setConfirmDelete(e.target.checked)} />
               I understand this cannot be undone
             </label>
@@ -340,7 +340,7 @@ export default function PrivacySettings() {
           </>
         )}
         {deleteError && (
-          <p role="alert" className="text-sm text-red-800">
+          <p role="alert" className="text-sm text-danger">
             <SafeText text={deleteError} />
           </p>
         )}
@@ -352,16 +352,16 @@ export default function PrivacySettings() {
           <h2 id="privacy-cookies" className="section-title">
             Analytics cookies
           </h2>
-          <p className="text-sm text-slate-700">Withdraw your consent to analytics cookies at any time.</p>
+          <p className="text-sm text-fg">Withdraw your consent to analytics cookies at any time.</p>
           <button type="button" onClick={() => void onWithdrawConsent()} className="btn-secondary">
             Withdraw consent
           </button>
           {consentError && (
-            <p role="alert" className="text-sm text-red-800">
+            <p role="alert" className="text-sm text-danger">
               <SafeText text={consentError} />
             </p>
           )}
-          <p role="status" className="text-sm font-medium text-brand-navy">
+          <p role="status" className="text-sm font-medium text-fg">
             {consentNotice}
           </p>
         </section>

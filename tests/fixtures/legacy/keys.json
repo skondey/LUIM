@@ -1,0 +1,10 @@
+{
+  "_comment": "TEST-ONLY keys for scripts/gen_legacy_fixtures.py and the legacy compatibility tests. These values are fake and never valid in production. The production secrets check (security/secrets_check.py) rejects every value listed under keys as a placeholder.",
+  "keys": {
+    "data_kek": "test-only-data-kek-0123456789abcdef",
+    "index_key": "test-only-index-key-0123456789abcdef",
+    "signing_key": "test-only-signing-key-0123456789abcdef",
+    "jwt_secret": "test-only-jwt-secret-0123456789abcdef",
+    "secret_key": "test-only-secret-key-0123456789abcdef"
+  }
+}

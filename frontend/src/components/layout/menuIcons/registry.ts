@@ -1,37 +1,51 @@
 /**
- * Menu_Icon registry: one glyph and one Brand_Kit fill per Sidebar navigation item (Req 14.1, 14.2).
+ * Menu_Icon registry: one glyph and one fill per Sidebar navigation item (Req 14.1, 14.2, design Part F).
  *
  * `scripts/check-menu-icons.mjs` (CI) reads this file as text. Keep its format:
  *  - one `import { XGlyph } from './glyphs/<name>';` line per glyph (<name> is the CREDITS.json `icon`);
  *  - one registry entry per line between the `menu-icons:registry` markers, written as
  *    `'<nav-item-id>': { glyph: XGlyph, fill: ['<brand key>', '<brand key>'] },`.
  * The checker fails on any line inside the markers it cannot parse.
+ *
+ * Fills use three Brand_Kit keys: `colors.accent`, `subject_themes.default.accent_2` and
+ * `colors.text_on_dark`. Within one Sidebar section every item uses a different single key or
+ * two-stop combination of them, so no two tiles in a section look the same.
  */
 import type { BrandColorKey } from './brandTokens';
-import { DashboardGlyph } from './glyphs/dashboard';
+import { AwardGlyph } from './glyphs/award';
+import { BookmarkGlyph } from './glyphs/bookmark';
+import { CompassGlyph } from './glyphs/compass';
+import { GearGlyph } from './glyphs/gear';
+import { HomeGlyph } from './glyphs/home';
 import { MicrophoneGlyph } from './glyphs/microphone';
 import { PadlockGlyph } from './glyphs/padlock';
+import { PaletteGlyph } from './glyphs/palette';
 import { PencilGlyph } from './glyphs/pencil';
-import { PlusCircleGlyph } from './glyphs/plus-circle';
 import { PulseGlyph } from './glyphs/pulse';
 import { ShieldCheckGlyph } from './glyphs/shield-check';
+import { SparkleGlyph } from './glyphs/sparkle';
+import { StackGlyph } from './glyphs/stack';
 import type { GlyphComponent } from './glyphs/types';
 import { UploadTrayGlyph } from './glyphs/upload-tray';
-import { UserGlyph } from './glyphs/user';
 import { VoiceUserGlyph } from './glyphs/voice-user';
 
-/** Stable ids for Sidebar navigation items; `NavItem.id` in navigation.ts uses these. */
+/** Sidebar navigation item ids that have a Menu_Icon. */
 export const NAV_ITEM_IDS = [
-  'courses-dashboard',
-  'new-program',
+  'home',
+  'create-course',
+  'my-learning',
+  'explore',
+  'certificates',
+  'saved',
+  'settings',
   'runs',
   'consent',
   'upload-recording',
   'record-microphone',
   'voice-profiles',
   'edit-program',
-  'my-profile',
-  'account-security',
+  'admin-console',
+  'org-branding',
 ] as const;
 
 export type NavItemId = (typeof NAV_ITEM_IDS)[number];
@@ -44,16 +58,21 @@ export interface MenuIconSpec {
 
 export const MENU_ICONS: Readonly<Record<NavItemId, MenuIconSpec>> = {
   // menu-icons:registry:start
-  'courses-dashboard': { glyph: DashboardGlyph, fill: ['colors.accent', 'logo_colors.gold'] },
-  'new-program': { glyph: PlusCircleGlyph, fill: ['subject_themes.science.accent', 'subject_themes.health.accent_2'] },
-  'runs': { glyph: PulseGlyph, fill: ['subject_themes.technology.accent', 'subject_themes.science.accent_2'] },
-  'consent': { glyph: ShieldCheckGlyph, fill: ['subject_themes.mathematics.accent', 'subject_themes.psychology.accent_2'] },
-  'upload-recording': { glyph: UploadTrayGlyph, fill: ['subject_themes.language.accent_2', 'subject_themes.technology.accent'] },
-  'record-microphone': { glyph: MicrophoneGlyph, fill: ['subject_themes.arts.accent', 'subject_themes.trades.accent'] },
-  'voice-profiles': { glyph: VoiceUserGlyph, fill: ['subject_themes.engineering.accent', 'subject_themes.arts.accent_2'] },
-  'edit-program': { glyph: PencilGlyph, fill: ['subject_themes.trades.accent_2', 'subject_themes.trades.accent'] },
-  'my-profile': { glyph: UserGlyph, fill: ['subject_themes.law.accent_2', 'logo_colors.gold'] },
-  'account-security': { glyph: PadlockGlyph, fill: ['subject_themes.science.accent', 'subject_themes.science.accent_2'] },
+  'home': { glyph: HomeGlyph, fill: ['colors.accent'] },
+  'create-course': { glyph: SparkleGlyph, fill: ['subject_themes.default.accent_2'] },
+  'my-learning': { glyph: StackGlyph, fill: ['colors.text_on_dark'] },
+  'explore': { glyph: CompassGlyph, fill: ['colors.accent', 'subject_themes.default.accent_2'] },
+  'certificates': { glyph: AwardGlyph, fill: ['subject_themes.default.accent_2', 'colors.accent'] },
+  'saved': { glyph: BookmarkGlyph, fill: ['colors.accent', 'colors.text_on_dark'] },
+  'settings': { glyph: GearGlyph, fill: ['colors.text_on_dark', 'colors.accent'] },
+  'runs': { glyph: PulseGlyph, fill: ['subject_themes.default.accent_2'] },
+  'consent': { glyph: ShieldCheckGlyph, fill: ['colors.text_on_dark'] },
+  'upload-recording': { glyph: UploadTrayGlyph, fill: ['colors.accent', 'subject_themes.default.accent_2'] },
+  'record-microphone': { glyph: MicrophoneGlyph, fill: ['subject_themes.default.accent_2', 'colors.text_on_dark'] },
+  'voice-profiles': { glyph: VoiceUserGlyph, fill: ['colors.text_on_dark', 'subject_themes.default.accent_2'] },
+  'edit-program': { glyph: PencilGlyph, fill: ['subject_themes.default.accent_2', 'colors.accent'] },
+  'admin-console': { glyph: PadlockGlyph, fill: ['colors.accent'] },
+  'org-branding': { glyph: PaletteGlyph, fill: ['colors.accent', 'colors.text_on_dark'] },
   // menu-icons:registry:end
 };
 

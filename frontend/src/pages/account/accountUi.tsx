@@ -84,13 +84,13 @@ export function RecoveryCodesPanel({ codes, onDone, doneLabel = 'Continue' }: { 
       <h2 id="recovery-title" className="section-title">
         Your recovery codes
       </h2>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-fg">
         Each code signs you in once if you lose your authenticator. Store them somewhere safe. This is the only time
         they are shown.
       </p>
       <ul aria-label="Recovery codes" className="grid max-w-md grid-cols-2 gap-2 font-mono text-sm">
         {codes.map((code) => (
-          <li key={code} className="rounded-lg border border-brand-navy/20 bg-brand-surface px-3 py-1.5 text-brand-ink">
+          <li key={code} className="rounded-lg border border-line bg-panel px-3 py-1.5 text-fg">
             {code}
           </li>
         ))}
@@ -99,11 +99,11 @@ export function RecoveryCodesPanel({ codes, onDone, doneLabel = 'Continue' }: { 
         <button type="button" onClick={onCopy} className="btn-secondary">
           Copy codes
         </button>
-        <span role="status" className="text-sm text-slate-700">
+        <span role="status" className="text-sm text-fg">
           {copyState === 'copied' ? 'Copied to the clipboard.' : copyState === 'failed' ? 'Copy failed. Select and copy the codes manually.' : ''}
         </span>
       </div>
-      <label className="flex items-center gap-2 text-sm font-medium text-brand-ink">
+      <label className="flex items-center gap-2 text-sm font-medium text-fg">
         <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
         I have saved these codes
       </label>

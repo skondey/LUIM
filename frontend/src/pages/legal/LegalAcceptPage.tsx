@@ -76,16 +76,16 @@ export default function LegalAcceptPage() {
 
   return (
     <LegalShell>
-      <h1 className="font-heading text-2xl font-semibold text-brand-navy">Review updated terms</h1>
+      <h1 className="font-heading text-2xl font-semibold text-fg">Review updated terms</h1>
       {state.kind === 'loading' && (
-        <p role="status" className="mt-4 text-slate-600">
+        <p role="status" className="mt-4 text-muted">
           Loading…
         </p>
       )}
       {state.kind === 'signed-out' && (
         <p role="alert" className="mt-4">
           Sign in to review the updated documents.{' '}
-          <Link to={`/sign-in?next=${encodeURIComponent('/legal/accept')}`} className="font-medium text-brand-navy underline">
+          <Link to={`/sign-in?next=${encodeURIComponent('/legal/accept')}`} className="font-medium text-fg underline">
             Sign in
           </Link>
         </p>
@@ -98,7 +98,7 @@ export default function LegalAcceptPage() {
       {state.kind === 'ready' && pending.length === 0 && (
         <div className="mt-4">
           <p role="status">There is nothing to accept.</p>
-          <Link to={target} className="mt-4 inline-block font-medium text-brand-navy underline">
+          <Link to={target} className="mt-4 inline-block font-medium text-fg underline">
             Continue
           </Link>
         </div>
@@ -128,7 +128,7 @@ export default function LegalAcceptPage() {
                     to={legalHref(doc)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-medium text-brand-navy underline"
+                    className="font-medium text-fg underline"
                   >
                     Read the {title}
                   </Link>
@@ -137,14 +137,14 @@ export default function LegalAcceptPage() {
             })}
           </ul>
           {submitError && (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-danger">
               {submitError}
             </p>
           )}
           <button
             type="submit"
             disabled={!allTicked || submitting}
-            className="rounded bg-brand-navy px-4 py-2 font-medium text-white hover:bg-brand-navy/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold disabled:opacity-60"
+            className="rounded bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60"
           >
             {submitting ? 'Saving…' : 'Accept'}
           </button>

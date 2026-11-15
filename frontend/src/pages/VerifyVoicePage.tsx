@@ -279,7 +279,7 @@ export default function VerifyVoicePage() {
 
   return (
     <div className="space-y-6">
-      <Link to={profilePath} className="text-sm text-brand-navy hover:underline">
+      <Link to={profilePath} className="text-sm text-fg hover:underline">
         ← Back to voice profile
       </Link>
       <header>
@@ -330,7 +330,7 @@ export default function VerifyVoicePage() {
             </div>
           )}
           {attestationMode && (
-            <section aria-labelledby="attest-h" className="card space-y-4 border-2 border-brand-gold">
+            <section aria-labelledby="attest-h" className="card space-y-4 border-2 border-accent">
               <h2 id="attest-h" className="text-xl">
                 Activate my voice
               </h2>
@@ -431,13 +431,13 @@ export default function VerifyVoicePage() {
                 {busy === 'challenge' ? 'Getting phrase…' : 'Get phrase'}
               </button>
             ) : (
-              <div className="space-y-3 rounded-lg border border-slate-200 bg-brand-surface p-5">
+              <div className="space-y-3 rounded-lg border border-slate-200 bg-panel p-5">
                 <p className="text-sm font-medium text-slate-600">Read this aloud, exactly as written:</p>
                 <p
                   ref={phraseRef}
                   tabIndex={-1}
                   lang="en"
-                  className="font-heading text-3xl leading-relaxed text-brand-navy focus:outline-none sm:text-4xl"
+                  className="font-heading text-3xl leading-relaxed text-fg focus:outline-none sm:text-4xl"
                 >
                   {challenge.phrase}
                 </p>
@@ -546,7 +546,7 @@ function LiveFlow({ collapsed, children }: { collapsed: boolean; children: React
   if (!collapsed) return <>{children}</>;
   return (
     <details className="rounded-lg border border-slate-200 bg-white p-4">
-      <summary className="cursor-pointer font-semibold text-brand-navy">Verify with a live phrase instead</summary>
+      <summary className="cursor-pointer font-semibold text-fg">Verify with a live phrase instead</summary>
       <div className="mt-4 space-y-6">{children}</div>
     </details>
   );

@@ -39,7 +39,7 @@ logger = logging.getLogger(__name__)
 
 ICONS_DIR = REPO_ROOT / "assets" / "icons"
 MANIFEST = "icons.json"
-BADGE_LICENCE = "generated text badge (DDI-Ai; brand-kit colours; no third-party artwork)"
+BADGE_LICENCE = "generated text badge (LUIM; brand-kit colours; no third-party artwork)"
 
 # tool -> command words / keywords that identify it (checked in this order).
 TOOLS: dict[str, tuple[str, ...]] = {
@@ -211,9 +211,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--size", type=int, default=256)
     args = parser.parse_args(list(argv) if argv is not None else None)
     from ddi_ai.brand.kit import load_brand_kit
+    from ddi_ai.branding.render import default_render_snapshot, kit_from_snapshot
     from ddi_ai.video_pipeline.slides import SlideStyle, ensure_contrast
 
-    style = SlideStyle.from_kit(load_brand_kit(), domain="software")
+    # A standalone CLI has no run: the badges use the Default_Branding render fields (Req 32.4).
+    base = load_brand_kit()
+    style = SlideStyle.from_kit(kit_from_snapshot(default_render_snapshot(base_kit=base), base), domain="software")
     text_color, _ = ensure_contrast(style.background, style.accent)
     for tool in TOOLS:
         target = ICONS_DIR / f"{tool}.png"

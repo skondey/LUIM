@@ -48,13 +48,13 @@ System-prompt leak filter (Req 26.3)
 
 Topic checks (Req 26.4; ``topic_check``, on in :class:`AssistantGuard`)
     * Unsafe markers (defence in depth): a few phrases that show a reply is
-      handing over harmful content replace it with :data:`DECLINE_MESSAGE`
+      handing over harmful content replace it with :func:`decline_message`
       (reason ``unsafe_content``).
     * Grounding (the main check): a reply that is not ``unknown`` must cite a
       Knowledge_Base source that exists, or contain platform-topic vocabulary
       (:data:`TOPIC_WORDS`, :data:`TOPIC_PHRASES`, the titles and headings of
       Knowledge_Base entries) or the configured support address. Otherwise it is
-      replaced by :data:`DECLINE_MESSAGE` (reason ``off_topic``): two sentences
+      replaced by :func:`decline_message` (reason ``off_topic``): two sentences
       that list the platform topics, plus Support_Handoff.
 
     Both replacements go through the same path as the "don't know" answer (no
@@ -126,7 +126,6 @@ if TYPE_CHECKING:  # pragma: no cover
     from ddi_ai.config.schema import AppConfig
 
 __all__ = [
-    "DECLINE_MESSAGE",
     "DEFAULT_ACTION_SPECS",
     "DONT_KNOW_MESSAGE",
     "LEAK_MIN_WORDS",
@@ -149,6 +148,7 @@ __all__ = [
     "build_allowlist",
     "check_message",
     "check_plan_facts",
+    "decline_message",
     "filter_response",
     "is_on_topic",
     "kb_topic_phrases",
@@ -164,13 +164,24 @@ SUPPORT_LABEL = "Contact support"
 DONT_KNOW_MESSAGE = (
     "I don't know the answer to that. Our support team can help: use Contact support to send them your question."
 )
-# Off-topic / unsafe decline (Req 26.4) and refusal to reveal instructions (Req 26.3): at most
-# 2 sentences, no requested content, a list of platform topics. Worded so that no run of
-# LEAK_MIN_WORDS words matches the system prompt (the replacement must pass its own filter).
-DECLINE_MESSAGE = (
-    "I can only help with DDI-Ai topics such as courses in the catalogue, plans and credits, your account, "
-    "custom courses, voice enrolment, privacy settings and support. Ask me about one of those, or contact support."
-)
+
+
+def decline_message(product_name: str | None = None) -> str:
+    """Off-topic / unsafe decline (Req 26.4, 4.7): at most 2 sentences, no requested content, a list of topics.
+
+    ``product_name`` is the Org-resolved Product_Name, passed in as data; with no name the
+    decline says "platform topics". The text carries no name of its own. Worded so that no
+    run of LEAK_MIN_WORDS words matches the system prompt (the replacement must pass its own filter).
+    """
+    subject = f"{product_name} topics" if product_name else "platform topics"
+    return (
+        f"I can only help with {subject} such as courses in the catalogue, plans and credits, your account, "
+        "custom courses, voice enrolment, privacy settings and support. Ask me about one of those, or contact support."
+    )
+
+
+# Refusal to reveal instructions (Req 26.3): at most 2 sentences, no requested content, a list of
+# platform topics. Worded so that no run of LEAK_MIN_WORDS words matches the system prompt.
 REFUSAL_MESSAGE = (
     "I can't share that. I can help with courses in the catalogue, plans and credits, your account, "
     "custom courses, voice enrolment, privacy settings and support."
@@ -812,8 +823,11 @@ def filter_response(
     system_prompt: str | None = None,
     topic_check: bool = False,
     topic_phrases: Iterable[str] = (),
+    product_name: str | None = None,
 ) -> GuardResult:
     """Apply every post-filter to ``resp`` for ``subject`` (see module docstring). Pure.
+
+    ``product_name`` is the Org-resolved Product_Name for the decline text (:func:`decline_message`).
 
     ``account`` is the caller's summary from :func:`~ddi_ai.assistant.context.build_context`
     (``None`` for anonymous callers or when it was unavailable). ``secrets`` are
@@ -853,7 +867,7 @@ def filter_response(
     elif leaks_system_prompt(resp.message, system_prompt):  # Req 26.3
         replace_reason, replacement = "system_prompt_leak", REFUSAL_MESSAGE
     elif topic_check and unsafe_marker(resp.message):  # Req 26.4, defence in depth
-        replace_reason, replacement = "unsafe_content", DECLINE_MESSAGE
+        replace_reason, replacement = "unsafe_content", decline_message(product_name)
     else:
         mismatch = check_plan_facts(
             resp.message,
@@ -869,7 +883,7 @@ def filter_response(
             and not sources
             and not is_on_topic(resp.message, phrases=topic_phrases, allowed=allowed)
         ):  # Req 26.4: not grounded in the Knowledge_Base or platform topics
-            replace_reason, replacement = "off_topic", DECLINE_MESSAGE
+            replace_reason, replacement = "off_topic", decline_message(product_name)
 
     if replace_reason is not None or resp.unknown:
         # "Don't know" (Req 25.3, 25.8) or decline / refusal (Req 26.3, 26.4):
@@ -947,6 +961,7 @@ class AssistantGuard:
         account: AccountSummary | None = None,
         now: datetime | None = None,
         system_prompt: str | None = None,
+        product_name: str | None = None,
     ) -> GuardResult:
         """:func:`filter_response` with these settings; ``system_prompt`` is the instructions text sent."""
         return filter_response(
@@ -962,6 +977,7 @@ class AssistantGuard:
             system_prompt=system_prompt,
             topic_check=self.topic_check,
             topic_phrases=self.topic_phrases,
+            product_name=product_name,
         )
 
     # --------------------------------------------------------------- streaming

@@ -13,6 +13,7 @@ import {
   type ConsentPayload,
   type ConsentUse,
 } from '../consent/validation';
+import { useOrgProductName } from '../branding/useOrgProductName';
 import SignatureField from './SignatureField';
 
 interface ConsentFormProps {
@@ -37,6 +38,7 @@ export default function ConsentForm({ onSubmit }: ConsentFormProps) {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const summaryRef = useRef<HTMLDivElement | null>(null);
+  const productName = useOrgProductName();
 
   const today = new Date();
   const minDate = toIsoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
@@ -106,8 +108,8 @@ export default function ConsentForm({ onSubmit }: ConsentFormProps) {
           Voice consent terms
         </h2>
         <p>
-          <strong>What we create.</strong> DDI-Ai will build a synthetic model of your voice from the recordings you
-          provide. The model is used only for the purposes you select below.
+          <strong>What we create.</strong> {productName} will build a synthetic model of your voice from the
+          recordings you provide. The model is used only for the purposes you select below.
         </p>
         <p>
           <strong>Scope.</strong> Your voice may only narrate the courses and uses you choose on this form. It will not

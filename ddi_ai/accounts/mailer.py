@@ -214,6 +214,7 @@ class SmtpMailer:
             section.from_address,
             username=username.get_secret_value() if username is not None else None,
             password=password.get_secret_value() if password is not None else None,
+            require_tls=section.require_tls,
             **kwargs,
         )
 

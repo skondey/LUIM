@@ -3,10 +3,7 @@
  * Keys are scoped by user id so two accounts on one browser do not share defaults.
  * Every accessor tolerates a missing/blocked storage (private mode, tests) and returns null.
  */
-
-const PREFIX = 'ddi-ai.pref';
-
-export const prefKey = (name: string, userId?: string | null) => `${PREFIX}.${name}.${userId || 'anon'}`;
+import { prefKey } from '../storage/keys';
 
 function storage(): Storage | null {
   try {
@@ -62,14 +59,11 @@ export function setDisplayName(userId: string | null | undefined, name: string |
   write(prefKey('display_name', userId), name ? name.trim().slice(0, 80) || null : null);
 }
 
+/** Display name used until the user saves one: the email's local part, cut to 80 code points (Req 20.3). */
 export function fallbackDisplayName(email: string | undefined | null): string {
   if (!email) return '';
   const local = email.split('@')[0] ?? '';
-  return local
-    .split(/[._-]+/)
-    .filter(Boolean)
-    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
-    .join(' ');
+  return Array.from(local).slice(0, 80).join('');
 }
 
 /** Run id from a path like /runs/<id> (null for anything else). */

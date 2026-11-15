@@ -19,6 +19,12 @@ Flow
        purpose and retention from ``docs/privacy/pii_inventory.yaml``). Voice
        recordings are added under ``voice_recordings/`` when a recording reader
        (:class:`~ddi_ai.voice_engine.encryption.VoiceVault`) is given.
+       ``learning.json`` (Lesson_Completions with times, Learning_Events, completion dates,
+       Saved_List, Weekly_Goal and the decrypted Milestone_Text) and ``branding.json`` (the
+       stored User_Branding_Override and the user's Brand_Asset rows) cover the
+       luim-rebrand-and-custom-branding data; the user's Brand_Asset files are added under
+       ``brand_assets/`` (Req 15.9, 17.8, 24.12). ``practice_exam_runs.json`` holds the user's
+       Exam_Runs (ids, composition, timings, status, score and per-question results; the table holds no answers).
     3. The ZIP is encrypted with the Envelope ``export`` data key, AAD
        :func:`export_aad`, and stored at :func:`export_file_key` =
        ``private/exports/{id}.zip.enc`` (``storage/private/exports/...`` on disk;
@@ -65,18 +71,23 @@ from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol, runtime_checkable
 
+from ddi_ai.compat.legacy_names import EXPORT_ARCHIVE_FORMAT
+from ddi_ai.config.schema import DEFAULT_APP_NAME
 from ddi_ai.security.audit import ANONYMOUS_ACTOR, AuditEntry
 from ddi_ai.security.crypto import DecryptionError, Envelope, aad
 from ddi_ai.security.egress import (
     ASSISTANT_CONVERSATIONS,
+    BRANDING_OVERRIDES,
     CONSENT_RECORDS,
     EMAIL_ADDRESSES,
     IP_ADDRESSES,
+    LEARNING_RECORDS,
     NAMES,
     PAYMENT_PROVIDER_IDS,
     PII_CATEGORIES,
     PII_CATEGORY_LABELS,
     SUPPORT_MESSAGES,
+    USER_BRAND_ASSETS,
     VOICE_RECORDINGS,
 )
 
@@ -84,6 +95,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from celery import Celery
 
     from ddi_ai.accounts.mailer import Mailer
+    from ddi_ai.branding.names import ProductNameSource
     from ddi_ai.security.anomaly import AnomalyDetector
     from ddi_ai.storage.files import FileStorage
 
@@ -95,7 +107,10 @@ __all__ = [
     "ACTION_EXPORT_PURGED",
     "ACTION_EXPORT_REQUESTED",
     "ARCHIVE_FILES",
+    "BRANDING_EXPORT_TABLES",
+    "BRAND_ASSETS_DIR",
     "BUILD_TASK_NAME",
+    "LEARNING_EXPORT_TABLES",
     "DOWNLOAD_WINDOW",
     "EXPORT_CATEGORY",
     "EXPORT_KEY_PREFIX",
@@ -136,7 +151,7 @@ EXPORT_CATEGORY = "export"  # Envelope data key of the archive
 EXPORT_KEY_PREFIX = "private/exports/"  # FileStorage key prefix (locations.store_privacy_exports)
 EXPORT_SUFFIX = ".zip.enc"
 DOWNLOAD_WINDOW = timedelta(days=7)  # Req 21.7
-ARCHIVE_FORMAT = "ddi-ai-export"
+ARCHIVE_FORMAT = EXPORT_ARCHIVE_FORMAT
 ARCHIVE_VERSION = 1
 
 # Envelope categories of the fields this module decrypts (same values as the writers).
@@ -200,8 +215,35 @@ ARCHIVE_FILES: Mapping[str, tuple[str, tuple[str, ...]]] = {
     ),
     "privacy_requests.json": ("Export and deletion requests", ()),
     "audit_log.json": ("Audit_Log entries about the account", (IP_ADDRESSES,)),
+    # luim-rebrand-and-custom-branding (design Part E "Privacy"; Req 15.9, 17.8, 24.12).
+    "learning.json": (
+        "Learning records: lesson completions with times, learning events, course completion dates, "
+        "saved courses, weekly goal and milestone text",
+        (LEARNING_RECORDS,),
+    ),
+    "practice_exam_runs.json": (
+        "Practice exam runs: question ids, composition, timings, status, score and per-question results (no answers)",
+        (LEARNING_RECORDS,),
+    ),
+    "branding.json": (
+        "Your branding override and the brand images you uploaded (files under brand_assets/)",
+        (BRANDING_OVERRIDES, USER_BRAND_ASSETS),
+    ),
 }
 RECORDINGS_DIR = "voice_recordings/"
+BRAND_ASSETS_DIR = "brand_assets/"
+
+# Tables each new archive file is built from (checked against the PII markers in tests).
+LEARNING_EXPORT_TABLES: tuple[str, ...] = (
+    "lesson_completions",
+    "learning_events",
+    "course_completions",
+    "saved_courses",
+    "learner_goals",
+    "practice_exam_runs",  # migration 0013; written to practice_exam_runs.json
+)
+BRANDING_EXPORT_TABLES: tuple[str, ...] = ("user_branding_override", "brand_assets")
+BRAND_ASSET_KEY_PREFIX = "branding/assets/"  # ddi_ai.branding.assets.STORAGE_PREFIX
 
 EXCLUDED_FROM_ARCHIVE: tuple[str, ...] = (
     "password hash",
@@ -583,6 +625,15 @@ class UserData:
     conversations: list[dict[str, Any]] = field(default_factory=list)  # each with "messages"
     support_requests: list[dict[str, Any]] = field(default_factory=list)
     audit_entries: list[dict[str, Any]] = field(default_factory=list)
+    # Learning records and branding (luim-rebrand-and-custom-branding, migration 0012).
+    lesson_completions: list[dict[str, Any]] = field(default_factory=list)
+    learning_events: list[dict[str, Any]] = field(default_factory=list)
+    course_completions: list[dict[str, Any]] = field(default_factory=list)
+    saved_courses: list[dict[str, Any]] = field(default_factory=list)
+    learner_goal: dict[str, Any] | None = None  # milestone_text_ct still encrypted
+    branding_override: dict[str, Any] | None = None
+    brand_assets: list[dict[str, Any]] = field(default_factory=list)  # owner_kind 'user' rows only
+    practice_exam_runs: list[dict[str, Any]] = field(default_factory=list)  # practice_exam_runs rows
 
 
 @runtime_checkable
@@ -662,6 +713,46 @@ RUN_COLUMNS: tuple[str, ...] = (
 )
 
 
+LESSON_COMPLETION_COLUMNS: tuple[str, ...] = ("course_slug", "lesson_id", "completed_at")
+LEARNING_EVENT_COLUMNS: tuple[str, ...] = ("id", "kind", "course_slug", "lesson_id", "season", "occurred_at")
+COURSE_COMPLETION_COLUMNS: tuple[str, ...] = ("course_slug", "completed_on", "recorded_at")
+SAVED_COURSE_COLUMNS: tuple[str, ...] = ("course_slug", "saved_at")
+LEARNER_GOAL_COLUMNS: tuple[str, ...] = ("user_id", "weekly_goal", "milestone_text_ct", "updated_at")
+# practice_exam_runs (migration 0013) holds no answers, so every column is exported as stored.
+PRACTICE_EXAM_RUN_COLUMNS: tuple[str, ...] = (
+    "id",
+    "course_slug",
+    "question_ids",
+    "kept_question_ids",
+    "new_question_ids",
+    "previous_run_id",
+    "count",
+    "pass_mark",
+    "started_at",
+    "status",
+    "submitted_at",
+    "earned",
+    "total",
+    "passed",
+    "results",
+)
+BRANDING_OVERRIDE_COLUMNS: tuple[str, ...] = ("values", "version", "updated_at")
+# storage_key is read to add the file; it is not written to branding.json.
+BRAND_ASSET_COLUMNS: tuple[str, ...] = (
+    "id",
+    "role",
+    "format",
+    "width",
+    "height",
+    "byte_size",
+    "sha256",
+    "rep_color",
+    "opaque",
+    "storage_key",
+    "created_at",
+)
+
+
 def _pick(row: Mapping[str, Any], columns: Iterable[str]) -> dict[str, Any]:
     return {c: copy.deepcopy(row.get(c)) for c in columns}
 
@@ -691,11 +782,24 @@ class InMemoryExportDataSource:
         self.conversations: list[dict[str, Any]] = []
         self.messages: list[dict[str, Any]] = []
         self.support_requests: list[dict[str, Any]] = []
+        # luim-rebrand-and-custom-branding rows (user_id / owner_user_id = the owner).
+        self.lesson_completions: list[dict[str, Any]] = []
+        self.learning_events: list[dict[str, Any]] = []
+        self.course_completions: list[dict[str, Any]] = []
+        self.saved_courses: list[dict[str, Any]] = []
+        self.learner_goals: list[dict[str, Any]] = []
+        self.branding_overrides: list[dict[str, Any]] = []
+        self.brand_assets: list[dict[str, Any]] = []  # owner_kind, owner_user_id, ...
+        self.practice_exam_runs: list[dict[str, Any]] = []  # user_id = the owner
         self.audit = audit
 
     @staticmethod
     def _owned(rows: Iterable[Mapping[str, Any]], user_id: uuid.UUID, key: str = "user_id") -> list[dict[str, Any]]:
         return [copy.deepcopy(dict(r)) for r in rows if r.get(key) == user_id]
+
+    @staticmethod
+    def _same_user(value: object, user_id: uuid.UUID) -> bool:
+        return value is not None and str(value) == str(user_id)
 
     async def collect(self, user_id: uuid.UUID) -> UserData:
         user = self.users.get(user_id)
@@ -756,7 +860,31 @@ class InMemoryExportDataSource:
             conversations=conversations,
             support_requests=self._owned(self.support_requests, user_id),
             audit_entries=audit_entries,
+            **self._learning_and_branding(user_id),
         )
+
+    def _learning_and_branding(self, user_id: uuid.UUID) -> dict[str, Any]:
+        def owned(rows: Iterable[Mapping[str, Any]], columns: Iterable[str], key: str = "user_id") -> list[dict[str, Any]]:
+            cols = tuple(columns)
+            return [_pick(r, cols) for r in rows if self._same_user(r.get(key), user_id)]
+
+        goals = owned(self.learner_goals, LEARNER_GOAL_COLUMNS)
+        overrides = owned(self.branding_overrides, BRANDING_OVERRIDE_COLUMNS)
+        assets = [
+            _pick(r, BRAND_ASSET_COLUMNS)
+            for r in self.brand_assets
+            if r.get("owner_kind") == "user" and self._same_user(r.get("owner_user_id"), user_id)
+        ]
+        return {
+            "lesson_completions": owned(self.lesson_completions, LESSON_COMPLETION_COLUMNS),
+            "learning_events": owned(self.learning_events, LEARNING_EVENT_COLUMNS),
+            "course_completions": owned(self.course_completions, COURSE_COMPLETION_COLUMNS),
+            "saved_courses": owned(self.saved_courses, SAVED_COURSE_COLUMNS),
+            "learner_goal": goals[0] if goals else None,
+            "branding_override": overrides[0] if overrides else None,
+            "brand_assets": assets,
+            "practice_exam_runs": owned(self.practice_exam_runs, PRACTICE_EXAM_RUN_COLUMNS),
+        }
 
     async def email_ciphertext(self, user_id: uuid.UUID) -> bytes | None:
         user = self.users.get(user_id)
@@ -961,6 +1089,68 @@ class SqlExportDataSource:
                 for conv in conversations:
                     conv["messages"] = by_conv.get(conv["id"], [])
             data.conversations = conversations
+
+            # Learning records and branding (migration 0012), same snapshot.
+            completions = tb.LessonCompletion.__table__
+            events = tb.LearningEvent.__table__
+            course_done = tb.CourseCompletion.__table__
+            saved = tb.SavedCourse.__table__
+            goals = tb.LearnerGoal.__table__
+            override = tb.UserBrandingOverride.__table__
+            assets = tb.BrandAsset.__table__
+            data.lesson_completions = maps(
+                await ex(
+                    select(*(completions.c[c] for c in LESSON_COMPLETION_COLUMNS))
+                    .where(completions.c.user_id == user_id)
+                    .order_by(completions.c.completed_at, completions.c.course_slug, completions.c.lesson_id)
+                )
+            )
+            data.learning_events = maps(
+                await ex(
+                    select(*(events.c[c] for c in LEARNING_EVENT_COLUMNS))
+                    .where(events.c.user_id == user_id)
+                    .order_by(events.c.occurred_at, events.c.id)
+                )
+            )
+            data.course_completions = maps(
+                await ex(
+                    select(*(course_done.c[c] for c in COURSE_COMPLETION_COLUMNS))
+                    .where(course_done.c.user_id == user_id)
+                    .order_by(course_done.c.completed_on, course_done.c.course_slug)
+                )
+            )
+            data.saved_courses = maps(
+                await ex(
+                    select(*(saved.c[c] for c in SAVED_COURSE_COLUMNS))
+                    .where(saved.c.user_id == user_id)
+                    .order_by(saved.c.saved_at, saved.c.course_slug)
+                )
+            )
+            goal_rows = maps(
+                await ex(select(*(goals.c[c] for c in LEARNER_GOAL_COLUMNS)).where(goals.c.user_id == user_id))
+            )
+            data.learner_goal = goal_rows[0] if goal_rows else None
+            override_rows = maps(
+                await ex(
+                    select(*(override.c[c] for c in BRANDING_OVERRIDE_COLUMNS)).where(override.c.user_id == user_id)
+                )
+            )
+            data.branding_override = override_rows[0] if override_rows else None
+            data.brand_assets = maps(
+                await ex(
+                    select(*(assets.c[c] for c in BRAND_ASSET_COLUMNS))
+                    .where(assets.c.owner_kind == "user", assets.c.owner_user_id == user_id)
+                    .order_by(assets.c.created_at, assets.c.id)
+                )
+            )
+            exam_runs = tb.PracticeExamRun.__table__
+            data.practice_exam_runs = maps(
+                await ex(
+                    select(*(exam_runs.c[c] for c in PRACTICE_EXAM_RUN_COLUMNS))
+                    .where(exam_runs.c.user_id == user_id)
+                    .order_by(exam_runs.c.started_at, exam_runs.c.id)
+                )
+            )
         for entry in data.audit_entries:
             if entry.get("source_ip") is not None:
                 entry["source_ip"] = str(entry["source_ip"])
@@ -1216,6 +1406,83 @@ def _recordings(
     return listing, files, failures
 
 
+@runtime_checkable
+class AssetReader(Protocol):
+    """Reads Brand_Asset files (the private :class:`~ddi_ai.storage.files.FileStorage`)."""
+
+    def read_bytes(self, key: str) -> bytes: ...
+
+
+def _learning(data: UserData, dec: _Decryptor, user_id: uuid.UUID) -> dict[str, Any]:
+    """``learning.json``: completions, events, completion dates, saved list, goal and milestone text."""
+    goal = data.learner_goal
+    goals: dict[str, Any] | None = None
+    if goal is not None:
+        goals = {
+            "weekly_goal": goal.get("weekly_goal"),
+            # AAD learner_goals.milestone_text_ct.<user_id>, the owner's id (ddi_ai.learning.service).
+            "milestone_text": dec.text(
+                PROFILE_KEY, goal.get("milestone_text_ct"), "learner_goals", "milestone_text_ct", user_id
+            ),
+            "updated_at": goal.get("updated_at"),
+        }
+    return {
+        "lesson_completions": [_pick(r, LESSON_COMPLETION_COLUMNS) for r in data.lesson_completions],
+        "learning_events": [_pick(r, LEARNING_EVENT_COLUMNS) for r in data.learning_events],
+        "course_completions": [_pick(r, COURSE_COMPLETION_COLUMNS) for r in data.course_completions],
+        "saved_courses": [_pick(r, SAVED_COURSE_COLUMNS) for r in data.saved_courses],
+        "goals": goals,
+    }
+
+
+def _asset_archive_path(row: Mapping[str, Any]) -> tuple[str, str] | None:
+    """``(storage key, archive path)`` of a user Brand_Asset, or ``None`` for an unexpected key."""
+    key = row.get("storage_key")
+    try:
+        asset_id = str(uuid.UUID(str(row.get("id"))))
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(key, str) or not key.startswith(BRAND_ASSET_KEY_PREFIX):
+        return None
+    name = key[len(BRAND_ASSET_KEY_PREFIX):]
+    stem, dot, ext = name.partition(".")
+    if stem != asset_id or not dot or ext not in ("png", "jpg", "jpeg", "webp"):
+        return None
+    return key, f"{BRAND_ASSETS_DIR}{asset_id}.{ext}"
+
+
+def _branding(data: UserData, reader: AssetReader | None) -> tuple[dict[str, Any], dict[str, bytes], int]:
+    """``branding.json`` (override and asset metadata), the asset files by archive path, failures."""
+    files: dict[str, bytes] = {}
+    failures = 0
+    assets: list[dict[str, Any]] = []
+    for row in data.brand_assets:
+        entry = {c: row.get(c) for c in BRAND_ASSET_COLUMNS if c != "storage_key"}
+        for name in ("sha256", "rep_color"):
+            if isinstance(entry.get(name), str):
+                entry[name] = entry[name].strip()
+        paths = _asset_archive_path(row)
+        included = False
+        if paths is not None and reader is not None:
+            key, path = paths
+            try:
+                files[path] = reader.read_bytes(key)
+                included = True
+            except Exception as exc:  # noqa: BLE001 - missing file, storage error: listed as not included
+                logger.warning("brand asset not added to an export (%s)", type(exc).__name__)
+        if not included:
+            failures += 1
+        entry["file"] = paths[1] if paths is not None else None
+        entry["included"] = included
+        assets.append(entry)
+    override = data.branding_override
+    body = {
+        "override": None if override is None else _pick(override, BRANDING_OVERRIDE_COLUMNS),
+        "assets": assets,
+    }
+    return body, files, failures
+
+
 def _dump(value: Any) -> bytes:
     return json.dumps(_plain(value), ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
 
@@ -1229,14 +1496,22 @@ def build_archive(
     privacy_requests: Sequence[ExportRequest] = (),
     recordings: RecordingReader | None = None,
     inventory: Mapping[str, Mapping[str, Any]] | None = None,
+    brand_assets: AssetReader | None = None,
 ) -> tuple[bytes, dict[str, int]]:
-    """The ZIP bytes for ``request.user_id`` and counts for the audit entry (no content)."""
+    """The ZIP bytes for ``request.user_id`` and counts for the audit entry (no content).
+
+    ``brand_assets`` reads the user's Brand_Asset files, which are added under
+    :data:`BRAND_ASSETS_DIR`; a file that cannot be read is listed with ``included: false``
+    and counted in ``unavailable_fields``.
+    """
     user_id = request.user_id
     dec = _Decryptor(envelope)
     support = _support(data, dec)
     audit_view = _audit_entries(data, user_id)
     rec_listing, rec_files, rec_failures = _recordings(data, recordings)
     profiles = [{**p, "recordings": rec_listing.get(p.get("id"), [])} for p in data.voice_profiles]
+    branding_view, asset_files, asset_failures = _branding(data, brand_assets)
+    rec_failures += asset_failures
 
     contents: dict[str, Any] = {
         "profile.json": _profile(data, dec),
@@ -1260,6 +1535,9 @@ def build_archive(
             for r in privacy_requests
         ],
         "audit_log.json": audit_view,
+        "learning.json": _learning(data, dec, user_id),
+        "practice_exam_runs.json": [_pick(r, PRACTICE_EXAM_RUN_COLUMNS) for r in data.practice_exam_runs],
+        "branding.json": branding_view,
     }
 
     inv = inventory or {}
@@ -1269,6 +1547,8 @@ def build_archive(
             files_by_category[c].append(name)
     if rec_files:
         files_by_category[VOICE_RECORDINGS].append(RECORDINGS_DIR)
+    if asset_files:
+        files_by_category[USER_BRAND_ASSETS].append(BRAND_ASSETS_DIR)
     categories = [
         {
             "id": c,
@@ -1299,6 +1579,7 @@ def build_archive(
             for name, v in contents.items()
         },
         "voice_recording_files": sorted(rec_files),
+        "brand_asset_files": sorted(asset_files),
         "unavailable_fields": dec.failures + rec_failures,
         "excluded": list(EXCLUDED_FROM_ARCHIVE),
     }
@@ -1319,8 +1600,10 @@ def build_archive(
             put(name, _dump(value))
         for path in sorted(rec_files):
             put(path, rec_files[path])
+        for path in sorted(asset_files):
+            put(path, asset_files[path])
     stats = {
-        "files": len(contents) + 2 + len(rec_files),
+        "files": len(contents) + 2 + len(rec_files) + len(asset_files),
         "unavailable_fields": dec.failures + rec_failures,
         "audit_entries": len(audit_view),
         "conversations": len(contents["assistant_conversations.json"]),
@@ -1392,7 +1675,9 @@ class ExportService:
         detector: AnomalyDetector | None = None,
         recordings: RecordingReader | None = None,
         inventory: Mapping[str, Mapping[str, Any]] | None = None,
-        app_name: str = "DDI-Ai",
+        brand_assets: AssetReader | None = None,
+        app_name: str = DEFAULT_APP_NAME,
+        product_name: ProductNameSource | None = None,
         base_url: str = DEFAULT_BASE_URL,
         clock: Clock = _utc_now,
         download_window: timedelta = DOWNLOAD_WINDOW,
@@ -1408,8 +1693,12 @@ class ExportService:
         self.queue = queue
         self.detector = detector
         self.recordings = recordings
+        # Brand_Asset files live in the same private file storage (ddi_ai.branding.assets).
+        self.brand_assets = brand_assets if brand_assets is not None else storage
         self.inventory = inventory if inventory is not None else load_inventory()
         self.app_name = app_name
+        # Org-resolved Product_Name for the export notice (Req 1.7); app_name when absent.
+        self.product_name = product_name
         self.base_url = base_url.rstrip("/")
         self.clock = clock
         self.download_window = download_window
@@ -1512,6 +1801,7 @@ class ExportService:
                 privacy_requests=history,
                 recordings=self.recordings,
                 inventory=self.inventory,
+                brand_assets=self.brand_assets,
             )
             blob = self.envelope.encrypt(EXPORT_CATEGORY, archive, export_aad(key))
             await asyncio.to_thread(self.storage.save, key, blob)
@@ -1572,11 +1862,12 @@ class ExportService:
             return "skipped:no_address"
         expires = request.expires_at(self.download_window)
         days = max(1, int(self.download_window.total_seconds() // 86400))
+        name = self.app_name if self.product_name is None else await self.product_name()
         message = render_message(
             NOTICE_TEMPLATE,
             address,
             {
-                "app_name": self.app_name,
+                "app_name": name,
                 "privacy_url": f"{self.base_url}{PRIVACY_SETTINGS_PATH}",
                 "days": days,
                 "expires_on": expires.astimezone(UTC).strftime("%Y-%m-%d %H:%M") if expires else "",
@@ -1683,6 +1974,7 @@ async def _run_with_db(job: Callable[[ExportService], Awaitable[Any]]) -> Any:
     from sqlalchemy.pool import NullPool
 
     from ddi_ai.accounts.mailer import MailerUnavailable, build_mailer
+    from ddi_ai.branding.names import worker_product_name
     from ddi_ai.config.loader import load_config
     from ddi_ai.config.settings import get_settings
     from ddi_ai.db.session import to_sqlalchemy_url
@@ -1719,6 +2011,7 @@ async def _run_with_db(job: Callable[[ExportService], Awaitable[Any]]) -> Any:
             mailer=mailer,
             recordings=VoiceVault(storage, envelope),
             app_name=config.app.name,
+            product_name=worker_product_name(config, maker),
             base_url=base_url_from_config(config),
         )
         return await job(service)

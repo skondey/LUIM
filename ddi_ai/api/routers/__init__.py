@@ -17,14 +17,19 @@ from ddi_ai.api.routers import (
     assistant,
     auth,
     billing,
+    branding,
     catalogue,
     courses,
+    learning,
     legal,
     me,
     media,
+    practice_exam,
     privacy,
     programs,
+    quiz_grading,
     runs,
+    search,
     voice,
     voice_upload,
     voice_verification,
@@ -40,6 +45,8 @@ ROUTERS: tuple[APIRouter, ...] = (
     courses.router,
     runs.router,
     programs.router,  # paid-access task 10.7 (Program_Builder estimate, start, approval)
+    practice_exam.router,  # luim task 7.1 (practice-exam runs)
+    quiz_grading.router,  # luim task 7.2 (server-side quiz grading)
     voice.router,
     voice_upload.router,  # task 31.2
     voice_verification.router,  # live verification, Req 11.2
@@ -47,6 +54,9 @@ ROUTERS: tuple[APIRouter, ...] = (
     legal.router,  # paid-access task 13.7
     assistant.router,  # paid-access task 14.9
     admin.router,  # paid-access task 11.7
+    branding.router,  # luim task 4.1 (Org_Branding, overrides, Brand_Assets)
+    learning.router,  # luim task 5.7 (completions, events, stats, Saved_List, goals, Certificates)
+    search.router,  # luim task 5.7 (header Search_Box)
 )
 
 __all__ = [
@@ -56,14 +66,19 @@ __all__ = [
     "assistant",
     "auth",
     "billing",
+    "branding",
     "catalogue",
     "courses",
+    "learning",
     "legal",
     "me",
     "media",
+    "practice_exam",
     "privacy",
     "programs",
+    "quiz_grading",
     "runs",
+    "search",
     "voice",
     "voice_upload",
     "voice_verification",

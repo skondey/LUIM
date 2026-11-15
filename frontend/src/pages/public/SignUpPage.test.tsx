@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BrandingContext, contextFrom } from '../../branding/brandingContext';
+import { BRANDING_ASSET_PATH } from '../../branding/snapshot';
+import { testDefaultSnapshot } from '../../test/defaultFixture';
 import SignUpPage from './SignUpPage';
 
 function res(status: number, body?: unknown) {
@@ -89,6 +92,31 @@ describe('SignUpPage', () => {
     const call = fetchMock.mock.calls.find(([url]) => url === '/api/auth/register');
     const sent = JSON.parse(String((call?.[1] as RequestInit).body));
     expect(sent).toEqual({ email: 'ada@example.com', password: 'short', display_name: 'Ada' });
+  });
+
+  it('puts the Org Product_Name in the heading and the Logo, with its alt text, above it', () => {
+    const base = testDefaultSnapshot();
+    if (base === null) throw new Error('The test Default_Branding fixture is not valid.');
+    const snapshot = {
+      ...base,
+      values: {
+        ...base.values,
+        product_name: 'Acme Learning',
+        logo: { kind: 'asset', url: `${BRANDING_ASSET_PATH}org-logo.png` },
+        logo_alt: 'Acme logo',
+      },
+    };
+    fetchMock.mockImplementation(async () => res(200, LEGAL));
+    const noop = async () => undefined;
+    render(
+      <BrandingContext.Provider value={contextFrom(snapshot, 'ready', { refresh: noop, applyEffective: () => false })}>
+        <MemoryRouter initialEntries={['/sign-up']}>
+          <SignUpPage />
+        </MemoryRouter>
+      </BrandingContext.Provider>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Create your Acme Learning account' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Acme logo' })).toBeTruthy();
   });
 
   it('sends the legal versions when both boxes are ticked and goes to verify-pending', async () => {

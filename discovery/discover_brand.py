@@ -1,19 +1,40 @@
 ﻿import asyncio
 import json
-from playwright.async_api import async_playwright
+import sys
+from urllib.parse import urlsplit
 
-async def discover_brand():
+USAGE = "usage: python discovery/discover_brand.py <url>\n  url: absolute http or https URL to render (required, first argument)"
+
+
+def validate_url(raw: str) -> str | None:
+    """Return ``raw`` when it is an absolute http(s) URL with a host, otherwise None."""
+    if any(ch.isspace() or ord(ch) < 0x20 for ch in raw):
+        return None
+    try:
+        parts = urlsplit(raw)
+        _ = parts.port  # raises ValueError for a malformed port
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    return raw
+
+
+async def discover_brand(url: str):
+    # Imported here, after the URL check in __main__, so a usage error never loads Playwright.
+    from playwright.async_api import async_playwright
+
     async with async_playwright() as p:
         browser = await p.chromium.launch()
-        page = await p.new_page()
-        
+        page = await browser.new_page()
+
         try:
-            print("Navigating to desertdiamondinc.com...")
-            await page.goto("https://desertdiamondinc.com", wait_until="networkidle", timeout=30000)
-            
+            print(f"Navigating to {url}...", file=sys.stderr)
+            await page.goto(url, wait_until="networkidle", timeout=30000)
+
             # Wait for JavaScript to render
             await page.wait_for_timeout(3000)
-            
+
             # Extract brand information
             brand_data = await page.evaluate("""() => {
                 const computedStyles = window.getComputedStyle(document.body);
@@ -33,7 +54,7 @@ async def discover_brand():
                     description: document.querySelector('meta[name="description"]')?.content || null
                 };
             }""")
-            
+
             # Extract program list
             programs_data = await page.evaluate("""() => {
                 const programs = [];
@@ -42,7 +63,7 @@ async def discover_brand():
                     '[class*="course"], [class*="program"], [class*="series"], ' +
                     'article, .card, [data-program], [data-course]'
                 );
-                
+
                 programElements.forEach(el => {
                     const title = el.querySelector('h1, h2, h3, h4, [class*="title"]')?.textContent?.trim();
                     const description = el.querySelector('p, [class*="desc"]')?.textContent?.trim();
@@ -50,33 +71,30 @@ async def discover_brand():
                         programs.push({ title, description: description?.substring(0, 200) || null });
                     }
                 });
-                
+
                 return programs;
             }""")
-            
+
             # Take a screenshot
             await page.screenshot(path="discovery/homepage.png", full_page=True)
-            
-            # Save brand data
-            with open("discovery/brand.json", "w") as f:
-                json.dump(brand_data, f, indent=2)
-            
-            # Save programs data
-            with open("discovery/programs.json", "w") as f:
-                json.dump({"programs": programs_data}, f, indent=2)
-            
-            print(f"✓ Brand data extracted: {len(brand_data)} fields")
-            print(f"✓ Programs found: {len(programs_data)}")
-            print(f"✓ Screenshot saved: discovery/homepage.png")
-            print(f"✓ Data saved: brand.json, programs.json")
-            
+
+            # The extracted data goes to stdout. This script writes no brand or program file.
+            print(json.dumps({"brand": brand_data, "programs": programs_data}, indent=2, ensure_ascii=False))
+
+            print(f"✓ Brand data extracted: {len(brand_data)} fields", file=sys.stderr)
+            print(f"✓ Programs found: {len(programs_data)}", file=sys.stderr)
+            print("✓ Screenshot saved: discovery/homepage.png", file=sys.stderr)
+
             return True
-            
+
         except Exception as e:
-            print(f"✗ Error: {str(e)}")
+            print(f"✗ Error: {str(e)}", file=sys.stderr)
             return False
         finally:
             await browser.close()
 
 if __name__ == "__main__":
-    asyncio.run(discover_brand())
+    if len(sys.argv) != 2 or validate_url(sys.argv[1]) is None:
+        print(USAGE, file=sys.stderr)
+        sys.exit(2)
+    asyncio.run(discover_brand(sys.argv[1]))

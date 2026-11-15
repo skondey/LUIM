@@ -23,7 +23,7 @@ Safety:
 Like the terminal demos, nothing is staged: a failing step is recorded as a
 failure (the video up to that point is kept) and the lesson gets flagged.
 
-Setup (Playwright is optional; the rest of DDI-Ai works without it)::
+Setup (Playwright is optional; the rest of LUIM works without it)::
 
     pip install playwright==1.64.0
     python -m playwright install chromium

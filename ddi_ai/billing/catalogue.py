@@ -104,6 +104,7 @@ __all__ = [
     "my_course_view",
     "preview_assets",
     "preview_lesson_ids",
+    "preview_lessons",
     "public_summary",
     "select_my_courses",
     "truncate_summary",
@@ -402,6 +403,19 @@ def preview_lesson_ids(entry: CatalogueEntry) -> tuple[str, ...]:
     return tuple(seen)
 
 
+def preview_lessons(entry: CatalogueEntry, lesson_ids: Iterable[str]) -> list[dict[str, str]]:
+    """``[{id, title}]`` of ``lesson_ids`` in that order; titles as plain text (``""`` when absent).
+
+    The course outline's purchase prompt links these Preview_Lessons (luim Req 13.6, 13.8).
+    """
+    titles: dict[str, str] = {}
+    for lesson in _lessons(entry.course.course_json):
+        lid = lesson.get("id")
+        if isinstance(lid, str) and lid not in titles:
+            titles[lid] = _clean(lesson.get("title"))
+    return [{"id": lid, "title": titles.get(lid, "")} for lid in lesson_ids]
+
+
 def preview_assets(entry: CatalogueEntry) -> frozenset[str]:
     """Course-relative paths of the Preview_Lessons' videos and captions (Req 7.10)."""
     ids = set(preview_lesson_ids(entry))
@@ -481,7 +495,13 @@ class MyCourses:
         return {
             "courses": [my_course_view(e) for e in self.courses],
             "previews": [
-                {"slug": e.slug, "title": e.course.title, "lesson_ids": list(ids)} for e, ids in self.previews
+                {
+                    "slug": e.slug,
+                    "title": e.course.title,
+                    "lesson_ids": list(ids),
+                    "lessons": preview_lessons(e, ids),  # luim task 5.7 (Req 13.6, 13.8)
+                }
+                for e, ids in self.previews
             ],
         }
 

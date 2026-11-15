@@ -38,12 +38,12 @@ export default function MyCoursesPage() {
 
       <div className="mt-6">
         {state.kind === 'loading' && (
-          <p role="status" className="text-slate-700">
+          <p role="status" className="text-fg">
             Loading your courses…
           </p>
         )}
         {state.kind === 'error' && (
-          <div role="alert" className="flex items-center gap-4 text-red-700">
+          <div role="alert" className="flex items-center gap-4 text-danger">
             <span>Your courses could not be loaded.</span>
             <button type="button" onClick={load} className={PRIMARY_BUTTON_CLASS}>
               Try again
@@ -52,7 +52,7 @@ export default function MyCoursesPage() {
         )}
 
         {ready && ready.courses.length === 0 && (
-          <p className="text-slate-700">
+          <p className="text-fg">
             <span>{NO_COURSES_MESSAGE}</span>{' '}
             <Link to="/catalogue" className={SECONDARY_LINK_CLASS}>
               Browse the catalogue
@@ -61,17 +61,17 @@ export default function MyCoursesPage() {
         )}
 
         {ready && ready.courses.length > 0 && (
-          <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {ready.courses.map((course) => (
               <li key={course.slug} className={CARD_CLASS}>
-                <p className="text-xs uppercase text-slate-500">{course.kind === 'custom' ? 'Custom course' : 'Catalogue course'}</p>
-                <h2 className="mt-1 font-heading text-lg font-semibold text-brand-navy">
+                <p className="text-xs uppercase text-muted">{course.kind === 'custom' ? 'Custom course' : 'Catalogue course'}</p>
+                <h2 className="mt-1 font-heading text-lg font-semibold text-fg">
                   <Link to={courseHref(course.slug)} className="hover:underline">
                     <SafeText text={course.title} />
                   </Link>
                 </h2>
-                <SafeText as="p" text={course.summary} className="mt-2 text-sm text-slate-700" />
-                <p className="mt-3 text-sm text-slate-700">
+                <SafeText as="p" text={course.summary} className="mt-2 text-sm text-fg" />
+                <p className="mt-3 text-sm text-fg">
                   {plural(course.lesson_count, 'lesson', 'lessons')} · {plural(course.duration_minutes, 'minute', 'minutes')}
                 </p>
               </li>
@@ -81,12 +81,12 @@ export default function MyCoursesPage() {
 
         {previews.length > 0 && (
           <section aria-labelledby="previews-heading" className="mt-8">
-            <h2 id="previews-heading" className="mb-4 font-heading text-xl font-semibold text-brand-navy">
+            <h2 id="previews-heading" className="mb-4 font-heading text-xl font-semibold text-fg">
               Preview lessons
             </h2>
             <ul className="space-y-2">
               {previews.map((preview) => (
-                <li key={preview.slug} className="text-slate-700">
+                <li key={preview.slug} className="text-fg">
                   <Link to={courseHref(preview.slug)} className={SECONDARY_LINK_CLASS}>
                     <SafeText text={preview.title} />
                   </Link>{' '}

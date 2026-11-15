@@ -37,7 +37,7 @@ export default function VerifyPendingPage() {
 
   return (
     <AuthShell title="Check your email">
-      <p className="mb-4 text-sm text-slate-800">
+      <p className="mb-4 text-sm text-fg">
         We sent a verification link to your email address. Open it to finish setting up your account.
       </p>
       <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -56,7 +56,7 @@ export default function VerifyPendingPage() {
           {submitting ? 'Sending…' : 'Resend verification email'}
         </button>
       </form>
-      <p className="mt-6 text-center text-sm text-slate-700">
+      <p className="mt-6 text-center text-sm text-fg">
         <Link to="/sign-in" className={LINK_CLASS}>
           Back to sign in
         </Link>

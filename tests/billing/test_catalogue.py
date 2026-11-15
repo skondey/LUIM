@@ -226,7 +226,14 @@ async def test_expired_or_revoked_entitlements_drop_the_course(service: Catalogu
 
 async def test_previews_of_listed_courses_the_user_does_not_have(service: CatalogueService) -> None:
     body = (await service.my_courses(ALICE, [])).body()
-    assert body["previews"] == [{"slug": "docker", "title": "Docker", "lesson_ids": ["s01e01"]}]  # s09e09 absent
+    assert body["previews"] == [  # s09e09 absent
+        {
+            "slug": "docker",
+            "title": "Docker",
+            "lesson_ids": ["s01e01"],
+            "lessons": [{"id": "s01e01", "title": "Lesson 1"}],  # luim task 5.7 (Req 13.6)
+        }
+    ]
     have = (await service.my_courses(ALICE, [ent(Scope.course("docker"))])).body()
     assert have["previews"] == []
 

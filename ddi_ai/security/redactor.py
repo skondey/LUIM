@@ -21,6 +21,9 @@ What is masked (Req 20.3, 15.7, 27.5):
   values included, Req 6.2), MFA and recovery codes, cookies, authorization
   headers, API keys and webhook/other secrets, in ``key=value`` /
   ``key: value`` / JSON / repr text and in structured fields
+* Display_Name and Milestone_Text values (keys such as ``display_name``,
+  ``displayName``, ``milestone_text``); an unquoted free-text value runs to the
+  end of its line, as header values do, because names contain spaces
 * bearer tokens, JWTs, credentials in URLs and well-known API key shapes
 * card-like numbers: 13-19 digits, optionally separated by spaces or hyphens
 * phone numbers: 7-15 digits ignoring spaces, hyphens, dots, parentheses and a
@@ -83,6 +86,10 @@ _KEY_FRAGMENTS: tuple[str, ...] = (
     "sessionid",
     "csrf",
     "bearer",
+    # Personal text the dashboard stores (luim design Data Models, Req 24.9): values under
+    # keys such as ``display_name`` / ``displayName`` / ``milestone_text_ct`` / ``milestoneText``.
+    "displayname",
+    "milestonetext",
 )
 # Short names matched only as whole key segments ("otp" must not hit "footprint").
 _KEY_WORDS: frozenset[str] = frozenset({"otp", "totp", "pwd", "jwt", "kek", "dek", "dsn"})
@@ -95,6 +102,10 @@ _TOKEN_COUNT_RE = re.compile(
 # Header-style keys whose unquoted value runs to the end of the line
 # (``Authorization: Bearer x``, ``Cookie: a=1; b=2``).
 _HEADER_KEYS: frozenset[str] = frozenset({"authorization", "proxyauthorization", "cookie", "setcookie"})
+# Free-text personal values may contain spaces (``display_name=Ada Lovelace``), so an unquoted
+# value under a key containing one of these fragments also runs to the end of the line
+# (luim Property 44, Req 24.9). Display_Name and Milestone_Text never contain line breaks.
+_LINE_VALUE_FRAGMENTS: tuple[str, ...] = ("displayname", "milestonetext")
 _SEGMENT_RE = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9]")
 
@@ -170,6 +181,11 @@ PHONE_RE = re.compile(r"(?<![\w.+\-])[+(]?[0-9](?:[ .\-()]{0,2}[0-9])*(?!\w)", r
 _DECIMAL_RE = re.compile(r"[0-9]+\.[0-9]+")
 _MIN_PHONE_DIGITS = 7
 
+# %-style placeholders (``%s``, ``%d``, ``%(name)s``, ``%%``), captured so a split keeps them.
+_PLACEHOLDER_SPLIT_RE = re.compile(r"(%(?:\([^)]*\))?[-#0 +]*(?:\d+|\*)?(?:\.(?:\d+|\*))?[diouxXeEfFgGcrsa%])")
+# Loggers whose formatter reads ``record.args`` (uvicorn's AccessFormatter unpacks five of them).
+ARGS_READ_BY_FORMATTER: frozenset[str] = frozenset({"uvicorn.access"})
+
 
 # ------------------------------------------------------------- text passes
 
@@ -239,7 +255,8 @@ def _redact_key_values(text: str) -> str:
         key_end = match.end()
         out.append(text[pos:key_end])
         if is_sensitive_key(match.group("key")):
-            header = _compact(match.group("key")) in _HEADER_KEYS
+            compact = _compact(match.group("key"))
+            header = compact in _HEADER_KEYS or any(fragment in compact for fragment in _LINE_VALUE_FRAGMENTS)
             pos, replacement = _sensitive_value(text, key_end, header=header)
             out.append(replacement)
         else:
@@ -419,10 +436,40 @@ class RedactingFilter(logging.Filter):
         result = self._redact(value)
         return result if isinstance(result, str) else str(result)
 
+    def _redact_template(self, template: str) -> str:
+        """Redact the literal text of a %-style template; placeholders (``%s``, ``%(name)d``) stay intact."""
+        pieces = _PLACEHOLDER_SPLIT_RE.split(template)  # literal text at even indexes, placeholders at odd
+        return "".join(piece if index % 2 else self._text(piece) for index, piece in enumerate(pieces))
+
+    def _redact_args(self, args: Any) -> Any:
+        if isinstance(args, Mapping):
+            return {
+                key: _mask_value(value) if is_sensitive_key(key) else self._redact(value)
+                for key, value in args.items()
+            }
+        return tuple(self._redact(value) for value in args)
+
+    def _message_parts(self, record: logging.LogRecord) -> tuple[Any, Any, str]:
+        """``(msg, args, message)`` for the record after redaction.
+
+        Records from :data:`ARGS_READ_BY_FORMATTER` keep their args, each redacted, because their
+        formatter unpacks them (uvicorn's access formatter reads five). The template is kept only when
+        the text it renders holds nothing left to redact. Every other record gets the redacted
+        rendered message and no args.
+        """
+        if record.args and record.name in ARGS_READ_BY_FORMATTER:
+            template = self._redact_template(record.msg) if isinstance(record.msg, str) else record.msg
+            args = self._redact_args(record.args)
+            rendered = template % args
+            if self._text(rendered) == rendered:
+                return template, args, rendered
+        message = self._text(record.getMessage())
+        return message, (), message
+
     def _apply(self, record: logging.LogRecord) -> None:
         # Compute everything first so a failure leaves nothing half-written.
-        message = self._text(record.getMessage())
-        updates: dict[str, Any] = {"msg": message, "args": (), "exc_info": None}
+        msg, args, message = self._message_parts(record)
+        updates: dict[str, Any] = {"msg": msg, "args": args, "exc_info": None}
 
         exc_text = record.exc_text
         if record.exc_info and not exc_text:

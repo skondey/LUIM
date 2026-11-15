@@ -12,7 +12,11 @@
  *  4. Every fill key, and every Brand_Kit-style key or colour literal in menuIcons/ source, resolves
  *     to a colour defined in discovery/brand_kit.json. rgb()/hsl() and named colours are rejected.
  *  5. Every glyph file in menuIcons/glyphs/ has a complete CREDITS.json entry
- *     ({icon, source, licence, licence_url}, licence_url an http(s) URL).
+ *     ({icon, source, licence}; licence_url optional, and an http(s) URL when non-empty).
+ *  6. config/branding/default.json is readable and its fields.icon_owner is non-empty after trimming,
+ *     at most 80 code points and free of control characters (Req 28.7). Each project-authored entry
+ *     (source starts with "Project-authored") must have the licence "Proprietary, owned by <icon_owner>"
+ *     (Req 28.1, 28.4). The owner is compared after trimming. The checker never supplies a default owner.
  *
  * How the TypeScript sources are read (no TS compiler, no generated JSON)
  *  - navigation.ts: a small tokenizer (strings, template literals, regex literals and comments are
@@ -32,16 +36,25 @@ import { fileURLToPath } from 'node:url';
 
 // ------------------------------------------------------------------ paths
 const argRoot = process.argv.indexOf('--root');
-const ROOT = argRoot !== -1 && process.argv[argRoot + 1]
+if (argRoot !== -1 && !process.argv[argRoot + 1]) {
+  console.error('FAIL  --root needs a directory argument: node scripts/check-menu-icons.mjs --root <repo root>');
+  process.exit(1);
+}
+const ROOT = argRoot !== -1
   ? process.argv[argRoot + 1]
   : join(dirname(fileURLToPath(import.meta.url)), '..');
 const LAYOUT_DIR = join(ROOT, 'frontend', 'src', 'components', 'layout');
-const NAV_FILE = join(LAYOUT_DIR, 'navigation.ts');
+const NAV_FILE = join(ROOT, 'frontend', 'src', 'shell', 'navigation.ts');
 const ICON_DIR = join(LAYOUT_DIR, 'menuIcons');
 const REGISTRY_FILE = join(ICON_DIR, 'registry.ts');
 const CREDITS_FILE = join(ICON_DIR, 'CREDITS.json');
 const GLYPH_DIR = join(ICON_DIR, 'glyphs');
 const BRAND_KIT_FILE = join(ROOT, 'discovery', 'brand_kit.json');
+const DEFAULT_BRANDING_FILE = join(ROOT, 'config', 'branding', 'default.json');
+const PROJECT_SOURCE_PREFIX = 'Project-authored';
+const LICENCE_PREFIX = 'Proprietary, owned by ';
+const ICON_OWNER_MAX = 80;
+const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/;
 
 const failures = [];
 const warnings = [];
@@ -352,7 +365,30 @@ function shapeSignature(src) {
     .join('|');
 }
 
-function checkCredits(glyphPaths) {
+/** Reads fields.icon_owner from Default_Branding. Returns the trimmed owner, or null after a failure. */
+function loadIconOwner() {
+  let data;
+  try {
+    data = JSON.parse(readFileSync(DEFAULT_BRANDING_FILE, 'utf8'));
+  } catch (err) {
+    fail(`${rel(DEFAULT_BRANDING_FILE)}: cannot read Default_Branding (${err.message}); icon_owner is unknown`);
+    return null;
+  }
+  const raw = data && data.fields ? data.fields.icon_owner : undefined;
+  let reason = null;
+  if (raw === undefined) reason = 'icon_owner is missing';
+  else if (typeof raw !== 'string') reason = 'icon_owner must be a string';
+  else {
+    const owner = raw.trim();
+    if (!owner) reason = 'icon_owner is empty or whitespace-only';
+    else if ([...owner].length > ICON_OWNER_MAX) reason = `icon_owner is longer than ${ICON_OWNER_MAX} characters`;
+    else if (CONTROL_CHARS.test(owner)) reason = 'icon_owner contains control characters';
+    else return owner;
+  }
+  fail(`${rel(DEFAULT_BRANDING_FILE)}: ${reason}; the operator sets fields.icon_owner (Req 28.7)`);
+  return null;
+}
+function checkCredits(glyphPaths, owner) {
   let credits;
   try {
     credits = JSON.parse(readFileSync(CREDITS_FILE, 'utf8'));
@@ -367,13 +403,29 @@ function checkCredits(glyphPaths) {
   const byIcon = new Map();
   credits.forEach((entry, i) => {
     const name = entry && typeof entry.icon === 'string' && entry.icon.trim() ? entry.icon.trim() : `#${i}`;
-    for (const field of ['icon', 'source', 'licence', 'licence_url']) {
+    for (const field of ['icon', 'source', 'licence']) {
       if (!entry || typeof entry[field] !== 'string' || !entry[field].trim()) {
         fail(`credits entry ${name}: missing or empty '${field}'`);
       }
     }
-    if (entry && typeof entry.licence_url === 'string' && entry.licence_url.trim() && !/^https?:\/\/\S+$/.test(entry.licence_url.trim())) {
-      fail(`credits entry ${name}: licence_url is not an http(s) URL`);
+    // licence_url is optional (Req 28.3): absent, empty or whitespace-only passes.
+    if (entry && entry.licence_url !== undefined) {
+      if (typeof entry.licence_url !== 'string') {
+        fail(`credits entry ${name}: licence_url must be a string when present`);
+      } else if (entry.licence_url.trim() && !/^https?:\/\/\S+$/.test(entry.licence_url)) {
+        fail(`credits entry ${name}: licence_url is not an http(s) URL`);
+      }
+    }
+    // Project-authored entries name the Icon_Owner exactly (Req 28.1, 28.4). Without a usable owner
+    // the licence cannot match, so the entry fails and the owner failure above explains why.
+    if (entry && typeof entry.source === 'string' && entry.source.startsWith(PROJECT_SOURCE_PREFIX)) {
+      const licence = typeof entry.licence === 'string' ? entry.licence.trim() : '';
+      if (owner === null) {
+        fail(`credits entry ${name}: licence cannot be checked because icon_owner is not usable`);
+      } else if (licence !== `${LICENCE_PREFIX}${owner}`) {
+        const found = licence.startsWith(LICENCE_PREFIX) ? licence.slice(LICENCE_PREFIX.length).trim() : licence;
+        fail(`credits entry ${name}: licence owner found "${found}", expected "${owner}" (licence must be "${LICENCE_PREFIX}${owner}")`);
+      }
     }
     if (byIcon.has(name)) fail(`credits entry ${name}: listed more than once`);
     byIcon.set(name, entry);
@@ -468,6 +520,7 @@ function main() {
   // 2. glyphs: mapped to files, used once, drawn differently
   const glyphPaths = listGlyphFiles();
   const glyphUsers = new Map();
+  const iconOwner = loadIconOwner();
   for (const entry of entries) {
     const src = glyphFiles.get(entry.glyph);
     if (!src) { fail(`registry entry '${entry.id}': glyph ${entry.glyph} is not imported from './glyphs/<icon>'`); continue; }
@@ -507,7 +560,7 @@ function main() {
   checkSourceColors(brand);
 
   // 5. credits
-  checkCredits(glyphPaths);
+  checkCredits(glyphPaths, iconOwner);
 
   for (const w of warnings) console.warn(`WARN  ${w}`);
   if (failures.length) {

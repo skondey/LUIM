@@ -84,6 +84,7 @@ __all__ = [
     "Hasher",
     "InMemoryMfaChallengeStore",
     "InMemoryMfaStore",
+    "Issuer",
     "MfaAlreadyEnrolled",
     "MfaChallengeStore",
     "MfaCodeInvalid",
@@ -98,6 +99,7 @@ __all__ = [
     "RedisMfaChallengeStore",
     "SqlMfaStore",
     "StoredRecoveryCode",
+    "default_issuer",
     "generate_recovery_codes",
     "match_totp",
     "mfa_required",
@@ -122,13 +124,14 @@ CHALLENGE_TTL_SECONDS = 300  # 5 minutes (Req 17.10)
 CHALLENGE_KEY_PREFIX = "mfa_chal:"
 MAX_CHALLENGE_ID_LENGTH = 128
 MAX_CODE_INPUT_LENGTH = 64
-ISSUER = "DDI-Ai"
 # Admin and Author (stored as ``lecturer``) must enrol (Req 17.3).
 MFA_REQUIRED_ROLES = frozenset({"admin", "lecturer"})
 SECURITY_EVENT_MFA_DISABLED = "mfa_disabled"
 
 Method = Literal["totp", "recovery"]
 Clock = Callable[[], float]  # unix seconds
+# Authenticator issuer: the Org_Branding Product_Name, read at each enrolment (Req 4.1).
+Issuer = Callable[[], Awaitable[str]]
 SecurityEventHook = Callable[[uuid.UUID, str], Awaitable[None]]
 
 CODE_INVALID_MESSAGE = "The code is invalid or has expired."
@@ -239,10 +242,24 @@ def match_totp(secret: str, code: object, now: float, last_step: int | None) -> 
     return accepted
 
 
-def provisioning_uri(secret: str, account_name: str, issuer: str = ISSUER) -> str:
-    """``otpauth://totp/...`` URI for authenticator apps (QR code / manual entry)."""
+def provisioning_uri(secret: str, account_name: str, issuer: str) -> str:
+    """``otpauth://totp/...`` URI for authenticator apps (QR code / manual entry).
+
+    pyotp puts the issuer in the ``issuer`` parameter and as the label prefix, percent-encoding both.
+    """
     totp = _pyotp().TOTP(secret, digits=TOTP_DIGITS, interval=TOTP_INTERVAL)
     return str(totp.provisioning_uri(name=account_name, issuer_name=issuer))
+
+
+async def default_issuer() -> str:
+    """The Default_Branding Product_Name, the issuer when no Org_Branding value is wired (Req 4.1)."""
+    from ddi_ai.branding.defaults import DEFAULT_FILE, document_fields, read_document
+
+    doc, _ = read_document(DEFAULT_FILE)
+    name = document_fields(doc, DEFAULT_FILE).get("product_name")
+    if not isinstance(name, str) or not name.strip():
+        raise MfaUnavailable("the Default_Branding Product_Name is not set")
+    return name
 
 
 def generate_recovery_codes(count: int = RECOVERY_CODE_COUNT) -> list[str]:
@@ -849,7 +866,7 @@ class MfaService:
         hasher: Hasher | None = None,
         challenges: MfaChallengeStore | None = None,
         clock: Clock = time.time,
-        issuer: str = ISSUER,
+        issuer: Issuer = default_issuer,
         challenge_ttl: float = CHALLENGE_TTL_SECONDS,
     ) -> None:
         _check_ttl(challenge_ttl)
@@ -858,7 +875,7 @@ class MfaService:
         self.hasher: Hasher = hasher if hasher is not None else Argon2Hasher()
         self.challenges = challenges
         self.clock = clock
-        self.issuer = issuer
+        self.issuer: Issuer = issuer
         self.challenge_ttl = challenge_ttl
         self._on_security_event = on_security_event
 
@@ -900,10 +917,11 @@ class MfaService:
         """New pending secret (replacing any earlier pending one). Raises :class:`MfaAlreadyEnrolled`."""
         if (await self._state(user_id)).enabled:
             raise MfaAlreadyEnrolled()
+        issuer = await self.issuer()  # before any secret is stored, so a failure leaves nothing pending
         secret = new_totp_secret()
         if not await self.store.set_pending_secret(user_id, self._encrypt(user_id, secret)):
             raise MfaAlreadyEnrolled()
-        return Enrolment(secret=secret, uri=provisioning_uri(secret, account_name, self.issuer))
+        return Enrolment(secret=secret, uri=provisioning_uri(secret, account_name, issuer))
 
     async def confirm_enrolment(self, user_id: uuid.UUID, code: object) -> RecoveryCodes:
         """Enable MFA after a valid TOTP code; returns the 10 recovery codes (shown once)."""

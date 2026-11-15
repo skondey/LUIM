@@ -1,0 +1,15 @@
+{
+  "fields": {
+    "product_name": "Acme Academy",
+    "background": "#0c1a14",
+    "panel": "#15261d",
+    "line": "#2d4a3a",
+    "text": "#f1f7f2",
+    "muted": "#b3c7b9",
+    "accent": "#7fd1ae",
+    "accent_2": "#5fb08c",
+    "font_body": "Inter",
+    "font_heading": "Fraunces",
+    "font_wordmark": "Arial"
+  }
+}

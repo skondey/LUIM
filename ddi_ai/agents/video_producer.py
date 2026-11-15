@@ -63,7 +63,7 @@ import json
 import logging
 import sys
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -97,6 +97,14 @@ from ddi_ai.video_pipeline.demo_render import (
     panel_for,
     retime_cast,
 )
+from ddi_ai.video_pipeline.animation import (
+    ANIMATION_STYLES,
+    ANIMATION_VERSION,
+    AnimationPlan,
+    SlideAnimation,
+    build_plan,
+    default_logo_gif,
+)
 from ddi_ai.video_pipeline.icons import detect_tool, tool_icon
 from ddi_ai.video_pipeline.ffmpeg import (
     EncodeSettings,
@@ -117,6 +125,7 @@ from ddi_ai.video_pipeline.slides import (
     render_concept,
     render_outro,
     render_title_card,
+    write_frame,
 )
 from ddi_ai.visuals.demo_share import DEMO_MISSING, NOT_RECORDED_LABEL, is_hands_on_lesson
 
@@ -246,6 +255,15 @@ def _heading(script: LessonScriptDocument, section: ScriptSection) -> str:
     if section.section == "demo":
         return DEMO_HEADINGS.get(section.attrs.get("demo", ""), "") or "Walkthrough"
     return _SECTION_HEADINGS.get(section.section, script.lesson_title)
+
+
+def _frame_sink(workdir: Path, name: str) -> Callable[[int, Any], Path]:
+    """Writes animated frame ``i`` of slide ``name`` into ``workdir`` (frames are not held in memory)."""
+
+    def sink(index: int, image: Any) -> Path:
+        return write_frame(image, workdir / f"{name}_{index:04d}.png")
+
+    return sink
 
 
 def _split(frames: int, parts: int) -> list[int]:
@@ -601,13 +619,18 @@ class VideoProducer:
         burn_captions: bool | None = None,
         runner: FFmpegRunner | None = None,
         pace: Any | None = None,
+        branding: Any | None = None,
     ) -> None:
         """``pace``: the active Pace_Profile (``ResolvedPace``). When given, demos use its
         ``ResolvedPace.demo`` typing and hold values instead of ``video.demo`` (Req 2.5)
-        and its values are re-checked before each render (Req 2.6)."""
+        and its values are re-checked before each render (Req 2.6).
+        ``branding``: the ``branding`` config section (or the app config) that names the
+        Default_Branding logo; the children animation reads its GIF (None: repository default)."""
         self.storage = storage
         self.pace = pace
         self.config = video_config
+        self.branding = branding
+        self._default_logo_cache: tuple[bytes | None, str | None] | None = None
         self.settings = EncodeSettings.from_config(video_config)
         self.kit = kit
         self.dry_run = dry_run
@@ -716,14 +739,17 @@ class VideoProducer:
         clip: EDLClip,
         index: int = 0,
         total: int = 0,
+        animation: SlideAnimation | None = None,
     ) -> SlideRender:
         # Background is chosen per lesson + EDL entry, so the reveals of one
         # animated section keep the same background. ``total`` EDL entries > 0
         # adds the lesson progress bar (entry ``index`` of ``total``, bugfix 2.10).
+        # ``animation`` (children style) makes the render a frame sequence.
         bg: dict[str, Any] = {
             "lesson": f"{script.course_slug}/{script.lesson_id}",
             "slide_index": index,
             "progress": (index, total) if 0 <= index < total else None,
+            "animation": animation,
         }
         if clip.template == "title_card":
             return render_title_card(style, title=script.lesson_title, subtitle=script.course_title, label=f"Lesson {script.lesson_id}", **bg)
@@ -784,14 +810,44 @@ class VideoProducer:
             settings = BackgroundSettings.from_config(getattr(self.config, "backgrounds", None))
         return {"settings": settings.fingerprint(), "images": background_inventory(settings.dir)}
 
-    def input_fingerprint(self, slug: str, lesson_id: str, style: SlideStyle | None = None) -> str:
-        """Fingerprint of everything that goes into the lesson video (see ddi_ai.cache.reuse)."""
+    def _default_logo(self) -> tuple[bytes | None, str | None]:
+        """``(GIF bytes, None)`` when the Default_Branding logo is an animated GIF, else ``(None, reason)``; cached."""
+        if self._default_logo_cache is None:
+            self._default_logo_cache = default_logo_gif(self.branding)
+        return self._default_logo_cache
+
+    def _animation_settings(self) -> Any:
+        """``video.animation`` (the frame budget); the schema defaults when the config has none."""
+        from ddi_ai.config.schema import VideoAnimation
+
+        configured = getattr(self.config, "animation", None)
+        return configured if configured is not None else VideoAnimation()
+
+    def _animation_part(self, animation: str) -> dict[str, Any]:
+        """What an animated run's rendering depends on beyond the static inputs (animated runs only)."""
+        gif, _ = self._default_logo()
+        return {
+            "style": animation,
+            "version": ANIMATION_VERSION,
+            "settings": self._animation_settings().model_dump(mode="json"),
+            "logo": hashlib.sha256(gif).hexdigest() if gif is not None else None,
+        }
+
+    def input_fingerprint(
+        self, slug: str, lesson_id: str, style: SlideStyle | None = None, *, animation: str | None = None
+    ) -> str:
+        """Fingerprint of everything that goes into the lesson video (see ddi_ai.cache.reuse).
+
+        ``animation`` (a style from :data:`ANIMATION_STYLES`) adds the animation inputs. Without it the
+        fingerprint is the same as before animation existed, so stored videos of ordinary runs stay valid.
+        """
         _, script_key = script_keys(slug, lesson_id)
         narration = f"courses/{slug}/narration/{lesson_id}"
         demos = f"courses/{slug}/demos/{lesson_id}"
         shotlist = self._json(f"{demos}/shotlist.json")
         fonts = getattr(style, "fonts", None)
-        config = self.config.model_dump(mode="json") if hasattr(self.config, "model_dump") else self.config
+        # ``animation`` is excluded: it enters below, and only for animated runs.
+        config = self.config.model_dump(mode="json", exclude={"animation"}) if hasattr(self.config, "model_dump") else self.config
         return fingerprint(
             {"render_version": RENDER_VERSION, "slide_render_version": SLIDE_RENDER_VERSION},
             self._json(script_key),
@@ -813,6 +869,8 @@ class VideoProducer:
             self._backgrounds_part(style),
             # Only with an explicit Pace_Profile, so fingerprints without one are unchanged.
             *([{"pace": self._pace_part()}] if self.pace is not None else []),
+            # Only for an animated run (children style), so ordinary fingerprints are unchanged.
+            *([{"animation": self._animation_part(animation)}] if animation else []),
         )
 
     def _pace_part(self) -> Any:
@@ -832,8 +890,15 @@ class VideoProducer:
         logger.info("video %s/%s: inputs unchanged; reusing %s", slug, lesson_id, mp4_key)
         return VideoResult(edl, [mp4_key, vtt_key, edl_key], [], vtt, list(edl.warnings), False, reused=True)
 
-    def produce(self, slug: str, lesson_id: str, *, force: bool = False) -> VideoResult:
-        """Render the lesson; reuse the stored outputs when no input changed (unless ``force``)."""
+    def produce(self, slug: str, lesson_id: str, *, force: bool = False, animation: str | None = None) -> VideoResult:
+        """Render the lesson; reuse the stored outputs when no input changed (unless ``force``).
+
+        ``animation``: ``"children"`` renders the slides as animated frame sequences (animated GIF
+        logo on title cards and the outro, background motion, text fade-in) within the frame budget
+        of ``video.animation``. None renders the static slides exactly as before.
+        """
+        if animation is not None and animation not in ANIMATION_STYLES:
+            raise VideoProducerError(f"unknown animation style {animation!r}")
         if self.pace is not None:
             # Req 2.6: refuse before anything is rendered; stored outputs stay as they are.
             from ddi_ai.pacing.preflight import assert_render_inputs
@@ -847,7 +912,7 @@ class VideoProducer:
             program_name=script.course_title,
             backgrounds=getattr(self.config, "backgrounds", None),
         )
-        fp = "" if self.dry_run else self.input_fingerprint(slug, lesson_id, style)
+        fp = "" if self.dry_run else self.input_fingerprint(slug, lesson_id, style, animation=animation)
         if fp and not force:
             reused = self._reused(slug, lesson_id, fp)
             if reused is not None:
@@ -860,12 +925,23 @@ class VideoProducer:
         s = self.settings
         mp4_key, vtt_key, edl_key = video_keys(slug, lesson_id)
         start_cmd = len(self.runner.commands)
+        anim_plan: AnimationPlan | None = None
+        if animation is not None:
+            # The frame budget is per lesson: every slide's length is known from the EDL.
+            slide_frames = [c.total_frames for e in edl.entries for c in e.clips if c.kind == "slide"]
+            logo_gif, logo_warning = self._default_logo()
+            anim_plan = build_plan(
+                slide_frames, style=animation, video_fps=s.fps, settings=self._animation_settings(),
+                logo_gif=logo_gif, logo_warning=logo_warning,
+            )  # fmt: skip
+            warnings += [w for w in anim_plan.warnings if w not in warnings]
 
         with tempfile.TemporaryDirectory(prefix="ddi_video_") as tmp:
             work = Path(tmp)
             comp = Compositor(self.runner, s, style, work, agg=self.agg)
             cache: dict[str, Path] = {}
-            slide_cache: dict[tuple, Path] = {}
+            # ident -> (PNG path of a static slide, or frame paths of an animated one, and each frame's video frames)
+            slide_cache: dict[tuple, tuple[list[Path], list[int] | None]] = {}
             theme_text, _ = ensure_contrast(style.code_panel or style.background, style.accent)
             for index, entry in enumerate(edl.entries):
                 section = sections.get(entry.id)
@@ -879,12 +955,24 @@ class VideoProducer:
                     if clip.kind == "slide":
                         ident = (entry.id, clip.template, clip.reveal, clip.sample_index)
                         if ident not in slide_cache:
-                            render = self._slide(style, script, section, entry, clip, index, len(edl.entries))
+                            n = len(slide_cache)
+                            slide_anim = None
+                            if anim_plan is not None:
+                                slide_anim = anim_plan.slide(clip.total_frames, sink=_frame_sink(work, f"slide_{n:04d}"))
+                            anim_kw = {"animation": slide_anim} if slide_anim is not None else {}
+                            render = self._slide(style, script, section, entry, clip, index, len(edl.entries), **anim_kw)
                             warnings += [w for w in render.warnings if w not in warnings]
                             if not render.contrast_ok:  # ensure_contrast makes this unreachable; keep the guard
                                 warnings.append(f"{entry.id}: slide text below WCAG AA contrast")
-                            slide_cache[ident] = render.save(work / f"slide_{len(slide_cache):04d}.png")
-                        comp.slide(slide_cache[ident], clip.total_frames)
+                            if slide_anim is None:
+                                slide_cache[ident] = ([render.save(work / f"slide_{n:04d}.png")], None)
+                            else:
+                                slide_cache[ident] = (list(render.frame_paths), list(render.frame_counts))
+                        paths, counts = slide_cache[ident]
+                        if counts is None:
+                            comp.slide(paths[0], clip.total_frames)
+                        else:
+                            comp.slide_frames(paths, counts, clip.total_frames)
                         continue
                     local = self._local(clip.source or "", work, cache)
                     try:

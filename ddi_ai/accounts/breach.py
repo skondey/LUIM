@@ -38,6 +38,8 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
+from ddi_ai.config.schema import DEFAULT_APP_NAME
+
 if TYPE_CHECKING:  # pragma: no cover
     from ddi_ai.config.schema import AppConfig
 
@@ -56,8 +58,16 @@ logger = logging.getLogger(__name__)
 
 HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range/"
 DEFAULT_TIMEOUT_S = 3.0
-USER_AGENT = "DDI-Ai-Auth-Service"
 PREFIX_LENGTH = 5
+
+
+def auth_user_agent(app_name: str) -> str:
+    """``<app.name>-Auth-Service`` with spaces replaced by hyphens (Req 4.4)."""
+    return f"{app_name.replace(' ', '-')}-Auth-Service"
+
+
+# Used when no configuration is given: the default app.name.
+USER_AGENT = auth_user_agent(DEFAULT_APP_NAME)
 
 # Event name recorded when the check is skipped (Req 17.11).
 BREACH_CHECK_SKIPPED = "breach_check_skipped"
@@ -166,6 +176,7 @@ class BreachChecker:
         transport: httpx.AsyncBaseTransport | None = None,
         url: str = HIBP_RANGE_URL,
         on_skipped: Callable[[str], Any] | None = None,
+        user_agent: str = USER_AGENT,
     ) -> None:
         if timeout_s <= 0:
             raise ValueError("timeout_s must be positive")
@@ -175,15 +186,17 @@ class BreachChecker:
         self._transport = transport
         self._url = url if url.endswith("/") else url + "/"
         self._on_skipped = on_skipped
+        self._user_agent = user_agent
 
     @classmethod
     def from_config(cls, config: AppConfig | None = None, **kwargs: Any) -> BreachChecker:
-        """Build from ``auth.breach_check`` (``enabled``, ``timeout_s``)."""
+        """Build from ``auth.breach_check`` (``enabled``, ``timeout_s``) and ``app.name`` (User-Agent)."""
         if config is None:
             from ddi_ai.config.loader import get_config
 
             config = get_config()
         section = config.auth.breach_check
+        kwargs.setdefault("user_agent", auth_user_agent(config.app.name))
         return cls(enabled=section.enabled, timeout_s=section.timeout_s, **kwargs)
 
     async def check(self, password: str) -> BreachResult:
@@ -205,7 +218,7 @@ class BreachChecker:
         return BreachResult(BreachStatus.BREACHED if count > 0 else BreachStatus.CLEAN)
 
     async def _fetch(self, prefix: str) -> str:
-        headers = {"Add-Padding": "true", "User-Agent": USER_AGENT}
+        headers = {"Add-Padding": "true", "User-Agent": self._user_agent}
         url = self._url + prefix
         if self._client is not None:
             response = await self._client.get(url, headers=headers, timeout=self.timeout_s)

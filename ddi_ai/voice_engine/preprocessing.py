@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
+from ddi_ai.config.schema import VoiceQuality
 from ddi_ai.voice_engine.errors import MissingDependencyError
 
 if TYPE_CHECKING:
@@ -45,7 +46,7 @@ if TYPE_CHECKING:
     from ddi_ai.config.schema import AppConfig
 
 TARGET_SAMPLE_RATE = 24_000
-TARGET_LUFS = -16.0
+TARGET_LUFS: float = VoiceQuality.model_fields["target_lufs"].default
 MAX_PEAK_DB = -1.0
 VAD_SAMPLE_RATES = (8_000, 16_000, 32_000, 48_000)  # rates webrtcvad accepts
 WEBRTCVAD_REINSTALL_HINT = (

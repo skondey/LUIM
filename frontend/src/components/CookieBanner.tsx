@@ -54,7 +54,7 @@ export default function CookieBanner({ enabled = analyticsEnabled() }: { enabled
   };
 
   const buttonClass =
-    'rounded border border-brand-navy px-4 py-2 font-medium text-brand-navy hover:bg-brand-navy hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold';
+    'rounded border border-field-border px-4 py-2 font-medium text-fg hover:bg-accent hover:text-on-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
 
   return (
     <div
@@ -65,7 +65,7 @@ export default function CookieBanner({ enabled = analyticsEnabled() }: { enabled
       <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm">
           We would like to use analytics cookies to improve the Platform. They are only set if you accept.{' '}
-          <Link to="/legal/cookies" className="font-medium text-brand-navy underline">
+          <Link to="/legal/cookies" className="font-medium text-fg underline">
             Cookie Policy
           </Link>
         </p>

@@ -77,7 +77,7 @@ export default function PausedRunPanel({
     return (
       <div className="space-y-4">
         {view.run.reason === 'insufficient_credits' && (
-          <div role="alert" className="rounded-xl border border-brand-gold/60 bg-brand-surface p-3 text-sm text-brand-ink">
+          <div role="alert" className="rounded-xl border border-accent/60 bg-panel p-3 text-sm text-fg">
             <p>Your balance did not cover the additional Credits, so the run was cancelled.</p>
             <CreditPackList packs={view.packs} />
           </div>
@@ -89,7 +89,7 @@ export default function PausedRunPanel({
 
   if (view.kind === 'resumed') {
     return (
-      <p role="status" className="card text-sm text-brand-ink">
+      <p role="status" className="card text-sm text-fg">
         {credits(view.res.additional_credits)} approved. The run is resuming.
       </p>
     );
@@ -99,21 +99,21 @@ export default function PausedRunPanel({
   return (
     <section aria-labelledby={`paused-${runId}`} className="card space-y-4">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">Paused</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Paused</p>
         <h2 id={`paused-${runId}`} className="font-heading text-xl font-semibold">
           This run needs more Credits
         </h2>
       </div>
       <dl className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-brand-navy/10 bg-brand-surface p-3">
-          <dt className="text-sm text-slate-600">Additional Credits needed</dt>
-          <dd className="font-heading text-2xl font-semibold text-brand-ink" data-testid="additional-credits">
+        <div className="rounded-xl border border-line bg-panel p-3">
+          <dt className="text-sm text-muted">Additional Credits needed</dt>
+          <dd className="font-heading text-2xl font-semibold text-fg" data-testid="additional-credits">
             {additionalCredits.toLocaleString()}
           </dd>
         </div>
-        <div className="rounded-xl border border-brand-navy/10 bg-brand-surface p-3">
-          <dt className="text-sm text-slate-600">Approve by</dt>
-          <dd className="font-semibold text-brand-ink">
+        <div className="rounded-xl border border-line bg-panel p-3">
+          <dt className="text-sm text-muted">Approve by</dt>
+          <dd className="font-semibold text-fg">
             {approvalDeadline ? (
               <time dateTime={approvalDeadline}>{formatDateTime(approvalDeadline)}</time>
             ) : (
@@ -122,12 +122,12 @@ export default function PausedRunPanel({
           </dd>
         </div>
       </dl>
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted">
         If you do not approve by the deadline, the run is cancelled and you are charged only for the work already
         done.
       </p>
       {error && (
-        <p role="alert" className="rounded-xl border border-red-700/30 bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className="rounded-xl border border-danger bg-panel p-3 text-sm text-danger">
           {error}
         </p>
       )}

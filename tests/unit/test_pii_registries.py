@@ -33,7 +33,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Requirements Glossary, "PII": email addresses, names, IP addresses, Payment_Provider
 # customer and subscription ids, voice recordings, voice embeddings, consent records,
-# assistant conversations and support messages.
+# assistant conversations and support messages; plus the categories of the
+# luim-rebrand-and-custom-branding feature (design Data Models, Req 24.12): user branding
+# overrides, user Brand_Assets and learning records.
 GLOSSARY_CATEGORIES = {
     "email_addresses",
     "names",
@@ -44,6 +46,9 @@ GLOSSARY_CATEGORIES = {
     "consent_records",
     "assistant_conversations",
     "support_messages",
+    "branding_overrides",
+    "user_brand_assets",
+    "learning_records",
 }
 
 # Libraries that open connections to other hosts.

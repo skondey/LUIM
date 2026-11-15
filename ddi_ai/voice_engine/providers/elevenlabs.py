@@ -51,6 +51,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 from pydantic import SecretStr
 
+from ddi_ai.config.schema import ElevenLabsSection
 from ddi_ai.llm.client import RetryPolicy, redact
 from ddi_ai.voice_engine.errors import (
     VoiceNotFoundError,
@@ -74,6 +75,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 SleepFn = Callable[[float], Awaitable[Any]]
+
+# Voice_Settings defaults (Req 9.1, 9.4) come from the configuration schema, not from literals here.
+_EL_DEFAULTS = ElevenLabsSection()
 
 DEFAULT_BASE_URL = "https://api.elevenlabs.io"
 DEFAULT_MODEL = "eleven_turbo_v2_5"
@@ -325,6 +329,16 @@ class ElevenLabsVoiceInfo:
     description: str | None
 
 
+@dataclasses.dataclass(frozen=True)
+class ElevenLabsVoiceSummary:
+    """One voice from ``GET /v1/voices`` (what the voice library picker shows)."""
+
+    id: str
+    name: str
+    category: str | None
+    preview_url: str | None
+
+
 def _category(value: Any) -> str | None:
     return value.strip().lower() if isinstance(value, str) and value.strip() else None
 
@@ -340,8 +354,9 @@ class ElevenLabsProvider(VoiceProvider):
         *,
         base_url: str = DEFAULT_BASE_URL,
         model_id: str = DEFAULT_MODEL,
-        stability: float = 0.5,
-        similarity_boost: float = 0.75,
+        stability: float = _EL_DEFAULTS.stability,
+        similarity_boost: float = _EL_DEFAULTS.similarity_boost,
+        style: float = _EL_DEFAULTS.style,
         output_format: str = DEFAULT_OUTPUT_FORMAT,
         timeout_seconds: float = 60.0,
         max_retries: int = 3,
@@ -369,6 +384,7 @@ class ElevenLabsProvider(VoiceProvider):
         self.model_id = model_id
         self.stability = stability
         self.similarity_boost = similarity_boost
+        self.style = style
         self.output_format = output_format
         self.max_retries = max_retries
         self._retry = retry_policy or RetryPolicy()
@@ -390,6 +406,7 @@ class ElevenLabsProvider(VoiceProvider):
             model_id=el.model,
             stability=el.stability,
             similarity_boost=el.similarity_boost,
+            style=el.style,
             output_format=el.output_format,
             timeout_seconds=el.timeout_seconds,
             max_retries=el.max_retries,
@@ -486,8 +503,7 @@ class ElevenLabsProvider(VoiceProvider):
             "stability": self.stability if options.stability is None else options.stability,
             "similarity_boost": self.similarity_boost if options.similarity_boost is None else options.similarity_boost,
         }
-        if options.style is not None:
-            settings["style"] = options.style
+        settings["style"] = self.style if options.style is None else options.style
         if options.use_speaker_boost is not None:
             settings["use_speaker_boost"] = options.use_speaker_boost
         if options.speed is not None:
@@ -623,6 +639,31 @@ class ElevenLabsProvider(VoiceProvider):
             original_voice_id=original if isinstance(original, str) and original.strip() else None,
             description=body.get("description") if isinstance(body.get("description"), str) else None,
         )
+
+    async def list_voices(self) -> list[ElevenLabsVoiceSummary]:
+        """``GET /v1/voices``: the voices this API key can use, premade ones included."""
+        response = await self._request("GET", "/v1/voices", "voice list")
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        voices = body.get("voices") if isinstance(body, dict) else None
+        if not isinstance(voices, list):
+            raise VoiceProviderError("ElevenLabs voice list returned no voices")
+        out: list[ElevenLabsVoiceSummary] = []
+        for item in voices:
+            if not isinstance(item, dict) or not isinstance(item.get("voice_id"), str) or not item["voice_id"]:
+                continue
+            preview = item.get("preview_url")
+            out.append(
+                ElevenLabsVoiceSummary(
+                    id=item["voice_id"],
+                    name=item["name"] if isinstance(item.get("name"), str) else "",
+                    category=_category(item.get("category")),
+                    preview_url=preview if isinstance(preview, str) and preview.strip() else None,
+                )
+            )
+        return out
 
     async def _voice_category(self, voice_id: str) -> str | None:
         """``GET /v1/voices/{voice_id}`` -> its ``category`` ("premade", "cloned", "generated", ...)."""

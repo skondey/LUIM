@@ -52,7 +52,7 @@ export default function ProfileDetailPage() {
 
   return (
     <div className="space-y-4">
-      <Link to="/profiles" className="text-sm text-brand-navy hover:underline">
+      <Link to="/profiles" className="text-sm text-fg hover:underline">
         ← All voice profiles
       </Link>
       {data.state === 'loading' && <p className="card text-sm">Loading voice profile…</p>}
@@ -94,7 +94,7 @@ function ProfileDetail({
     <>
       <h1 className="text-3xl">{voice.name}</h1>
       {pending && (
-        <section aria-labelledby="verify-h" className="card space-y-3 border-2 border-brand-gold">
+        <section aria-labelledby="verify-h" className="card space-y-3 border-2 border-accent">
           <h2 id="verify-h" className="text-xl">
             {attestationMode ? 'Activation needed' : 'Live verification needed'}
           </h2>

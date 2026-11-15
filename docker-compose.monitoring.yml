@@ -1,5 +1,5 @@
 # Monitoring add-on (task 33.2): Prometheus + Alertmanager + Grafana.
-# Start AFTER the main stack (joins its ddi-edge network to scrape api:8080/metrics):
+# Start AFTER the main stack (joins its luim-edge network to scrape api:8080/metrics):
 #   docker compose --env-file .env.production -f docker-compose.monitoring.yml up -d
 # UIs bind to 127.0.0.1 only. Reach them through an SSH tunnel:
 #   ssh -L 3000:127.0.0.1:3000 -L 9090:127.0.0.1:9090 deploy@<vps-ip>
@@ -22,7 +22,7 @@ services:
       - prometheus_data:/prometheus
     ports:
       - "127.0.0.1:9090:9090"
-    networks: [ddi-edge, monitoring]
+    networks: [luim-edge, monitoring]
     restart: unless-stopped
     logging: *logging
     deploy:
@@ -53,7 +53,7 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: "false"
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana-dashboard.json:/var/lib/grafana/dashboards/ddi-ai.json:ro
+      - ./monitoring/grafana-dashboard.json:/var/lib/grafana/dashboards/luim.json:ro
       - grafana_data:/var/lib/grafana
     ports:
       - "127.0.0.1:3000:3000"
@@ -66,8 +66,8 @@ services:
 
 networks:
   monitoring:
-    name: ddi-monitoring
-  ddi-edge:
+    name: luim-monitoring
+  luim-edge:
     external: true
 
 volumes:

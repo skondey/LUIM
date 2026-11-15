@@ -1,4 +1,4 @@
-# DDI-Ai Voice Studio (frontend)
+# Luim Voice Studio (frontend)
 
 Vite + React 18 + TypeScript + TailwindCSS + react-router. Covers spec tasks 10.1–10.4 (microphone enrollment and consent) and is the base for the course UI in tasks 29.x.
 
@@ -46,7 +46,7 @@ Course files come from `GET /api/courses/{slug}/files/{path}` (bearer auth, Rang
 - Auth uses JWTs from `/api/auth/login`. The access token lives in memory only; the refresh token is kept in `sessionStorage` so a reload in the same tab restores the session. `apiFetch` sends `Authorization: Bearer`, and on a 401 it refreshes once and retries. All routes except `/login` require sign-in.
 - Run events stream over `WS /api/runs/{id}/events?token=<access>`. On disconnect the page re-fetches `GET /api/runs/{id}` and reconnects with exponential backoff (1s doubling to 30s), stopping once the run ends.
 - The consent ID is kept in `sessionStorage` after signing; enrollment checks it is present and not expired. Server-side checks are still required (Req 11.1).
-- Brand logos are imported from `../assets/brand` through the `@brand` alias (see `vite.config.ts`), so no copy step is needed. The dev server only serves `frontend/` and `assets/brand/`.
+- Brand logos are imported through the `@brand` alias (see `vite.config.ts`), so no copy step is needed. The dev server only serves `frontend/` and the brand asset folder that the alias points to.
 - Fonts (Fraunces, Inter) load from Google Fonts in `index.html`. Self-host them if the app must run offline.
 - Microphone access needs HTTPS or `localhost`. Safari records `audio/mp4` instead of WebM/Opus; both are decoded with Web Audio and re-encoded to WAV (`src/audio/wav.ts`) before upload.
 - Browser processing (echo cancellation, noise suppression, auto gain) is turned off to keep the raw voice for cloning.

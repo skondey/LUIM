@@ -70,6 +70,8 @@ from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any, Literal, Protocol, runtime_checkable
 
 from ddi_ai.accounts import password_policy
+from ddi_ai.accounts.display_name import MAX_DISPLAY_NAME_CODE_POINTS, display_name_problem, normalise_display_name
+from ddi_ai.accounts.display_name import RULE_CONTROL_CHARS as DISPLAY_NAME_RULE_CONTROL_CHARS
 from ddi_ai.accounts.lockout import LOCK_SECONDS, Lockout
 from ddi_ai.accounts.mfa import SECURITY_EVENT_MFA_DISABLED, Hasher, MfaCodeInvalid, MfaService, needs_enrolment
 from ddi_ai.accounts.sessions import RefreshRejected, RevocationResult, SessionManager, TokenPair
@@ -134,7 +136,7 @@ ROLE_ALIASES: Mapping[str, str] = {
 EMAIL_CATEGORY = "email"  # Envelope DEK for users.email_ct
 PROFILE_CATEGORY = "profile"  # Envelope DEK for users.display_name_ct
 MAX_EMAIL_LENGTH = 254  # Req 5.6
-MAX_DISPLAY_NAME_LENGTH = 100
+MAX_DISPLAY_NAME_LENGTH = MAX_DISPLAY_NAME_CODE_POINTS  # 80 code points after trim and NFC (luim Req 20.8)
 MAX_LEGAL_VERSION_LENGTH = 64
 MAX_PASSWORD_INPUT = 1024  # longer sign-in input is verified as "" (same argon2 cost)
 MAX_USER_AGENT = 512
@@ -168,6 +170,7 @@ Clock = Callable[[], datetime]
 SIGN_IN_FAILED_MESSAGE = "The email address or password is incorrect."
 EMAIL_INVALID_MESSAGE = f"Enter a valid email address of at most {MAX_EMAIL_LENGTH} characters."
 DISPLAY_NAME_MESSAGE = f"The display name must be 1 to {MAX_DISPLAY_NAME_LENGTH} characters."
+DISPLAY_NAME_CONTROL_MESSAGE = "The display name must not contain control characters."
 LEGAL_REQUIRED_MESSAGE = "Accept the current terms of service and privacy policy to continue."
 
 
@@ -942,10 +945,17 @@ class AuthService:
         if isinstance(display_name, str) and not display_name.strip():
             display_name = None  # optional field left blank
         if display_name is not None:
-            if not isinstance(display_name, str) or not 1 <= len(display_name.strip()) <= MAX_DISPLAY_NAME_LENGTH:
+            # Same rules as PUT /api/me/display-name: trim, NFC, 1-80 code points, no control
+            # characters (luim Req 20.2, 20.8).
+            rule = display_name_problem(display_name)
+            if rule == DISPLAY_NAME_RULE_CONTROL_CHARS:
+                problems.append(
+                    FieldProblem("display_name", "display_name_control_characters", DISPLAY_NAME_CONTROL_MESSAGE)
+                )
+            elif rule is not None or not isinstance(display_name, str):
                 problems.append(FieldProblem("display_name", "display_name_length", DISPLAY_NAME_MESSAGE))
             else:
-                name = display_name.strip()
+                name = normalise_display_name(display_name)
         if not self._legal_ok(accepted):
             problems.append(FieldProblem("legal", "terms_acceptance_required", LEGAL_REQUIRED_MESSAGE))
         if not problems and self.breach is not None:

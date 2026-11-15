@@ -1,16 +1,17 @@
-"""Load, merge, and validate DDI-Ai configuration.
+"""Load, merge, and validate LUIM configuration.
 
 Merge order (lowest -> highest priority):
 
 1. ``config/base.yaml``                 shared defaults for every component
 2. ``config/profiles/<profile>.yaml``   dev / test / prod overlay
-3. environment (``os.environ`` over ``.env``):
+3. environment (``os.environ`` over ``.env``), read under the LUIM_ names. Each ``DDI_``
+   name is still read as a fallback (see :mod:`ddi_ai.config.env_names`):
    a. well-known flat variables (``DATABASE_URL``, ``REDIS_URL``, API keys, ...)
-   b. nested ``DDI__SECTION__KEY=value`` overrides (beat the flat variables)
+   b. nested ``LUIM__SECTION__KEY=value`` overrides (beat the flat variables)
 4. ``overrides`` passed to :func:`load_config`
 
-Profile: ``profile`` argument, else ``DDI_PROFILE``, else ``ENVIRONMENT``
-(``development`` -> dev, ...), else ``dev``.
+Profile: ``profile`` argument, else ``LUIM_PROFILE``, else ``LUIM_DEFAULT_PROFILE``, else
+``ENVIRONMENT`` (``development`` -> dev, ...), else ``dev``.
 
 Strict mode adds production-readiness checks (:meth:`AppConfig.strict_problems`).
 It defaults to on for the prod profile only.
@@ -24,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import logging
 import os
 import sys
 from collections.abc import Mapping
@@ -35,8 +37,11 @@ import yaml
 from dotenv import dotenv_values
 from pydantic import ValidationError
 
+from ddi_ai.config.env_names import canonicalise, log_notices
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.utils.urls import mask_url
+
+logger = logging.getLogger(__name__)
 
 PROFILES: tuple[str, ...] = ("dev", "test", "prod")
 PROFILE_ALIASES: dict[str, str] = {
@@ -49,7 +54,7 @@ PROFILE_ALIASES: dict[str, str] = {
     "prod": "prod",
     "production": "prod",
 }
-ENV_PREFIX = "DDI__"
+ENV_PREFIX = "LUIM__"
 ENV_SEPARATOR = "__"
 
 DEFAULT_CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
@@ -65,6 +70,7 @@ FLAT_ENV_MAP: dict[str, tuple[str, ...]] = {
     "S3_ENDPOINT": ("storage", "s3", "endpoint"),
     "S3_BUCKET": ("storage", "s3", "bucket"),
     "ANTHROPIC_API_KEY": ("secrets", "anthropic_api_key"),
+    "ANTHROPIC_WORKSPACE_ID": ("secrets", "anthropic_workspace_id"),
     "OPENAI_API_KEY": ("secrets", "openai_api_key"),
     "AZURE_API_KEY": ("secrets", "azure_api_key"),
     "AZURE_API_BASE": ("llm", "azure", "api_base"),
@@ -76,8 +82,8 @@ FLAT_ENV_MAP: dict[str, tuple[str, ...]] = {
     "S3_SECRET_KEY": ("secrets", "s3_secret_key"),
     "SECRET_KEY": ("secrets", "secret_key"),
     "REPLICATE_API_TOKEN": ("secrets", "replicate_api_token"),
-    "DDI_SIGNING_KEY": ("secrets", "ddi_signing_key"),
-    "DDI_WEBHOOK_SECRET": ("secrets", "ddi_webhook_secret"),
+    "LUIM_SIGNING_KEY": ("secrets", "ddi_signing_key"),
+    "LUIM_WEBHOOK_SECRET": ("secrets", "ddi_webhook_secret"),
     "SLACK_WEBHOOK_URL": ("secrets", "slack_webhook_url"),
     "JWT_SECRET": ("secrets", "jwt_secret"),  # API auth (task 28.2)
     # Paid access platform secrets (paid-access-security-and-assistant task 1.2).
@@ -85,8 +91,8 @@ FLAT_ENV_MAP: dict[str, tuple[str, ...]] = {
     "STRIPE_WEBHOOK_SECRET": ("secrets", "stripe_webhook_secret"),
     "SMTP_USERNAME": ("secrets", "smtp_username"),
     "SMTP_PASSWORD": ("secrets", "smtp_password"),
-    "DDI_DATA_KEK": ("secrets", "ddi_data_kek"),
-    "DDI_INDEX_KEY": ("secrets", "ddi_index_key"),
+    "LUIM_DATA_KEK": ("secrets", "ddi_data_kek"),
+    "LUIM_INDEX_KEY": ("secrets", "ddi_index_key"),
     "BOOTSTRAP_ADMIN_PASSWORD": ("secrets", "bootstrap_admin_password"),
     "ASSISTANT_EVAL_API_KEY": ("secrets", "assistant_eval_api_key"),
 }
@@ -152,7 +158,7 @@ def _read_yaml(path: Path) -> dict[str, Any]:
             hint = (
                 "secrets must come from environment variables / .env"
                 if forbidden == "secrets"
-                else "the profile is chosen by DDI_PROFILE, not YAML"
+                else "the profile is chosen by LUIM_PROFILE, not YAML"
             )
             raise ConfigError(f"{path}: top-level '{forbidden}' is not allowed ({hint})")
     return data
@@ -168,7 +174,7 @@ def read_environment(env_file: str | os.PathLike[str] | None = ".env") -> dict[s
 
 
 def env_layer(env: Mapping[str, str]) -> dict[str, Any]:
-    """Build the env override dict: flat variables first, then ``DDI__`` nested keys."""
+    """Build the env override dict: flat variables first, then ``LUIM__`` nested keys."""
     upper = {k.upper(): v for k, v in env.items()}
     layer: dict[str, Any] = {}
     for name, path in FLAT_ENV_MAP.items():
@@ -179,9 +185,9 @@ def env_layer(env: Mapping[str, str]) -> dict[str, Any]:
     for name, value in nested:
         parts = tuple(p.lower() for p in name[len(ENV_PREFIX):].split(ENV_SEPARATOR))
         if not parts or any(p == "" for p in parts):
-            raise ConfigError(f"malformed override variable {name!r} (use DDI__SECTION__KEY)")
+            raise ConfigError(f"malformed override variable {name!r} (use LUIM__SECTION__KEY)")
         if parts[0] == "profile":
-            raise ConfigError(f"{name}: set the profile with DDI_PROFILE instead")
+            raise ConfigError(f"{name}: set the profile with LUIM_PROFILE instead")
         if value.strip() == "":
             continue
         _set_path(layer, parts, _parse_env_value(value.strip()))
@@ -192,7 +198,8 @@ def resolve_profile(profile: str | None, env: Mapping[str, str]) -> str:
     upper = {k.upper(): v for k, v in env.items()}
     for source, candidate in (
         ("profile argument", profile),
-        ("DDI_PROFILE", upper.get("DDI_PROFILE")),
+        ("LUIM_PROFILE", upper.get("LUIM_PROFILE")),
+        ("LUIM_DEFAULT_PROFILE", upper.get("LUIM_DEFAULT_PROFILE")),
         ("ENVIRONMENT", upper.get("ENVIRONMENT")),
     ):
         if candidate is None or candidate.strip() == "":
@@ -214,6 +221,13 @@ def _format_validation_error(exc: ValidationError) -> str:
     return "invalid configuration:\n" + "\n".join(lines)
 
 
+def _canonical_env(env: Mapping[str, str]) -> dict[str, str]:
+    """Map every ``DDI_`` name to its LUIM name, then log each DDI_ notice once per process."""
+    values, notices = canonicalise(env)
+    log_notices(notices, logger)
+    return values
+
+
 # --------------------------------------------------------------------- API
 
 
@@ -232,16 +246,17 @@ def load_config(
         profile: dev / test / prod (or an alias). Defaults from the environment.
         overrides: nested dict applied last.
         env: environment mapping. ``None`` means ``os.environ`` over ``env_file``.
-            When given, it is used as-is and ``env_file`` is not read.
+            When given, it is used as-is and ``env_file`` is not read. ``DDI_`` names in it
+            are canonicalised to LUIM names first.
         config_dir: directory holding ``base.yaml`` and ``profiles/``.
-            Defaults to ``DDI_CONFIG_DIR`` or the repo's ``config/``.
+            Defaults to ``LUIM_CONFIG_DIR`` or the repo's ``config/``.
         env_file: dotenv file read when ``env`` is ``None``.
         strict: enforce production checks. ``None`` = on for prod only.
     """
-    env_values = dict(env) if env is not None else read_environment(env_file)
+    env_values = _canonical_env(dict(env) if env is not None else read_environment(env_file))
     resolved = resolve_profile(profile, env_values)
     directory = Path(
-        config_dir or env_values.get("DDI_CONFIG_DIR") or DEFAULT_CONFIG_DIR
+        config_dir or env_values.get("LUIM_CONFIG_DIR") or DEFAULT_CONFIG_DIR
     )
 
     merged = _read_yaml(directory / "base.yaml")
@@ -296,7 +311,7 @@ def render_masked(config: AppConfig) -> str:
 
 def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="python -m ddi_ai.config.loader", description="Validate or show DDI-Ai configuration."
+        prog="python -m ddi_ai.config.loader", description="Validate or show LUIM configuration."
     )
     parser.add_argument("--validate", action="store_true", help="validate profiles (all unless --profile)")
     parser.add_argument("--profile", choices=PROFILES, help="only this profile")
@@ -311,7 +326,7 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) ->
         parser.print_help()
         return 2
 
-    env_values = dict(env) if env is not None else read_environment()
+    env_values = _canonical_env(dict(env) if env is not None else read_environment())
     if args.profile:
         profiles = [args.profile]
     elif args.validate:

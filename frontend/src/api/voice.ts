@@ -258,6 +258,22 @@ export async function listConsents(signal?: AbortSignal, speakerId?: string): Pr
   return body?.items ?? [];
 }
 
+/** One ElevenLabs voice from GET /api/voice/provider-voices (the library the server key can use). */
+export interface ProviderVoice {
+  id: string;
+  name: string;
+  category: string | null;
+  preview_url: string | null;
+}
+
+/**
+ * GET /api/voice/provider-voices (Studio role). Answers 503 with a message that names
+ * ELEVENLABS_API_KEY when the key is not set; the caller shows that message.
+ */
+export function listProviderVoices(signal?: AbortSignal): Promise<ProviderVoice[]> {
+  return apiFetch<ProviderVoice[]>('/api/voice/provider-voices', { signal });
+}
+
 /** GET /api/voices — lists the lecturer's voice profiles. Accepts a bare array or {items: [...]} */
 export async function listVoices(signal?: AbortSignal): Promise<VoiceProfileSummary[]> {
   const body = await apiFetch<VoiceProfileSummary[] | { items: VoiceProfileSummary[] }>('/api/voices', {

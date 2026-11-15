@@ -1,9 +1,11 @@
-﻿# DDI-Ai: Autonomous Course Creator
+﻿<p align="center"><img src="design/luim/assets/Luim-moving-logo.gif" alt="Luim, LEARN • EXPLORE • MASTER" width="420"></p>
 
-DDI-Ai turns a single program or subject name ("Docker", "Git", "Beekeeping") into a complete course series: researched curriculum, lesson scripts, real recorded demos, narrated videos, captions, quizzes and a learner package. It works for any subject, not only software.
+# Luim: Autonomous Course Creator
+
+Luim turns a single program or subject name ("Docker", "Git", "Beekeeping") into a complete course series: researched curriculum, lesson scripts, real recorded demos, narrated videos, captions, quizzes and a learner package. It works for any subject, not only software.
 
 - **Any subject**: research and SPEC adapt to software, theory and physical-skill topics (physical skills get safety review items).
-- **Desert Diamond branding**: thumbnails, title cards and video overlays use the brand kit in `assets/brand/` and `discovery/brand.json`.
+- **Default branding**: thumbnails, title cards and video overlays use the brand kit (`discovery/brand_kit.json`), which is generated from the default branding file `config/branding/default.json`.
 - **Real demos**: terminal demos run real commands in Docker sandboxes and browser demos are recorded with Playwright. A failed command is kept as it happened and flagged for review, never faked.
 - **Consent-enforced voice**: narration uses a cloned lecturer voice only with a signed consent record and passed live verification. Without it, a profile stays `pending_verification` and nothing is cloned.
 
@@ -11,8 +13,8 @@ DDI-Ai turns a single program or subject name ("Docker", "Git", "Beekeeping") in
 
 ```mermaid
 flowchart LR
-    CLI["CLI (ddi make / orchestrator)"] --> API
-    Web["Web UI (frontend, Vite)"] --> API["FastAPI (ddi_ai.api.app)"]
+    CLI["CLI (luim make / orchestrator)"] --> API
+    Web["Web UI (frontend, Vite)"] --> API["FastAPI (luim.api.app)"]
     API --> ORCH["Orchestrator"]
     CLI --> ORCH
     subgraph ORCH_PHASES["Orchestrator phases"]
@@ -40,7 +42,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt -r requirements-dev.txt
 alembic upgrade head
-python -m ddi_ai.utils.healthcheck
+python -m luim.utils.healthcheck
 ```
 
 ## One-command run
@@ -58,19 +60,19 @@ python -m ddi_ai.utils.healthcheck
 .\scripts\run_all.ps1 -Program "Docker" -Lessons s01e01 -CostCap 2
 ```
 
-Other flags: `-SkipTests`, `-Mode review` (stops at the review gates for approval). `-CostCap` is the ceiling for the whole run including what it already spent; on resume it is applied via `DDI__BUDGET__PER_RUN_CEILING_USD` because `ddi resume` has no `--cost-cap`.
+Other flags: `-SkipTests`, `-Mode review` (stops at the review gates for approval). `-CostCap` is the ceiling for the whole run including what it already spent; on resume it is applied via `LUIM__BUDGET__PER_RUN_CEILING_USD` because `luim resume` has no `--cost-cap`.
 
 ## Key commands
 
 | Task | Command |
 |---|---|
-| Plan a course (CLI) | `ddi make "Docker" --mode plan` |
-| Orchestrator directly, free dry run | `python -m ddi_ai.orchestrator.agent --program "Git" --mode plan-only --research placeholder --state memory` |
-| Orchestrator, live research (paid) | `python -m ddi_ai.orchestrator.agent --program "Docker" --mode plan-only` |
-| API | `uvicorn ddi_ai.api.app:app --port 8000` (docs at http://127.0.0.1:8000/docs) |
+| Plan a course (CLI) | `luim make "Docker" --mode plan` |
+| Orchestrator directly, free dry run | `python -m luim.orchestrator.agent --program "Git" --mode plan-only --research placeholder --state memory` |
+| Orchestrator, live research (paid) | `python -m luim.orchestrator.agent --program "Docker" --mode plan-only` |
+| API | `uvicorn luim.api.app:app --port 8000` (docs at http://127.0.0.1:8000/docs) |
 | Frontend | `cd frontend; npm run dev` (http://localhost:5173, proxies `/api` to port 8000) |
 | Frontend, port 8000 blocked | Run the API with `--port 18000`, then `cd frontend; $env:DDI_API_PROXY_TARGET="http://127.0.0.1:18000"; npm run dev` (loopback hosts only) |
-| Celery worker | `celery -A ddi_ai.workers.celery_app worker --loglevel=info --pool=solo` |
+| Celery worker | `celery -A luim.workers.celery_app worker --loglevel=info --pool=solo` |
 
 Endpoint reference: [docs/API.md](docs/API.md). Voice: [docs/VOICE_ENROLLMENT.md](docs/VOICE_ENROLLMENT.md).
 
@@ -82,10 +84,10 @@ Non-secret settings live in `config/base.yaml` plus `config/profiles/{dev,test,p
 - Voice: `ELEVENLABS_API_KEY`, `CARTESIA_API_KEY`
 - Research: `BRAVE_SEARCH_API_KEY`
 - Images: `REPLICATE_API_TOKEN`
-- Profile: `DDI_PROFILE`, plus `DDI__SECTION__KEY` overrides
+- Profile: `LUIM_PROFILE`, plus `LUIM__SECTION__KEY` overrides
 - Database / cache: `POSTGRES_PASSWORD`, `DATABASE_URL`, `REDIS_URL`
 - Storage: `STORAGE_BACKEND`, `STORAGE_PATH`, `S3_ENDPOINT`, `S3_BUCKET`
-- Security: `SECRET_KEY`, `JWT_SECRET`, `DDI_API_KEYS`, `DDI_API_KEY_REQUIRED`, `DDI_RATE_LIMIT_PER_MINUTE`
+- Security: `SECRET_KEY`, `JWT_SECRET`, `LUIM_API_KEYS`, `LUIM_API_KEY_REQUIRED`, `LUIM_RATE_LIMIT_PER_MINUTE`
 - App: `LOG_LEVEL`, `ENVIRONMENT`
 
 ## Testing

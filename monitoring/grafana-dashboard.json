@@ -1,11 +1,11 @@
 {
-  "uid": "ddi-ai-api",
-  "title": "DDI-Ai API",
+  "uid": "luim-api",
+  "title": "LUIM API",
   "schemaVersion": 39,
   "version": 1,
   "refresh": "30s",
   "time": { "from": "now-6h", "to": "now" },
-  "tags": ["ddi-ai"],
+  "tags": ["luim"],
   "panels": [
     {
       "id": 1,

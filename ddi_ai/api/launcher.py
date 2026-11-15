@@ -109,13 +109,19 @@ class ThreadRunLauncher:
         thread.start()
 
     def launch(self, request: RunRequest) -> None:
+        # Capture runs in the worker thread, not here: it reads Org_Branding and copies images,
+        # and launch() must return at once. The run is still recorded before its first phase.
         def work() -> None:
             try:
+                from ddi_ai.branding.render import capture_render_snapshot  # lazy: Pillow and the renderer
+
                 config = config_for_request(self.config, request.cost_cap_usd)
+                snapshot = capture_render_snapshot(request.run_id, config=config)
                 result = self._agent(config, request.hours, approved=False, metered=request.metered).generate_course(
                     request.program, level=request.level, language=request.language,  # type: ignore[arg-type]
                     voice_profile_id=request.voice_profile_id, mode=request.mode,
                     run_id=request.run_id, extra_params=request.extra_params(),
+                    render_branding_snapshot=snapshot,
                 )
                 logger.info("run %s finished with status %s", request.run_id, result.run.status)
             except BaseException:  # noqa: BLE001 - a background thread must not die silently

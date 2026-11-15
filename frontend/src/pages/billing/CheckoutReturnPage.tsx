@@ -68,7 +68,7 @@ function PricingLink() {
   );
 }
 
-const BOX_CLASS = 'mt-4 rounded border border-slate-200 bg-brand-surface p-4 text-slate-800';
+const BOX_CLASS = 'mt-4 rounded border border-line bg-panel p-4 text-fg';
 
 /**
  * Hosted checkout return page: `/billing/return?purchase=<id>[&cancelled=1]`

@@ -12,8 +12,8 @@ Status legend:
 
 | Piece | Runs in | Host port | Job |
 |---|---|---|---|
-| Postgres 16 + pgvector (`ddi-ai-postgres`) | Docker | `127.0.0.1:15432` | Permanent data: courses, lessons, voice profiles, consent records, run history. pgvector powers meaning-based search for the AI tutor |
-| Redis 7 (`ddi-ai-redis`) | Docker | `127.0.0.1:6380` | Short-term memory: job queue, run checkpoints (resume after crash), caching |
+| Postgres 16 + pgvector (`luim-postgres`) | Docker | `127.0.0.1:15432` | Permanent data: courses, lessons, voice profiles, consent records, run history. pgvector powers meaning-based search for the AI tutor |
+| Redis 7 (`luim-redis`) | Docker | `127.0.0.1:6380` | Short-term memory: job queue, run checkpoints (resume after crash), caching |
 | `./storage/` folder | Your disk | n/a | Large files: MP4s, audio, thumbnails (`STORAGE_BACKEND=local`) |
 | DDI-Ai API + agent (Planned) | Python on Windows | `localhost:8080` | Orchestrator, sub-agents, voice, video, sandboxes |
 
@@ -74,8 +74,8 @@ Expected:
 
 ```
 NAME              STATUS                 PORTS
-ddi-ai-postgres   Up ... (healthy)       127.0.0.1:15432->5432/tcp
-ddi-ai-redis      Up ... (healthy)       127.0.0.1:6380->6379/tcp
+luim-postgres     Up ... (healthy)       127.0.0.1:15432->5432/tcp
+luim-redis        Up ... (healthy)       127.0.0.1:6380->6379/tcp
 ```
 
 `health: starting` for the first ~10 seconds is normal.
@@ -83,7 +83,7 @@ ddi-ai-redis      Up ... (healthy)       127.0.0.1:6380->6379/tcp
 ### Step 4: Test Redis
 
 ```powershell
-docker exec ddi-ai-redis redis-cli ping
+docker exec luim-redis redis-cli ping
 ```
 
 Expected: `PONG`
@@ -91,7 +91,7 @@ Expected: `PONG`
 ### Step 5: Enable pgvector (one time)
 
 ```powershell
-docker exec ddi-ai-postgres psql -U ddi_ai -d ddi_ai -c "CREATE EXTENSION IF NOT EXISTS vector;"
+docker exec luim-postgres psql -U ddi_ai -d ddi_ai -c "CREATE EXTENSION IF NOT EXISTS vector;"
 ```
 
 Expected: `CREATE EXTENSION` (or a notice that it already exists). This has already been run on this machine. The database migrations will also do it later (Planned), so a fresh setup won't need this step by hand.
@@ -99,7 +99,7 @@ Expected: `CREATE EXTENSION` (or a notice that it already exists). This has alre
 ### Step 6: Look inside Postgres
 
 ```powershell
-docker exec -it ddi-ai-postgres psql -U ddi_ai -d ddi_ai
+docker exec -it luim-postgres psql -U ddi_ai -d ddi_ai
 ```
 
 At the `ddi_ai=#` prompt, type **one command per line, nothing after it**:
@@ -266,7 +266,7 @@ The migrations live in `migrations/` (current head revision `0003`). They read `
 (or plain `alembic upgrade head` with the venv active). Check it with:
 
 ```powershell
-docker exec ddi-ai-postgres psql -U ddi_ai -d ddi_ai -c "\dt"
+docker exec luim-postgres psql -U ddi_ai -d ddi_ai -c "\dt"
 ```
 
 You should see `courses`, `voice_profiles`, `generation_runs`, `documents`, and `alembic_version`.

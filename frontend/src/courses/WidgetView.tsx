@@ -19,7 +19,7 @@ const DEFAULT_BRIEF_FIELDS = [
 
 function Feedback({ ok, text }: { ok: boolean | null; text?: string }) {
   return (
-    <p aria-live="polite" className={`text-sm font-medium ${ok ? 'text-green-800' : 'text-red-800'}`}>
+    <p aria-live="polite" className={`text-sm font-medium ${ok ? 'text-accent' : 'text-danger'}`}>
       {ok === null ? '' : (text ?? (ok ? 'Correct.' : 'Not quite, try again.'))}
     </p>
   );
@@ -31,7 +31,7 @@ export default function WidgetView({ widget }: { widget: Widget }) {
       <h3 id={`w-${widget.id}`} className="text-lg font-semibold">
         {widget.title ?? widget.id}
       </h3>
-      {widget.instructions && <p className="text-sm text-slate-700">{widget.instructions}</p>}
+      {widget.instructions && <p className="text-sm text-muted">{widget.instructions}</p>}
       <WidgetBody widget={widget} />
     </section>
   );
@@ -51,9 +51,9 @@ function WidgetBody({ widget }: { widget: Widget }) {
       return <Problem widget={widget} />;
     case 'terminal_emulator':
       return (
-        <div role="note" className="rounded-md bg-slate-900 p-4 font-mono text-sm text-slate-100">
+        <div role="note" className="rounded-md bg-chrome p-4 font-mono text-sm text-fg">
           <p>$ _</p>
-          <p className="mt-2 text-slate-300">
+          <p className="mt-2 text-muted">
             Terminal lab: the live sandbox connection is pending. Commands cannot be run here yet.
           </p>
         </div>
@@ -88,7 +88,7 @@ function FillInBlank({ widget }: { widget: Widget }) {
               key={i}
               aria-label={`Blank ${n}`}
               aria-invalid={result ? !ok : undefined}
-              className={`mx-1 inline-block w-36 rounded border px-2 py-1 ${result ? (ok ? 'border-green-700' : 'border-red-700') : 'border-slate-400'}`}
+              className={`mx-1 inline-block w-36 rounded border px-2 py-1 ${result ? (ok ? 'border-accent' : 'border-danger') : 'border-field-border'}`}
               value={values[s.id] ?? ''}
               onChange={(e) => {
                 setValues((v) => ({ ...v, [s.id]: e.target.value }));
@@ -122,7 +122,7 @@ function DragDrop({ widget }: { widget: Widget }) {
       key={item.id}
       draggable
       onDragStart={(e) => e.dataTransfer.setData('text/plain', item.id)}
-      className="rounded border border-slate-300 bg-white px-3 py-2"
+      className="rounded border border-line bg-panel px-3 py-2"
     >
       <span className="font-medium">{item.text}</span>
       {/* Keyboard / screen-reader alternative to dragging. */}
@@ -163,9 +163,9 @@ function DragDrop({ widget }: { widget: Widget }) {
               const id = e.dataTransfer.getData('text/plain');
               if (id) place(id, t.id);
             }}
-            className="min-h-[6rem] rounded-md border-2 border-dashed border-brand-navy/40 bg-brand-surface p-3"
+            className="min-h-[6rem] rounded-md border-2 border-dashed border-line bg-panel p-3"
           >
-            <h4 className="mb-2 text-sm font-semibold text-brand-navy">{t.label}</h4>
+            <h4 className="mb-2 text-sm font-semibold text-fg">{t.label}</h4>
             <ul className="space-y-2">{items.filter((i) => placed[i.id] === t.id).map(chip)}</ul>
           </div>
         ))}
@@ -230,7 +230,7 @@ function DocumentEditor({ widget }: { widget: Widget }) {
         Your draft
       </label>
       <textarea id={id} rows={10} className="field-input" value={text} onChange={(e) => setText(e.target.value)} aria-describedby={`${id}-count`} />
-      <p id={`${id}-count`} aria-live="polite" className={`text-sm ${out ? 'text-red-800' : 'text-slate-600'}`}>
+      <p id={`${id}-count`} aria-live="polite" className={`text-sm ${out ? 'text-danger' : 'text-muted'}`}>
         {count} words
         {min !== undefined || max !== undefined ? ` (target ${min ?? 0}–${max ?? '∞'})` : ''}
       </p>

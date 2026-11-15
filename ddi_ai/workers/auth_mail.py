@@ -41,10 +41,12 @@ from urllib.parse import quote
 from ddi_ai.accounts.mailer import Mailer, MailerUnavailable, render_message
 from ddi_ai.accounts.service import EMAIL_CATEGORY, MAIL_KINDS, AccountStore, account_email
 from ddi_ai.accounts.tokens import AuthTokens
+from ddi_ai.config.schema import DEFAULT_APP_NAME
 
 if TYPE_CHECKING:  # pragma: no cover
     from celery import Celery
 
+    from ddi_ai.branding.names import ProductNameSource
     from ddi_ai.config.schema import AppConfig
     from ddi_ai.security.crypto import Envelope
 
@@ -103,22 +105,29 @@ class AuthMailJobs:
         envelope: Envelope,
         *,
         base_url: str,
-        app_name: str = "DDI-Ai",
+        app_name: str = DEFAULT_APP_NAME,
+        product_name: ProductNameSource | None = None,
     ) -> None:
+        """``product_name`` gives the Org-resolved Product_Name for each mail (Req 1.7).
+
+        Without it the mails use ``app_name``; the production wiring always passes ``product_name``.
+        """
         self.accounts = accounts
         self.tokens = tokens
         self.mailer = mailer
         self.envelope = envelope
         self.base_url = base_url.rstrip("/")
         self.app_name = app_name
+        self.product_name = product_name
 
     def _url(self, path: str, token: str | None = None) -> str:
         url = f"{self.base_url}{path}"
         return f"{url}?token={quote(token, safe='')}" if token is not None else url
 
-    def _context(self, **extra: object) -> dict[str, object]:
+    async def _context(self, **extra: object) -> dict[str, object]:
+        name = self.app_name if self.product_name is None else await self.product_name()
         return {
-            "app_name": self.app_name,
+            "app_name": name,
             "sign_in_url": self._url(SIGN_IN_PATH),
             "reset_url": self._url(RESET_PATH),
             **extra,
@@ -142,23 +151,25 @@ class AuthMailJobs:
             if bool(payload.get("new_account")) and account.email_verified_at is None:
                 kind = "verification"
             else:
-                return await self._send("registration_attempt", address, self._context())
+                return await self._send("registration_attempt", address, await self._context())
         if kind in ("verification", "reset") and not account.can_sign_in:
             return "skipped:inactive"
         if kind == "verification":
             if account.email_verified_at is not None:
                 return "skipped:already_verified"
             issued = await self.tokens.issue(user_id, "verify")
-            context = self._context(link=self._url(VERIFY_PATH, issued.token), ttl=_ttl_text(self.tokens.ttl("verify")))
+            context = await self._context(
+                link=self._url(VERIFY_PATH, issued.token), ttl=_ttl_text(self.tokens.ttl("verify"))
+            )
             return await self._send("verification", address, context)
         if kind == "reset":
             issued = await self.tokens.issue(user_id, "reset")
-            context = self._context(link=self._url(RESET_PATH, issued.token), ttl=_ttl_text(self.tokens.ttl("reset")))
+            context = await self._context(link=self._url(RESET_PATH, issued.token), ttl=_ttl_text(self.tokens.ttl("reset")))
             return await self._send("password_reset", address, context)
         if kind == "password_changed":
-            return await self._send("password_changed", address, self._context())
+            return await self._send("password_changed", address, await self._context())
         minutes = payload.get("lock_minutes", LOCK_MINUTES_DEFAULT)
-        return await self._send("lockout", address, self._context(lock_minutes=int(minutes)))
+        return await self._send("lockout", address, await self._context(lock_minutes=int(minutes)))
 
     async def _send(self, template: str, address: str, context: Mapping[str, object]) -> str:
         await self.mailer.send(render_message(template, address, context))
@@ -241,6 +252,7 @@ async def _run_with_config(kind: str, payload: Mapping[str, Any]) -> str:
     from ddi_ai.accounts.mailer import build_mailer
     from ddi_ai.accounts.service import SqlAccountStore
     from ddi_ai.accounts.tokens import SqlAuthTokenStore
+    from ddi_ai.branding.names import worker_product_name
     from ddi_ai.config.loader import load_config
     from ddi_ai.config.settings import get_settings
     from ddi_ai.db.session import to_sqlalchemy_url
@@ -257,6 +269,7 @@ async def _run_with_config(kind: str, payload: Mapping[str, Any]) -> str:
             await load_envelope(maker, kek=config.secrets.ddi_data_kek),
             base_url=base_url_from_config(config),
             app_name=config.app.name,
+            product_name=worker_product_name(config, maker),
         )
         return await jobs.handle(kind, payload)
     finally:

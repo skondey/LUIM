@@ -14,6 +14,23 @@ export type CourseLevel = 'beginner' | 'intermediate' | 'advanced';
 export type DemoEmphasis = 'balanced' | 'demo_heavy';
 export type VisualStyle = 'brand_gradient' | 'photo' | 'solid';
 
+/** Narrator of a course: Luim's voice, one of the caller's voice profiles, or an ElevenLabs library voice. */
+export type VoiceMode = 'luim' | 'profile' | 'provider';
+
+/** `voice` of the generate request. Sent instead of `voice_profile_id`. */
+export interface VoiceChoice {
+  mode: VoiceMode;
+  profile_id?: string;
+  provider?: 'elevenlabs';
+  provider_voice_id?: string;
+}
+
+/** `certification` of the generate request. */
+export interface CertificationOptions {
+  enabled: boolean;
+  exam_name: string | null;
+}
+
 /** Server-side limits of the program options (ddi_ai/api/routers/courses.py). */
 export const PROGRAM_LIMITS = {
   program: 200,
@@ -24,6 +41,7 @@ export const PROGRAM_LIMITS = {
   topics: 20,
   topicLength: 120,
   hours: 500,
+  examName: 200,
 } as const;
 
 /** Mirrors `GenerateRequest` (extra fields are rejected with 422). */
@@ -34,6 +52,7 @@ export interface GenerateCourseRequest {
   language?: string;
   hours?: number;
   mode?: RunMode;
+  /** Legacy narrator field. The Create form sends `voice` instead. */
   voice_profile_id?: string;
   /** USD; may only lower the configured per-run ceiling. */
   cost_cap?: number;
@@ -51,6 +70,23 @@ export interface GenerateCourseRequest {
   demo_emphasis?: DemoEmphasis;
   /** Server default: 'brand_gradient'. */
   visual_style?: VisualStyle;
+  // Course options (run params). Never send `voice` together with `voice_profile_id`.
+  /** Animated style for children's courses. Server default: false. */
+  children_animation?: boolean;
+  /** Server default: `{ mode: 'luim' }`. */
+  voice?: VoiceChoice;
+  /** Server default: disabled. */
+  certification?: CertificationOptions;
+  /** Server default: true. false skips the sandbox labs and demo recordings for this run. */
+  labs?: boolean;
+  /** Sub-options of `labs`. Each defaults to true on the server and applies only while `labs` is on. */
+  lab_options?: LabOptions;
+}
+
+/** `lab_options` of the generate request. Only the keys `sandboxes` and `demos`. */
+export interface LabOptions {
+  sandboxes?: boolean;
+  demos?: boolean;
 }
 
 export interface GenerateCourseResponse {
@@ -138,6 +174,13 @@ export interface CourseDetail {
     capstone?: { title?: string; brief?: string } | null;
   };
   assets: { key: string; path: string }[];
+  /** Current_Run outline flags. Null means the course has no completed current run. */
+  current_run_sandbox_labs?: boolean | null;
+  current_run_certification?: boolean | null;
+  exam_settings?: {
+    question_count: number;
+    pass_mark: number;
+  } | null;
   /** Per lesson id; `available: false` (failed quality checks) carries a message to show instead (Req 32.6). */
   lesson_availability?: Record<string, LessonAvailability>;
 }
@@ -405,4 +448,50 @@ export async function fetchCourseFileBlob(slug: string, path: string, signal?: A
     throw new ApiError(response.status, response.status === 404 ? 'File not found.' : `Request failed with status ${response.status}`);
   }
   return response.blob();
+}
+
+// ------------------------------------------------------------ quiz grading
+// Backend: ddi_ai/api/routers/quiz_grading.py. The server scores the responses with the
+// quiz's Answer_Key; the answers and explanations come back only in this response.
+
+/** Responses by question id: option ids (single/multiple), item order (ordering) or typed text (text). */
+export type QuizSubmissionAnswers = Record<string, string | string[]>;
+
+/** One question of a graded quiz. `correct_answer` and `explanation` appear only after submission. */
+export interface QuizQuestionResult {
+  question_id: string;
+  answered: boolean;
+  correct: boolean;
+  earned: number;
+  points: number;
+  /** Short answers: the keyword score is a first pass only. */
+  needs_review: boolean;
+  /** Correct option ids, or the correct item order for an ordering question. */
+  correct_answer: string[] | null;
+  explanation: string | null;
+}
+
+/** Response of POST /api/courses/{slug}/quizzes/{quizId}/submissions. */
+export interface QuizScore {
+  quiz_id: string;
+  earned: number;
+  total: number;
+  /** 0..1 */
+  score: number;
+  passed: boolean;
+  pass_threshold: number;
+  results: QuizQuestionResult[];
+  unknown_question_ids: string[];
+}
+
+/** Grades a quiz on the server. Resolves with the score, per-question results and review answers. */
+export function submitQuizResponses(
+  slug: string,
+  quizId: string,
+  answers: QuizSubmissionAnswers,
+): Promise<QuizScore> {
+  return apiFetch<QuizScore>(`${coursePath(slug)}/quizzes/${encodeURIComponent(quizId)}/submissions`, {
+    method: 'POST',
+    body: JSON.stringify({ answers }),
+  });
 }

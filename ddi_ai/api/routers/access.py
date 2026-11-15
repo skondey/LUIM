@@ -75,6 +75,7 @@ from ddi_ai.access.decide import (
 from ddi_ai.access.gate import SERVICE_UNAVAILABLE, Gate, RequiredScope, get_gate, require
 from ddi_ai.access.model import ADMIN, AUTHOR, Deny, Policy, ResourceFacts, Scope, Subject
 from ddi_ai.access.registry import PUBLIC
+from ddi_ai.api.routers.courses import course_requirement as api_course_requirement
 
 logger = logging.getLogger(__name__)
 
@@ -176,6 +177,12 @@ PROGRAM_BUILDER_PAGE = Policy(entitlement=program_builder_requirement, productio
 # Unknown routes: no role may open them (Req 7.8).
 DENY_ALL = Policy(roles=frozenset())
 
+# API policy of the per-course learning routes (luim task 5.7, design Part D): the resolver of
+# ``COURSE_CONTENT`` (an Entitlement for ``{slug}``, the Plan ref for 402), with the Author and
+# Admin role bypass of a production policy (decide steps 9-11). Those routes have no ``{path}``,
+# so a Preview_Lesson never grants Course_Progress, completions or events (Req 16.2).
+COURSE_VIEW = Policy(entitlement=api_course_requirement, production=True)
+
 
 # ------------------------------------------------------------------ route table
 
@@ -249,9 +256,8 @@ def build_route_table(routes: Iterable[SpaRoute]) -> tuple[SpaRoute, ...]:
 
 SPA_ROUTES: tuple[SpaRoute, ...] = build_route_table(
     [
-        # Public_Pages (Glossary): landing, pricing, sign-up, sign-in, verification,
-        # password reset and the legal documents.
-        SpaRoute("/", PUBLIC_PAGE),
+        # Public_Pages (Glossary): pricing, sign-up, sign-in, verification, password reset,
+        # the catalogue and the legal documents.
         SpaRoute("/sign-in", PUBLIC_PAGE),
         SpaRoute("/login", PUBLIC_PAGE),
         SpaRoute("/sign-up", PUBLIC_PAGE),
@@ -267,6 +273,14 @@ SPA_ROUTES: tuple[SpaRoute, ...] = build_route_table(
         SpaRoute(MFA_ENROL_PATH, MFA_ENROL_PAGE),
         SpaRoute(TERMS_ACCEPT_PATH, TERMS_ACCEPT_PAGE),
         # Signed-in pages (objects on them are owner-checked by their APIs).
+        # "/" is the signed-in Home view (luim Req 8.7, design decision p).
+        SpaRoute("/", SIGNED_IN_PAGE),
+        SpaRoute("/certificates", SIGNED_IN_PAGE),
+        SpaRoute("/saved", SIGNED_IN_PAGE),
+        SpaRoute("/settings", SIGNED_IN_PAGE),
+        SpaRoute("/settings/branding", SIGNED_IN_PAGE),
+        SpaRoute("/assistant", SIGNED_IN_PAGE),
+        SpaRoute("/search", SIGNED_IN_PAGE),
         SpaRoute("/courses", SIGNED_IN_PAGE),
         SpaRoute("/runs/:id", SIGNED_IN_PAGE),
         SpaRoute("/profile", SIGNED_IN_PAGE),
@@ -281,6 +295,8 @@ SPA_ROUTES: tuple[SpaRoute, ...] = build_route_table(
         SpaRoute("/settings/privacy", SIGNED_IN_PAGE),
         # Entitlement-scoped pages.
         SpaRoute("/courses/:slug", COURSE_PAGE),
+        SpaRoute("/courses/:slug/lessons/:lessonId", COURSE_PAGE),
+        SpaRoute("/courses/:slug/capstone", COURSE_PAGE),
         SpaRoute("/courses/new", PROGRAM_BUILDER_PAGE),
         # Voice studio and course editing.
         SpaRoute("/consent", STUDIO_PAGE),
@@ -295,6 +311,8 @@ SPA_ROUTES: tuple[SpaRoute, ...] = build_route_table(
         # Admin_Console.
         SpaRoute("/admin/users", ADMIN_PAGE),
         SpaRoute("/admin/*", ADMIN_PAGE),
+        # Org Branding_Editor, outside /admin/* so one Sidebar item is active (decision o).
+        SpaRoute("/organisation/branding", ADMIN_PAGE),
     ]
 )
 
@@ -451,6 +469,7 @@ __all__ = [
     "ADMIN_PAGE",
     "CHECK_POLICY",
     "COURSE_PAGE",
+    "COURSE_VIEW",
     "DENY_ALL",
     "INVALID_ROUTE",
     "MFA_ENROL_PAGE",

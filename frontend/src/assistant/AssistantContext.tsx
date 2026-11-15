@@ -10,7 +10,14 @@ import {
 } from 'react';
 import type { ApiError } from '../api/client';
 import { onSignOut } from '../auth/AuthContext';
-import { sendMessage, type AssistantAction, type AssistantSource } from './sse';
+import type { AdvisorBrief } from '../advisor/prefill';
+import {
+  sendMessage,
+  type AdvisorSlot,
+  type AssistantAction,
+  type AssistantAdvisorReply,
+  type AssistantSource,
+} from './sse';
 
 /**
  * Assistant widget state (Req 24.6, 24.7, 27.9, 28.11).
@@ -29,6 +36,9 @@ export interface AssistantMessage {
   text: string;
   actions?: AssistantAction[];
   sources?: AssistantSource[];
+  advisor?: AssistantAdvisorReply;
+  /** Brief snapshot used to build a recommendation's form handoff. */
+  advisorBrief?: AdvisorBrief;
   status: AssistantMessageStatus;
 }
 
@@ -53,6 +63,8 @@ export interface AssistantContextValue {
   pending: boolean;
   /** Last send error (422/429/503/timeout/network); cleared on the next send. */
   error: ApiError | null;
+  /** The Course_Brief sent with the next advisor turn. */
+  advisorBrief: AdvisorBrief;
   send: (text: string) => Promise<void>;
   /** Abort any reply and forget the conversation. */
   reset: () => void;
@@ -61,6 +73,44 @@ export interface AssistantContextValue {
 const AssistantContext = createContext<AssistantContextValue | null>(null);
 
 const EMPTY_CONVERSATION: AssistantConversation = { id: null, token: null };
+
+const EMPTY_ADVISOR_BRIEF: AdvisorBrief = {
+  learning_topic: '',
+  learning_reason: null,
+  professional_goal: null,
+  audience: null,
+  goals: [],
+  stated_options: {},
+  offered_slugs: [],
+};
+
+const FIRST_ADVISOR_SLOT: AdvisorSlot = 'topic';
+
+function copyBrief(brief: AdvisorBrief): AdvisorBrief {
+  return {
+    ...brief,
+    stated_options: { ...brief.stated_options },
+    goals: [...brief.goals],
+    offered_slugs: [...brief.offered_slugs],
+  };
+}
+
+function briefWithAnswer(brief: AdvisorBrief, slot: AdvisorSlot, answer: string): AdvisorBrief {
+  const next = copyBrief(brief);
+  if (slot === 'topic') next.learning_topic = answer;
+  if (slot === 'reason') next.learning_reason = answer;
+  if (slot === 'goal') {
+    next.professional_goal = answer;
+    if (next.goals.length === 0) next.goals = [answer];
+  }
+  return next;
+}
+
+function briefWithRecommendations(brief: AdvisorBrief, advisor: AssistantAdvisorReply): AdvisorBrief {
+  const offered = new Set(brief.offered_slugs);
+  for (const recommendation of advisor.recommendations) offered.add(recommendation.slug);
+  return { ...copyBrief(brief), offered_slugs: [...offered] };
+}
 
 let nextId = 0;
 const newId = () => `m${++nextId}`;
@@ -73,8 +123,11 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const [advisorBrief, setAdvisorBrief] = useState<AdvisorBrief>(() => copyBrief(EMPTY_ADVISOR_BRIEF));
 
   const conversationRef = useRef<AssistantConversation>(EMPTY_CONVERSATION);
+  const advisorBriefRef = useRef<AdvisorBrief>(copyBrief(EMPTY_ADVISOR_BRIEF));
+  const advisorSlotRef = useRef<AdvisorSlot>(FIRST_ADVISOR_SLOT);
   const abortRef = useRef<AbortController | null>(null);
   // Bumped by reset(); callbacks from an older generation are ignored.
   const generationRef = useRef(0);
@@ -91,6 +144,9 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     setDraft('');
     setPending(false);
     setError(null);
+    advisorBriefRef.current = copyBrief(EMPTY_ADVISOR_BRIEF);
+    advisorSlotRef.current = FIRST_ADVISOR_SLOT;
+    setAdvisorBrief(copyBrief(EMPTY_ADVISOR_BRIEF));
     setOpen(false);
     setMinimised(false);
   }, []);
@@ -109,6 +165,11 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       setMessages((list) => list.map((m) => (m.id === replyId ? patch(m) : m)));
 
     const controller = new AbortController();
+    const previousBrief = advisorBriefRef.current;
+    const previousSlot = advisorSlotRef.current;
+    const requestBrief = briefWithAnswer(previousBrief, previousSlot, text);
+    advisorBriefRef.current = requestBrief;
+    setAdvisorBrief(requestBrief);
     abortRef.current = controller;
     pendingRef.current = true;
     setPending(true);
@@ -122,7 +183,13 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
 
     const { id, token } = conversationRef.current;
     await sendMessage(
-      { text, conversationId: id ?? undefined, conversationToken: token ?? undefined, signal: controller.signal },
+      {
+        text,
+        conversationId: id ?? undefined,
+        conversationToken: token ?? undefined,
+        advisor: { brief: requestBrief },
+        signal: controller.signal,
+      },
       {
         onMeta: (meta) => {
           if (!live()) return;
@@ -135,22 +202,41 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         },
         onDone: (reply) => {
           if (!live()) return;
+          const replyBrief = reply.advisor ? briefWithRecommendations(requestBrief, reply.advisor) : requestBrief;
+          if (reply.advisor) advisorSlotRef.current = reply.advisor.next_slot;
+          advisorBriefRef.current = replyBrief;
+          setAdvisorBrief(replyBrief);
           patchReply((m) => ({
             ...m,
             text: reply.message,
             actions: reply.actions,
             sources: reply.sources,
+            advisor: reply.advisor,
+            advisorBrief: replyBrief,
             status: 'done',
           }));
         },
         onFallback: (fallback) => {
           if (!live()) return;
-          patchReply((m) => ({ ...m, text: fallback.message, actions: fallback.actions, sources: [], status: 'fallback' }));
+          advisorBriefRef.current = previousBrief;
+          advisorSlotRef.current = previousSlot;
+          setAdvisorBrief(previousBrief);
+          patchReply((m) => ({
+            ...m,
+            text: fallback.message,
+            actions: fallback.actions,
+            sources: [],
+            advisorBrief: previousBrief,
+            status: 'fallback',
+          }));
         },
         onError: (err) => {
           if (!live()) return;
           // Drop the unanswered turn and give the typed text back (Req 24.7).
           setMessages((list) => list.filter((m) => m.id !== userId && m.id !== replyId));
+          advisorBriefRef.current = previousBrief;
+          advisorSlotRef.current = previousSlot;
+          setAdvisorBrief(previousBrief);
           setDraft((current) => current || text);
           setError(err);
         },
@@ -183,10 +269,11 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       setDraft,
       pending,
       error,
+      advisorBrief,
       send,
       reset,
     }),
-    [open, minimised, openPanel, closePanel, messages, conversation, draft, pending, error, send, reset],
+    [open, minimised, openPanel, closePanel, messages, conversation, draft, pending, error, advisorBrief, send, reset],
   );
 
   return <AssistantContext.Provider value={value}>{children}</AssistantContext.Provider>;

@@ -1,0 +1,1227 @@
+{
+  "pbtResults": {
+    "7.9 Write shell tests in `frontend/src/shell/*.property.test.ts` and `*.test.tsx`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794269176641
+    },
+    "7.15 Write the accessibility end-to-end suite and the built-origin check": {
+      "status": "passed",
+      "lastRunTimestamp": 1794342296999
+    },
+    "9.2 Write Logo variant tests in `tests/video/test_logo_variants_property.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794361139537
+    },
+    "10.3 Write CI check tests in `scripts/tests/test_check_brand_literals.py` and `frontend/src/test/checkMenuIcons.property.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794361458337
+    },
+    "9.5 Write render tests in `tests/video/test_render_snapshot_property.py` and `tests/video/test_render_branding.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794369746800
+    }
+  },
+  "executionHistory": {
+    "1.1 Create the branding data files and configuration sections": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234349427
+      },
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794235612930
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794239151089
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794239409526
+      }
+    ],
+    "1.2 Implement the field registry, text rules and font manifest loader": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234349534
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794239412767
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794239785880
+      }
+    ],
+    "1.3 Implement contrast, derived palette and Contrast_Pairs": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234349609
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794239788801
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794240476053
+      }
+    ],
+    "1.4 Write property tests for contrast in `tests/branding/test_contrast_property.py`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234349689
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794240479159
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794240702992
+      }
+    ],
+    "1.5 Implement resolution and submission validation": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234349759
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794240703792
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794241276685
+      }
+    ],
+    "1.6 Write property tests for resolution and validation in `tests/branding/test_resolve_property.py` and `tests/branding/test_validate_property.py`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234349845
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794241280092
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794242049342
+      }
+    ],
+    "2.1 Implement Brand_Asset inspection, sanitising, storage, GC selection and the Logo plate rule": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234349919
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794242050351
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794242602033
+      }
+    ],
+    "2.2 Write property tests for assets and the plate rule in `tests/branding/test_assets_property.py` and `tests/branding/test_plate_property.py`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234349989
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794242605438
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794243427573
+      }
+    ],
+    "2.3 Implement the Default_Branding loader, the CI image check and the test fixtures": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234350054
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794243428473
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794244030254
+      }
+    ],
+    "2.4 Write loader tests in `tests/branding/test_defaults_property.py` and `tests/branding/test_defaults.py`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234350121
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794244033688
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794244846952
+      }
+    ],
+    "3.1 Implement the branding stores with compare-and-set": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234350193
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794244847240
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794245659242
+      }
+    ],
+    "3.2 Implement `BrandingService`, the audit entries, startup checks and the GC job": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234350262
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794245662687
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794247053724
+      }
+    ],
+    "3.3 Write stateful property tests in `tests/branding/test_service_state_machine.py` (`RuleBasedStateMachine` over the in-memory store, injectable clock)": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234350335
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794247669006
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794248430016
+      }
+    ],
+    "4.1 Implement the branding and `me` routers and the SPA route table changes": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234350402
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794248430293
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794249398577
+      }
+    ],
+    "4.2 Write API tests in `tests/api/test_branding_api.py` and `tests/api/test_me_shell_api.py`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234350478
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794249655323
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794250573757
+      }
+    ],
+    "5.1 Add the learning tables, migration 0012, PII entries and redaction keys": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234350552
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794250574045
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794251503342
+      }
+    ],
+    "5.2 Implement the pure learning functions": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234350625
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794247063057
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794247665038
+      }
+    ],
+    "5.3 Write property tests for the pure learning functions in `tests/learning/test_progress_property.py`, `test_search_property.py` and `test_notifications_property.py`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234350702
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794249402886
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794249650523
+      }
+    ],
+    "5.4 Implement the learning catalog, stores, service and privacy coverage": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234350777
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794251507605
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794252943292
+      }
+    ],
+    "5.5 Write stateful property tests for learning records in `tests/learning/test_learning_state_machine.py`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234350872
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794252948263
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794253462360
+      }
+    ],
+    "5.6 Write property tests for input validation and redaction in `tests/learning/test_goals_names_property.py` and `tests/security/test_redaction_names_property.py`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234350954
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794253463109
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794253920208
+      }
+    ],
+    "5.7 Implement the learning, search and notifications routes": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234351029
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794253920529
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794254647561
+      }
+    ],
+    "5.8 Write API and integration tests for learning and migration 0012": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234351100
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794254651945
+      },
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794255852817
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794668478934
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794669201303
+      }
+    ],
+    "6. Checkpoint: backend Parts A–E": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234351167
+      }
+    ],
+    "7.1 Implement the Storage_Key_Migrator and LUIM storage keys": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234351232
+      },
+      {
+        "executionId": "04ac838f-f9c7-4904-b388-1b7937b503c7",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794259389091
+      },
+      {
+        "executionId": "04ac838f-f9c7-4904-b388-1b7937b503c7",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794260396048
+      }
+    ],
+    "7.2 Write property tests in `frontend/src/storage/migrateKeys.property.test.ts`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234351304
+      },
+      {
+        "executionId": "ec4bb6eb-cb59-414f-8461-0c30ec15a351",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794261573740
+      },
+      {
+        "executionId": "ec4bb6eb-cb59-414f-8461-0c30ec15a351",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794261772919
+      }
+    ],
+    "7.3 Port the branding logic to TypeScript and wire the build inputs": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234351376
+      },
+      {
+        "executionId": "04ac838f-f9c7-4904-b388-1b7937b503c7",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794260396201
+      },
+      {
+        "executionId": "04ac838f-f9c7-4904-b388-1b7937b503c7",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794261326184
+      }
+    ],
+    "7.4 Implement branding application, the cache and the providers": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234351450
+      },
+      {
+        "executionId": "ec4bb6eb-cb59-414f-8461-0c30ec15a351",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794261773069
+      },
+      {
+        "executionId": "ec4bb6eb-cb59-414f-8461-0c30ec15a351",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794262764356
+      }
+    ],
+    "7.5 Implement self-hosted fonts, the token-based styles and the Tailwind migration": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234351519
+      },
+      {
+        "executionId": "ec4bb6eb-cb59-414f-8461-0c30ec15a351",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794262764510
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794263510127
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794263830942
+      }
+    ],
+    "7.6 Write branding tests in `frontend/src/branding/*.property.test.ts` and `frontend/src/branding/apply.test.ts`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234351588
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794263831074
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794264530941
+      }
+    ],
+    "7.7 Implement the Dashboard_Shell, navigation and the route map": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234351668
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794264531091
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794266441023
+      }
+    ],
+    "7.8 Update the Menu_Icons for the new navigation": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234351734
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794266441227
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794267365435
+      }
+    ],
+    "7.9 Write shell tests in `frontend/src/shell/*.property.test.ts` and `*.test.tsx`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234351813
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794267365622
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794269211369
+      }
+    ],
+    "7.10 Implement the Home, Create, My learning, course outline, lesson and capstone views": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234351893
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794269211515
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794273847219
+      }
+    ],
+    "7.11 Implement the Explore, Certificates, Saved, Settings, Assistant and search views": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234351961
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794273847894
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794276423937
+      }
+    ],
+    "7.12 Implement the Branding_Editor for users and Admins": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234352036
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794276424109
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794278243938
+      }
+    ],
+    "7.13 Show the Logo and Org Product_Name on Public_Pages and remove the old logo imports": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234352100
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794278244092
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794279153880
+      }
+    ],
+    "7.14 Write view tests in `frontend/src/views/**/*.property.test.ts(x)` and `*.test.tsx`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234352181
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794279154084
+      },
+      {
+        "executionId": "5f459fa5-ccaa-4f37-b45c-e84e1ac27b14",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794343002929
+      }
+    ],
+    "7.15 Write the accessibility end-to-end suite and the built-origin check": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234352250
+      },
+      {
+        "executionId": "e1c1ee14-ec38-4862-9a43-0359cf983229",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794280994656
+      },
+      {
+        "executionId": "5f459fa5-ccaa-4f37-b45c-e84e1ac27b14",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794311945321
+      },
+      {
+        "executionId": "5f459fa5-ccaa-4f37-b45c-e84e1ac27b14",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794311945581
+      },
+      {
+        "executionId": "5f459fa5-ccaa-4f37-b45c-e84e1ac27b14",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794343003119
+      }
+    ],
+    "8. Checkpoint: frontend Part F": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234352334
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794348526650
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794359532437
+      }
+    ],
+    "9.1 Implement the Logo variants, the full-logo pick and the Brand_Kit generator": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234352422
+      },
+      {
+        "executionId": "5f459fa5-ccaa-4f37-b45c-e84e1ac27b14",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794343008931
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794359533042
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794360974634
+      }
+    ],
+    "9.2 Write Logo variant tests in `tests/video/test_logo_variants_property.py`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234352513
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794360981232
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794363561772
+      }
+    ],
+    "9.3 Implement Render_Branding_Snapshot capture and the run Brand_Kit": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234352584
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794360981411
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794363561933
+      }
+    ],
+    "9.4 Switch pipeline call sites to the run kit": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234352650
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794363570741
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794368554262
+      }
+    ],
+    "9.5 Write render tests in `tests/video/test_render_snapshot_property.py` and `tests/video/test_render_branding.py`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234352714
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794368560929
+      },
+      {
+        "executionId": "2f68fc44-9129-4527-bfec-78461f2c2c31",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794396680756
+      }
+    ],
+    "10.1 Implement the Brand_Literal_Check": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234352784
+      },
+      {
+        "executionId": "5f459fa5-ccaa-4f37-b45c-e84e1ac27b14",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794343009099
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794359533691
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794360974858
+      }
+    ],
+    "10.2 Update the Menu_Icon_Checker": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234352852
+      },
+      {
+        "executionId": "5f459fa5-ccaa-4f37-b45c-e84e1ac27b14",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794343009218
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794359534179
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794360975016
+      }
+    ],
+    "10.3 Write CI check tests in `scripts/tests/test_check_brand_literals.py` and `frontend/src/test/checkMenuIcons.property.test.ts`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234352921
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794360981552
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794363562139
+      }
+    ],
+    "10.4 Implement the MFA issuer, voice clone prefixes and the consent text version": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234353008
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794363570895
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794368554393
+      }
+    ],
+    "10.5 Implement configured names in backend services": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234353080
+      },
+      {
+        "executionId": "a8c3b3ba-1b7c-4489-94fc-41dac28ca60d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794368561048
+      },
+      {
+        "executionId": "cb5e8be3-2127-427b-b353-f79942f0f076",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794421401335
+      },
+      {
+        "executionId": "a97040cb-5aad-47db-bbfd-1f1a5a47175d",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794507259135
+      }
+    ],
+    "10.6 Remove the remaining legacy literals and fix the discovery scripts": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234353154
+      },
+      {
+        "executionId": "4ffac1df-035f-4287-a30c-e722b2726e99",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794659352415
+      },
+      {
+        "executionId": "4ffac1df-035f-4287-a30c-e722b2726e99",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794659798889
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794670602712
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794673804390
+      }
+    ],
+    "10.7 Update the documentation, the README header and the CI checks job": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234353229
+      },
+      {
+        "executionId": "4ffac1df-035f-4287-a30c-e722b2726e99",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794659804119
+      },
+      {
+        "executionId": "fa1193d1-b4c0-4677-b6ae-90eb8964b515",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794662961785
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794664873765
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794669201102
+      }
+    ],
+    "10.8 Write rebrand tests in `tests/rebrand/`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234353303
+      },
+      {
+        "executionId": "fa1193d1-b4c0-4677-b6ae-90eb8964b515",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794662233178
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794664873595
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794669229532
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794670596362
+      }
+    ],
+    "11. Checkpoint: Parts G–H": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234353370
+      }
+    ],
+    "12.1 Implement env-name canonicalisation and switch every reader to LUIM names": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234353437
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794669812477
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794670479868
+      }
+    ],
+    "12.2 Implement the `luim` CLI and the deprecated `ddi` alias": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234353509
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794669813119
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794670480155
+      }
+    ],
+    "12.3 Implement the Stable_Legacy_Name registry and pin the call sites": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234353579
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794669813519
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794670480371
+      }
+    ],
+    "12.4 Write rename compatibility property tests in `tests/rename/`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234353653
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794670602404
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794673804046
+      }
+    ],
+    "12.5 Rename the operations files, write the changelog and the upgrade section": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234353729
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794670602565
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794673804228
+      }
+    ],
+    "12.6 Implement the Package_Rename_Check, its allowlist and the guarded CI steps": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234353808
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794673809937
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794684982776
+      }
+    ],
+    "12.7 Implement the rename script": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234353889
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794681465134
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794684635776
+      }
+    ],
+    "12.8 Implement the legacy fixture generator and the compatibility tests": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234353958
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794684989245
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794698955508
+      }
+    ],
+    "12.9 Write tooling tests in `scripts/tests/` and `tests/rename/`": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234354034
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794698955724
+      },
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794699843090
+      }
+    ],
+    "13. Final checkpoint: package rename (operator)": [
+      {
+        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794234354106
+      }
+    ],
+    "1. Parts A–B: Default_Branding data, field registry, contrast and resolution": [
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794242049454
+      }
+    ],
+    "2. Part C: Brand_Assets and the Default_Branding loader": [
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794244847048
+      }
+    ],
+    "3. Part A: Branding store, Branding_Service and audit": [
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794248430138
+      }
+    ],
+    "4. Part D: Branding and shell API": [
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794250573877
+      }
+    ],
+    "5. Part E: Learning records and migration 0012": [
+      {
+        "executionId": "71ca2c0f-9287-4f83-81ec-a05c0723c5a4",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794255852974
+      }
+    ],
+    "7. Part F: Frontend shell, views, Branding_Editor, fonts and storage migrator": [
+      {
+        "executionId": "5f459fa5-ccaa-4f37-b45c-e84e1ac27b14",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794343003258
+      }
+    ],
+    "9. Part G: Video pipeline and Logo variants": [
+      {
+        "executionId": "2f68fc44-9129-4527-bfec-78461f2c2c31",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794396680898
+      }
+    ],
+    "10. Part H: Rebrand mechanics": [
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794670596522
+      }
+    ],
+    "12. Part I: Package rename tooling": [
+      {
+        "executionId": "344dfbcc-5a01-4b84-92e2-4e66636a9045",
+        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
+        "timestamp": 1794699843189
+      }
+    ]
+  }
+}

@@ -295,6 +295,11 @@ def _is_practical(concept: Concept) -> bool:
 
 # Domains where a real, recorded screen session is something we can produce.
 SCREEN_DOMAINS = frozenset({"software", "cloud", "data", "security"})
+# Domains that use code and terminal practice (Requirement 5.4).
+CODE_DOMAINS = {"software", "cloud", "data", "security"}
+CODE_MODALITIES = frozenset({"terminal_sandbox", "code_sandbox"})
+# Hands-on modality used when a domain has no code or listed non-code practice.
+FALLBACK_HANDS_ON_MODALITY = "problem_set"
 # TopicMap.practice_style (ddi_ai.agents.domains) -> default hands-on modality.
 PRACTICE_STYLE_MODALITY = {
     "sandbox": "terminal_sandbox",
@@ -329,20 +334,34 @@ def default_practice_modality(topic_map: TopicMap) -> str:
     return modality
 
 
+def _allows_modality(modality: str, domain: str) -> bool:
+    """Code and terminal modalities need a code domain (Requirement 5.4)."""
+    return domain in CODE_DOMAINS or modality not in CODE_MODALITIES
+
+
 def _hands_on_modality(topic_map: TopicMap) -> str:
-    """Topic map modalities, else practice style, else domain."""
+    """Topic map modalities, else practice style, else domain.
+
+    Code and terminal modalities are only returned for a :data:`CODE_DOMAINS` topic.
+    """
+    domain = topic_map.domain
     for modality in getattr(topic_map, "practice_modalities", None) or []:
-        if modality in PRACTICE_MODALITIES and modality not in NO_HANDS_ON_MODALITIES:
+        if (
+            modality in PRACTICE_MODALITIES
+            and modality not in NO_HANDS_ON_MODALITIES
+            and _allows_modality(modality, domain)
+        ):
             return modality
     style = getattr(topic_map, "practice_style", None)
     if style in PRACTICE_STYLE_MODALITY:
         modality = PRACTICE_STYLE_MODALITY[style]
-        if modality == "terminal_sandbox" and topic_map.domain == "data":
-            return "code_sandbox"
-        return modality
-    if topic_map.domain in SCREEN_DOMAINS:
-        return "code_sandbox" if topic_map.domain == "data" else "terminal_sandbox"
-    return "problem_set"
+        if modality == "terminal_sandbox" and domain == "data":
+            modality = "code_sandbox"
+        if _allows_modality(modality, domain):
+            return modality
+    if domain in SCREEN_DOMAINS:
+        return "code_sandbox" if domain == "data" else "terminal_sandbox"
+    return FALLBACK_HANDS_ON_MODALITY
 
 
 def default_demo(practical: bool) -> DemoPlan:
@@ -352,10 +371,18 @@ def default_demo(practical: bool) -> DemoPlan:
     return DemoPlan(kind="slides", rationale="engine default: concept explained on slides")
 
 
-def default_practice(practical: bool, modality: str, outcome: str, *, physical: bool = False) -> PracticePlan:
-    """Rubric-graded hands-on task for practical lessons, the season quiz otherwise."""
+def default_practice(
+    practical: bool, modality: str, outcome: str, *, domain: str, physical: bool = False
+) -> PracticePlan:
+    """Rubric-graded hands-on task for practical lessons, the season quiz otherwise.
+
+    A code or terminal ``modality`` outside :data:`CODE_DOMAINS` falls back to
+    :data:`FALLBACK_HANDS_ON_MODALITY` (Requirement 5.4).
+    """
     if not practical:
         return PracticePlan(modality="quiz_only", rationale="theory lesson: checked by the season quiz")
+    if modality not in PRACTICE_MODALITIES or not _allows_modality(modality, domain):
+        modality = FALLBACK_HANDS_ON_MODALITY
     return PracticePlan(
         modality=modality,
         rationale="engine default from the subject's practice style; the Curriculum Architect refines it",
@@ -702,6 +729,7 @@ class CurriculumEngine:
                             ltype in PRACTICAL_TYPES,
                             hands_on_modality,
                             lesson_outcome[x.id].description,
+                            domain=topic_map.domain,
                             physical=physical,
                         ),
                     )
@@ -860,6 +888,7 @@ __all__ = [
     "CurriculumConstraints",
     "CurriculumEngine",
     "CurriculumError",
+    "CODE_DOMAINS",
     "CurriculumPlan",
     "ExcludedConcept",
     "OutcomeCoverage",

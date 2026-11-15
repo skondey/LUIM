@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -22,9 +22,11 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
+    Identity,
     Index,
     Integer,
     LargeBinary,
@@ -42,12 +44,15 @@ from sqlalchemy.orm import Mapped, mapped_column
 from ddi_ai.db.base import Base
 from ddi_ai.security.egress import (
     ASSISTANT_CONVERSATIONS,
+    BRANDING_OVERRIDES,
     CONSENT_RECORDS,
     EMAIL_ADDRESSES,
     IP_ADDRESSES,
+    LEARNING_RECORDS,
     NAMES,
     PAYMENT_PROVIDER_IDS,
     SUPPORT_MESSAGES,
+    USER_BRAND_ASSETS,
     VOICE_EMBEDDINGS,
 )
 
@@ -226,6 +231,10 @@ class GenerationRun(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
+    # Render_Branding_Snapshot (luim design Data Models, Req 27.1; migration 0012). NULL for runs
+    # created before the migration: those render with the Default_Branding fields (Req 32.4).
+    # Holds Org/Default product copy, colours, fonts and run-storage keys only, no user data.
+    render_branding_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class Document(Base):
@@ -1138,3 +1147,303 @@ class CapChange(Base):
     changed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+# --- Branding (luim-rebrand-and-custom-branding Part A and C; migration 0012) ---
+
+# Same sets as ddi_ai.branding.assets.ROLES / FORMATS and the validate.OwnerKind literal.
+BRAND_ASSET_OWNER_KINDS = ("org", "user")
+BRAND_ASSET_ROLES = ("logo", "brand_mark", "hero_art")
+BRAND_ASSET_FORMATS = ("png", "jpeg", "webp")
+BRAND_ASSET_MAX_PX = 4096
+# The single Org_Branding row (seeded by migration 0012 with no field set, version 0).
+ORG_BRANDING_ROW_ID = 1
+
+
+class OrgBranding(Base):
+    """The organisation-wide branding: one row, id 1 (Req 21, 24.3).
+
+    ``values`` holds only the set Branding_Fields, keyed by field name, in the shapes of
+    ``config/branding/default.json``; Brand_Asset references are ``{"asset_id": "<uuid>"}``.
+    A missing key is unset, ``""`` and ``[]`` are set values (Req 21.11). ``version`` goes up
+    by exactly 1 per saved write or reset; writes are compare-and-set on it
+    (``UPDATE ... WHERE id = 1 AND version = :expected``, Req 24.7).
+    """
+
+    __tablename__ = "org_branding"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="single_row"),
+        CheckConstraint("jsonb_typeof(locked_fields) = 'array'", name="locked_fields_array"),
+        CheckConstraint("version >= 0", name="version_non_negative"),
+    )
+
+    id: Mapped[int] = mapped_column(
+        SmallInteger, primary_key=True, autoincrement=False, server_default=str(ORG_BRANDING_ROW_ID)
+    )
+    # Always quoted: VALUES is an SQL keyword (allowed as a Postgres column name, but quoting
+    # keeps every generated statement unambiguous).
+    values: Mapped[dict[str, Any]] = mapped_column(
+        "values", JSONB, nullable=False, server_default=text("'{}'::jsonb"), quote=True
+    )
+    locked_fields: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class UserBrandingOverride(Base):
+    """A user's User_Branding_Override (Req 21.2-21.5, 24.4). At most one row per user.
+
+    Same ``values`` shape as :class:`OrgBranding`, without Org-only fields or
+    ``locked_fields``. Not field-encrypted (design Data Models): cosmetic settings read on
+    every effective-branding request, readable only by their owner. The first write is
+    ``INSERT ... ON CONFLICT (user_id) DO NOTHING`` followed by the compare-and-set UPDATE.
+    ``values`` is personal data of category ``branding_overrides`` (PII_Inventory, Req 24.12).
+    """
+
+    __tablename__ = "user_branding_override"
+    __table_args__ = (CheckConstraint("version >= 0", name="version_non_negative"),)
+
+    user_id: Mapped[uuid.UUID] = _user_fk(index=False, primary_key=True)
+    values: Mapped[dict[str, Any]] = mapped_column(
+        "values",
+        JSONB,
+        nullable=False,
+        server_default=text("'{}'::jsonb"),
+        quote=True,
+        info=_pii(BRANDING_OVERRIDES),
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class BrandAsset(Base):
+    """An uploaded, re-encoded Logo, Brand_Mark or Hero_Art (Req 23; design Part C).
+
+    The file lives at ``storage_key`` (``branding/assets/<uuid4>.<ext>``) in private file
+    storage. Org assets have no owner user; user assets belong to one user and go with the
+    account (CASCADE). Logos carry their representative colour and opaque flag (decision ac).
+    Rows that no stored branding value references are removed by the hourly GC job, file
+    first (Req 23.7). Rows (and files) of ``owner_kind = 'user'`` are personal data of category
+    ``user_brand_assets``; the marker sits on ``storage_key``, which names the file (Req 24.12).
+    Org rows share the columns and are not personal data.
+    """
+
+    __tablename__ = "brand_assets"
+    __table_args__ = (
+        CheckConstraint(_in("owner_kind", BRAND_ASSET_OWNER_KINDS), name="owner_kind"),
+        CheckConstraint(_in("role", BRAND_ASSET_ROLES), name="role"),
+        CheckConstraint(_in("format", BRAND_ASSET_FORMATS), name="format"),
+        CheckConstraint("rep_color IS NULL OR rep_color ~ '^#[0-9a-f]{6}$'", name="rep_color"),
+        CheckConstraint("(role = 'logo') = (rep_color IS NOT NULL)", name="logo_rep_color"),
+        CheckConstraint(f"width BETWEEN 1 AND {BRAND_ASSET_MAX_PX}", name="width"),
+        CheckConstraint(f"height BETWEEN 1 AND {BRAND_ASSET_MAX_PX}", name="height"),
+        CheckConstraint("byte_size > 0", name="byte_size_positive"),
+        CheckConstraint("(owner_kind = 'user') = (owner_user_id IS NOT NULL)", name="owner_user"),
+    )
+
+    # No server default: the id is generated by the upload pipeline and names the file.
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    owner_kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    owner_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    uploaded_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    format: Mapped[str] = mapped_column(String(8), nullable=False)
+    rep_color: Mapped[str | None] = mapped_column(CHAR(7))
+    opaque: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    width: Mapped[int] = mapped_column(Integer, nullable=False)
+    height: Mapped[int] = mapped_column(Integer, nullable=False)
+    byte_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    storage_key: Mapped[str] = mapped_column(
+        String(255), nullable=False, unique=True, info=_pii(USER_BRAND_ASSETS)
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
+    )
+
+
+# --- Learning records (luim-rebrand-and-custom-branding Part E; migration 0012) -----
+
+LEARNING_EVENT_KINDS = ("lesson_completed", "lab_passed", "quiz_submitted")
+# The slug rule of courses.slug. No foreign key to courses: courses also live in file storage,
+# and progress is computed against the current lesson set (Req 15.7).
+COURSE_SLUG_CHECK = r"course_slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'"
+WEEKLY_GOAL_MIN = 1
+WEEKLY_GOAL_MAX = 7
+
+
+def _course_slug(*, primary_key: bool = False) -> Mapped[str]:
+    """``course_slug`` of a learning record; personal data of category ``learning_records``."""
+    return mapped_column(
+        String(255), nullable=False, primary_key=primary_key, info=_pii(LEARNING_RECORDS)
+    )
+
+
+class LessonCompletion(Base):
+    """One completed lesson of a user (Lesson_Completion, Req 15.4-15.8).
+
+    Written once: ``INSERT ... ON CONFLICT DO NOTHING RETURNING completed_at``. Rows go with the
+    account (CASCADE) and with the data-subject deletion (Req 15.9).
+    """
+
+    __tablename__ = "lesson_completions"
+    __table_args__ = (CheckConstraint(COURSE_SLUG_CHECK, name="course_slug"),)
+
+    user_id: Mapped[uuid.UUID] = _user_fk(index=False, primary_key=True)
+    course_slug: Mapped[str] = _course_slug(primary_key=True)
+    lesson_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    completed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class LearningEvent(Base):
+    """One Learning_Event (lesson completed, lab passed, quiz submitted; Req 10.1-10.4).
+
+    Learning_Days and the Learning_Streak are derived from ``occurred_at``. The id is
+    ``GENERATED ALWAYS AS IDENTITY``: the store never supplies it.
+    """
+
+    __tablename__ = "learning_events"
+    __table_args__ = (
+        CheckConstraint(_in("kind", LEARNING_EVENT_KINDS), name="kind"),
+        CheckConstraint(COURSE_SLUG_CHECK, name="course_slug"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = _user_fk(index=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    course_slug: Mapped[str] = _course_slug()
+    lesson_id: Mapped[str | None] = mapped_column(String(32))
+    season: Mapped[int | None] = mapped_column(SmallInteger)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+# Newest-first scans per user and per user and course (streak, recent activity).
+Index(
+    "ix_learning_events_user_id_occurred_at",
+    LearningEvent.user_id,
+    LearningEvent.occurred_at.desc(),
+)
+Index(
+    "ix_learning_events_user_id_course_slug_occurred_at",
+    LearningEvent.user_id,
+    LearningEvent.course_slug,
+    LearningEvent.occurred_at.desc(),
+)
+
+
+class SavedCourse(Base):
+    """One entry of a user's Saved_List (Req 12.7, 12.8): set semantics through the primary key."""
+
+    __tablename__ = "saved_courses"
+    __table_args__ = (CheckConstraint(COURSE_SLUG_CHECK, name="course_slug"),)
+
+    user_id: Mapped[uuid.UUID] = _user_fk(index=False, primary_key=True)
+    course_slug: Mapped[str] = _course_slug(primary_key=True)
+    saved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class LearnerGoal(Base):
+    """A user's Weekly_Goal and Milestone_Text (Req 10.5-10.11). At most one row per user.
+
+    NULL ``weekly_goal`` means the default of 7; NULL ``milestone_text_ct`` means the
+    Default_Branding ``milestone_default`` (Req 10.10). ``milestone_text_ct`` is AES-256-GCM
+    under the ``profile`` DEK with AAD ``learner_goals.milestone_text_ct.<user_id>``.
+    """
+
+    __tablename__ = "learner_goals"
+    __table_args__ = (
+        CheckConstraint(
+            f"weekly_goal BETWEEN {WEEKLY_GOAL_MIN} AND {WEEKLY_GOAL_MAX}", name="weekly_goal_range"
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = _user_fk(index=False, primary_key=True)
+    weekly_goal: Mapped[int | None] = mapped_column(SmallInteger, info=_pii(LEARNING_RECORDS))
+    milestone_text_ct: Mapped[bytes | None] = mapped_column(
+        LargeBinary, info=_pii(LEARNING_RECORDS)
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CourseCompletion(Base):
+    """The date a user first reached 100 % of a course (Certificate completion date, Req 17.1-17.3).
+
+    ``completed_on`` is the completion date in the user's time zone at that moment; written
+    once (``ON CONFLICT DO NOTHING``), so later lesson-set changes do not move it.
+    """
+
+    __tablename__ = "course_completions"
+    __table_args__ = (CheckConstraint(COURSE_SLUG_CHECK, name="course_slug"),)
+
+    user_id: Mapped[uuid.UUID] = _user_fk(index=False, primary_key=True)
+    course_slug: Mapped[str] = _course_slug(primary_key=True)
+    completed_on: Mapped[date] = mapped_column(Date, nullable=False)
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+# --- Practice exam runs (luim-advisor-and-course-creation, Data Models; migration 0013) ----
+
+PRACTICE_EXAM_RUN_STATUSES = ("open", "submitted", "void")
+
+
+class PracticeExamRun(Base):
+    """One Exam_Run of a Practice_Exam (Req 12.1-12.10, 15.1-15.6).
+
+    Stores question ids, composition, start time and the score only. It holds no question text,
+    no Answer_Key and no answer, and no time limit. ``question_ids`` is ``kept_question_ids``
+    followed by ``new_question_ids``, in presented order. ``previous_run_id`` is NULL for a first
+    run. ``status`` moves from ``open`` to ``submitted`` (the one accepted submission) or ``void``
+    (a stored id is missing from the banks).
+    """
+
+    __tablename__ = "practice_exam_runs"
+    __table_args__ = (
+        CheckConstraint(_in("status", PRACTICE_EXAM_RUN_STATUSES), name="status"),
+        # Leading user_id and course_slug serve the previous-run and seen-question lookups (Req 15.1).
+        Index(
+            "ix_practice_exam_runs_user_id_course_slug_started_at",
+            "user_id",
+            "course_slug",
+            "started_at",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    user_id: Mapped[uuid.UUID] = _user_fk(index=False)  # leading column of the composite index
+    course_slug: Mapped[str] = _course_slug()  # personal data of category learning_records
+    question_ids: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    kept_question_ids: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    new_question_ids: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    previous_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("practice_exam_runs.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    count: Mapped[int] = mapped_column(Integer, nullable=False)
+    pass_mark: Mapped[float] = mapped_column(Float, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    earned: Mapped[float | None] = mapped_column(Float)
+    total: Mapped[float | None] = mapped_column(Float)
+    passed: Mapped[bool | None] = mapped_column(Boolean)
+    # Per-question results of a timely submission: question_id, answered, correct, earned, points only.
+    results: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB, nullable=True)

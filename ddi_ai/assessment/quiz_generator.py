@@ -531,6 +531,15 @@ def _score_question(q: Question, given: Answer | None) -> QuestionResult:
                           points=q.points, needs_review=True)
 
 
+def score_questions(questions: Sequence[Question], answers: Mapping[str, Answer | None]) -> list[QuestionResult]:
+    """Score each question with ``answers[question.id]``; unanswered questions score 0.
+
+    Public wrapper over :func:`_score_question`, used by the practice exam
+    (``ddi_ai/assessment/exam.py``). Answers for ids not in ``questions`` are ignored.
+    """
+    return [_score_question(q, answers.get(q.id)) for q in questions]
+
+
 def score_quiz(quiz: AssessmentQuiz, answers: Mapping[str, Answer]) -> QuizScore:
     """Deterministic score. ``answers`` maps question id -> option id(s), item order or text.
 
@@ -711,6 +720,44 @@ class QuizGenerator(SubAgent):
         )
         return await self._generate(plan, seed, review_reason)
 
+    async def generate_question_bank(
+        self,
+        materials: Sequence[LessonMaterial],
+        *,
+        course_slug: str,
+        season_number: int,
+        count: int,
+        review_reason: str | None = None,
+    ) -> tuple[list[Question], list[str]]:
+        """``count`` outcome-tagged questions for a season's question bank (ids ``s01-bank-q01``...).
+
+        Same pipeline as the season quiz (prompt, validation, one question per outcome first,
+        one top-up), with ``count`` questions instead of the 10 a quiz must have.
+        """
+        if not materials:
+            raise QuizGenerationError("a question bank needs at least one lesson")
+        outcomes: dict[str, str] = {}
+        for m in materials:
+            outcomes.update(m.outcomes)
+        season_id = f"s{season_number:02d}"
+        plan = _QuizPlan(
+            quiz_id=f"{season_id}-bank",
+            kind="season",
+            scope_id=season_id,
+            title=f"Season {season_number} question bank",
+            course_slug=course_slug,
+            subject=materials[0].context.course_title,
+            request=count + TOPUP_SPARE,
+            min_q=count,
+            max_q=count,
+            pass_threshold=SEASON_PASS_THRESHOLD,
+            outcomes=outcomes,
+            materials=list(materials),
+            has_code=any(m.has_code for m in materials),
+        )
+        selected, warnings = await self._draft(plan, review_reason)
+        return [q.model_copy(update={"id": f"{plan.quiz_id}-q{n:02d}"}) for n, q in enumerate(selected, 1)], warnings
+
     # ------------------------------------------------------------ prompts
 
     def _code_rule(self, plan: _QuizPlan) -> str:
@@ -774,7 +821,8 @@ class QuizGenerator(SubAgent):
             return None
         return draft
 
-    async def _generate(self, plan: _QuizPlan, seed: int | None, review_reason: str | None) -> QuizResult:
+    async def _draft(self, plan: _QuizPlan, review_reason: str | None) -> tuple[list[Question], list[str]]:
+        """Ask the model (one top-up at most). Returns the selected valid questions and the warnings."""
         warnings: list[str] = []
         messages = self.build_messages(plan, review_reason)
         draft = await self._ask(messages)
@@ -812,7 +860,10 @@ class QuizGenerator(SubAgent):
                 f"{plan.quiz_id}: only {len(selected)} valid questions after one top-up "
                 f"(need {plan.min_q}); warnings: {'; '.join(warnings) or 'none'}"
             )
+        return selected, warnings
 
+    async def _generate(self, plan: _QuizPlan, seed: int | None, review_reason: str | None) -> QuizResult:
+        selected, warnings = await self._draft(plan, review_reason)
         selected = [q.model_copy(update={"id": f"{plan.quiz_id}-q{n:02d}"}) for n, q in enumerate(selected, 1)]
         seed = stable_seed(plan.course_slug, plan.quiz_id) if seed is None else seed
         quiz = AssessmentQuiz(

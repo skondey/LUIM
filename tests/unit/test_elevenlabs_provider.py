@@ -23,6 +23,7 @@ from ddi_ai.voice_engine import (
     VoiceProviderRequestError,
 )
 from ddi_ai.voice_engine.providers.elevenlabs import (
+    ElevenLabsVoiceSummary,
     ElevenLabsProvider,
     parse_retry_after,
     sanitize_ssml,
@@ -116,7 +117,7 @@ async def test_tts_returns_audio_bytes_and_sends_settings():
     body = json.loads(req.content)
     assert body["text"] == 'Hello world<break time="0.7s" />'
     assert body["model_id"] == "eleven_turbo_v2_5"
-    assert body["voice_settings"] == {"stability": 0.4, "similarity_boost": 0.9, "speed": 1.1}
+    assert body["voice_settings"] == {"stability": 0.4, "similarity_boost": 0.9, "style": 0.0, "speed": 1.1}
 
 
 async def test_streaming_yields_chunks():
@@ -259,3 +260,25 @@ def test_sanitize_ssml_phonemes_depend_on_model():
     tag = '<phoneme alphabet="ipa" ph="ˈæktʃuəli">actually</phoneme>'
     assert sanitize_ssml(f"I {tag} agree") == "I actually agree"
     assert sanitize_ssml(f"I {tag} agree", allow_phonemes=True) == f"I {tag} agree"
+
+
+async def test_list_voices_returns_id_name_category_and_preview_only():
+    voices = [
+        {"voice_id": "v-premade-1", "name": "Rachel", "category": "premade",
+         "preview_url": "https://example.test/rachel.mp3", "labels": {"accent": "american"}},
+        {"voice_id": "", "name": "no id, skipped"},
+        {"voice_id": "v-cloned-2", "category": " Cloned ", "preview_url": "  "},
+    ]
+    provider, requests, _ = make_provider(lambda r, n: httpx.Response(200, json={"voices": voices}))
+    listed = await provider.list_voices()
+    assert [(q.method, q.url.path) for q in requests] == [("GET", "/v1/voices")]
+    assert listed == [
+        ElevenLabsVoiceSummary("v-premade-1", "Rachel", "premade", "https://example.test/rachel.mp3"),
+        ElevenLabsVoiceSummary("v-cloned-2", "", "cloned", None),
+    ]
+
+
+async def test_list_voices_without_a_voices_list_is_a_provider_error():
+    provider, _, _ = make_provider(lambda r, n: httpx.Response(200, json={"detail": "odd"}))
+    with pytest.raises(VoiceProviderError, match="no voices"):
+        await provider.list_voices()

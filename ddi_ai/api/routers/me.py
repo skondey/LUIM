@@ -14,6 +14,24 @@
   Req 4.3, 4.5-4.7). Nothing saved reads as 1x. Any other value is a 422 naming
   the allowed values; a failed save is a 503 and the earlier saved value stays.
   The store is ``app.state.preference_store`` (wired at startup).
+* ``GET /api/me/shell`` - what the Dashboard_Shell needs at start (luim task 4.1;
+  Req 7.10, 7.11, 8.3, 8.5, 20.3): ``{display_name, display_name_stored,
+  environment, nav: {allowed: [item ids]}, latest_run_id}``. ``environment`` is
+  ``app.environment`` unchanged, or ``null`` when it is exactly ``production``.
+  ``nav.allowed`` lists the Studio and Admin Sidebar items the caller may open:
+  the section's role policy (Studio: Authors and Admins, Req 8.3; Admin: Admins,
+  Req 8.4) and the item's :data:`~ddi_ai.api.routers.access.SPA_ROUTES` entry,
+  both through the pure ``decide()`` that ``/api/access/check`` uses, so no
+  refusal is audited. ``latest_run_id`` is the caller's newest run (``null``
+  when there is none, the Runs item is hidden, or the run store fails).
+  Without a stored Display_Name, ``display_name`` is the email local part
+  truncated to 80 code points and is not stored.
+* ``PUT /api/me/display-name`` - ``{display_name}`` (Req 6.7, 20.2, 20.8): trimmed,
+  NFC-normalised, 1-80 code points, no control characters, stored in
+  ``users.display_name_ct``; 422 ``invalid_input`` naming the rule otherwise, and
+  the stored name is unchanged. The store is ``app.state.display_name_store``
+  (:mod:`ddi_ai.accounts.display_name`, wired at startup); without one, or when it
+  fails, the answer is 503 ``profile_data_unavailable``.
 
 Task 7.17 includes this router in the app.
 """
@@ -22,18 +40,35 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response, status
+from fastapi.responses import JSONResponse
 from pydantic import AllowInfNan, BaseModel, Strict
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection
 
-from ddi_ai.access.decide import NOT_FOUND
-from ddi_ai.access.gate import AccessClaims, AccessDenied, require
-from ddi_ai.access.model import Deny, Policy, Subject
+from ddi_ai.access.decide import NOT_FOUND, decide
+from ddi_ai.access.gate import AccessClaims, AccessDenied, Gate, get_gate, require
+from ddi_ai.access.model import Deny, Policy, ResourceFacts, Subject
+from ddi_ai.accounts.display_name import MESSAGES as DISPLAY_NAME_MESSAGES
+from ddi_ai.accounts.display_name import (
+    DisplayNameStore,
+    DisplayNameUnavailable,
+    display_name_problem,
+    normalise_display_name,
+)
 from ddi_ai.accounts.preferences import PLAYBACK_SPEEDS, PreferenceStore, is_allowed_speed
 from ddi_ai.accounts.sessions import SessionAccessDenied, SessionManager
+from ddi_ai.api.deps import get_config, get_state_manager
+from ddi_ai.api.routers.access import (
+    ADMIN_PAGE,
+    STUDIO_PAGE,
+    AccessCatalogue,
+    check_route,
+    get_access_catalogue,
+)
 from ddi_ai.api.routers.auth import (
     clear_session_cookies,
     client_ip,
@@ -42,8 +77,12 @@ from ddi_ai.api.routers.auth import (
     safe_ip,
     session_manager_from_state,
 )
-from ddi_ai.security.errors import FieldError, InputValidationError
-from ddi_ai.security.validation import StrictModel
+from ddi_ai.config.schema import AppConfig
+from ddi_ai.learning.notifications import MAX_NOTIFICATIONS, Notification, run_owner, select_notifications
+from ddi_ai.models.run import GenerationRun
+from ddi_ai.orchestrator.state_manager import StateManager
+from ddi_ai.security.errors import ApiError, FieldError, InputValidationError
+from ddi_ai.security.validation import StrictModel, bounded_str
 
 logger = logging.getLogger(__name__)
 
@@ -204,16 +243,265 @@ async def put_preferences(
     return PreferencesOut(playback_speed=prefs.playback_speed)
 
 
+# ------------------------------------------------------------------ Dashboard_Shell (luim task 4.1)
+
+DISPLAY_NAME_STORE_STATE_ATTR = "display_name_store"
+# Signed-in callers only, each reading and writing just their own row (keyed by the Subject).
+SHELL = Policy()
+DISPLAY_NAME = Policy()
+PRODUCTION_ENVIRONMENT = "production"  # exact, case-sensitive (Req 7.10, 7.11)
+PROFILE_DATA_UNAVAILABLE = "profile_data_unavailable"
+PROFILE_DATA_UNAVAILABLE_MESSAGE = "Your profile is temporarily unavailable. Try again shortly."
+_NO_STORE = {"Cache-Control": "no-store"}
+
+# Sidebar items whose visibility the server reports (Req 8.3-8.5): item id -> a dashboard path
+# matching the item's SPA_ROUTES entry. Each section also needs its role policy.
+STUDIO_NAV_ITEMS: tuple[tuple[str, str], ...] = (
+    ("runs", "/runs/latest"),  # "/runs/:id"; Runs opens the newest run or /courses
+    ("consent", "/consent"),
+    ("upload-recording", "/enroll/upload"),
+    ("record-microphone", "/enroll/microphone"),
+    ("voice-profiles", "/profiles"),
+    ("edit-program", "/programs/edit"),
+)
+ADMIN_NAV_ITEMS: tuple[tuple[str, str], ...] = (
+    ("admin-console", "/admin/users"),
+    ("org-branding", "/organisation/branding"),
+)
+NAV_SECTIONS: tuple[tuple[Policy, tuple[tuple[str, str], ...]], ...] = (
+    (STUDIO_PAGE, STUDIO_NAV_ITEMS),
+    (ADMIN_PAGE, ADMIN_NAV_ITEMS),
+)
+
+
+def display_name_store_from_state(state: Any) -> DisplayNameStore | None:
+    store = getattr(state, DISPLAY_NAME_STORE_STATE_ATTR, None)
+    return store if isinstance(store, DisplayNameStore) else None
+
+
+def _profile_unavailable() -> ApiError:
+    return ApiError(503, PROFILE_DATA_UNAVAILABLE, PROFILE_DATA_UNAVAILABLE_MESSAGE, headers=_NO_STORE)
+
+
+def get_display_name_store(request: Request) -> DisplayNameStore:
+    store = display_name_store_from_state(request.app.state)
+    if store is None:
+        logger.error("no display name store configured; refusing %s", request.url.path)
+        raise _profile_unavailable()
+    return store
+
+
+def environment_badge(environment: str) -> str | None:
+    """``app.environment`` unchanged, or ``None`` when it is exactly ``production``."""
+    return None if environment == PRODUCTION_ENVIRONMENT else environment
+
+
+def nav_allowed(subject: Subject, catalogue: AccessCatalogue, now: datetime) -> list[str]:
+    """Studio and Admin item ids the Subject may open (pure ``decide()``; nothing is audited)."""
+    allowed: list[str] = []
+    for section_policy, items in NAV_SECTIONS:
+        if isinstance(decide(subject, section_policy, ResourceFacts(now=now)), Deny):
+            continue
+        for item_id, path in items:
+            if check_route(subject, path, catalogue, now).allow:
+                allowed.append(item_id)
+    return allowed
+
+
+def _same_owner(owner: object, user_id: object) -> bool:
+    if not isinstance(owner, str) or user_id is None:
+        return False
+    try:
+        return uuid.UUID(owner) == uuid.UUID(str(user_id))
+    except ValueError:
+        return owner == str(user_id)
+
+
+def latest_run_id(state_manager: StateManager, user_id: object) -> str | None:
+    """Id of the newest run whose ``params.owner_id`` is the caller (blocking; run in a thread)."""
+    newest = None
+    for run_id in state_manager.list_run_ids():
+        loaded = state_manager.load(run_id)
+        if loaded is None:
+            continue
+        run = loaded[0]
+        if _same_owner(run.params.get("owner_id"), user_id) and (newest is None or run.created_at > newest.created_at):
+            newest = run
+    return None if newest is None else str(newest.id)
+
+
+class NavOut(BaseModel):
+    allowed: list[str]
+
+
+class ShellOut(BaseModel):
+    display_name: str
+    display_name_stored: bool
+    environment: str | None
+    nav: NavOut
+    latest_run_id: str | None
+
+
+@router.get("/shell", response_model=ShellOut)
+async def get_shell(
+    subject: Subject = Depends(require(SHELL)),
+    store: DisplayNameStore = Depends(get_display_name_store),
+    config: AppConfig = Depends(get_config),
+    catalogue: AccessCatalogue = Depends(get_access_catalogue),
+    gate: Gate | None = Depends(get_gate),
+    state_manager: StateManager = Depends(get_state_manager),
+) -> JSONResponse:
+    """The Dashboard_Shell start data (Req 7.10, 7.11, 8.3, 8.5, 20.3)."""
+    try:
+        record = await store.get(subject.user_id)
+    except (DisplayNameUnavailable, LookupError) as exc:
+        logger.error("reading the display name failed (%s)", type(exc).__name__)
+        raise _profile_unavailable() from None
+    except Exception as exc:  # noqa: BLE001 - fail with a 503, never a stack trace
+        logger.error("reading the display name failed (%s)", type(exc).__name__)
+        raise _profile_unavailable() from None
+
+    now = gate.clock() if gate is not None else datetime.now(UTC)
+    try:
+        allowed = await run_in_threadpool(nav_allowed, subject, catalogue, now)
+    except Exception as exc:  # noqa: BLE001 - fail closed: no Studio or Admin item
+        logger.error("navigation check failed (%s); hiding Studio and Admin items", type(exc).__name__)
+        allowed = []
+
+    run_id: str | None = None
+    if "runs" in allowed:
+        try:
+            run_id = await run_in_threadpool(latest_run_id, state_manager, subject.user_id)
+        except Exception as exc:  # noqa: BLE001 - Runs then opens /courses (Req 8.3)
+            logger.warning("latest run lookup failed (%s)", type(exc).__name__)
+
+    body = ShellOut(
+        display_name=record.display_name,
+        display_name_stored=record.stored,
+        environment=environment_badge(config.app.environment),
+        nav=NavOut(allowed=allowed),
+        latest_run_id=run_id,
+    )
+    return JSONResponse(body.model_dump(), headers=dict(_NO_STORE))
+
+
+DisplayNameText = bounded_str(400)  # the 1-80 code point rule is checked after trim and NFC
+
+
+class DisplayNameIn(StrictModel):
+    display_name: DisplayNameText
+
+
+class DisplayNameOut(BaseModel):
+    display_name: str
+
+
+@router.put("/display-name", response_model=DisplayNameOut)
+async def put_display_name(
+    body: DisplayNameIn,
+    subject: Subject = Depends(require(DISPLAY_NAME)),
+    store: DisplayNameStore = Depends(get_display_name_store),
+) -> JSONResponse:
+    """Store the caller's Display_Name (Req 6.7, 20.2); invalid input leaves it unchanged (Req 20.8)."""
+    rule = display_name_problem(body.display_name)
+    if rule is not None:
+        raise InputValidationError([FieldError(name="display_name", rule=rule)], DISPLAY_NAME_MESSAGES[rule])
+    name = normalise_display_name(body.display_name)
+    try:
+        await store.set(subject.user_id, name)
+    except Exception as exc:  # noqa: BLE001 - DisplayNameUnavailable, LookupError, anything else
+        logger.error("saving the display name failed (%s)", type(exc).__name__)
+        raise _profile_unavailable() from None
+    return JSONResponse(DisplayNameOut(display_name=name).model_dump(), headers=dict(_NO_STORE))
+
+
+# ------------------------------------------------------------------ notifications (luim task 5.7)
+
+# Signed-in callers only; the list holds just the caller's own runs (``params.owner_id``).
+NOTIFICATIONS = Policy()
+NOTIFICATIONS_UNAVAILABLE = "notifications_unavailable"
+NOTIFICATIONS_UNAVAILABLE_MESSAGE = "Notifications could not be loaded. Try again shortly."
+
+
+def owned_runs(state_manager: StateManager, user_id: object) -> list[GenerationRun]:
+    """Every stored run whose ``params.owner_id`` is the caller (blocking; run in a thread)."""
+    runs: list[GenerationRun] = []
+    for run_id in state_manager.list_run_ids():
+        loaded = state_manager.load(run_id)
+        if loaded is not None and _same_owner(loaded[0].params.get("owner_id"), user_id):
+            runs.append(loaded[0])
+    return runs
+
+
+def notification_items(runs: list[GenerationRun], now: datetime) -> list[Notification]:
+    """Req 20.5 selection over runs already filtered to the caller.
+
+    :func:`~ddi_ai.learning.notifications.select_notifications` compares owner ids as text;
+    the runs here passed the UUID-aware owner check, so each stored owner spelling is
+    selected on its own and the results merged in the same order and cap.
+    """
+    owners = {owner for run in runs if (owner := run_owner(run)) is not None}
+    picked: dict[str, Notification] = {}
+    for owner in owners:
+        for item in select_notifications(runs, owner, now):
+            current = picked.get(item.run_id)
+            if current is None or item.changed_at > current.changed_at:
+                picked[item.run_id] = item
+    ordered = sorted(picked.values(), key=lambda n: n.run_id)
+    ordered.sort(key=lambda n: n.changed_at, reverse=True)
+    return ordered[:MAX_NOTIFICATIONS]
+
+
+@router.get("/notifications")
+async def get_notifications(
+    subject: Subject = Depends(require(NOTIFICATIONS)),
+    gate: Gate | None = Depends(get_gate),
+    state_manager: StateManager = Depends(get_state_manager),
+) -> JSONResponse:
+    """Up to 20 of the caller's runs awaiting approval, completed or failed in the last 168 h (Req 20.5)."""
+    now = gate.clock() if gate is not None else datetime.now(UTC)
+    try:
+        runs = await run_in_threadpool(owned_runs, state_manager, subject.user_id)
+        items = notification_items(runs, now)
+    except Exception as exc:  # noqa: BLE001 - the panel shows its error state (Req 20.9)
+        logger.error("loading notifications failed (%s)", type(exc).__name__)
+        raise ApiError(
+            503, NOTIFICATIONS_UNAVAILABLE, NOTIFICATIONS_UNAVAILABLE_MESSAGE, headers=_NO_STORE
+        ) from None
+    body = {
+        "runs": [
+            {"id": item.run_id, "status": item.status, "changed_at": item.changed_at.isoformat()} for item in items
+        ]
+    }
+    return JSONResponse(body, headers=dict(_NO_STORE))
+
+
 __all__ = [
+    "ADMIN_NAV_ITEMS",
+    "DISPLAY_NAME",
+    "DISPLAY_NAME_STORE_STATE_ATTR",
     "LIST_SESSIONS",
+    "NOTIFICATIONS",
     "PREFERENCES",
     "PREFERENCE_STORE_STATE_ATTR",
     "REVOKE_SESSION",
+    "SHELL",
+    "STUDIO_NAV_ITEMS",
+    "DisplayNameIn",
+    "DisplayNameOut",
     "PreferencesIn",
     "PreferencesOut",
     "SessionList",
     "SessionOut",
+    "ShellOut",
+    "display_name_store_from_state",
+    "environment_badge",
+    "get_display_name_store",
     "get_preference_store",
+    "latest_run_id",
+    "nav_allowed",
+    "notification_items",
+    "owned_runs",
     "preference_store_from_state",
     "router",
     "session_owner",

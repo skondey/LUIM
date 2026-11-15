@@ -51,7 +51,7 @@ export default function MfaDisablePage() {
       />
       {done ? (
         <div className="card space-y-4">
-          <p role="status" className="text-sm font-medium text-brand-navy">
+          <p role="status" className="text-sm font-medium text-fg">
             Two-factor authentication is off. All your sessions were signed out.
           </p>
           {/* Full load so the app drops the revoked Session. */}
@@ -74,7 +74,7 @@ export default function MfaDisablePage() {
             onChange={setCode}
           />
           {error && (
-            <p role="alert" className="text-sm text-red-800">
+            <p role="alert" className="text-sm text-danger">
               {error}
             </p>
           )}

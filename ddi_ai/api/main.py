@@ -19,7 +19,8 @@ Security layers, outermost first (Req 16.1, 19.1-19.4, 19.7, 7.8):
    never a wildcard.
 3. Body size (:class:`PlatformBodyLimits`): 1 MB (``security.max_body_mb``);
    enrollment ``voice.enrollment.max_total_mb`` + 1 MB, consent twice the
-   signature cap + 64 KB, live verification clip 8 MB + 64 KB.
+   signature cap + 64 KB, live verification clip 8 MB + 64 KB, Brand_Asset
+   uploads ``branding.asset_max_bytes`` + 1 MB.
 4. CSRF (:class:`~ddi_ai.security.csrf.CSRFMiddleware`) for requests carrying the
    ``__Host-ddi_rt`` Session cookie.
 5. Default deny (:class:`~ddi_ai.access.middleware.DefaultDenyMiddleware`),
@@ -32,8 +33,13 @@ are their bare body (``access_denied_handler``). Logs pass the
 production secret check runs first (``enforce_or_exit``) and the OpenAPI docs
 are off; elsewhere ``/docs`` gets a CSP that allows the Swagger UI assets.
 
-Database and Redis wiring (JWT keyring, AuthService, bootstrap Admin) runs at
-startup (:func:`ddi_ai.api.wiring.startup`), never at import or build time, so
+Before any route is built, ``create_app`` loads the Default_Branding and checks the
+Allowed_Font_List font files (:func:`ddi_ai.branding.startup.check_branding_startup`,
+file-only); a failure stops the app with the file, field and reason (Req 3.5, 31.9). The
+loaded defaults are ``app.state.default_branding``.
+
+Database and Redis wiring (JWT keyring, AuthService, bootstrap Admin, Branding_Service) runs
+at startup (:func:`ddi_ai.api.wiring.startup`), never at import or build time, so
 ``create_app`` works offline. TLS is not handled here: terminate HTTPS in front.
 
 Run (needs ``python-multipart`` and ``uvicorn`` from requirements.txt)::
@@ -74,9 +80,10 @@ from ddi_ai.access.registry import PUBLIC, attach_policy, enforce_route_policies
 from ddi_ai.api import deps, wiring
 from ddi_ai.api.auth import SlidingWindowRateLimiter, TokenService, check_auth_config, resolve_jwt_secret
 from ddi_ai.api.catalogue import ConfigCatalogue
-from ddi_ai.api.routers import ROUTERS, access, billing, media, voice_verification
+from ddi_ai.api.routers import ROUTERS, access, billing, branding, media, voice_verification
 from ddi_ai.api.routers.auth import AuthRateLimits
 from ddi_ai.api.voice_data import install_voice_data_handler
+from ddi_ai.branding.startup import check_branding_startup
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.security.csrf import CSRFMiddleware
 from ddi_ai.security.errors import install_error_handlers, secret_values_from_config
@@ -142,6 +149,9 @@ def body_limits(config: AppConfig) -> dict[str, Any]:
     enrollment = int(config.voice.enrollment.max_total_mb * MB) + MB
     consent = 2 * config.voice.enrollment.max_signature_kb * 1024 + 64 * 1024
     verification = voice_verification.MAX_CLIP_BYTES + 64 * 1024
+    # Brand_Asset uploads: a file just over the cap reaches the handler and gets 422
+    # asset_too_large; larger bodies keep the 413 (luim design Part D, Req 23.2).
+    brand_asset = int(config.branding.asset_max_bytes) + MB
     return {
         **body_limits_from_config(config),
         "overrides": (
@@ -149,6 +159,7 @@ def body_limits(config: AppConfig) -> dict[str, Any]:
             (r"/api/voice/profiles/[^/]+/verification", verification),
             (r"/api/voice/consent", consent),
             (re.escape(billing.WEBHOOK_PATH), billing.WEBHOOK_MAX_BODY_BYTES),
+            *((pattern, brand_asset) for pattern in branding.ASSET_UPLOAD_PATTERNS),
         ),
     }
 
@@ -256,6 +267,17 @@ def _lifespan(config: AppConfig) -> Callable[[FastAPI], Any]:
 # ================================================================ factory
 
 
+def _warn_without_research_contact(config: AppConfig) -> None:
+    """Startup warning when the research User-Agent has neither a contact nor a public URL (Req 4.8)."""
+    from ddi_ai.research.search import research_contact
+
+    if research_contact(config) is None:
+        logger.warning(
+            "research.user_agent_contact and app.public_base_url are both unset: the research "
+            "User-Agent carries no contact address"
+        )
+
+
 def create_app(config: AppConfig | None = None) -> FastAPI:
     """Build the API. ``config`` (tests) also overrides the :func:`deps.get_config` dependency.
 
@@ -270,13 +292,18 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
 
         enforce_or_exit(config)  # exits non-zero naming each failing secret (Req 16.5)
     install_redacting_filter()  # root, Celery, uvicorn and gunicorn loggers (Req 20.3)
+    # Default_Branding file and images, Allowed_Font_List font files: file-only, before any
+    # route is built. A failure is logged (path, field, reason) and raised (Req 3.5, 31.9).
+    default_branding = check_branding_startup(config)
+
+    _warn_without_research_contact(config)  # research User-Agent carries no contact (Req 4.8)
 
     docs = config.profile != "prod"
     auth_cfg = config.api.auth
     app = FastAPI(
-        title="DDI-Ai API",
+        title=f"{config.app.name} API",
         version="0.3.0",
-        description="DDI-Ai course generation, runs, voice studio and accounts.",
+        description=f"{config.app.name} course generation, runs, voice studio and accounts.",
         docs_url=DOCS_URL if docs else None,
         redoc_url=REDOC_URL if docs else None,
         openapi_url=OPENAPI_URL if docs else None,
@@ -285,6 +312,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     _mark_docs_public(app)
 
     app.state.config = config
+    app.state.default_branding = default_branding  # BrandingService is built at startup (wiring)
     app.state.tokens = TokenService(
         jwt_secret,
         access_ttl=timedelta(minutes=auth_cfg.access_token_minutes),
@@ -341,7 +369,7 @@ def _is_loopback(host: str) -> bool:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m ddi_ai.api.main", description="Run the DDI-Ai API (uvicorn).")
+    parser = argparse.ArgumentParser(prog="python -m ddi_ai.api.main", description="Run the LUIM API (uvicorn).")
     parser.add_argument("--host", default=DEFAULT_HOST, help=f"bind address (default {DEFAULT_HOST})")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--profile", choices=["dev", "test", "prod"], help="config profile")

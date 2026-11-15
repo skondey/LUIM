@@ -13,22 +13,22 @@ export default function CancelledRunSummary({ run }: { run: CancelledRun }) {
       <h2 id={`cancelled-${run.run_id}`} className="font-heading text-xl font-semibold">
         Run cancelled
       </h2>
-      <p className="text-sm text-slate-600">{REASONS[run.reason] ?? 'The run was stopped.'}</p>
+      <p className="text-sm text-muted">{REASONS[run.reason] ?? 'The run was stopped.'}</p>
       <dl className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-brand-navy/10 bg-brand-surface p-3">
-          <dt className="text-sm text-slate-600">Credits debited</dt>
-          <dd className="font-heading text-2xl font-semibold text-brand-ink" data-testid="debited-credits">
+        <div className="rounded-xl border border-line bg-panel p-3">
+          <dt className="text-sm text-muted">Credits debited</dt>
+          <dd className="font-heading text-2xl font-semibold text-fg" data-testid="debited-credits">
             {run.debited_credits.toLocaleString()}
           </dd>
         </div>
-        <div className="rounded-xl border border-brand-navy/10 bg-brand-surface p-3">
-          <dt className="text-sm text-slate-600">Credits released</dt>
-          <dd className="font-heading text-2xl font-semibold text-brand-ink" data-testid="released-credits">
+        <div className="rounded-xl border border-line bg-panel p-3">
+          <dt className="text-sm text-muted">Credits released</dt>
+          <dd className="font-heading text-2xl font-semibold text-fg" data-testid="released-credits">
             {run.released_credits.toLocaleString()}
           </dd>
         </div>
       </dl>
-      <p className="text-xs text-slate-600">
+      <p className="text-xs text-muted">
         You were charged {credits(run.debited_credits)} for the work already done; {credits(run.released_credits)}{' '}
         went back to your balance.
       </p>

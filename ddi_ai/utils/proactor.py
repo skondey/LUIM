@@ -1,7 +1,7 @@
 """Run subprocess-spawning coroutines on Windows selector event loops.
 
 On Windows only :class:`asyncio.ProactorEventLoop` supports subprocesses.
-Parts of DDI-Ai (psycopg async, the integration test suite) run on a
+Parts of LUIM (psycopg async, the integration test suite) run on a
 ``SelectorEventLoop``, where ``asyncio.create_subprocess_exec`` (and therefore
 Playwright, which spawns ``node.exe``) raises ``NotImplementedError``.
 

@@ -35,6 +35,10 @@ const projectRoot = fileURLToPath(new URL('.', import.meta.url));
 const brandDir = fileURLToPath(new URL('../assets/brand', import.meta.url));
 // Brand kit (colours, fonts, voice) shared with the Python side; one source of truth.
 const brandKitFile = fileURLToPath(new URL('../discovery/brand_kit.json', import.meta.url));
+// Default_Branding file (JSON, shared with the Python loader), the LUIM reference images and the vendored fonts.
+const brandingDir = fileURLToPath(new URL('../config/branding', import.meta.url));
+const luimAssetsDir = fileURLToPath(new URL('../design/luim/assets', import.meta.url));
+const fontsDir = fileURLToPath(new URL('../assets/fonts', import.meta.url));
 
 export default defineConfig({
   plugins: [react()],
@@ -42,13 +46,18 @@ export default defineConfig({
     alias: {
       '@brand': brandDir,
       '@brandkit': brandKitFile,
+      '@branding': brandingDir,
+      '@luim-assets': luimAssetsDir,
+      '@fonts': fontsDir,
     },
   },
   server: {
     port: 5173,
+    // Set DDI_ALLOWED_HOST only when using a temporary public tunnel.
+    allowedHosts: process.env.DDI_ALLOWED_HOST ? [process.env.DDI_ALLOWED_HOST] : [],
     // Only expose the frontend itself, the brand folder and the brand kit file; never the repo root (.env lives there).
     fs: {
-      allow: [projectRoot, brandDir, brandKitFile],
+      allow: [projectRoot, brandDir, brandKitFile, brandingDir, luimAssetsDir, fontsDir],
     },
     proxy: {
       '/api': {

@@ -477,6 +477,24 @@ class Compositor:
             self.slide_qa.append(record)
         return out
 
+    def slide_frames(self, frames: Sequence[Path], frame_counts: Sequence[int], total: int) -> Path:
+        """Segment of an animated slide: each PNG frame held for its ``frame_counts`` video frames.
+
+        The frame sequence goes through the concat demuxer like terminal states, so it reuses
+        :func:`concat_images_segment` (scale / pad / fps / yuv420p, exact frame count ``total``).
+        """
+        if len(frames) != len(frame_counts) or not frames:
+            raise ValueError("a frame sequence needs one count per frame")
+        if sum(frame_counts) != total:
+            raise ValueError(f"frame counts add up to {sum(frame_counts)}, not {total}")
+        fps = self.settings.fps
+        out = self._next()
+        list_file = out.with_suffix(".txt")
+        list_file.write_text(concat_list([(p, n / fps) for p, n in zip(frames, frame_counts, strict=True)]), encoding="utf-8")
+        self.runner.run(concat_images_segment(self.runner.ffmpeg, list_file, out, total, self.settings, self.style.background))
+        self.segments.append(out)
+        return out
+
     def slide_qa_records(self) -> list[dict[str, Any]]:
         """Per-slide QA records for the lesson's QA data (Req 2.7)."""
         return [r.to_dict() for r in self.slide_qa]

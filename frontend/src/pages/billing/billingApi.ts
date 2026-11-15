@@ -77,6 +77,8 @@ export interface MyCoursePreview {
   slug: string;
   title: string;
   lesson_ids: string[];
+  /** Preview_Lesson ids with their plain-text titles, in `lesson_ids` order (Req 13.6). */
+  lessons?: { id: string; title: string }[];
 }
 
 export interface MyCoursesResponse {

@@ -51,6 +51,7 @@ from urllib.parse import quote, unquote, urljoin, urlsplit, urlunsplit
 
 import httpx
 
+from ddi_ai.config.schema import DEFAULT_APP_NAME
 from ddi_ai.models.base import utc_now
 from ddi_ai.research.extract import (
     extract_html,
@@ -67,12 +68,30 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("ddi_ai.research")
 
-# Descriptive UA with contact info, per the Wikimedia User-Agent policy (generic
-# "bot" UAs get HTTP 403 from Wikipedia and some .edu/.gov sites).
-USER_AGENT = (
-    "DDI-Ai/0.1 (+https://desertdiamondinc.com; educational course research) "
-    f"httpx/{httpx.__version__}"
-)
+def research_user_agent(app_name: str, contact: str | None) -> str:
+    """Descriptive User-Agent with the contact, per the Wikimedia User-Agent policy (Req 4.8).
+
+    Starts with ``app.name`` (spaces replaced by hyphens). The contact is an http(s) URL or an
+    email address; without one the comment names no contact. Generic "bot" agents get HTTP 403
+    from Wikipedia and some .edu/.gov sites, so the comment always describes the research.
+    """
+    name = app_name.replace(" ", "-")
+    contact_part = f"+{contact}; " if contact else ""
+    return f"{name}/0.1 ({contact_part}educational course research) httpx/{httpx.__version__}"
+
+
+def research_contact(config: AppConfig) -> str | None:
+    """``research.user_agent_contact``, else ``app.public_base_url``, else ``None`` (Req 4.8)."""
+    return config.research.user_agent_contact or config.app.public_base_url
+
+
+def research_user_agent_for(config: AppConfig) -> str:
+    """The research User-Agent for the configured ``app.name`` and contact."""
+    return research_user_agent(config.app.name, research_contact(config))
+
+
+# Used when no configuration is given: the default app name and no contact.
+USER_AGENT = research_user_agent(DEFAULT_APP_NAME, None)
 _WIKIPEDIA_HOST_RE = re.compile(r"^([a-z][a-z0-9-]*)\.wikipedia\.org$")
 # Non-article namespaces: leave these on the normal fetch path.
 _WIKIPEDIA_NAMESPACES = frozenset(
@@ -374,11 +393,13 @@ class DuckDuckGoSearch:
         *,
         retry_backoff: float = 2.0,
         timeout: float = 15.0,
+        user_agent: str = USER_AGENT,
     ) -> None:
         self._client = client
         self.delay_seconds = delay_seconds
         self.retry_backoff = retry_backoff
         self.timeout = timeout
+        self.user_agent = user_agent
         self._lock = asyncio.Lock()
         self._last_request = 0.0
 
@@ -394,7 +415,7 @@ class DuckDuckGoSearch:
             raise ValueError("Search query must not be empty")
         if max_results < 1:
             return []
-        headers = {"User-Agent": USER_AGENT, "Referer": "https://html.duckduckgo.com/"}
+        headers = {"User-Agent": self.user_agent, "Referer": "https://html.duckduckgo.com/"}
         async with self._lock, _client_scope(self._client, self.timeout) as client:
             for attempt in range(2):
                 await self._throttle()
@@ -472,6 +493,7 @@ class BraveSearch:
         *,
         timeout: float = 15.0,
         retry_backoff: float = 2.0,
+        user_agent: str = USER_AGENT,
     ) -> None:
         if not api_key:
             raise ValueError("Brave Search API key is required")
@@ -479,6 +501,7 @@ class BraveSearch:
         self._client = client
         self.timeout = timeout
         self.retry_backoff = retry_backoff
+        self.user_agent = user_agent
 
     def __repr__(self) -> str:
         return "BraveSearch(api_key='***')"
@@ -494,7 +517,7 @@ class BraveSearch:
             "Accept": "application/json",
             "Accept-Encoding": "gzip",
             "X-Subscription-Token": self._api_key,
-            "User-Agent": USER_AGENT,
+            "User-Agent": self.user_agent,
         }
         async with _client_scope(self._client, self.timeout) as client:
             for attempt in range(2):
@@ -522,7 +545,7 @@ class BraveSearch:
         raise SearchError("Brave Search failed")  # pragma: no cover
 
 
-def default_search_provider(config: AppConfig | None = None) -> SearchProvider:
+def default_search_provider(config: AppConfig | None = None, *, user_agent: str = USER_AGENT) -> SearchProvider:
     """Brave when ``BRAVE_SEARCH_API_KEY`` is configured, else DuckDuckGo (with a warning).
 
     With ``config=None`` the process config is loaded lazily; config errors
@@ -541,11 +564,11 @@ def default_search_provider(config: AppConfig | None = None) -> SearchProvider:
     secret: Any = config.secrets.brave_search_api_key if config is not None else None
     key = secret.get_secret_value().strip() if secret is not None else ""
     if key:
-        return BraveSearch(key)
+        return BraveSearch(key, user_agent=user_agent)
     logger.warning(
         "BRAVE_SEARCH_API_KEY is not set; using DuckDuckGo, which often blocks automated requests"
     )
-    return DuckDuckGoSearch()
+    return DuckDuckGoSearch(user_agent=user_agent)
 
 
 def provider_name(provider: object) -> str:
@@ -673,10 +696,12 @@ class BrowserlessPageFetcher:
         timeout: float = 60,
         max_bytes: int = 5_000_000,
         clock: Callable[[], datetime] = utc_now,
+        user_agent: str = USER_AGENT,
     ) -> None:
         if not api_key:
             raise ValueError("Browserless API key is required")
         self._api_key = api_key
+        self.user_agent = user_agent
         self.base_url = base_url.rstrip("/")
         self._client = client
         self.timeout = timeout
@@ -696,7 +721,7 @@ class BrowserlessPageFetcher:
                     endpoint,
                     params={"token": self._api_key},
                     json={"url": url},
-                    headers={"User-Agent": USER_AGENT, "Accept": "text/html"},
+                    headers={"User-Agent": self.user_agent, "Accept": "text/html"},
                 )
                 response = await client.send(request, stream=True)
                 try:
@@ -864,9 +889,10 @@ class WebResearchTool:
         cache: SearchCache | None = None,
         *,
         max_concurrency: int = 3,
+        user_agent: str = USER_AGENT,
     ) -> None:
-        self.search_provider = search_provider or default_search_provider()
-        self.fetcher = fetcher or HttpPageFetcher()
+        self.search_provider = search_provider or default_search_provider(user_agent=user_agent)
+        self.fetcher = fetcher or HttpPageFetcher(user_agent=user_agent)
         self.cache = cache
         self.max_concurrency = max(1, max_concurrency)
         # URLs already reported as skipped; repeats (same URL from another query) log at DEBUG.

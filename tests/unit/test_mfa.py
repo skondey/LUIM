@@ -164,7 +164,7 @@ def test_stores_satisfy_protocols():
 async def test_enrolment_stores_encrypted_secret_and_hashed_codes(service, store, clock):
     enrolment = await service.begin_enrolment(USER, "user@example.com")
     assert enrolment.secret not in repr(enrolment)
-    assert enrolment.uri.startswith("otpauth://totp/") and "issuer=DDI-Ai" in enrolment.uri
+    assert enrolment.uri.startswith("otpauth://totp/") and "issuer=Luim" in enrolment.uri
     row = store.users[USER]
     assert row.enabled is False and row.secret_ct is not None
     assert enrolment.secret.encode() not in row.secret_ct

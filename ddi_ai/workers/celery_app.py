@@ -2,11 +2,13 @@
 
 The ``auth.*_mail`` tasks (:mod:`ddi_ai.workers.auth_mail`, paid-access task 7.13)
 and the ``billing.*`` tasks (:mod:`ddi_ai.workers.billing`, task 9.13) are
-registered on every app built here, next to the script task, as is
-``security.alerts_tick`` (:mod:`ddi_ai.workers.security`, task 11.5). Every app also
+registered on every app built here, next to the script task, as are
+``security.alerts_tick`` (:mod:`ddi_ai.workers.security`, task 11.5) and
+``branding.gc_assets`` (:mod:`ddi_ai.workers.branding`). Every app also
 gets :func:`beat_schedule` (Entitlement expiry every 30 s, processed webhook-id purge
-daily, security alerts tick every minute); run the scheduler with
-``celery -A ddi_ai.workers.celery_app beat``.
+daily, security alerts tick every minute, Brand_Asset GC hourly); run the scheduler with
+``celery -A ddi_ai.workers.celery_app beat``. At worker start the Default_Branding and
+Allowed_Font_List checks of ``create_app()`` run; a failure stops the worker.
 
 Broker and result backend are ``redis.url`` from the config (default
 ``redis://127.0.0.1:6380/0``). The module-level :data:`app` loads the config
@@ -33,13 +35,14 @@ from typing import Any
 from celery import Celery
 from celery.signals import after_setup_logger, after_setup_task_logger, worker_init, worker_process_init
 
+from ddi_ai.compat.legacy_names import GENERATE_LESSON_SCRIPT_TASK
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.utils.proactor import use_selector_event_loop_on_windows
 
 logger = logging.getLogger(__name__)
 
 APP_NAME = "ddi_ai"
-TASK_NAME = "ddi_ai.scripts.generate_lesson_script"
+TASK_NAME = GENERATE_LESSON_SCRIPT_TASK
 DEFAULT_REDIS_URL = "redis://127.0.0.1:6380/0"
 RESULT_EXPIRES_SECONDS = 24 * 3600
 
@@ -59,11 +62,18 @@ def beat_schedule() -> dict[str, dict[str, Any]]:
     Billing expiry every 30 s, webhook-id purge daily, security alerts tick every minute.
     """
     from ddi_ai.workers.billing import beat_schedule as billing_beat_schedule
+    from ddi_ai.workers.branding import beat_schedule as branding_beat_schedule
     from ddi_ai.workers.privacy import beat_schedule as privacy_beat_schedule
     from ddi_ai.workers.security import beat_schedule as security_beat_schedule
 
     # Privacy (task 13.8): deletion step runner every 5 min, export file purge and retention purge daily.
-    return {**billing_beat_schedule(), **security_beat_schedule(), **privacy_beat_schedule()}
+    # Branding (luim task 3.2): Brand_Asset garbage collection hourly.
+    return {
+        **billing_beat_schedule(),
+        **security_beat_schedule(),
+        **privacy_beat_schedule(),
+        **branding_beat_schedule(),
+    }
 
 
 def celery_settings(redis_url: str) -> dict[str, Any]:
@@ -100,6 +110,7 @@ def register_tasks(app: Celery) -> Any:
     """Define ``generate_lesson_script`` and the ``auth.*_mail``, ``billing.*``, ``security.*`` tasks; return the script task."""
     from ddi_ai.workers.auth_mail import register_auth_mail_tasks
     from ddi_ai.workers.billing import register_billing_tasks
+    from ddi_ai.workers.branding import register_branding_tasks
     from ddi_ai.workers.privacy import register_privacy_tasks
     from ddi_ai.workers.security import register_security_tasks
 
@@ -107,6 +118,7 @@ def register_tasks(app: Celery) -> Any:
     register_billing_tasks(app)  # webhook processing, Entitlement expiry, webhook-id purge (task 9.13)
     register_security_tasks(app)  # anomaly evaluation and alert email retries (task 11.5)
     register_privacy_tasks(app)  # export build/notice, deletion runner, export and retention purges (task 13.8)
+    register_branding_tasks(app)  # Brand_Asset garbage collection (luim task 3.2)
 
     @app.task(name=TASK_NAME, bind=True)
     def generate_lesson_script(self: Any, payload: dict[str, Any]) -> dict[str, Any]:
@@ -155,6 +167,19 @@ def _configure(app: Celery, config: AppConfig | None, *, eager: bool) -> None:
 def _use_selector_loop(**_: Any) -> None:
     """Windows dev workers: tasks asyncio.run() psycopg async code, which rejects Proactor loops."""
     use_selector_event_loop_on_windows()
+
+
+@worker_init.connect  # main worker process only: the check is file-only, children inherit the result
+def _check_branding(**_: Any) -> None:
+    """Default_Branding and Allowed_Font_List checks of ``create_app()`` (Req 3.5, 31.9).
+
+    Celery logs and swallows ordinary exceptions from signal handlers, so a failure raises
+    ``SystemExit(1)`` (:func:`ddi_ai.workers.branding.check_branding_at_worker_start`) and the
+    worker does not start.
+    """
+    from ddi_ai.workers.branding import check_branding_at_worker_start
+
+    check_branding_at_worker_start()
 
 
 @after_setup_logger.connect

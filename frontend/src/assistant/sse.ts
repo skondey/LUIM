@@ -10,6 +10,7 @@
  * and `onError` gets an ApiError with code `timeout` (Req 24.7).
  */
 import { ApiError, CSRF_HEADER, getAccessToken, readCsrfToken } from '../api/client';
+import type { AdvisorBrief, AdvisorRecommendation } from '../advisor/prefill';
 
 export const MESSAGES_PATH = '/api/assistant/messages';
 export const FIRST_EVENT_TIMEOUT_MS = 30_000;
@@ -26,12 +27,22 @@ export interface AssistantSource {
   route?: string;
 }
 
+export type AdvisorSlot = 'topic' | 'reason' | 'goal' | null;
+
+/** Advisor metadata attached to a completed assistant reply. */
+export interface AssistantAdvisorReply {
+  next_slot: AdvisorSlot;
+  question: string | null;
+  recommendations: AdvisorRecommendation[];
+}
+
 /** Printed Assistant_Response carried by the `done` event. */
 export interface AssistantReply {
   message: string;
   actions: AssistantAction[];
   sources: AssistantSource[];
   unknown: boolean;
+  advisor?: AssistantAdvisorReply;
 }
 
 export interface MetaEvent {
@@ -50,6 +61,8 @@ export interface SendMessageInput {
   text: string;
   conversationId?: string;
   conversationToken?: string;
+  /** The current Course_Brief is sent in the existing assistant request, never in the URL. */
+  advisor?: { brief: AdvisorBrief };
   signal?: AbortSignal;
 }
 
@@ -149,6 +162,25 @@ function toSources(value: unknown): AssistantSource[] {
   return out;
 }
 
+function toAdvisor(value: unknown): AssistantAdvisorReply | undefined {
+  const o = asObject(value);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const rawSlot = o.next_slot;
+  const next_slot: AdvisorSlot = rawSlot === 'topic' || rawSlot === 'reason' || rawSlot === 'goal' ? rawSlot : null;
+  const recommendations: AdvisorRecommendation[] = [];
+  if (Array.isArray(o.recommendations)) {
+    for (const item of o.recommendations) {
+      const recommendation = asObject(item);
+      const slug = str(recommendation.slug);
+      const title = str(recommendation.title);
+      const reason = str(recommendation.reason);
+      if (slug && title && reason) recommendations.push({ slug, title, reason });
+    }
+  }
+  const question = typeof o.question === 'string' ? o.question : null;
+  return { next_slot, question, recommendations };
+}
+
 function protocolError(message: string): ApiError {
   return new ApiError(0, message, { error: 'stream_error', message });
 }
@@ -205,9 +237,10 @@ export async function sendMessage(input: SendMessageInput, handlers: SendMessage
   const csrf = readCsrfToken();
   if (csrf) headers.set(CSRF_HEADER, csrf);
 
-  const body: Record<string, string> = { message: input.text };
+  const body: Record<string, unknown> = { message: input.text };
   if (input.conversationId) body.conversation_id = input.conversationId;
   if (input.conversationToken) body.conversation_token = input.conversationToken;
+  if (input.advisor) body.advisor = input.advisor;
 
   try {
     let response: Response;
@@ -272,11 +305,13 @@ export async function sendMessage(input: SendMessageInput, handlers: SendMessage
         case 'done': {
           if (finished) return true;
           finished = true;
+          const advisor = toAdvisor(o.advisor);
           handlers.onDone?.({
             message: typeof o.message === 'string' ? o.message : '',
             actions: toActions(o.actions),
             sources: toSources(o.sources),
             unknown: o.unknown === true,
+            ...(advisor ? { advisor } : {}),
           });
           return true;
         }

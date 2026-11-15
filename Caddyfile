@@ -1,6 +1,7 @@
-# Caddy reverse proxy with automatic HTTPS (Let's Encrypt) for DDI-Ai.
-# DDI_DOMAIN and ACME_EMAIL come from .env.production via docker-compose.prod.yml.
-# The DNS A record for DDI_DOMAIN must point at this server before first start.
+# Caddy reverse proxy with automatic HTTPS (Let's Encrypt) for LUIM.
+# LUIM_DOMAIN and ACME_EMAIL come from .env.production via docker-compose.prod.yml
+# (compose sets LUIM_DOMAIN from LUIM_DOMAIN, or from the deprecated DDI_DOMAIN).
+# The DNS A record for LUIM_DOMAIN must point at this server before first start.
 #
 # HTTP -> HTTPS: Caddy's automatic HTTPS answers every plain-HTTP request on :80 with a
 # permanent redirect to https:// (Req 16.1). Do NOT add `auto_https off` or
@@ -9,7 +10,7 @@
 	email {$ACME_EMAIL}
 }
 
-{$DDI_DOMAIN} {
+{$LUIM_DOMAIN} {
 	# TLS 1.2 and 1.3 only (Req 16.1). HTTP/3 (443/udp) is always TLS 1.3.
 	tls {
 		protocols tls1.2 tls1.3

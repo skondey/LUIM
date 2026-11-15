@@ -441,7 +441,11 @@ def wire_program_runs(state: Any, config: Any, maker: Callable[[], Any]) -> None
     if getattr(state, "program_meter", None) is None:
         # Orchestrator threads: own engine and alert dispatcher, limits shared with the API caps.
         worker_maker = _null_pool_sessionmaker()
-        alerts = AlertDispatcher(SqlAlertStore(worker_maker), out_of_band=RedisOutOfBandQueue(url=config.redis.url))
+        alerts = AlertDispatcher(
+            SqlAlertStore(worker_maker),
+            out_of_band=RedisOutOfBandQueue(url=config.redis.url),
+            app_name=config.app.name,
+        )
         worker_caps = CapService(SqlCostUsageStore(worker_maker), caps.limits, alerts=alerts)
         state.program_meter = RunMeter(
             BillingMeter(SqlRunBillingStore(worker_maker), worker_caps, rate),

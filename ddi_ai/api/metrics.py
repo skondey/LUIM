@@ -22,6 +22,14 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from ddi_ai.compat.legacy_names import (
+    METRIC_HTTP_LATENCY,
+    METRIC_HTTP_REQUESTS,
+    METRIC_LLM_COST,
+    METRIC_RUN_FAILURES,
+    METRIC_RUN_PHASE,
+)
+
 logger = logging.getLogger(__name__)
 
 try:  # optional dependency
@@ -38,16 +46,16 @@ _PHASE_BUCKETS = (1, 5, 15, 60, 300, 900, 1800, 3600, 7200, 14400)
 if AVAILABLE:
     # Module-level: one registration per process even if several apps are built (tests).
     HTTP_REQUESTS: Any = Counter(
-        "ddi_http_requests_total", "HTTP requests", ["method", "route", "status"]
+        METRIC_HTTP_REQUESTS, "HTTP requests", ["method", "route", "status"]
     )
     HTTP_LATENCY: Any = Histogram(
-        "ddi_http_request_duration_seconds", "HTTP request latency", ["method", "route"], buckets=_HTTP_BUCKETS
+        METRIC_HTTP_LATENCY, "HTTP request latency", ["method", "route"], buckets=_HTTP_BUCKETS
     )
     RUN_PHASE: Any = Histogram(
-        "ddi_run_phase_duration_seconds", "Course run phase duration", ["phase"], buckets=_PHASE_BUCKETS
+        METRIC_RUN_PHASE, "Course run phase duration", ["phase"], buckets=_PHASE_BUCKETS
     )
-    RUN_FAILURES: Any = Counter("ddi_run_failures_total", "Failed course runs", ["phase"])
-    LLM_COST: Any = Counter("ddi_llm_cost_usd_total", "LLM spend in USD", ["model"])
+    RUN_FAILURES: Any = Counter(METRIC_RUN_FAILURES, "Failed course runs", ["phase"])
+    LLM_COST: Any = Counter(METRIC_LLM_COST, "LLM spend in USD", ["model"])
 
 
 def observe_http(method: str, route: str, status: int, seconds: float) -> None:

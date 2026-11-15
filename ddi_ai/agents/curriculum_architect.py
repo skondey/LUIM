@@ -74,6 +74,9 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from ddi_ai.agents.base import SubAgent
 from ddi_ai.agents.research_models import TopicMap
 from ddi_ai.curriculum.engine import (
+    CODE_DOMAINS,
+    CODE_MODALITIES,
+    FALLBACK_HANDS_ON_MODALITY,
     PHYSICAL_PRACTICE_NOTE,
     PHYSICAL_SAFE_MODALITIES,
     PRACTICAL_TYPES,
@@ -106,7 +109,6 @@ from ddi_ai.models.practice import DEMO_KINDS, PRACTICE_MODALITIES
 logger = logging.getLogger(__name__)
 
 LESSON_TYPES: tuple[str, ...] = get_args(LessonType)
-SANDBOX_MODALITIES = frozenset({"terminal_sandbox", "code_sandbox"})
 MAX_SUMMARY_WORDS = 30
 MAX_TITLE_CHARS = 120
 MAX_TEXT_CHARS = 600
@@ -260,6 +262,19 @@ def _minify(value: Any) -> str:
 
 def _roman(n: int) -> str:
     return _ROMAN[n - 1] if 1 <= n <= len(_ROMAN) else str(n)
+
+
+def refine_modalities(modalities: Sequence[str], domain: str, *, practical: bool) -> list[str]:
+    """Drop code and terminal modalities for a domain outside ``CODE_DOMAINS`` (Requirement 5.4).
+
+    A practical lesson left with no modality gets ``FALLBACK_HANDS_ON_MODALITY``.
+    """
+    if domain in CODE_DOMAINS:
+        return list(modalities)
+    kept = [m for m in modalities if m not in CODE_MODALITIES]
+    if not kept and practical:
+        return [FALLBACK_HANDS_ON_MODALITY]
+    return kept
 
 
 def _season_categories(topic_map: TopicMap, plan: CurriculumPlan) -> dict[int, list[str]]:
@@ -869,16 +884,29 @@ class CurriculumArchitect(SubAgent):
         if edit.practice is not None:
             modality = edit.practice.modality.strip().lower()
             if modality in PRACTICE_MODALITIES:
-                practice = {
-                    "modality": modality,
-                    "rationale": _clean(edit.practice.rationale) or "",
-                    "task": _clean(edit.practice.task),
-                    "auto_validatable": edit.practice.auto_validatable,
-                    "validator_hint": _clean(edit.practice.validator_hint),
-                    "rubric": [r for r in (_clean(x, 300) for x in edit.practice.rubric) if r],
-                    "physical_practice_note": _clean(edit.practice.physical_practice_note),
-                }
-                update["practice"] = practice
+                kept = refine_modalities(
+                    [modality], topic_map.domain, practical=update.get("practical", lesson.practical)
+                )
+                if not kept:
+                    warnings.append(
+                        f"{lid}: code modality {modality!r} not used for a {topic_map.domain} topic; practice kept"
+                    )
+                else:
+                    if kept[0] != modality:
+                        warnings.append(
+                            f"{lid}: code modality {modality!r} not used for a {topic_map.domain} topic; "
+                            f"{kept[0]!r} used instead"
+                        )
+                    practice = {
+                        "modality": kept[0],
+                        "rationale": _clean(edit.practice.rationale) or "",
+                        "task": _clean(edit.practice.task),
+                        "auto_validatable": edit.practice.auto_validatable,
+                        "validator_hint": _clean(edit.practice.validator_hint),
+                        "rubric": [r for r in (_clean(x, 300) for x in edit.practice.rubric) if r],
+                        "physical_practice_note": _clean(edit.practice.physical_practice_note),
+                    }
+                    update["practice"] = practice
             else:
                 warnings.append(f"{lid}: unknown practice modality {edit.practice.modality!r} ignored")
 
@@ -917,7 +945,7 @@ class CurriculumArchitect(SubAgent):
         rationale = _clean(draft.rationale) or ""
         steps = [s for s in (_clean(x, 300) for x in draft.steps) if s][:MAX_DEMO_STEPS]
         modality = (practice or {}).get("modality")
-        sandbox_capable = modality in SANDBOX_MODALITIES or topic_map.domain in SCREEN_DOMAINS
+        sandbox_capable = modality in CODE_MODALITIES or topic_map.domain in SCREEN_DOMAINS
         if kind == "screen_capture" and not sandbox_capable:
             warnings.append(
                 f"{lid}: screen_capture needs software a sandbox can run; downgraded to worked_example"

@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "families": [
+    {
+      "family": "DM Sans",
+      "system": false,
+      "generic_fallback": "sans-serif",
+      "fallbacks": [
+        "Arial"
+      ],
+      "licence_file": "DMSans-OFL.txt",
+      "upstream": "https://github.com/google/fonts/tree/main/ofl/dmsans",
+      "upstream_commit": "5b35b7208dd4100571326fdf37f030b32a524232",
+      "files": [
+        {
+          "file": "DMSans-VariableFont.ttf",
+          "upstream_file": "ofl/dmsans/DMSans[opsz,wght].ttf",
+          "style": "normal",
+          "weight": [
+            100,
+            1000
+          ]
+        }
+      ]
+    },
+    {
+      "family": "Manrope",
+      "system": false,
+      "generic_fallback": "sans-serif",
+      "fallbacks": [
+        "Arial"
+      ],
+      "licence_file": "Manrope-OFL.txt",
+      "upstream": "https://github.com/google/fonts/tree/main/ofl/manrope",
+      "upstream_commit": "b31870aff700ab7a1d74fa0c6887d95beb9e0037",
+      "files": [
+        {
+          "file": "Manrope-VariableFont.ttf",
+          "upstream_file": "ofl/manrope/Manrope[wght].ttf",
+          "style": "normal",
+          "weight": [
+            200,
+            800
+          ]
+        }
+      ]
+    },
+    {
+      "family": "Inter",
+      "system": false,
+      "generic_fallback": "sans-serif",
+      "fallbacks": [
+        "Arial"
+      ],
+      "licence_file": "Inter-OFL.txt",
+      "upstream": "https://github.com/google/fonts/tree/main/ofl/inter",
+      "upstream_commit": null,
+      "files": [
+        {
+          "file": "Inter-VariableFont.ttf",
+          "upstream_file": "ofl/inter/Inter[opsz,wght].ttf",
+          "style": "normal",
+          "weight": [
+            100,
+            900
+          ]
+        },
+        {
+          "file": "Inter-Italic-VariableFont.ttf",
+          "upstream_file": "ofl/inter/Inter-Italic[opsz,wght].ttf",
+          "style": "italic",
+          "weight": [
+            100,
+            900
+          ]
+        }
+      ]
+    },
+    {
+      "family": "Fraunces",
+      "system": false,
+      "generic_fallback": "serif",
+      "fallbacks": [
+        "Georgia"
+      ],
+      "licence_file": "Fraunces-OFL.txt",
+      "upstream": "https://github.com/google/fonts/tree/main/ofl/fraunces",
+      "upstream_commit": null,
+      "files": [
+        {
+          "file": "Fraunces-VariableFont.ttf",
+          "upstream_file": "ofl/fraunces/Fraunces[SOFT,WONK,opsz,wght].ttf",
+          "style": "normal",
+          "weight": [
+            100,
+            900
+          ]
+        },
+        {
+          "file": "Fraunces-Italic-VariableFont.ttf",
+          "upstream_file": "ofl/fraunces/Fraunces-Italic[SOFT,WONK,opsz,wght].ttf",
+          "style": "italic",
+          "weight": [
+            100,
+            900
+          ]
+        }
+      ]
+    },
+    {
+      "family": "Georgia",
+      "system": true,
+      "generic_fallback": "serif",
+      "fallbacks": []
+    },
+    {
+      "family": "Arial",
+      "system": true,
+      "generic_fallback": "sans-serif",
+      "fallbacks": []
+    }
+  ]
+}

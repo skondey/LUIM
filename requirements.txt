@@ -89,5 +89,10 @@ psutil==6.1.1
 # NOTE: added without installing it here; version unverified (run pip-compile).
 stripe==13.0.1
 
+# IANA time zone data for zoneinfo (ddi_ai.learning.progress, luim task 5.2): Windows and slim
+# images ship no system zone database. Unknown or empty zones fall back to UTC.
+# NOTE: added without installing it here; version unverified (latest on PyPI at time of writing).
+tzdata==2026.6
+
 # Transitive only; pinned explicitly.
 filelock==3.20.3  # capped by litellm (<4); see pip-audit allowlist in .github/workflows/ci.yml

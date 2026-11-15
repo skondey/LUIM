@@ -1,0 +1,17 @@
+{
+  "directories": [
+    ".kiro/"
+  ],
+  "entries": [
+    {
+      "path": "ddi_ai/api/routers/voice_verification.py",
+      "literal": "DDI-Ai voice profile ",
+      "reason": "Legacy voice-clone description prefix (Requirement 5.2). ElevenLabs clones made before the rename carry this prefix, and parse_clone_description keeps recognising them."
+    },
+    {
+      "path": "scripts/brand_literals_allowlist.json",
+      "literal": "DDI-Ai voice profile ",
+      "reason": "This file records the legacy voice-clone prefix as an allowlist literal (Requirement 2.7, the check's own literal definitions)."
+    }
+  ]
+}

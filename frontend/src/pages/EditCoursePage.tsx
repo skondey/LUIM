@@ -11,7 +11,7 @@ import {
 import { useAuth } from '../auth/AuthContext';
 import Icon from '../components/layout/Icon';
 import PageHero from '../components/layout/PageHero';
-import { EDIT_PICKER_PATH } from '../components/layout/navigation';
+import { EDIT_PICKER_PATH } from '../shell/navigation';
 import AddContentSection from './courseEdit/AddContentSection';
 import NarrationVoiceSection from './courseEdit/NarrationVoiceSection';
 import { LANGUAGES, LEVELS } from './newCourseForm';
@@ -180,7 +180,7 @@ export default function EditCoursePage() {
             Course details
           </h2>
           {!canEdit && (
-            <p className="rounded-xl bg-brand-surface p-3 text-sm text-slate-700">
+            <p className="rounded-xl bg-panel p-3 text-sm text-slate-700">
               Your role can view these details but not save changes.
             </p>
           )}
@@ -297,7 +297,7 @@ export default function EditCoursePage() {
             >
               Reset
             </button>
-            <p role="status" className="text-sm font-medium text-brand-navy">
+            <p role="status" className="text-sm font-medium text-fg">
               {status}
             </p>
           </div>

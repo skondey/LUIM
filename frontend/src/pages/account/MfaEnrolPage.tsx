@@ -118,7 +118,7 @@ export default function MfaEnrolPage() {
       />
 
       {error && (
-        <p role="alert" className="mb-4 text-sm text-red-800">
+        <p role="alert" className="mb-4 text-sm text-danger">
           {error}
         </p>
       )}
@@ -130,7 +130,7 @@ export default function MfaEnrolPage() {
           <h2 id="mfa-setup-title" className="section-title">
             Add this account to your authenticator
           </h2>
-          <ol className="list-decimal space-y-4 pl-5 text-sm text-slate-700">
+          <ol className="list-decimal space-y-4 pl-5 text-sm text-fg">
             {uriIsOtpauth && (
               <li>
                 <figure role="img" aria-label={QR_LABEL} className="inline-flex flex-col items-start gap-2">
@@ -144,9 +144,9 @@ export default function MfaEnrolPage() {
                     bgColor="#FFFFFF"
                     aria-hidden="true"
                     focusable="false"
-                    className="rounded-lg border border-brand-navy/20"
+                    className="rounded-lg border border-line"
                   />
-                  <figcaption className="font-medium text-brand-navy">Scan this QR code with your authenticator app.</figcaption>
+                  <figcaption className="font-medium text-fg">Scan this QR code with your authenticator app.</figcaption>
                 </figure>
               </li>
             )}
@@ -157,7 +157,7 @@ export default function MfaEnrolPage() {
                   : 'Enter this setup key in your authenticator app (time-based, 6 digits):'}
               </p>
               <p className="mt-2 flex flex-wrap items-center gap-3">
-                <code aria-label="Setup key" className="rounded-lg bg-brand-surface px-3 py-1.5 font-mono text-base text-brand-ink">
+                <code aria-label="Setup key" className="rounded-lg bg-panel px-3 py-1.5 font-mono text-base text-fg">
                   {groupSecret(enrolment.secret)}
                 </code>
                 <button type="button" onClick={copySecret} className="btn-secondary">
@@ -168,7 +168,7 @@ export default function MfaEnrolPage() {
               {uriIsOtpauth && (
                 <p className="mt-2">
                   On this device you can instead{' '}
-                  <a href={enrolment.otpauth_uri} className="font-medium text-brand-navy underline">
+                  <a href={enrolment.otpauth_uri} className="font-medium text-fg underline">
                     open the setup link in your authenticator app
                   </a>
                   .
@@ -176,7 +176,7 @@ export default function MfaEnrolPage() {
               )}
               <details className="mt-2">
                 <summary className="cursor-pointer">Show the full setup link</summary>
-                <p className="mt-1 break-all font-mono text-xs text-slate-600">{enrolment.otpauth_uri}</p>
+                <p className="mt-1 break-all font-mono text-xs text-muted">{enrolment.otpauth_uri}</p>
               </details>
             </li>
             <li>Enter the code the app shows to finish.</li>
@@ -195,7 +195,7 @@ export default function MfaEnrolPage() {
         </form>
       ) : (
         <div className="card space-y-4">
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-fg">
             You will need an authenticator app such as a password manager or a TOTP app on your phone.
           </p>
           <div className="flex flex-wrap gap-3">

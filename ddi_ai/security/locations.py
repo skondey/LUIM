@@ -26,6 +26,7 @@ from ddi_ai.security.egress import (
     NAMES,
     PII_CATEGORIES,
     PII_CATEGORY_LABELS,
+    USER_BRAND_ASSETS,
     VOICE_EMBEDDINGS,
     VOICE_RECORDINGS,
 )
@@ -123,6 +124,17 @@ STORAGE_LOCATIONS: tuple[StorageLocation, ...] = (
         where="voice.xtts.cache_dir (default data/voice/xtts_cache)",
         description="XTTS speaker latents and speaker_embedding, keyed by sample sha256",
         categories=frozenset({VOICE_EMBEDDINGS}),
+    ),
+    StorageLocation(
+        id="store_brand_assets",
+        kind="file_store",
+        where="branding/assets/<uuid4>.<ext>",
+        description=(
+            "Re-encoded, metadata-free Brand_Asset images (ddi_ai.branding.assets); user rows "
+            "go with the account, unreferenced files are removed by the hourly GC job"
+        ),
+        categories=frozenset({USER_BRAND_ASSETS}),
+        note="Org Brand_Assets share the prefix and are not personal data; only user-owned files are PII.",
     ),
     StorageLocation(
         id="store_privacy_exports",

@@ -85,6 +85,10 @@ class GenerationRun(DomainModel):
     cost_cap_usd: Annotated[Money, Field(gt=0)] | None = None
     started_at: AwareDatetime | None = None
     finished_at: AwareDatetime | None = None
+    # Render_Branding_Snapshot (Req 27.1): recorded once when the run starts. None for runs created
+    # before migration 0012, which render with the Default_Branding (Req 32.4). Run-storage keys and
+    # Org/Default values only; see ddi_ai.branding.render.
+    render_branding_snapshot: dict[str, JsonValue] | None = None
     created_at: AwareDatetime = Field(default_factory=utc_now)
     updated_at: AwareDatetime = Field(default_factory=utc_now)
 

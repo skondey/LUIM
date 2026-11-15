@@ -13,7 +13,9 @@ import urllib.request
 
 import pytest
 
-BASE_URL = os.environ.get("DDI_E2E_UI_URL", "http://localhost:5173").rstrip("/")
+from ddi_ai.config.env_names import read
+
+BASE_URL = (read(os.environ, "E2E_UI_URL") or "http://localhost:5173").rstrip("/")
 LOGIN_URL = f"{BASE_URL}/login"
 
 

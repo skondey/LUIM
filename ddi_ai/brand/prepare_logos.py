@@ -1,4 +1,4 @@
-"""Prepare the Desert Diamond logo files for compositing (needs Pillow).
+"""Prepare the LUIM logo files for compositing (needs Pillow).
 
     python -m ddi_ai.brand.prepare_logos [--kit discovery/brand_kit.json] [--root .]
 
@@ -33,8 +33,10 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat, UnidentifiedImageError
 
@@ -301,7 +303,7 @@ def derive_white(
 
 
 def _original_source_note(source: str, notes: list[str]) -> str:
-    label = Path(source).stem.rsplit(" ", 1)[-1]  # "desert diamond logo3" -> "logo3"
+    label = Path(source).stem.rsplit(" ", 1)[-1]  # "brand logo3" -> "logo3"
     joined = "; ".join(notes)
     if "visible content is dark" in joined:
         return f"{label} contains dark content, not a reversed logo"
@@ -315,11 +317,16 @@ def _font(size: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
         return ImageFont.load_default()
 
 
-def make_preview(kit_path: Path, root: Path, dest: Path | None = None) -> Path:
-    """Write a 1200x700 side-by-side preview of the three logo variants."""
-    data = json.loads(kit_path.read_text(encoding="utf-8"))
-    logos = data.get("logos", {})
-    dest = dest or root / "assets" / "brand" / "preview.png"
+UNAVAILABLE_STATUSES = ("unusable", "missing", "error")
+
+
+def render_preview(logos: Mapping[str, Mapping[str, Any]], images: Mapping[str, Image.Image]) -> Image.Image:
+    """The 1200x700 preview canvas (RGBA).
+
+    ``logos`` maps each variant to its kit entry (``status`` and optional ``review``).
+    ``images`` maps a variant to its prepared RGBA logo; a variant without an image is drawn as
+    "not available".
+    """
     width, height = PREVIEW_SIZE
     panel_w = width // len(PREVIEW_PANELS)
     label_h, pad_px = 70, 40
@@ -339,19 +346,34 @@ def make_preview(kit_path: Path, root: Path, dest: Path | None = None) -> Path:
             label = f"{variant} ({status}, review {entry['review']})"
         draw.text((x0 + pad_px // 2, height - label_h + 20), label, fill=ink, font=font)
 
-        path = root / entry["prepared"] if entry.get("prepared") else None
         box_w, box_h = panel_w - 2 * pad_px, height - label_h - 2 * pad_px
-        if path is None or not path.is_file() or status in ("unusable", "missing", "error"):
+        logo = images.get(variant)
+        if logo is None:
             draw.text((x0 + pad_px, pad_px + box_h // 2), "not available", fill=ink, font=font)
             continue
-        with Image.open(path) as im:
-            logo = im.convert("RGBA")
         scale = min(box_w / logo.width, box_h / logo.height)
         size = (max(1, round(logo.width * scale)), max(1, round(logo.height * scale)))
         logo = logo.resize(size, Image.LANCZOS)
         pos = (x0 + pad_px + (box_w - size[0]) // 2, pad_px + (box_h - size[1]) // 2)
         canvas.alpha_composite(logo, pos)
+    return canvas
 
+
+def make_preview(kit_path: Path, root: Path, dest: Path | None = None) -> Path:
+    """Write a 1200x700 side-by-side preview of the three logo variants."""
+    data = json.loads(kit_path.read_text(encoding="utf-8"))
+    logos = data.get("logos", {})
+    images: dict[str, Image.Image] = {}
+    for variant, entry in logos.items():
+        if not entry.get("prepared") or entry.get("status", "missing") in UNAVAILABLE_STATUSES:
+            continue
+        path = root / entry["prepared"]
+        if not path.is_file():
+            continue
+        with Image.open(path) as im:
+            images[variant] = im.convert("RGBA")
+    canvas = render_preview(logos, images)
+    dest = dest or root / "assets" / "brand" / "preview.png"
     dest.parent.mkdir(parents=True, exist_ok=True)
     canvas.convert("RGB").save(dest, "PNG")
     return dest

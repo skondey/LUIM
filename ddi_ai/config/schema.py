@@ -1,4 +1,4 @@
-"""Pydantic schemas for the merged DDI-Ai configuration.
+"""Pydantic schemas for the merged LUIM configuration.
 
 Every model forbids unknown keys so a typo in YAML (or in a ``DDI__`` env
 override) fails loudly instead of being silently ignored.
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -42,6 +43,10 @@ X264Preset = Literal[
 
 # Default dev password from .env.example / docker-compose. Rejected in strict (prod) checks.
 DEV_DEFAULT_DB_PASSWORD = "ddi_ai_dev_password"
+# Default app.name (Req 1.4). Names the application in system contexts only; the Org Product_Name
+# is a Branding_Field (luim.branding).
+DEFAULT_APP_NAME = "LUIM"
+APP_NAME_MAX_CHARS = 40
 SECRET_KEY_PLACEHOLDER_PREFIX = "change_me"
 MIN_SECRET_KEY_LENGTH = 32
 # Relative paths in the config (e.g. assistant.knowledge_base_dir) resolve against the repo root.
@@ -173,8 +178,22 @@ def _http_base_url(setting: str) -> BeforeValidator:
 # --------------------------------------------------------------------------- app
 
 
+def _app_name(value: object) -> object:
+    """``app.name``: NFC-normalised, 1 to 40 code points, no control characters (Req 1.4, 4.9).
+
+    Surrounding whitespace is dropped first. The validated value is the normalised text.
+    """
+    message = f"app.name must be 1 to {APP_NAME_MAX_CHARS} characters with no control characters"
+    if not isinstance(value, str):
+        raise PydanticCustomError("config_app_name", message)
+    text = unicodedata.normalize("NFC", value.strip())
+    if not 1 <= len(text) <= APP_NAME_MAX_CHARS or _has_control_chars(text):
+        raise PydanticCustomError("config_app_name", message)
+    return text
+
+
 class AppSection(StrictModel):
-    name: str = "DDI-Ai"
+    name: Annotated[str, BeforeValidator(_app_name)] = DEFAULT_APP_NAME
     environment: str = "development"
     log_level: LogLevel = "INFO"
     debug: bool = False
@@ -296,6 +315,7 @@ class ElevenLabsSection(StrictModel):
     model: str = "eleven_turbo_v2_5"
     stability: float = Field(default=0.5, ge=0.0, le=1.0)
     similarity_boost: float = Field(default=0.75, ge=0.0, le=1.0)
+    style: float = Field(default=0.0, ge=0.0, le=1.0)
     base_url: str = "https://api.elevenlabs.io"
     # <codec>_<sample_rate>[_<kbps>], e.g. mp3_44100_128, pcm_24000
     output_format: str = Field(default="mp3_44100_128", pattern=r"^[a-z0-9]+_\d+(?:_\d+)?$")
@@ -495,6 +515,20 @@ class VideoBackgrounds(StrictModel):
     vary_per_slide: bool = True  # False: one background per lesson
 
 
+class VideoAnimation(StrictModel):
+    """Animated slides for run param ``children_animation`` (``ddi_ai.video_pipeline.animation``).
+
+    fps: frame clock of the logo animation and the slide motion (capped at ``video.fps``).
+    max_frames_per_slide: most PNG frames one slide renders. An animated GIF logo with more
+    frames than this is sampled evenly down to it.
+    max_total_frames: most PNG frames one lesson renders. Animated slides share it evenly.
+    """
+
+    fps: int = Field(default=12, gt=0, le=60)
+    max_frames_per_slide: int = Field(default=120, ge=2, le=3600)
+    max_total_frames: int = Field(default=3600, ge=2, le=200_000)
+
+
 class VideoDemo(StrictModel):
     """Presentation of recorded demos (``ddi_ai.video_pipeline.demo_render``).
 
@@ -534,6 +568,8 @@ class VideoSection(StrictModel):
     music_path: str | None = None
     music_volume: float = Field(default=0.25, ge=0.0, le=1.0)
     backgrounds: VideoBackgrounds = Field(default_factory=VideoBackgrounds)
+    # Children animation (run param children_animation): logo / motion frame budget.
+    animation: VideoAnimation = Field(default_factory=VideoAnimation)
     # Technical lessons: share of the lesson duration that must be screen_capture demo shots
     # (narrate-over-demo, Req 30.1). Run param demo_emphasis (demo_heavy / balanced 0.35 / off 0) overrides it.
     demo_ratio_target: Annotated[float, bounded("video.demo_ratio_target", 0.0, 0.95)] = 0.7
@@ -769,6 +805,9 @@ class SecretsSection(StrictModel):
     """Populated only from env / .env. Never from YAML."""
 
     anthropic_api_key: SecretStr | None = None
+    # Sent as the anthropic-workspace-id header on Anthropic calls. Required when the key is not
+    # workspace-scoped; unset (None) sends no header.
+    anthropic_workspace_id: SecretStr | None = None
     openai_api_key: SecretStr | None = None
     azure_api_key: SecretStr | None = None
     elevenlabs_api_key: SecretStr | None = None
@@ -856,8 +895,20 @@ class PublishSection(StrictModel):
 
 # --------------------------------------------------------------------- execute
 
-ExecuteStage = Literal["sandboxes", "demos", "videos", "thumbnails", "assessments", "widgets"]
-EXECUTE_STAGES: tuple[str, ...] = ("sandboxes", "demos", "videos", "thumbnails", "assessments", "widgets")
+ExecuteStage = Literal[
+    "sandboxes", "demos", "videos", "thumbnails", "assessments", "practice_exam", "widgets"
+]
+EXECUTE_STAGES: tuple[str, ...] = (
+    "sandboxes", "demos", "videos", "thumbnails", "assessments", "practice_exam", "widgets"
+)
+
+
+class PracticeExamSection(StrictModel):
+    """Certification practice exam (run param ``certification.enabled``): question banks and the exam."""
+
+    bank_questions_per_season: int = Field(default=12, ge=1, le=60)  # questions written per season
+    question_count: int = Field(default=20, ge=1, le=200)  # questions in the practice exam
+    pass_mark: float = Field(default=0.75, gt=0, le=1)  # share of points needed to pass
 
 
 class ExecuteSection(StrictModel):
@@ -868,6 +919,7 @@ class ExecuteSection(StrictModel):
     # true: ignore every fingerprint cache (sandboxes, assessments, widgets, thumbnails,
     # QA accuracy reviews) and regenerate, paying for the LLM / image calls again.
     force_regenerate: bool = False
+    practice_exam: PracticeExamSection = Field(default_factory=PracticeExamSection)
 
 
 # -------------------------------------------------------------------------- qa
@@ -974,6 +1026,9 @@ class EmailSection(StrictModel):
     smtp_host: str | None = Field(default=None, min_length=1, max_length=253)
     smtp_port: Annotated[int | None, bounded("email.smtp_port", 1, 65535, integer=True, optional=True)] = None
     from_address: Annotated[str | None, email_address("email.from_address")] = None
+    # True: STARTTLS (or implicit TLS on 465) is required. False lets a local catcher such as Mailpit
+    # receive mail without TLS. Development only; strict checks refuse it in prod.
+    require_tls: bool = True
 
 
 # --------------------------------------------------------------------- billing
@@ -1247,6 +1302,114 @@ class SecuritySection(StrictModel):
         return v
 
 
+# ===================================================== branding and learning
+# Sections below follow the design "Configuration additions" block
+# (luim-rebrand-and-custom-branding). Relative paths resolve against the repo root.
+
+
+def _has_control_chars(text: str) -> bool:
+    return any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in text)
+
+
+class BrandingSection(StrictModel):
+    """Default_Branding file, Allowed_Icon_Set, font manifest and Brand_Asset limits (Req 3, 23, 31)."""
+
+    default_file: str = Field(default="config/branding/default.json", min_length=1)
+    # Default image paths in default_file resolve against this (repo root; /app in images).
+    asset_root: str = Field(default=".", min_length=1)
+    icon_set_file: str = Field(default="config/branding/icon_set.json", min_length=1)
+    srgb_table_file: str = Field(default="config/branding/srgb_linear.json", min_length=1)
+    font_manifest: str = Field(default="assets/fonts/fonts.json", min_length=1)
+    # Allowed_Font_List. Every non-system family needs a self-hosted file in font_manifest (Req 31.9).
+    allowed_fonts: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
+        default_factory=lambda: ["DM Sans", "Manrope", "Inter", "Fraunces", "Georgia", "Arial"],
+        min_length=1,
+    )
+    asset_max_bytes: Annotated[
+        int, bounded("branding.asset_max_bytes", 1, 10485760, unit=" bytes", integer=True)
+    ] = 2097152
+    asset_max_px: Annotated[int, bounded("branding.asset_max_px", 1, 8192, unit=" px", integer=True)] = 4096
+    # Unreferenced Brand_Assets younger than this are kept; the GC job runs hourly.
+    asset_gc_min_age_minutes: Annotated[
+        int, bounded("branding.asset_gc_min_age_minutes", 10, 1440, unit=" min", integer=True)
+    ] = 60
+    # The Default_Branding logo may be an animated GIF (only that field; uploads stay PNG/JPEG/WebP).
+    default_logo_max_bytes: Annotated[
+        int, bounded("branding.default_logo_max_bytes", 1, 16777216, unit=" bytes", integer=True)
+    ] = 8388608
+    default_logo_max_frames: Annotated[
+        int, bounded("branding.default_logo_max_frames", 1, 600, integer=True)
+    ] = 300
+    default_logo_max_pixels: Annotated[
+        int, bounded("branding.default_logo_max_pixels", 1, 1000000000, unit=" px", integer=True)
+    ] = 200000000
+
+    @field_validator("allowed_fonts")
+    @classmethod
+    def _fonts(cls, v: list[str]) -> list[str]:
+        if any(name != name.strip() or _has_control_chars(name) for name in v):
+            raise ValueError(
+                "branding.allowed_fonts entries must be family names with no leading or trailing "
+                "spaces and no control characters"
+            )
+        if len({name.casefold() for name in v}) != len(v):
+            raise ValueError("branding.allowed_fonts entries must be unique")
+        return v
+
+    def resolve(self, value: str, root: Path = REPO_ROOT) -> Path:
+        """``value`` (one of this section's paths) as an absolute path; relative: from ``root``."""
+        path = Path(value)
+        return path if path.is_absolute() else root / path
+
+
+class LearningSection(StrictModel):
+    """Learning records: per-user write limit and course search bounds (design Part E)."""
+
+    # Lesson completion, saved list and goal writes per user per 60 s.
+    write_rate_limit_per_minute: Annotated[
+        int, bounded("learning.write_rate_limit_per_minute", 1, 600, integer=True)
+    ] = 60
+    search_max_results: Annotated[int, bounded("learning.search_max_results", 1, 500, integer=True)] = 50
+    search_max_query_chars: Annotated[
+        int, bounded("learning.search_max_query_chars", 1, 1000, integer=True)
+    ] = 200
+
+
+def _user_agent_contact(setting: str) -> BeforeValidator:
+    """Optional contact for a User-Agent comment: an http(s) URL or an email address.
+
+    None or blank: unset. Whitespace, control characters and parentheses are refused so
+    the value cannot break out of the ``(+contact)`` comment or inject a header.
+    """
+    message = f"{setting} must be an http(s) URL like https://learn.example.com or an email address"
+    url_check = _http_base_url(setting).func
+
+    def check(value: object) -> object:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        if not isinstance(value, str):
+            raise PydanticCustomError("config_contact", message)
+        text = value.strip()
+        if len(text) > 254 or any(ch.isspace() or ch in "()" for ch in text) or _has_control_chars(text):
+            raise PydanticCustomError("config_contact", message)
+        if _EMAIL.match(text):
+            return text
+        try:
+            return url_check(text)
+        except PydanticCustomError:
+            raise PydanticCustomError("config_contact", message) from None
+
+    return BeforeValidator(check)
+
+
+class ResearchSection(StrictModel):
+    """Research client settings (Req 4.8)."""
+
+    # Optional OPERATOR (Open Question 12). None: app.public_base_url is used; both unset:
+    # the User-Agent carries no contact and startup logs a warning.
+    user_agent_contact: Annotated[str | None, _user_agent_contact("research.user_agent_contact")] = None
+
+
 # ------------------------------------------------------------------------ root
 
 
@@ -1282,6 +1445,9 @@ class AppConfig(StrictModel):
     analytics: AnalyticsSection = Field(default_factory=AnalyticsSection)
     alerts: AlertsSection = Field(default_factory=AlertsSection)
     security: SecuritySection = Field(default_factory=SecuritySection)
+    branding: BrandingSection = Field(default_factory=BrandingSection)
+    learning: LearningSection = Field(default_factory=LearningSection)
+    research: ResearchSection = Field(default_factory=ResearchSection)
     secrets: SecretsSection = Field(default_factory=SecretsSection)
 
     @model_validator(mode="after")
@@ -1330,6 +1496,8 @@ class AppConfig(StrictModel):
         if self.billing.provider == "fake":
             # The fake client confirms payments that never happened.
             problems.append("billing.provider 'fake' is a development stub; production must use stripe")
+        if not self.email.require_tls:
+            problems.append("email.require_tls is false; production mail must use STARTTLS")
         problems.extend(self.operator_problems())
         return problems
 

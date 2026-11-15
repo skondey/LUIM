@@ -30,6 +30,7 @@ missing instead of crashing the check.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -39,6 +40,7 @@ from pathlib import Path
 from typing import Any, Literal, TextIO
 from urllib.parse import unquote, urlsplit
 
+from ddi_ai.config.env_names import read
 from ddi_ai.config.schema import (
     DEV_DEFAULT_DB_PASSWORD,
     MIN_SECRET_KEY_LENGTH,
@@ -50,12 +52,31 @@ Reason = Literal["missing", "empty", "placeholder", "too_short"]
 # Platform-generated secrets must be at least this long (Req 16.5).
 MIN_GENERATED_SECRET_LENGTH = MIN_SECRET_KEY_LENGTH  # 32
 EXIT_CODE = 1
-# Extra directory searched for `.env*.example` (e.g. in a container image).
-EXAMPLE_DIR_ENV = "DDI_ENV_EXAMPLE_DIR"
+# Extra directory searched for `.env*.example` (e.g. in a container image). Read as
+# LUIM_ENV_EXAMPLE_DIR, or the deprecated DDI_ENV_EXAMPLE_DIR.
+EXAMPLE_DIR_ENV = "LUIM_ENV_EXAMPLE_DIR"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
+# Test-only keys for the legacy fixtures (Req 34.19). The values are fake and never valid in production.
+TEST_ONLY_KEYS_PATH = REPO_ROOT / "tests" / "fixtures" / "legacy" / "keys.json"
+
+
+def load_test_only_keys(path: str | os.PathLike[str] = TEST_ONLY_KEYS_PATH) -> frozenset[str]:
+    """Values under ``keys`` in the test-only keys file. Empty when the file is absent (for example in a container image)."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return frozenset()
+    keys = data.get("keys") if isinstance(data, dict) else None
+    if not isinstance(keys, dict):
+        return frozenset()
+    return frozenset(value.strip() for value in keys.values() if isinstance(value, str) and value.strip())
+
+
+TEST_ONLY_KEYS: frozenset[str] = load_test_only_keys()
+
 # Placeholders always rejected, even when no example file is available.
-BUILTIN_PLACEHOLDERS: frozenset[str] = frozenset({DEV_DEFAULT_DB_PASSWORD})
+BUILTIN_PLACEHOLDERS: frozenset[str] = frozenset({DEV_DEFAULT_DB_PASSWORD}) | TEST_ONLY_KEYS
 
 _REASON_TEXT: dict[str, str] = {
     "missing": "is not set",
@@ -153,9 +174,9 @@ def parse_example_env(text: str) -> set[str]:
 
 
 def default_example_dirs() -> list[Path]:
-    """``$DDI_ENV_EXAMPLE_DIR`` (if set), the working directory and the repo root."""
+    """``$LUIM_ENV_EXAMPLE_DIR`` (or ``$DDI_ENV_EXAMPLE_DIR``) if set, the working directory and the repo root."""
     dirs: list[Path] = []
-    extra = os.environ.get(EXAMPLE_DIR_ENV, "").strip()
+    extra = (read(os.environ, "ENV_EXAMPLE_DIR") or "").strip()
     if extra:
         dirs.append(Path(extra))
     dirs.extend([Path.cwd(), REPO_ROOT])
@@ -269,7 +290,7 @@ def classify_secret(raw: str | None, *, generated: bool, placeholders: frozenset
     value = raw.strip()
     if not value:
         return "empty"
-    if value in placeholders or value.lower().startswith(SECRET_KEY_PLACEHOLDER_PREFIX):
+    if value in placeholders or value in TEST_ONLY_KEYS or value.lower().startswith(SECRET_KEY_PLACEHOLDER_PREFIX):
         return "placeholder"
     if generated and len(value) < MIN_GENERATED_SECRET_LENGTH:
         return "too_short"
@@ -347,11 +368,13 @@ __all__ = [
     "BUILTIN_PLACEHOLDERS",
     "MIN_GENERATED_SECRET_LENGTH",
     "SecretProblem",
+    "TEST_ONLY_KEYS",
     "check_production_secrets",
     "classify_secret",
     "enforce_or_exit",
     "format_problems",
     "load_placeholders",
+    "load_test_only_keys",
     "parse_example_env",
     "required_secrets",
 ]

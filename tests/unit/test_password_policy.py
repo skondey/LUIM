@@ -198,10 +198,14 @@ async def test_shared_client_is_used():
 
 
 def test_from_config_reads_breach_check_section():
-    config = SimpleNamespace(auth=AuthSection(breach_check=BreachCheckSection(enabled=False, timeout_s=1.5)))
+    config = SimpleNamespace(
+        auth=AuthSection(breach_check=BreachCheckSection(enabled=False, timeout_s=1.5)),
+        app=SimpleNamespace(name="LUIM"),
+    )
     checker = BreachChecker.from_config(config)
     assert checker.enabled is False
     assert checker.timeout_s == 1.5
+    assert checker._user_agent == "LUIM-Auth-Service"
 
 
 def test_default_timeout_is_three_seconds():

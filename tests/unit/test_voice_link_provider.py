@@ -435,3 +435,71 @@ def test_cli_profile_matching_accepts_pending_and_refuses_revoked_or_ambiguous()
         match_link_profile([pending, p(3, "active")], "kondeysvoice")
     with pytest.raises(VoiceSelectionError, match="no voice profile"):
         match_link_profile([pending], "someone@1")
+
+
+
+# ------------------------------------------------------- voice library picker
+
+
+def _library_client(tmp_path, builder=None) -> TestClient:
+    config = load_config("test", env={})  # no ELEVENLABS_API_KEY unless a builder is given
+    storage = LocalFileStorage(tmp_path)
+    repos = VoiceRepos(consents=FileConsentStore(storage), profiles=InMemoryVoiceProfileStore())
+    app = create_app(config)
+    app.dependency_overrides[get_storage] = lambda: storage
+    app.dependency_overrides[get_repos] = lambda: repos
+    if builder is not None:
+        app.dependency_overrides[get_elevenlabs_builder] = lambda: builder
+    act_as(app, OWNER)
+    return TestClient(app)
+
+
+def _builder_for(handler):
+    return lambda config: ElevenLabsProvider(API_KEY, transport=httpx.MockTransport(handler), max_retries=0)
+
+
+def test_provider_voices_lists_only_id_name_category_and_preview(tmp_path):
+    seen: list[httpx.Request] = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json={"voices": [
+            {"voice_id": "PremadeVoice0001", "name": "Rachel", "category": "premade",
+             "preview_url": "https://example.test/rachel.mp3", "labels": {"accent": "american"}},
+            {"voice_id": "ClonedVoice00002", "name": "Jane", "category": "cloned", "preview_url": None},
+        ]})
+
+    client = _library_client(tmp_path, _builder_for(handler))
+    r = client.get("/api/voice/provider-voices")
+    assert r.status_code == 200, r.text
+    assert r.json() == [
+        {"id": "PremadeVoice0001", "name": "Rachel", "category": "premade",
+         "preview_url": "https://example.test/rachel.mp3"},
+        {"id": "ClonedVoice00002", "name": "Jane", "category": "cloned", "preview_url": None},
+    ]
+    assert [(q.method, q.url.path) for q in seen] == [("GET", "/v1/voices")]
+    assert seen[0].headers["xi-api-key"] == API_KEY and API_KEY not in r.text
+
+
+def test_provider_voices_without_a_key_is_503_naming_the_key(tmp_path):
+    client = _library_client(tmp_path)  # the real builder, with no key configured
+    r = client.get("/api/voice/provider-voices")
+    assert r.status_code == 503
+    assert "ELEVENLABS_API_KEY" in _message(r)
+
+
+def test_provider_voices_rejected_key_is_503_without_leaking_it(tmp_path):
+    def handler(request):
+        return httpx.Response(401, json={"detail": {"message": f"invalid key {API_KEY}"}})
+
+    client = _library_client(tmp_path, _builder_for(handler))
+    r = client.get("/api/voice/provider-voices")
+    assert r.status_code == 503 and "ELEVENLABS_API_KEY" in _message(r)
+    assert API_KEY not in r.text
+
+
+def test_provider_voices_is_for_the_studio_role_only(tmp_path):
+    client = _library_client(tmp_path)
+    student = AuthUser(id="student-1", email="sam@example.com", role="student")
+    act_as(client.app, student)
+    assert client.get("/api/voice/provider-voices").status_code == 403

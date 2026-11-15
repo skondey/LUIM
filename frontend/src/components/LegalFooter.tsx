@@ -43,8 +43,8 @@ export default function LegalFooter({ tone = 'dark' }: { tone?: 'dark' | 'light'
 
   const linkClass =
     tone === 'dark'
-      ? 'underline text-white/80 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold'
-      : 'underline text-brand-navy hover:text-brand-navy/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold';
+      ? 'underline text-white/80 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus'
+      : 'underline text-fg hover:text-fg/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
 
   return (
     <nav aria-label="Legal" className="mb-2">

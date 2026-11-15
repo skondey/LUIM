@@ -12,7 +12,7 @@ Per lesson (and once for the course cover):
 3. **Compose** with Pillow, for 1280x720 (16:9 promo) and 1080x1080 (social):
    cover-crop, dark theme-colored scrim behind the text, title (<= 6 words,
    wrapped, Fraunces from ``assets/fonts`` if present), season / lesson badge,
-   and the Desert Diamond logo variant chosen by contrast (``pick_logo``). The
+   and the full-colour Logo (``pick_full_logo``, on a plate below 3:1). The
    title's contrast against its local background is measured (WCAG 2.1, 4.5:1)
    and the scrim is strengthened until it passes.
 4. **Save** ``courses/<slug>/thumbnails/<id>-16x9.png`` and ``<id>-1x1.png``
@@ -52,7 +52,7 @@ from ddi_ai.brand.kit import (
     SubjectTheme,
     contrast_ratio,
     load_brand_kit,
-    pick_logo,
+    pick_full_logo,
     text_color_for,
     theme_for,
 )
@@ -201,11 +201,12 @@ def find_font_file(family: str, fonts_dir: Path | None = None) -> Path | None:
     files = sorted(p for p in root.glob(f"{family}*") if p.suffix.lower() in (".ttf", ".otf"))
     if not files:
         return None
-    for marker in ("SemiBold", "Bold", "[", "Variable", "Regular"):
+    for marker in ("SemiBold", "Bold", "Variable", "Regular"):
         for p in files:
             if marker in p.name and "Italic" not in p.name:
                 return p
-    return files[0]
+    upright = [p for p in files if "Italic" not in p.name]
+    return (upright or files)[0]
 
 
 def load_font(size: int, family: str = "Fraunces", fonts_dir: Path | None = None) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
@@ -342,11 +343,12 @@ def _scrim(size: tuple[int, int], layout: _Layout, strength: float, fade_right: 
     return mask
 
 
-def _paste_logo(img: Image.Image, kit: BrandKit, theme: SubjectTheme, margin: int) -> tuple[str, list[str]]:
+def _paste_logo(img: Image.Image, kit: BrandKit, margin: int) -> tuple[str, list[str]]:
+    """Paste the full-colour Logo top-right; a light plate when it has under 3:1 (Req 27.13, 27.6)."""
     w, h = img.size
     logo_h = round(h * (0.1 if w > h else 0.075))
     region = (max(0, w - margin - logo_h * 3), margin, w - margin, margin + logo_h)
-    variant = pick_logo(kit, average_hex(img, region), theme)
+    variant = pick_full_logo(kit, average_hex(img, region))
     path = kit.resolve(variant.prepared)
     if not path.is_file():
         return "", [f"logo file missing: {variant.prepared}"]
@@ -412,7 +414,7 @@ def compose_thumbnail(
         draw.text((layout.margin, y), line, font=layout.title_font, fill=text.color)
         y += layout.line_h
 
-    logo_variant, logo_warnings = _paste_logo(img, kit, theme, layout.margin)
+    logo_variant, logo_warnings = _paste_logo(img, kit, layout.margin)
     warnings += logo_warnings
     return RenderedThumbnail(img, ratio, local, text.color, strength, logo_variant, passes, warnings)
 

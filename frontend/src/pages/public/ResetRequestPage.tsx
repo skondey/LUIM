@@ -49,7 +49,7 @@ export default function ResetRequestPage() {
           {submitting ? 'Sending…' : 'Send reset link'}
         </button>
       </form>
-      <p className="mt-6 text-center text-sm text-slate-700">
+      <p className="mt-6 text-center text-sm text-fg">
         <Link to="/sign-in" className={LINK_CLASS}>
           Back to sign in
         </Link>

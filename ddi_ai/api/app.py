@@ -12,12 +12,13 @@ deployment needs:
   nosniff, ``Referrer-Policy: strict-origin-when-cross-origin``,
   Permissions-Policy, HSTS; Req 19.1). :func:`build_app` returns the bare
   FastAPI app so tests can override dependencies; wrap it to test headers.
-* global rate limit per client IP (``DDI_RATE_LIMIT_PER_MINUTE``, default 100).
+* global rate limit per client IP (``LUIM_RATE_LIMIT_PER_MINUTE``, default 100; the
+  deprecated ``DDI_`` name is still read).
   In-memory per process, so with N gunicorn workers the effective ceiling is
   up to N x the limit. ``/health``, ``/ready`` and ``/metrics`` are exempt.
-* optional API keys: ``DDI_API_KEYS`` = comma-separated **sha256 hex digests** of
+* optional API keys: ``LUIM_API_KEYS`` = comma-separated **sha256 hex digests** of
   the keys (never the raw keys). A request that sends ``X-API-Key`` must match
-  one, else 401. With ``DDI_API_KEY_REQUIRED=true`` every ``/api/*`` request
+  one, else 401. With ``LUIM_API_KEY_REQUIRED=true`` every ``/api/*`` request
   needs a valid key or a Bearer token. API keys are a gateway credential layered
   on top of JWT; they do not log a user in.
 * ``/health`` (liveness), ``/ready`` (Postgres, Redis, storage via
@@ -59,6 +60,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ddi_ai.access.registry import PUBLIC, enforce_route_policies, policy
 from ddi_ai.api.main import create_app, secure_asgi
+from ddi_ai.config.env_names import read
 from ddi_ai.config.schema import AppConfig
 from ddi_ai.security.ratelimit import InMemoryRateLimiter
 
@@ -83,7 +85,7 @@ def hash_api_key(raw: str) -> str:
 
 
 def parse_api_key_hashes(value: str | None) -> list[str]:
-    """``DDI_API_KEYS`` -> list of sha256 hex digests; malformed entries are dropped with a warning."""
+    """``LUIM_API_KEYS`` -> list of sha256 hex digests; malformed entries are dropped with a warning."""
     hashes: list[str] = []
     for item in (value or "").split(","):
         item = item.strip().lower()
@@ -92,7 +94,7 @@ def parse_api_key_hashes(value: str | None) -> list[str]:
         if _SHA256_HEX.match(item):
             hashes.append(item)
         else:
-            logger.warning("Ignoring DDI_API_KEYS entry that is not a sha256 hex digest")
+            logger.warning("Ignoring LUIM_API_KEYS entry that is not a sha256 hex digest")
     return hashes
 
 
@@ -195,14 +197,14 @@ def build_app(
     env = os.environ if environ is None else environ
     app = create_app(config)
 
-    limit = rate_limit_per_minute or int(env.get("DDI_RATE_LIMIT_PER_MINUTE") or DEFAULT_RATE_LIMIT_PER_MINUTE)
+    limit = rate_limit_per_minute or int(read(env, "RATE_LIMIT_PER_MINUTE") or DEFAULT_RATE_LIMIT_PER_MINUTE)
     # Per process (see module docstring); the auth routes use the shared Redis limiter.
     app.state.global_limiter = InMemoryRateLimiter()
     app.state.global_rate_limit = limit
-    hashes = list(api_key_hashes) if api_key_hashes is not None else parse_api_key_hashes(env.get("DDI_API_KEYS"))
-    required = api_key_required if api_key_required is not None else _truthy(env.get("DDI_API_KEY_REQUIRED"))
+    hashes = list(api_key_hashes) if api_key_hashes is not None else parse_api_key_hashes(read(env, "API_KEYS"))
+    required = api_key_required if api_key_required is not None else _truthy(read(env, "API_KEY_REQUIRED"))
     if required and not hashes:
-        logger.warning("DDI_API_KEY_REQUIRED is set but DDI_API_KEYS is empty: only Bearer tokens will pass")
+        logger.warning("LUIM_API_KEY_REQUIRED is set but LUIM_API_KEYS is empty: only Bearer tokens will pass")
     app.state.readiness_checks = list(readiness_checks) if readiness_checks is not None else None
     metrics = _Metrics()
 
