@@ -323,7 +323,7 @@ All test sub-tasks are required. Each property test implements one design Correc
     - In `README.md`, put the Logo `<p align="center"><img src="design/luim/assets/logo.png" alt="Luim, LEARN • EXPLORE • MASTER" width="420"></p>` first. Rewrite the prose of `README.md`, `frontend/README.md`, `DEPLOYMENT_GUIDE.md`, `discovery/README.md` and `assets/backgrounds/README.md` with "Luim", the `luim` package, the `luim` command and `LUIM_` names. In `DEPLOYMENT_GUIDE.md`, add the backup, restore and data-loss text of Req 32.5 and the note on rebuilding both images after replacing Default files.
     - In `.github/workflows/ci.yml`, add these `checks` steps: `check_brand_literals.py`, `check-tailwind-legacy.mjs`, `python -m ddi_ai.branding.check_images`, `python -m ddi_ai.branding.build_kit --check`, `gen_contrast_vectors.py --check`. Add the frontend `check-built-origins.mjs` and `cdn-cgi` grep steps after `vite build`, and the new `migrations` job (Postgres 16, `alembic upgrade head`, integration tests).
     - _Requirements: 1.6, 1.10, 2.1, 3.7, 3.10, 31.6, 32.5, 33.1, 33.2_
-  - [-] 10.8 Write rebrand tests in `tests/rebrand/`
+  - [x] 10.8 Write rebrand tests in `tests/rebrand/`
     - **Property 39: Voice clone descriptions**. **Validates: Requirements 5.1, 5.2, 5.3, 5.5, 5.6**
     - **Property 40: MFA issuer and legacy verification**. **Validates: Requirements 4.1, 4.2**
     - **Property 41: app.name validation and derived User-Agents**. **Validates: Requirements 1.4, 4.4, 4.8, 4.9**
