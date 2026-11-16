@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import json
+import sys
 import wave
 from pathlib import Path
 
@@ -36,17 +37,35 @@ SLUG, LESSON = "docker", "s01e01"
 
 # sha256 of the PNG bytes of each static slide, rendered before children animation existed
 # (tests/video/animation_fixtures.py: static_slides). A change here means the static output changed.
-GOLDEN_STATIC = {
-    "gradient/title_card": "508aac6f26ee91f6237183fc25edfc359f3165116d956c62e95ced6d97a201c6",
-    "gradient/concept": "426ab62f18fa532e7032f350201644a4a996215770da02ce8cb65d1fff46d5eb",
-    "gradient/concept_reveal": "e577e2431613d01f465672bc8e748ae4f75edcfe8f689cf9edf9d633ee32a298",
-    "gradient/code": "647e0b8919c49bd68671f2f634f0a6eae5f30600fd316513734004ed79e2549d",
-    "gradient/outro": "9b1b1510f1dd20c25977ca92b296e5459fdb67542a0ee6cee4e9369dd76e0e4c",
-    "solid/title_card": "93cfad413421e2e7ee66045002c36127000bb89fdfe759481e127af9e15a065a",
-    "solid/concept": "857382ccb3f8dfc14a98a0e50c25029c0712e2834aa286622f177a82fd7c938f",
-    "solid/concept_reveal": "5efc4ba4b4549d7806787c190cd7e78f5e081d7e15c101c55233533f9ec9379f",
-    "solid/code": "ff6fb7b6594f2a911e57861ffc88fafa0a5ac9ed04a6a2e44553ebd8e780a703",
-    "solid/outro": "7f52b9077809e6b05f5f8784ba09bace09965285d074d8217311fe9e064b77c6",
+# Hashes differ by platform (font rasterisation and the gradient maths), so each platform has its own table.
+# The table is picked with sys.platform at the assertion. A platform with no table fails until one is added.
+GOLDEN_STATIC: dict[str, dict[str, str]] = {
+    "win32": {
+        "gradient/title_card": "e5a80d83921f2ba992ae6a68fe6db5fd5a8b2dc989c16adf5139e1e24b54b097",
+        "gradient/concept": "1b4bd6ffec914d305f400a38e70bc1a3b932b6422c25fa058d0979c8815923c4",
+        "gradient/concept_reveal": "25989dfae53fc0db65e663ae688c5ea589d90ca6ac3eed04802cbe848ccf8bdb",
+        "gradient/code": "e3792ef967bf8e44aa29133a8b5540905d506727eb832bcf9021741f26157ca2",
+        "gradient/outro": "29bf8067394de96e2ebc2fbc171a277c50f8d8cfb3a7022d650ca7adac143983",
+        "solid/title_card": "f8d21a946090ddcc037971b00d2a00102df1ed7c34e65f298c2fb1e90b5bb642",
+        "solid/concept": "0535ff0c3ed39281ac72abe71df410654fde2ef67a57a868bc9ca284ddbf6bd5",
+        "solid/concept_reveal": "4d28fda5763ee428b73cb27582d15d70eea6322aba8b64d571452ea1d0d3e36b",
+        "solid/code": "0a7c47d5a232570c49511e58412e27a0c3cfe3ebe6fa34821b6dc7c4469aaf7a",
+        "solid/outro": "dc1722bb32394dafeba8c7d0097e516d84f6ad96597b9a0ffdd56645bfba66b3",
+    },
+    # gradient/title_card is from the Linux CI run. The other seven are not yet confirmed on Linux:
+    # they carry over the previous values, and the next CI run will confirm them or report the differences.
+    "linux": {
+        "gradient/title_card": "508aac6f26ee91f6237183fc25edfc359f3165116d956c62e95ced6d97a201c6",
+        "gradient/concept": "426ab62f18fa532e7032f350201644a4a996215770da02ce8cb65d1fff46d5eb",
+        "gradient/concept_reveal": "e577e2431613d01f465672bc8e748ae4f75edcfe8f689cf9edf9d633ee32a298",
+        "gradient/code": "647e0b8919c49bd68671f2f634f0a6eae5f30600fd316513734004ed79e2549d",
+        "gradient/outro": "9b1b1510f1dd20c25977ca92b296e5459fdb67542a0ee6cee4e9369dd76e0e4c",
+        "solid/title_card": "93cfad413421e2e7ee66045002c36127000bb89fdfe759481e127af9e15a065a",
+        "solid/concept": "857382ccb3f8dfc14a98a0e50c25029c0712e2834aa286622f177a82fd7c938f",
+        "solid/concept_reveal": "5efc4ba4b4549d7806787c190cd7e78f5e081d7e15c101c55233533f9ec9379f",
+        "solid/code": "ff6fb7b6594f2a911e57861ffc88fafa0a5ac9ed04a6a2e44553ebd8e780a703",
+        "solid/outro": "7f52b9077809e6b05f5f8784ba09bace09965285d074d8217311fe9e064b77c6",
+    },
 }
 
 # Logo centres. Title card: the logo (240x160 GIF) is thumbnailed into (1380, 70, 1800, 210) and right-aligned,
@@ -146,9 +165,15 @@ def test_consecutive_frames_differ_in_the_logo_region_and_show_the_gif_frame(gif
 
 
 def test_static_slides_are_byte_identical_to_the_pre_animation_render(tmp_path: Path) -> None:
+    if sys.platform not in GOLDEN_STATIC:
+        pytest.fail(
+            f"no golden static slide table for platform {sys.platform!r}: "
+            f"the golden table needs a new {sys.platform!r} entry in GOLDEN_STATIC"
+        )
+    golden = GOLDEN_STATIC[sys.platform]
     for mode in ("gradient", "solid"):
         for name, render in static_slides(kit_style(tmp_path, mode)).items():
-            assert png_sha256(render, tmp_path) == GOLDEN_STATIC[f"{mode}/{name}"], f"{mode}/{name}"
+            assert png_sha256(render, tmp_path) == golden[f"{mode}/{name}"], f"{mode}/{name}"
 
 
 def test_static_slides_with_no_animation_argument_are_unchanged(tmp_path: Path) -> None:
