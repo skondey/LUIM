@@ -1,6 +1,6 @@
 """Route policy table of the production app (paid-access task 7.19; Req 7.8).
 
-Builds the app like ``ddi_ai.api.app`` does (no database: test config, in-memory
+Builds the app like ``luim.api.app`` does (no database: test config, in-memory
 stores, no readiness checks), then checks that every route declares exactly one
 access Policy and that the method/path/policy table matches the committed
 snapshot. Record or refresh the snapshot with ``LUIM_UPDATE_SNAPSHOT=1`` (the
@@ -19,11 +19,11 @@ import pytest
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
 pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required for API auth")
 
-from ddi_ai.access.model import Policy  # noqa: E402
-from ddi_ai.access.registry import RouteEntry, check_route_policies, route_table  # noqa: E402
-from ddi_ai.api.app import build_app  # noqa: E402
-from ddi_ai.api.routers import ROUTERS  # noqa: E402
-from ddi_ai.config.env_names import read  # noqa: E402
+from luim.access.model import Policy  # noqa: E402
+from luim.access.registry import RouteEntry, check_route_policies, route_table  # noqa: E402
+from luim.api.app import build_app  # noqa: E402
+from luim.api.routers import ROUTERS  # noqa: E402
+from luim.config.env_names import read  # noqa: E402
 from tests.unit.api_helpers import make_config  # noqa: E402
 
 SNAPSHOT = Path(__file__).with_name("route_policies.snapshot.json")

@@ -13,10 +13,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from ddi_ai.access.gate import AccessDenied, Gate, RequiredScope, access_denied_handler
-from ddi_ai.access.model import ADMIN, ANONYMOUS, AUTHOR, LEARNER, Entitlement, Scope, Subject
-from ddi_ai.access.registry import PUBLIC, check_route_policies, route_table
-from ddi_ai.api.routers.access import (
+from luim.access.gate import AccessDenied, Gate, RequiredScope, access_denied_handler
+from luim.access.model import ADMIN, ANONYMOUS, AUTHOR, LEARNER, Entitlement, Scope, Subject
+from luim.access.registry import PUBLIC, check_route_policies, route_table
+from luim.api.routers.access import (
     ADMIN_PAGE,
     COURSE_PAGE,
     PROGRAM_BUILDER_PAGE,

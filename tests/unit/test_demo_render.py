@@ -6,13 +6,13 @@ import json
 
 import pytest
 
-from ddi_ai.agents.scriptwriter import LessonScriptDocument
-from ddi_ai.agents.video_producer import build_edl
-from ddi_ai.brand.kit import contrast_ratio, load_brand_kit
-from ddi_ai.config.schema import VideoSection
-from ddi_ai.demo.executor import parse_cast
-from ddi_ai.video_pipeline.compositor import snapshot_lines
-from ddi_ai.video_pipeline.demo_render import (
+from luim.agents.scriptwriter import LessonScriptDocument
+from luim.agents.video_producer import build_edl
+from luim.brand.kit import contrast_ratio, load_brand_kit
+from luim.config.schema import VideoSection
+from luim.demo.executor import parse_cast
+from luim.video_pipeline.compositor import snapshot_lines
+from luim.video_pipeline.demo_render import (
     DemoClipOptions,
     DemoPacing,
     DemoTheme,
@@ -24,9 +24,9 @@ from ddi_ai.video_pipeline.demo_render import (
     recorded_text,
     retime_cast,
 )
-from ddi_ai.video_pipeline.ffmpeg import zoom_crop
-from ddi_ai.video_pipeline.icons import BADGE_LICENCE, detect_tool, tool_icon
-from ddi_ai.video_pipeline.slides import SlideStyle
+from luim.video_pipeline.ffmpeg import zoom_crop
+from luim.video_pipeline.icons import BADGE_LICENCE, detect_tool, tool_icon
+from luim.video_pipeline.slides import SlideStyle
 
 SLUG, LESSON = "docker", "s01e01"
 KEY = f"courses/{SLUG}/demos/{LESSON}/terminal.cast"
@@ -227,7 +227,7 @@ def test_tool_detection_and_badge_fallback(tmp_path):
 
 
 def test_render_version_and_demo_config_defaults():
-    from ddi_ai.agents.video_producer import RENDER_VERSION
+    from luim.agents.video_producer import RENDER_VERSION
 
     demo = VideoSection().demo
     assert RENDER_VERSION >= 3

@@ -1,9 +1,9 @@
 import { apiFetch } from './client';
 import type { AuthUser } from '../auth/AuthContext';
 
-// Backend: ddi_ai/api/routers/auth.py
+// Backend: luim/api/routers/auth.py
 
-/** Mirrors ddi_ai.api.auth.MIN_PASSWORD_LENGTH / MAX_PASSWORD_LENGTH. */
+/** Mirrors luim.api.auth.MIN_PASSWORD_LENGTH / MAX_PASSWORD_LENGTH. */
 export const MIN_PASSWORD_LENGTH = 10;
 export const MAX_PASSWORD_LENGTH = 256;
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DDI-Ai encryption verification (paid-access task 26.2; Req 16.1, 16.2, 16.3).
+# Luim encryption verification (paid-access task 26.2; Req 16.1, 16.2, 16.3).
 # Ops checklist for the VPS (CI cannot reach it). See DEPLOYMENT_GUIDE.md, "Verify encryption".
 #
 #   sudo -E scripts/ops/verify_encryption.sh --device /var/lib/ddi-secure.img \
@@ -281,7 +281,7 @@ plant_canary() {
     return 1
   fi
   CANARY="$(mktemp "$CANARY_DIR/.ddi-encryption-canary.XXXXXX")"
-  printf 'ddi-ai encryption canary %s\n' "$EMAIL" > "$CANARY"
+  printf 'luim encryption canary %s\n' "$EMAIL" > "$CANARY"
   sync
   if grep -qF -- "$EMAIL" "$CANARY"; then
     info "canary with the test email written through the opened mapping $source and synced"
@@ -395,7 +395,7 @@ check_restic() {
 
 # ------------------------------------------------------------------ main
 
-echo "DDI-Ai encryption verification, $(date -u +%FT%TZ)"
+echo "Luim encryption verification, $(date -u +%FT%TZ)"
 if want tls; then check_tls; fi
 if want raw; then check_raw; fi
 if want restic; then check_restic; fi

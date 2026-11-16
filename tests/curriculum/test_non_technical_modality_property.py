@@ -15,8 +15,8 @@ from __future__ import annotations
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.agents.research_models import DOMAINS, Concept, TopicMap
-from ddi_ai.curriculum.engine import (
+from luim.agents.research_models import DOMAINS, Concept, TopicMap
+from luim.curriculum.engine import (
     CODE_DOMAINS,
     CODE_MODALITIES,
     PRACTICE_STYLE_MODALITY,
@@ -24,7 +24,7 @@ from ddi_ai.curriculum.engine import (
     default_practice,
     default_practice_modality,
 )
-from ddi_ai.models.practice import PRACTICE_MODALITIES
+from luim.models.practice import PRACTICE_MODALITIES
 
 NON_CODE_DOMAINS: tuple[str, ...] = tuple(d for d in DOMAINS if d not in CODE_DOMAINS)
 

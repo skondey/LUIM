@@ -1,6 +1,6 @@
 """Voice recordings and embeddings encrypted at rest (task 3.10; Req 16.3, 16.9).
 
-A real :class:`~ddi_ai.security.crypto.Envelope` (AES-256-GCM, ``voice`` data key),
+A real :class:`~luim.security.crypto.Envelope` (AES-256-GCM, ``voice`` data key),
 local file storage in ``tmp_path`` and unattached ORM rows / a dict-backed fake
 session instead of Postgres. Nothing here needs a database or network.
 """
@@ -15,14 +15,14 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from ddi_ai.api.voice_data import install_voice_data_handler
-from ddi_ai.db.tables import VoiceProfile as VoiceProfileRow
-from ddi_ai.models.voice import VoiceProfile
-from ddi_ai.security.audit import InMemoryAuditStore
-from ddi_ai.security.crypto import Envelope
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.storage.voice_repository import VoiceRepository, _apply, _to_domain, row_embedding
-from ddi_ai.voice_engine.encryption import (
+from luim.api.voice_data import install_voice_data_handler
+from luim.db.tables import VoiceProfile as VoiceProfileRow
+from luim.models.voice import VoiceProfile
+from luim.security.audit import InMemoryAuditStore
+from luim.security.crypto import Envelope
+from luim.storage.files import LocalFileStorage
+from luim.storage.voice_repository import VoiceRepository, _apply, _to_domain, row_embedding
+from luim.voice_engine.encryption import (
     ACTION_VOICE_DATA_UNAVAILABLE,
     VoiceCipher,
     VoiceDataUnavailable,
@@ -30,7 +30,7 @@ from ddi_ai.voice_engine.encryption import (
     cosine_similarity,
     embedding_aad,
 )
-from ddi_ai.voice_engine.providers.fake import wav_bytes
+from luim.voice_engine.providers.fake import wav_bytes
 from tests.unit.voice_helpers import make_consent, voice_envelope
 
 EMBEDDING = [((i * 37) % 101 - 50) / 50 for i in range(256)]  # 256-d, like voice_profiles.embedding

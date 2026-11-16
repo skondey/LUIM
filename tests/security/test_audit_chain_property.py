@@ -23,8 +23,8 @@ from datetime import UTC, datetime, timedelta
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.db.tables import AUDIT_GENESIS_HASH
-from ddi_ai.security.audit import AuditEntry, AuditRecord, InMemoryAuditStore, chain_hash
+from luim.db.tables import AUDIT_GENESIS_HASH
+from luim.security.audit import AuditEntry, AuditRecord, InMemoryAuditStore, chain_hash
 
 BASE_TS = datetime(2026, 1, 1, tzinfo=UTC)
 

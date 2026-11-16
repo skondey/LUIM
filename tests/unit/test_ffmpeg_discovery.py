@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.video_pipeline import ffmpeg as ff
+from luim.video_pipeline import ffmpeg as ff
 
 
 def _touch(path: Path, mtime: float | None = None) -> Path:

@@ -27,13 +27,13 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.llm.errors import LLMAccountError, LLMConfigError
-from ddi_ai.models.course import Lesson
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.orchestrator.agent import PhaseContext
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.visuals.demo_share import measured_demo_share
+from luim.config.loader import load_config
+from luim.llm.errors import LLMAccountError, LLMConfigError
+from luim.models.course import Lesson
+from luim.models.run import GenerationRun
+from luim.orchestrator.agent import PhaseContext
+from luim.storage.files import LocalFileStorage
+from luim.visuals.demo_share import measured_demo_share
 from tests.unit.author_fix_helpers import (
     INSTALL_LESSON_ID,
     SLUG,
@@ -86,7 +86,7 @@ def test_stored_s01e03_edl_is_talk_only():
 
 
 def test_demo_presence_gate_fails_the_stored_s01e03_edl():
-    from ddi_ai.visuals.demo_share import demo_presence_gate
+    from luim.visuals.demo_share import demo_presence_gate
 
     edl = fixture_json("docker_s01e03.edl.json")
     passed, text = gate_verdict(demo_presence_gate(edl, None, install_lesson()))
@@ -123,7 +123,7 @@ def talk_only_hands_on(draw) -> tuple[dict[str, Any], Lesson]:
 @given(talk_only_hands_on())
 def test_demo_presence_gate_fails_every_talk_only_hands_on_lesson(case):
     """**Validates: Requirements 2.26** (Property 1, C6): zero real screen_capture -> gate fails with a reason."""
-    from ddi_ai.visuals.demo_share import demo_presence_gate
+    from luim.visuals.demo_share import demo_presence_gate
 
     edl, lesson = case
     assert measured_demo_share(edl) == 0.0
@@ -134,7 +134,7 @@ def test_demo_presence_gate_fails_every_talk_only_hands_on_lesson(case):
 
 async def test_qa_critic_reports_a_failed_demo_presence_gate_for_s01e03(tmp_path):
     """QA of the stored talk-only ``s01e03`` must fail a demo-presence gate naming the lesson (2.26)."""
-    from ddi_ai.agents.qa_critic import QACritic
+    from luim.agents.qa_critic import QACritic
 
     storage = stored_storage(tmp_path)
     report = await QACritic(storage, lesson_ids=[INSTALL_LESSON_ID]).run(SLUG, write=False)
@@ -154,7 +154,7 @@ async def test_qa_critic_reports_a_failed_demo_presence_gate_for_s01e03(tmp_path
 
 
 def test_demos_stage_without_docker_blocks_hands_on_lessons(tmp_path):
-    from ddi_ai.orchestrator.stages import LessonStageRunner, demos_stage
+    from luim.orchestrator.stages import LessonStageRunner, demos_stage
 
     storage = stored_storage(tmp_path)
     for lid in ("s01e01",):  # a theory lesson next to the hands-on one
@@ -194,7 +194,7 @@ class _RaisingPlanner:
 )
 async def test_demo_setup_planner_config_errors_propagate(tmp_path, exc):
     """``DemoEngineer`` must not turn a missing or unusable LLM into a silent "no setup" (2.25)."""
-    from ddi_ai.agents.demo_engineer import DemoEngineer
+    from luim.agents.demo_engineer import DemoEngineer
 
     engineer = DemoEngineer(LocalFileStorage(tmp_path / "storage"))
     planner = _RaisingPlanner(exc)
@@ -234,16 +234,16 @@ async def _no_sleep(_delay: float) -> None:
 
 
 async def test_curriculum_architect_plans_a_recorded_install_for_an_install_lesson():
-    from ddi_ai.agents.curriculum_architect import (
+    from luim.agents.curriculum_architect import (
         ArchitectDraft,
         CurriculumArchitect,
         DemoDraft,
         LessonEdit,
         PracticeDraft,
     )
-    from ddi_ai.agents.research_models import TopicMap
-    from ddi_ai.curriculum.engine import CurriculumEngine
-    from ddi_ai.llm import LLMClient
+    from luim.agents.research_models import TopicMap
+    from luim.curriculum.engine import CurriculumEngine
+    from luim.llm import LLMClient
 
     topic_map = TopicMap.from_json(TOPIC_MAP.read_bytes())
     baseline = CurriculumEngine().generate_curriculum(topic_map)
@@ -275,8 +275,8 @@ async def test_curriculum_architect_plans_a_recorded_install_for_an_install_less
 def test_visual_rerender_hooks_auto_recorder_gets_the_setup_planner_llm(tmp_path, monkeypatch):
     import inspect
 
-    from ddi_ai.brand.kit import load_brand_kit
-    from ddi_ai.orchestrator import stages
+    from luim.brand.kit import load_brand_kit
+    from luim.orchestrator import stages
 
     monkeypatch.setattr(stages, "docker_available", lambda: True)
     config = load_config("test", env={"ANTHROPIC_API_KEY": API_KEY}, overrides={"visuals": {"enabled": True}})
@@ -284,7 +284,7 @@ def test_visual_rerender_hooks_auto_recorder_gets_the_setup_planner_llm(tmp_path
     kwargs: dict[str, Any] = {"kit": load_brand_kit()}
     llm = None
     if "llm" in inspect.signature(stages.visual_rerender_hooks).parameters:
-        from ddi_ai.llm import LLMClient
+        from luim.llm import LLMClient
 
         llm = kwargs["llm"] = LLMClient(config, _FakeTransport(), sleep=_no_sleep)
 

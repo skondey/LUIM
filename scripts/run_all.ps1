@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  One-command DDI-AI run: preflight, deps, migrations, fonts, tests, then make/resume a course.
+  One-command Luim run: preflight, deps, migrations, fonts, tests, then make/resume a course.
 .EXAMPLE
   .\scripts\run_all.ps1 -RunId 22f60d39-749f-4200-8f0a-b23196292da4
 .EXAMPLE
@@ -138,9 +138,9 @@ try {
         if ($VoiceProfile) { $cliArgs += @("--voice-profile", $VoiceProfile) }
         if ($Mode -eq "auto") { $cliArgs += "--yes" }
     }
-    Write-Host ("python -m ddi_ai.cli.main " + ($cliArgs -join " "))
-    & $py -m ddi_ai.cli.main @cliArgs
-    Check "ddi_ai run"
+    Write-Host ("python -m luim.cli.main " + ($cliArgs -join " "))
+    & $py -m luim.cli.main @cliArgs
+    Check "luim run"
 
     # ------------------------------------------------------------------
     Step 7 "Summary"

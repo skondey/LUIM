@@ -12,11 +12,11 @@ import pytest
 pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required")
 pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 
-from ddi_ai.access.model import Scope  # noqa: E402
-from ddi_ai.accounts.jwt_keys import JwtKeyring  # noqa: E402
-from ddi_ai.accounts.lockout import InMemoryLockout  # noqa: E402
-from ddi_ai.accounts.mfa import Argon2Hasher, InMemoryMfaChallengeStore, InMemoryMfaStore, MfaService  # noqa: E402
-from ddi_ai.accounts.service import (  # noqa: E402
+from luim.access.model import Scope  # noqa: E402
+from luim.accounts.jwt_keys import JwtKeyring  # noqa: E402
+from luim.accounts.lockout import InMemoryLockout  # noqa: E402
+from luim.accounts.mfa import Argon2Hasher, InMemoryMfaChallengeStore, InMemoryMfaStore, MfaService  # noqa: E402
+from luim.accounts.service import (  # noqa: E402
     ACTION_DEACTIVATE,
     ACTION_ROLE_CHANGE,
     ACTION_SECURITY_EVENT,
@@ -26,9 +26,9 @@ from ddi_ai.accounts.service import (  # noqa: E402
     InMemoryAccountStore,
     InMemoryMailQueue,
 )
-from ddi_ai.accounts.sessions import InMemorySessionStore, SessionManager  # noqa: E402
-from ddi_ai.accounts.tokens import AuthTokens, InMemoryAuthTokenStore  # noqa: E402
-from ddi_ai.admin import (  # noqa: E402
+from luim.accounts.sessions import InMemorySessionStore, SessionManager  # noqa: E402
+from luim.accounts.tokens import AuthTokens, InMemoryAuthTokenStore  # noqa: E402
+from luim.admin import (  # noqa: E402
     ACTION_BILLING_REVIEW,
     ACTION_CAP_CHANGE,
     ACTION_CREDIT_ADJUST,
@@ -42,12 +42,12 @@ from ddi_ai.admin import (  # noqa: E402
     InMemoryAdminStore,
     mask_address,
 )
-from ddi_ai.billing.caps import CapLimits, InMemoryAlertSink  # noqa: E402
-from ddi_ai.billing.entitlements import InMemoryEntitlementStore  # noqa: E402
-from ddi_ai.billing.ledger import InMemoryCreditLedger  # noqa: E402
-from ddi_ai.billing.webhooks import InMemoryWebhookStore, ReviewItem, StoredEvent  # noqa: E402
-from ddi_ai.security.audit import InMemoryAuditStore  # noqa: E402
-from ddi_ai.security.crypto import Envelope, aad, blind_index  # noqa: E402
+from luim.billing.caps import CapLimits, InMemoryAlertSink  # noqa: E402
+from luim.billing.entitlements import InMemoryEntitlementStore  # noqa: E402
+from luim.billing.ledger import InMemoryCreditLedger  # noqa: E402
+from luim.billing.webhooks import InMemoryWebhookStore, ReviewItem, StoredEvent  # noqa: E402
+from luim.security.audit import InMemoryAuditStore  # noqa: E402
+from luim.security.crypto import Envelope, aad, blind_index  # noqa: E402
 
 KEK = "k" * 32
 INDEX_KEY = "i" * 32

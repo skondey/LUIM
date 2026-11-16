@@ -10,8 +10,8 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
-from ddi_ai.llm import RetryPolicy
-from ddi_ai.voice_engine import (
+from luim.llm import RetryPolicy
+from luim.voice_engine import (
     AudioSample,
     ConsentRequiredError,
     SynthesisOptions,
@@ -22,7 +22,7 @@ from ddi_ai.voice_engine import (
     VoiceProviderRateLimitError,
     VoiceProviderRequestError,
 )
-from ddi_ai.voice_engine.providers.elevenlabs import (
+from luim.voice_engine.providers.elevenlabs import (
     ElevenLabsVoiceSummary,
     ElevenLabsProvider,
     parse_retry_after,

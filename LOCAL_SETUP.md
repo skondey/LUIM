@@ -1,6 +1,6 @@
-﻿# DDI-Ai Local Setup on Windows (Docker Desktop)
+﻿# Luim Local Setup on Windows (Docker Desktop)
 
-This guide covers running DDI-Ai on your own Windows PC: the infrastructure we already set up (Postgres + Redis), how to check it, and the steps to run the agent once its code exists.
+This guide covers running Luim on your own Windows PC: the infrastructure we already set up (Postgres + Redis), how to check it, and the steps to run the agent once its code exists.
 
 Status legend:
 - **Done**: set up and verified on this machine
@@ -15,7 +15,7 @@ Status legend:
 | Postgres 16 + pgvector (`luim-postgres`) | Docker | `127.0.0.1:15432` | Permanent data: courses, lessons, voice profiles, consent records, run history. pgvector powers meaning-based search for the AI tutor |
 | Redis 7 (`luim-redis`) | Docker | `127.0.0.1:6380` | Short-term memory: job queue, run checkpoints (resume after crash), caching |
 | `./storage/` folder | Your disk | n/a | Large files: MP4s, audio, thumbnails (`STORAGE_BACKEND=local`) |
-| DDI-Ai API + agent (Planned) | Python on Windows | `localhost:8080` | Orchestrator, sub-agents, voice, video, sandboxes |
+| Luim API + agent (Planned) | Python on Windows | `localhost:8080` | Orchestrator, sub-agents, voice, video, sandboxes |
 
 Why the unusual ports: on this PC, 5432 and 6379 were already taken by another Postgres and Redis, and Windows reserves 5433. Inside Docker the services still use their normal ports (5432, 6379). Only the host-side port changed.
 
@@ -164,8 +164,8 @@ You can also connect with a desktop tool like DBeaver or pgAdmin: host `127.0.0.
 Non-secret settings live in `config/base.yaml` with per-profile overlays in `config/profiles/{dev,test,prod}.yaml`. Secrets (API keys, `SECRET_KEY`) come only from `.env` / environment. Pick the profile with `DDI_PROFILE` (default `dev`); override any YAML key with `DDI__SECTION__KEY=value`. Details in `config/README.md`.
 
 ```powershell
-.\.venv\Scripts\python.exe -m ddi_ai.config.loader --validate           # all profiles
-.\.venv\Scripts\python.exe -m ddi_ai.config.loader --show --profile dev # secrets masked
+.\.venv\Scripts\python.exe -m luim.config.loader --validate           # all profiles
+.\.venv\Scripts\python.exe -m luim.config.loader --show --profile dev # secrets masked
 ```
 
 Prod strict checks (real `SECRET_KEY`, non-default DB password) show as warnings here; `--strict` enforces them, and loading the prod profile at runtime always does.
@@ -274,7 +274,7 @@ You should see `courses`, `voice_profiles`, `generation_runs`, `documents`, and 
 ### Step 5: Start the API
 
 ```powershell
-uvicorn ddi_ai.api.app:app --host 127.0.0.1 --port 8000 --reload
+uvicorn luim.api.app:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 Port 8000 is what the frontend dev server proxies `/api` to. Check it:
@@ -296,7 +296,7 @@ npm run dev     # http://localhost:5173
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-celery -A ddi_ai.workers.celery_app worker --loglevel=info --pool=solo
+celery -A luim.workers.celery_app worker --loglevel=info --pool=solo
 ```
 
 `--pool=solo` is needed on Windows. Workers pull jobs from Redis (`redis.url`, default `127.0.0.1:6380`); today that is one lesson-script task per lesson (`scripts.executor: celery`). Without Redis or a running worker the orchestrator writes scripts in-process instead (`scripts.fallback_to_local`).
@@ -312,7 +312,7 @@ This should produce the curriculum outline and spec without rendering anything.
 Today (task 6.3) the orchestrator CLI does real research in the UNDERSTAND phase:
 
 ```powershell
-python -m ddi_ai.orchestrator.agent --program "Docker" --mode plan-only
+python -m luim.orchestrator.agent --program "Docker" --mode plan-only
 ```
 
 It needs `ANTHROPIC_API_KEY` and `BRAVE_SEARCH_API_KEY` in `.env` and Redis running (or add `--state memory`), and costs about $0.10. `--max-pages N` (default 8) limits the pages read. The topic map, sources and cost are stored in the run state (`--json` prints them). Later phases are still placeholders. For a free dry run with no network calls, add `--research placeholder`.
@@ -356,10 +356,10 @@ Terminal demos run real commands in a Docker sandbox (Docker Desktop must be run
 ```powershell
 pip install playwright==1.64.0
 python -m playwright install chromium
-python -m ddi_ai.agents.demo_engineer --slug docker --lesson s01e01 --allow-domain hub.docker.com
+python -m luim.agents.demo_engineer --slug docker --lesson s01e01 --allow-domain hub.docker.com
 ```
 
-Files land in `./storage/courses/<slug>/demos/<lesson_id>/` (`terminal.cast`, `browser.webm`, `screenshots/`, `shotlist.json`). A failed command is kept as it happened and the shot list says `review_required: true`. Docker-topic demos need `sandbox.allow_dind: true` (privileged daemon container; see `ddi_ai/sandbox/manager.py`). Commands that download images also need `sandbox.network_enabled: true` and egress in the lesson's sandbox spec.
+Files land in `./storage/courses/<slug>/demos/<lesson_id>/` (`terminal.cast`, `browser.webm`, `screenshots/`, `shotlist.json`). A failed command is kept as it happened and the shot list says `review_required: true`. Docker-topic demos need `sandbox.allow_dind: true` (privileged daemon container; see `luim/sandbox/manager.py`). Commands that download images also need `sandbox.network_enabled: true` and egress in the lesson's sandbox spec.
 
 Docker-in-Docker on this PC: the `dev` profile (`config/profiles/dev.yaml`) sets `sandbox.allow_dind: true`, so Docker-course demos record against Docker Desktop. The privileged daemon stays inside Docker Desktop's VM. `test` and `prod` keep it off. The first Docker demo pulls `docker:27-dind` and `registry:2` (a few hundred MB), so the first run is slow. A sandbox is only handed out once the inner daemon answers `docker version` (up to `sandbox.dind_ready_timeout_seconds`, default 30). The sandbox network is internal by default, so lessons that run `docker pull` / `docker run <image>` inside the sandbox need `DDI__SANDBOX__NETWORK_ENABLED=true` plus egress in the lesson's spec.
 

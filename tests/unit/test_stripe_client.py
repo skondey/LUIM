@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from ddi_ai.billing.plans import Plan
-from ddi_ai.billing.stripe_client import (
+from luim.billing.plans import Plan
+from luim.billing.stripe_client import (
     FakeStripe,
     PaymentProviderError,
     StripeClient,

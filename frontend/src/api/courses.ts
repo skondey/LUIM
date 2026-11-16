@@ -5,7 +5,7 @@ import { normaliseCost, type RunSnapshot } from '../runs/runEvents';
 export { listVoices, type VoiceProfileSummary as VoiceSummary } from './voice';
 
 // ------------------------------------------------------------ generation runs
-// Backend: ddi_ai/api/routers/courses.py (POST /api/courses/generate) and runs.py.
+// Backend: luim/api/routers/courses.py (POST /api/courses/generate) and runs.py.
 
 /** `plan` is the API alias of `plan-only`; the server echoes the canonical name. */
 export type RunMode = 'plan' | 'plan-only' | 'auto' | 'review';
@@ -31,7 +31,7 @@ export interface CertificationOptions {
   exam_name: string | null;
 }
 
-/** Server-side limits of the program options (ddi_ai/api/routers/courses.py). */
+/** Server-side limits of the program options (luim/api/routers/courses.py). */
 export const PROGRAM_LIMITS = {
   program: 200,
   audience: 200,
@@ -255,7 +255,7 @@ export function diffCourseMeta(
 }
 
 // ------------------------------------------------------------ course edits after creation
-// Backend: ddi_ai/api/routers/courses.py and ddi_ai/api/course_edits.py (owner or Admin only).
+// Backend: luim/api/routers/courses.py and luim/api/course_edits.py (owner or Admin only).
 
 /** `narration/narrator.json` of the course: a stock voice or a voice profile. */
 export interface NarratorInfo {
@@ -451,7 +451,7 @@ export async function fetchCourseFileBlob(slug: string, path: string, signal?: A
 }
 
 // ------------------------------------------------------------ quiz grading
-// Backend: ddi_ai/api/routers/quiz_grading.py. The server scores the responses with the
+// Backend: luim/api/routers/quiz_grading.py. The server scores the responses with the
 // quiz's Answer_Key; the answers and explanations come back only in this response.
 
 /** Responses by question id: option ids (single/multiple), item order (ordering) or typed text (text). */

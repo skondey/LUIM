@@ -9,10 +9,10 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.agents.research_models import TopicMap
-from ddi_ai.curriculum.engine import CurriculumEngine
-from ddi_ai.models.course import Course
-from ddi_ai.qa.accessibility import (
+from luim.agents.research_models import TopicMap
+from luim.curriculum.engine import CurriculumEngine
+from luim.models.course import Course
+from luim.qa.accessibility import (
     Cue,
     VTTError,
     check_accessibility,
@@ -21,7 +21,7 @@ from ddi_ai.qa.accessibility import (
     contrast_ratio,
     parse_vtt,
 )
-from ddi_ai.storage.files import LocalFileStorage
+from luim.storage.files import LocalFileStorage
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "topic_map_docker.json"
 NARRATION = ["Docker packages an application with its dependencies.", "A container runs that image in isolation."]

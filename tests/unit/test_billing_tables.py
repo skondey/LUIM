@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from ddi_ai.db.tables import ENTITLEMENT_SCOPE_KINDS, Base
-from ddi_ai.security.egress import IP_ADDRESSES, PAYMENT_PROVIDER_IDS
+from luim.db.tables import ENTITLEMENT_SCOPE_KINDS, Base
+from luim.security.egress import IP_ADDRESSES, PAYMENT_PROVIDER_IDS
 
 
 def test_entitlement_scope_kinds_match_access_gate():
-    from ddi_ai.access.model import SCOPE_KINDS
+    from luim.access.model import SCOPE_KINDS
 
     assert frozenset(ENTITLEMENT_SCOPE_KINDS) == SCOPE_KINDS
 

@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from ddi_ai.models.course import Capstone, Course, LearningOutcome, Lesson, Project, Quiz, Season
+from luim.models.course import Capstone, Course, LearningOutcome, Lesson, Project, Quiz, Season
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "author_voice_fix"
 SLUG = "docker"

@@ -80,7 +80,7 @@ services:
 
   worker:
     <<: *app
-    command: ["celery", "-A", "ddi_ai.workers.celery_app", "worker", "--loglevel=INFO", "--concurrency=${CELERY_CONCURRENCY:-2}"]
+    command: ["celery", "-A", "luim.workers.celery_app", "worker", "--loglevel=INFO", "--concurrency=${CELERY_CONCURRENCY:-2}"]
     networks: [edge, backend]   # edge = outbound internet (LLM / TTS / search APIs)
     # ------------------------------------------------------------------ RISK
     # The worker launches code sandboxes (task 16) through the host Docker daemon.
@@ -98,7 +98,7 @@ services:
     group_add:
       - "${DOCKER_GID:-999}"   # gid of /var/run/docker.sock on the host: stat -c %g /var/run/docker.sock
     healthcheck:
-      test: ["CMD-SHELL", "celery -A ddi_ai.workers.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10 >/dev/null"]
+      test: ["CMD-SHELL", "celery -A luim.workers.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10 >/dev/null"]
       interval: 60s
       timeout: 20s
       start_period: 60s
@@ -112,7 +112,7 @@ services:
   # worker executes. No docker.sock here.
   beat:
     <<: *app
-    command: ["celery", "-A", "ddi_ai.workers.celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+    command: ["celery", "-A", "luim.workers.celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
     networks: [backend]
     volumes: []   # enqueues only; no access to storage/
     healthcheck:

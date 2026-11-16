@@ -24,9 +24,9 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.advisor.brief import GOAL_MAX, REASON_MAX, TOPIC_MAX, CourseBrief
-from ddi_ai.advisor.recommend import recommend
-from ddi_ai.billing.catalogue import (
+from luim.advisor.brief import GOAL_MAX, REASON_MAX, TOPIC_MAX, CourseBrief
+from luim.advisor.recommend import recommend
+from luim.billing.catalogue import (
     CatalogueEntry,
     CourseListing,
     CourseRecord,

@@ -13,7 +13,7 @@ import urllib.request
 
 import pytest
 
-from ddi_ai.config.env_names import read
+from luim.config.env_names import read
 
 BASE_URL = (read(os.environ, "E2E_UI_URL") or "http://localhost:5173").rstrip("/")
 LOGIN_URL = f"{BASE_URL}/login"

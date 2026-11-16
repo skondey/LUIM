@@ -12,9 +12,9 @@ from typing import Any
 
 import pytest
 
-from ddi_ai.access.model import Entitlement, Scope
-from ddi_ai.api.catalogue import ConfigCatalogue
-from ddi_ai.billing.catalogue import (
+from luim.access.model import Entitlement, Scope
+from luim.api.catalogue import ConfigCatalogue
+from luim.billing.catalogue import (
     MY_COURSE_FIELDS,
     PUBLIC_FIELDS,
     SUMMARY_MAX,
@@ -33,7 +33,7 @@ from ddi_ai.billing.catalogue import (
     preview_lesson_ids,
     truncate_summary,
 )
-from ddi_ai.billing.plans import load_plans
+from luim.billing.plans import load_plans
 
 T0 = datetime(2026, 3, 2, 9, 0, tzinfo=UTC)
 ALICE = str(uuid.uuid4())

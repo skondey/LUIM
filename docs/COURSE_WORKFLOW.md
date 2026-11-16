@@ -1,6 +1,6 @@
 # Course workflow
 
-A run moves through phases in this order (`ddi_ai/orchestrator/agent.py`, `PHASE_ORDER`). Each phase checkpoints to Redis (or memory with `--state memory`), so a crashed run resumes with `--resume <RUN_ID>` (optionally `--resume-from <PHASE>`).
+A run moves through phases in this order (`luim/orchestrator/agent.py`, `PHASE_ORDER`). Each phase checkpoints to Redis (or memory with `--state memory`), so a crashed run resumes with `--resume <RUN_ID>` (optionally `--resume-from <PHASE>`).
 
 | Phase | What happens | Enabled |
 |---|---|---|
@@ -38,7 +38,7 @@ versions.json, changelog.md         course versioning
 versioning/source_hashes.json       source change detection
 ```
 
-Exact sub-paths for videos and the learner package are defined in `ddi_ai/agents/video_producer.py` and the publisher module; the API exposes everything under this prefix via `GET /api/courses/{slug}/files/{path}`.
+Exact sub-paths for videos and the learner package are defined in `luim/agents/video_producer.py` and the publisher module; the API exposes everything under this prefix via `GET /api/courses/{slug}/files/{path}`.
 
 ## Demo-heavy lessons (narrate-over-demo)
 

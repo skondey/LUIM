@@ -40,13 +40,13 @@ down_revision: str | Sequence[str] | None = '0011'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-# The slug rule of courses.slug (ddi_ai.db.tables.COURSE_SLUG_CHECK).
+# The slug rule of courses.slug (luim.db.tables.COURSE_SLUG_CHECK).
 _COURSE_SLUG_CHECK = "course_slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'"
 _LEARNING_TABLES = ('lesson_completions', 'learning_events', 'saved_courses', 'learner_goals', 'course_completions')
 
 
 def _jsonb(name: str, default: str) -> sa.Column:
-    # "values" is an SQL keyword: always quoted, as in ddi_ai.db.tables.
+    # "values" is an SQL keyword: always quoted, as in luim.db.tables.
     return sa.Column(
         name, postgresql.JSONB(astext_type=sa.Text()), server_default=sa.text(f"'{default}'::jsonb"),
         nullable=False, quote=True if name == 'values' else None,

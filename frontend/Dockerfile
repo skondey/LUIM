@@ -1,6 +1,6 @@
 # Luim Voice Studio (React/Vite) served by nginx.
 # Build context must be the REPO ROOT (vite imports ../assets/brand and ../discovery/brand_kit.json):
-#   docker build -f frontend/Dockerfile -t ddi-ai-frontend:latest .
+#   docker build -f frontend/Dockerfile -t luim-frontend:latest .
 
 # Base images pinned to a specific version (scripts/check_pins.py; Req 23.6).
 FROM node:20.18.1-alpine AS build

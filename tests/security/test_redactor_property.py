@@ -25,7 +25,7 @@ from typing import Any
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.security.redactor import (
+from luim.security.redactor import (
     API_KEY_RE,
     BEARER_RE,
     CARD_RE,

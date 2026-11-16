@@ -9,10 +9,10 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from ddi_ai.accounts.breach import auth_user_agent
-from ddi_ai.config.loader import ConfigError, load_config
-from ddi_ai.config.schema import APP_NAME_MAX_CHARS, DEFAULT_APP_NAME, AppSection
-from ddi_ai.research.search import research_user_agent
+from luim.accounts.breach import auth_user_agent
+from luim.config.loader import ConfigError, load_config
+from luim.config.schema import APP_NAME_MAX_CHARS, DEFAULT_APP_NAME, AppSection
+from luim.research.search import research_user_agent
 
 
 def _has_control_characters(text: str) -> bool:

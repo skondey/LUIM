@@ -3,7 +3,7 @@
 Over the app of ``tests/api/learning_stack.py``: the in-memory auth stack with the real
 Access_Gate (Entitlements from :class:`~tests.api.learning_stack.StackEntitlements`), the
 branding world's middleware (body limits, CSRF, default deny), and a real
-:class:`~ddi_ai.learning.service.LearningService` over the in-memory learning store, the
+:class:`~luim.learning.service.LearningService` over the in-memory learning store, the
 Catalogue and course files in a temporary directory.
 
 Covers endpoint shapes, Access_Gate refusals (401 anonymous, 402 without an Entitlement, role
@@ -27,14 +27,14 @@ pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required")
 pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 
-from ddi_ai.learning.service import (  # noqa: E402
+from luim.learning.service import (  # noqa: E402
     RULE_CONTROL_CHARS,
     RULE_NOT_WHOLE_NUMBER,
     RULE_OUT_OF_RANGE,
     RULE_TOO_LONG,
 )
-from ddi_ai.models.run import GenerationRun  # noqa: E402
-from ddi_ai.security.csrf import CSRF_ERROR_CODE  # noqa: E402
+from luim.models.run import GenerationRun  # noqa: E402
+from luim.security.csrf import CSRF_ERROR_CODE  # noqa: E402
 from tests.api.learning_stack import (  # noqa: E402
     ICON,
     INTRO,

@@ -10,15 +10,15 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.agents.scriptwriter import LessonScriptDocument
-from ddi_ai.agents.video_producer import VideoProducer, build_edl, video_keys
-from ddi_ai.brand.kit import contrast_ratio, load_brand_kit
-from ddi_ai.config.schema import VideoSection
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.video_pipeline.captions import CaptionSpan, webvtt_for
-from ddi_ai.video_pipeline.compositor import cast_timeline, fit_clips, render_terminal, snapshot_lines
-from ddi_ai.video_pipeline.ffmpeg import EncodeSettings, FFmpegRunner, escape_filter_path, final_command
-from ddi_ai.video_pipeline.slides import (
+from luim.agents.scriptwriter import LessonScriptDocument
+from luim.agents.video_producer import VideoProducer, build_edl, video_keys
+from luim.brand.kit import contrast_ratio, load_brand_kit
+from luim.config.schema import VideoSection
+from luim.storage.files import LocalFileStorage
+from luim.video_pipeline.captions import CaptionSpan, webvtt_for
+from luim.video_pipeline.compositor import cast_timeline, fit_clips, render_terminal, snapshot_lines
+from luim.video_pipeline.ffmpeg import EncodeSettings, FFmpegRunner, escape_filter_path, final_command
+from luim.video_pipeline.slides import (
     SlideStyle,
     code_tokens,
     ensure_contrast,

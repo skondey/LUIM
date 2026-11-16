@@ -38,24 +38,24 @@ pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from ddi_ai.access.model import Scope  # noqa: E402
-from ddi_ai.api.routers import billing as billing_routes  # noqa: E402
-from ddi_ai.api.routers import programs as programs_routes  # noqa: E402
-from ddi_ai.billing.caps import CapLimits, CapService, InMemoryCostUsageStore  # noqa: E402
-from ddi_ai.billing.checkout import (  # noqa: E402
+from luim.access.model import Scope  # noqa: E402
+from luim.api.routers import billing as billing_routes  # noqa: E402
+from luim.api.routers import programs as programs_routes  # noqa: E402
+from luim.billing.caps import CapLimits, CapService, InMemoryCostUsageStore  # noqa: E402
+from luim.billing.checkout import (  # noqa: E402
     CheckoutService,
     InMemoryCatalogue,
     InMemoryPurchaseStore,
     InMemorySubscriptions,
     PurchaseRecord,
 )
-from ddi_ai.billing.entitlements import InMemoryEntitlementStore  # noqa: E402
-from ddi_ai.billing.ledger import InMemoryCreditLedger, InsufficientCredits  # noqa: E402
-from ddi_ai.billing.metering import BillingMeter, InMemoryRunBillingStore  # noqa: E402
-from ddi_ai.billing.plans import Plan, load_plans  # noqa: E402
-from ddi_ai.billing.program_runs import InMemoryEstimateStore, ProgramRunService  # noqa: E402
-from ddi_ai.billing.stripe_client import FakeStripe  # noqa: E402
-from ddi_ai.billing.webhooks import (  # noqa: E402
+from luim.billing.entitlements import InMemoryEntitlementStore  # noqa: E402
+from luim.billing.ledger import InMemoryCreditLedger, InsufficientCredits  # noqa: E402
+from luim.billing.metering import BillingMeter, InMemoryRunBillingStore  # noqa: E402
+from luim.billing.plans import Plan, load_plans  # noqa: E402
+from luim.billing.program_runs import InMemoryEstimateStore, ProgramRunService  # noqa: E402
+from luim.billing.stripe_client import FakeStripe  # noqa: E402
+from luim.billing.webhooks import (  # noqa: E402
     ACTION_NO_CHANGE,
     ACTION_PAYMENT,
     ACTION_REJECTED,
@@ -67,8 +67,8 @@ from ddi_ai.billing.webhooks import (  # noqa: E402
     WebhookService,
     signature_header,
 )
-from ddi_ai.security.audit import AuditRecord, InMemoryAuditStore  # noqa: E402
-from ddi_ai.security.crypto import Envelope, aad  # noqa: E402
+from luim.security.audit import AuditRecord, InMemoryAuditStore  # noqa: E402
+from luim.security.crypto import Envelope, aad  # noqa: E402
 from tests.api.auth_stack import KEK, PASSWORD, AuthStack, build_auth_app, build_auth_stack  # noqa: E402
 
 FIXTURES = Path(__file__).parent / "fixtures"

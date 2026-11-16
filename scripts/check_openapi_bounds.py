@@ -231,8 +231,8 @@ def app_schema(profile: str = "test") -> dict[str, Any]:
     """The app's OpenAPI schema, built offline: no database, no readiness checks, no real secrets."""
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
-    from ddi_ai.api.app import build_app
-    from ddi_ai.config.loader import load_config
+    from luim.api.app import build_app
+    from luim.config.loader import load_config
 
     # A throwaway signing key: only the schema is needed, no token is ever issued.
     config = load_config(profile, env={"JWT_SECRET": secrets.token_urlsafe(48)})

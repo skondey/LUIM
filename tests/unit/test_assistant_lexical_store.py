@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from ddi_ai.assistant.kb import KB_FILTERS, KBEntry, KnowledgeBase
-from ddi_ai.assistant.lexical_store import LexicalKBStore, lexical_fallback_reason
-from ddi_ai.config.loader import load_config
-from ddi_ai.rag.chunker import TextChunker, WordTokenCounter
+from luim.assistant.kb import KB_FILTERS, KBEntry, KnowledgeBase
+from luim.assistant.lexical_store import LexicalKBStore, lexical_fallback_reason
+from luim.config.loader import load_config
+from luim.rag.chunker import TextChunker, WordTokenCounter
 
 KB = KnowledgeBase(
     (

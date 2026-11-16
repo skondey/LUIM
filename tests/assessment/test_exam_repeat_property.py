@@ -21,8 +21,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.assessment.exam import ExamPoolTooSmall, draw_repeat, exam_seed
-from ddi_ai.assessment.models import Option, Question, SourceCitation
+from luim.assessment.exam import ExamPoolTooSmall, draw_repeat, exam_seed
+from luim.assessment.models import Option, Question, SourceCitation
 
 PBT_SETTINGS = settings(max_examples=100, deadline=None)
 

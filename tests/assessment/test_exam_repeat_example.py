@@ -15,8 +15,8 @@ from __future__ import annotations
 
 import hashlib
 
-from ddi_ai.assessment.exam import draw_first_attempt, draw_repeat, exam_seed
-from ddi_ai.assessment.models import Option, Question, SourceCitation
+from luim.assessment.exam import draw_first_attempt, draw_repeat, exam_seed
+from luim.assessment.models import Option, Question, SourceCitation
 
 COURSE_SLUG = "sourdough-basics"
 FIRST_RUN_ID = "11111111-1111-4111-8111-111111111111"

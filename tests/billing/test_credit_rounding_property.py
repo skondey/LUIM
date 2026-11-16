@@ -23,9 +23,9 @@ from fractions import Fraction
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.billing.caps import CapLimits, CapService, InMemoryCostUsageStore
-from ddi_ai.billing.ledger import InMemoryCreditLedger
-from ddi_ai.billing.metering import (
+from luim.billing.caps import CapLimits, CapService, InMemoryCostUsageStore
+from luim.billing.ledger import InMemoryCreditLedger
+from luim.billing.metering import (
     BillingMeter,
     InMemoryRunBillingStore,
     Reservation,

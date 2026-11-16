@@ -22,10 +22,10 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from PIL import Image
 
-from ddi_ai.brand.kit import BrandKit, contrast_ratio, pick_full_logo
-from ddi_ai.brand.logo_variants import BLACK, WHITE, derive_variants, use_on
-from ddi_ai.branding.build_kit import ASSET_DIR, KIT_FILE, EXIT_DIFFERS, EXIT_OK, build_outputs, main
-from ddi_ai.branding.plate import logo_plate
+from luim.brand.kit import BrandKit, contrast_ratio, pick_full_logo
+from luim.brand.logo_variants import BLACK, WHITE, derive_variants, use_on
+from luim.branding.build_kit import ASSET_DIR, KIT_FILE, EXIT_DIFFERS, EXIT_OK, build_outputs, main
+from luim.branding.plate import logo_plate
 
 PLATE_MIN = 3.0  # WCAG non-text minimum, as in Property 56
 

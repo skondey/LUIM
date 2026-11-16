@@ -20,7 +20,7 @@ import json
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.assistant.response import (
+from luim.assistant.response import (
     ACCOUNT_FACT_MAX,
     ACCOUNT_FACTS_MAX,
     ACTION_ID_MAX,

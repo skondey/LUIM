@@ -17,9 +17,9 @@ from dataclasses import replace
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.visuals.beats import Beat
-from ddi_ai.visuals.planner import BeatDraft, BeatVisual, RecordedDemo, _resolve, differs
-from ddi_ai.visuals.spec.model import (
+from luim.visuals.beats import Beat
+from luim.visuals.planner import BeatDraft, BeatVisual, RecordedDemo, _resolve, differs
+from luim.visuals.spec.model import (
     STEP_ACTIONS,
     VISUAL_TYPES,
     BuildStep,
@@ -28,7 +28,7 @@ from ddi_ai.visuals.spec.model import (
     DiagramModel,
     Element,
 )
-from ddi_ai.visuals.timeline import DEMO_TYPE
+from luim.visuals.timeline import DEMO_TYPE
 
 BEAT_IDS = ("s1.b1", "s1.b2", "s1.b3", "s1.b4")
 LABELS = ("client", "daemon", "image", "registry", "volume")

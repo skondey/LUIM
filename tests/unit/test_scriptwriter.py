@@ -10,8 +10,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.agents.research_models import Concept, SourceRef, TopicMap
-from ddi_ai.agents.scriptwriter import (
+from luim.agents.research_models import Concept, SourceRef, TopicMap
+from luim.agents.scriptwriter import (
     ConceptPointDraft,
     LessonScriptDocument,
     LexicalResearchRetriever,
@@ -26,13 +26,13 @@ from ddi_ai.agents.scriptwriter import (
     load_course,
     script_keys,
 )
-from ddi_ai.config.loader import load_config
-from ddi_ai.curriculum.engine import CurriculumEngine, CurriculumPlan
-from ddi_ai.llm import LLMClient
-from ddi_ai.models.course import Course
-from ddi_ai.research.types import Citation
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.templates.lesson_scripts import ILLUSTRATION_NOTE, parse_section_markers
+from luim.config.loader import load_config
+from luim.curriculum.engine import CurriculumEngine, CurriculumPlan
+from luim.llm import LLMClient
+from luim.models.course import Course
+from luim.research.types import Citation
+from luim.storage.files import LocalFileStorage
+from luim.templates.lesson_scripts import ILLUSTRATION_NOTE, parse_section_markers
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "topic_map_docker.json"
 KEYS_ENV = {"ANTHROPIC_API_KEY": "sk-ant-test-0123456789abcdef", "OPENAI_API_KEY": "sk-openai-test-0123456789abcdef"}

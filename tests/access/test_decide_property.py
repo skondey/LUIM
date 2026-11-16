@@ -14,8 +14,8 @@ from datetime import datetime, timedelta, timezone
 from hypothesis import event, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.access.decide import decide
-from ddi_ai.access.model import (
+from luim.access.decide import decide
+from luim.access.model import (
     ADMIN,
     ALL_ROLES,
     AUTHOR,

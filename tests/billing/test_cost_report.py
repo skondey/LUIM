@@ -15,8 +15,8 @@ from decimal import Decimal as D
 
 import pytest
 
-from ddi_ai.billing.caps import CapLimits, CapService, InMemoryCostUsageStore
-from ddi_ai.billing.cost_report import (
+from luim.billing.caps import CapLimits, CapService, InMemoryCostUsageStore
+from luim.billing.cost_report import (
     CSV_COLUMNS,
     CostReportService,
     FileCostReportStore,
@@ -29,9 +29,9 @@ from ddi_ai.billing.cost_report import (
     previous_month,
     report_to_csv,
 )
-from ddi_ai.billing.ledger import InMemoryCreditLedger
-from ddi_ai.billing.metering import BillingMeter, InMemoryRunBillingStore, MeteringConfigError
-from ddi_ai.storage.files import LocalFileStorage
+from luim.billing.ledger import InMemoryCreditLedger
+from luim.billing.metering import BillingMeter, InMemoryRunBillingStore, MeteringConfigError
+from luim.storage.files import LocalFileStorage
 
 RATE = D("0.05")
 MONTH = "2026-11"
@@ -222,15 +222,15 @@ async def test_generation_is_idempotent_and_readable_by_admin_source(tmp_path) -
 
 @pytest.fixture
 def _reset_jobs() -> Iterator[None]:
-    from ddi_ai.workers.billing import set_billing_jobs
+    from luim.workers.billing import set_billing_jobs
 
     yield
     set_billing_jobs(None)
 
 
 def test_beat_runs_the_report_job_on_days_1_to_3(_reset_jobs) -> None:
-    from ddi_ai.workers.billing import COST_REPORT_TASK_NAME, InMemoryBillingJobs, set_billing_jobs
-    from ddi_ai.workers.celery_app import celery_settings, make_celery_app
+    from luim.workers.billing import COST_REPORT_TASK_NAME, InMemoryBillingJobs, set_billing_jobs
+    from luim.workers.celery_app import celery_settings, make_celery_app
 
     schedule = celery_settings("redis://localhost:6380/0")["beat_schedule"]
     [entry] = [e for e in schedule.values() if e["task"] == COST_REPORT_TASK_NAME]

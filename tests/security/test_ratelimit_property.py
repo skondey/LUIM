@@ -15,7 +15,7 @@ from __future__ import annotations
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.security.ratelimit import InMemoryRateLimiter
+from luim.security.ratelimit import InMemoryRateLimiter
 
 START = 1_000_000.0
 DAY = 86_400

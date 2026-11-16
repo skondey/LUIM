@@ -1,6 +1,6 @@
 /**
  * Contrast_Pairs and the Contrast_Check (design Part B; Req 22.4, 22.5, 22.7).
- * Port of `ddi_ai/branding/pairs.py`.
+ * Port of `luim/branding/pairs.py`.
  *
  * A pair passes only when its unrounded ratio reaches the required ratio. The reported ratio is
  * rounded down to two decimal places.

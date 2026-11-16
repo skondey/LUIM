@@ -23,8 +23,8 @@ from fractions import Fraction
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.billing.cost_report import RUN_SOURCES, SOURCES, RunCost, build_report, reconcile
-from ddi_ai.billing.metering import estimate_credits
+from luim.billing.cost_report import RUN_SOURCES, SOURCES, RunCost, build_report, reconcile
+from luim.billing.metering import estimate_credits
 
 T0 = datetime(2026, 6, 1, 3, 0, tzinfo=UTC)
 MONTH = "2026-05"

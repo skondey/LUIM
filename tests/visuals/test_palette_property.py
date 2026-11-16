@@ -36,8 +36,8 @@ from collections import Counter
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.brand.kit import contrast_ratio, load_brand_kit
-from ddi_ai.visuals.palette import (
+from luim.brand.kit import contrast_ratio, load_brand_kit
+from luim.visuals.palette import (
     LEGEND_MIN_CATEGORIES,
     MIN_ACCENT_CONTRAST,
     NEAR_DUPLICATE_DISTANCE,

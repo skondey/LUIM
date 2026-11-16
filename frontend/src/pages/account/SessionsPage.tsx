@@ -5,7 +5,7 @@ import SafeText from '../../components/SafeText';
 import { accountError } from './accountUi';
 
 /**
- * The caller's live Sessions (Req 18.7, 18.8; ddi_ai/api/routers/me.py).
+ * The caller's live Sessions (Req 18.7, 18.8; luim/api/routers/me.py).
  *
  * `GET /api/me/sessions` lists device, approximate location (city at most), times and
  * a `current` marker; no IP address is returned. `DELETE /api/me/sessions/{id}` revokes

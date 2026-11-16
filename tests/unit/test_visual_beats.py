@@ -6,8 +6,8 @@ from dataclasses import replace
 
 import pytest
 
-from ddi_ai.agents.scriptwriter import LessonScriptDocument, ScriptSection
-from ddi_ai.visuals.beats import (
+from luim.agents.scriptwriter import LessonScriptDocument, ScriptSection
+from luim.visuals.beats import (
     Beat,
     BeatDelimitationError,
     delimit,

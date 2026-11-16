@@ -19,17 +19,17 @@ pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 import httpx  # noqa: E402
 from fastapi import Depends, FastAPI  # noqa: E402
 
-from ddi_ai.access.gate import AccessClaims  # noqa: E402
-from ddi_ai.accounts.lockout import InMemoryLockout  # noqa: E402
-from ddi_ai.accounts.mfa import (  # noqa: E402
+from luim.access.gate import AccessClaims  # noqa: E402
+from luim.accounts.lockout import InMemoryLockout  # noqa: E402
+from luim.accounts.mfa import (  # noqa: E402
     Argon2Hasher,
     InMemoryMfaStore,
     MfaService,
     time_step,
     totp_code,
 )
-from ddi_ai.accounts.service import Account, InMemoryAccountStore  # noqa: E402
-from ddi_ai.privacy.reauth import (  # noqa: E402
+from luim.accounts.service import Account, InMemoryAccountStore  # noqa: E402
+from luim.privacy.reauth import (  # noqa: E402
     ACTION_REAUTH,
     REAUTH_TTL_SECONDS,
     InMemoryReauthStore,
@@ -41,9 +41,9 @@ from ddi_ai.privacy.reauth import (  # noqa: E402
     require_recent_reauth,
     session_claims,
 )
-from ddi_ai.security.audit import InMemoryAuditStore  # noqa: E402
-from ddi_ai.security.crypto import Envelope  # noqa: E402
-from ddi_ai.security.errors import install_error_handlers  # noqa: E402
+from luim.security.audit import InMemoryAuditStore  # noqa: E402
+from luim.security.crypto import Envelope  # noqa: E402
+from luim.security.errors import install_error_handlers  # noqa: E402
 
 KEK = "k" * 32
 PASSWORD = "correct horse battery"

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from ddi_ai.access import (
+from luim.access import (
     ADMIN,
     AUTHOR,
     LEARNER,

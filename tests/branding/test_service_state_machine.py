@@ -46,14 +46,14 @@ from hypothesis import HealthCheck, settings
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, precondition, rule, run_state_machine_as_test
 
-from ddi_ai.branding import fields as f
-from ddi_ai.branding.assets import STORAGE_PREFIX
-from ddi_ai.branding.defaults import DefaultBranding, load_default_branding
-from ddi_ai.branding.derive import derive_palette
-from ddi_ai.branding.fields import FieldKind, is_colour
-from ddi_ai.branding.pairs import check_pairs
-from ddi_ai.branding.resolve import LOCKED_FIELDS
-from ddi_ai.branding.service import (
+from luim.branding import fields as f
+from luim.branding.assets import STORAGE_PREFIX
+from luim.branding.defaults import DefaultBranding, load_default_branding
+from luim.branding.derive import derive_palette
+from luim.branding.fields import FieldKind, is_colour
+from luim.branding.pairs import check_pairs
+from luim.branding.resolve import LOCKED_FIELDS
+from luim.branding.service import (
     ACTION_ORG_ASSET_UPLOADED,
     ACTION_ORG_CHANGED,
     ACTION_ORG_LOCKS_CHANGED,
@@ -66,11 +66,11 @@ from ddi_ai.branding.service import (
     BrandingVersionConflict,
     version_conflict_body,
 )
-from ddi_ai.branding.store import InMemoryBrandingStore, asset_refs
-from ddi_ai.branding.text import normalise
-from ddi_ai.branding.validate import LEVEL_ORG, LEVEL_USER, Level
-from ddi_ai.security.audit import InMemoryAuditStore
-from ddi_ai.storage.files import LocalFileStorage
+from luim.branding.store import InMemoryBrandingStore, asset_refs
+from luim.branding.text import normalise
+from luim.branding.validate import LEVEL_ORG, LEVEL_USER, Level
+from luim.security.audit import InMemoryAuditStore
+from luim.storage.files import LocalFileStorage
 from tests.branding.strategies import OTHER_USER_ID, PALETTES, USER_ID, invalid_values, topics, values_for
 from tests.fixtures.branding.logos import brand_mark, png_bytes, starfield_logo
 

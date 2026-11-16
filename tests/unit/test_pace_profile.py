@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from ddi_ai.config.schema import PacingSection, VideoDemo
-from ddi_ai.pacing import PACING_KEYS, PRESETS, ResolvedPace, resolve_pace
+from luim.config.schema import PacingSection, VideoDemo
+from luim.pacing import PACING_KEYS, PRESETS, ResolvedPace, resolve_pace
 
 
 def test_default_is_slow_preset():

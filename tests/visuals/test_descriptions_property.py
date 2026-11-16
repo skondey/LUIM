@@ -20,10 +20,10 @@ from typing import Any
 from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.video_pipeline.captions import split_sentences
-from ddi_ai.visuals.labels import normalise
-from ddi_ai.visuals.pipeline import alt_texts, beat_texts, render_notes, render_transcript
-from ddi_ai.visuals.planner import (
+from luim.video_pipeline.captions import split_sentences
+from luim.visuals.labels import normalise
+from luim.visuals.pipeline import alt_texts, beat_texts, render_notes, render_transcript
+from luim.visuals.planner import (
     MAX_DESCRIPTION_SENTENCES,
     DemoRef,
     PlanBeat,
@@ -32,7 +32,7 @@ from ddi_ai.visuals.planner import (
     describe,
     description_ok,
 )
-from ddi_ai.visuals.spec import ARROWS, VISUAL_TYPES, Category, Connection, DiagramModel, Element
+from luim.visuals.spec import ARROWS, VISUAL_TYPES, Category, Connection, DiagramModel, Element
 
 # --- strategies ---------------------------------------------------------------------------
 

@@ -4,16 +4,16 @@
 routers, error handlers, the real Access_Gate) plus:
 
 * the branding router, with ``app.state.branding_service`` preset to a real
-  :class:`~ddi_ai.branding.service.BrandingService` over an
-  :class:`~ddi_ai.branding.store.InMemoryBrandingStore` (audited into the stack's hash-chained
+  :class:`~luim.branding.service.BrandingService` over an
+  :class:`~luim.branding.store.InMemoryBrandingStore` (audited into the stack's hash-chained
   Audit_Log), the test Default_Branding tree and a
-  :class:`~ddi_ai.storage.files.LocalFileStorage` in a temporary directory;
+  :class:`~luim.storage.files.LocalFileStorage` in a temporary directory;
 * ``app.state.display_name_store`` preset to an
-  :class:`~ddi_ai.accounts.display_name.InMemoryDisplayNameStore` over the stack's accounts;
+  :class:`~luim.accounts.display_name.InMemoryDisplayNameStore` over the stack's accounts;
 * ``deps.get_config`` and ``deps.get_state_manager`` overridden with the test config (with a
   chosen ``app.environment``) and an :class:`InMemoryStateManager`;
-* the platform middleware in the order of ``ddi_ai.api.main``: body limits
-  (:func:`~ddi_ai.api.main.body_limits`, including the Brand_Asset override), CSRF
+* the platform middleware in the order of ``luim.api.main``: body limits
+  (:func:`~luim.api.main.body_limits`, including the Brand_Asset override), CSRF
   (Session-cookie requests; ``rt-<name>`` cookies resolve to that user's Session) and
   default deny, whose refusal sink is :attr:`BrandingWorld.refusals`.
 
@@ -34,22 +34,22 @@ from typing import Any
 from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 
-from ddi_ai.access.middleware import AccessRefusal, DefaultDenyMiddleware
-from ddi_ai.access.model import ADMIN, AUTHOR, LEARNER
-from ddi_ai.accounts.display_name import InMemoryDisplayNameStore
-from ddi_ai.api import deps
-from ddi_ai.api.main import PlatformBodyLimits, body_limits
-from ddi_ai.api.routers import auth as auth_routes
-from ddi_ai.api.routers import branding as branding_routes
-from ddi_ai.branding.defaults import load_default_branding
-from ddi_ai.branding.service import BrandingService
-from ddi_ai.branding.store import InMemoryBrandingStore, OrgBrandingRecord, OverrideRecord
-from ddi_ai.config.loader import load_config
-from ddi_ai.config.schema import AppConfig
-from ddi_ai.orchestrator.state_manager import InMemoryStateManager
-from ddi_ai.security.audit import AuditRecord
-from ddi_ai.security.csrf import CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, CSRFMiddleware, csrf_token_for
-from ddi_ai.storage.files import LocalFileStorage
+from luim.access.middleware import AccessRefusal, DefaultDenyMiddleware
+from luim.access.model import ADMIN, AUTHOR, LEARNER
+from luim.accounts.display_name import InMemoryDisplayNameStore
+from luim.api import deps
+from luim.api.main import PlatformBodyLimits, body_limits
+from luim.api.routers import auth as auth_routes
+from luim.api.routers import branding as branding_routes
+from luim.branding.defaults import load_default_branding
+from luim.branding.service import BrandingService
+from luim.branding.store import InMemoryBrandingStore, OrgBrandingRecord, OverrideRecord
+from luim.config.loader import load_config
+from luim.config.schema import AppConfig
+from luim.orchestrator.state_manager import InMemoryStateManager
+from luim.security.audit import AuditRecord
+from luim.security.csrf import CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, CSRFMiddleware, csrf_token_for
+from luim.storage.files import LocalFileStorage
 from tests.api.auth_stack import CSRF_KEY, AuthStack, build_auth_app, build_auth_stack
 
 BASE_URL = "https://testserver"

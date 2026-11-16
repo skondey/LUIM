@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.compat import legacy_names
-from ddi_ai.compat.legacy_names import (
+from luim.compat import legacy_names
+from luim.compat.legacy_names import (
     AUDIT_LOGGER,
     AUTH_KEY_PREFIX,
     CELERY_TASK_NAMES,
@@ -36,7 +36,7 @@ from ddi_ai.compat.legacy_names import (
     from_legacy_path,
     to_legacy_path,
 )
-from ddi_ai.config.loader import resolve_profile
+from luim.config.loader import resolve_profile
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 

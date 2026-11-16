@@ -22,7 +22,7 @@ from typing import Any
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.security.redactor import REDACTED, RedactingFilter, redact, redact_text
+from luim.security.redactor import REDACTED, RedactingFilter, redact, redact_text
 
 SLOW = [HealthCheck.too_slow, HealthCheck.filter_too_much]
 

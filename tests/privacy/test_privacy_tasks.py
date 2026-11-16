@@ -15,18 +15,18 @@ from typing import Any
 import pytest
 from celery.exceptions import Retry
 
-from ddi_ai.privacy.deletion import RunResult
-from ddi_ai.privacy.export import BUILD_TASK_NAME, NOTICE_TASK_NAME, set_export_service
-from ddi_ai.privacy.retention import (
+from luim.privacy.deletion import RunResult
+from luim.privacy.export import BUILD_TASK_NAME, NOTICE_TASK_NAME, set_export_service
+from luim.privacy.retention import (
     ACTION_RETENTION_COMPLETED,
     ACTION_RETENTION_STARTED,
     CATEGORY_ASSISTANT_CONVERSATIONS,
     ConversationRecord,
     InMemoryConversationPurger,
 )
-from ddi_ai.security.audit import AuditEntry
-from ddi_ai.workers.celery_app import celery_settings, make_celery_app
-from ddi_ai.workers.privacy import (
+from luim.security.audit import AuditEntry
+from luim.workers.celery_app import celery_settings, make_celery_app
+from luim.workers.privacy import (
     DELETION_LIMIT,
     DELETION_TASK_NAME,
     EXPORT_PURGE_TASK_NAME,

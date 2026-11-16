@@ -12,9 +12,9 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from ddi_ai.billing.webhooks import InMemoryWebhookStore, ReviewItem, StoredEvent
-from ddi_ai.config.schema import RetentionSection
-from ddi_ai.privacy.retention import (
+from luim.billing.webhooks import InMemoryWebhookStore, ReviewItem, StoredEvent
+from luim.config.schema import RetentionSection
+from luim.privacy.retention import (
     ACTION_RETENTION_COMPLETED,
     ACTION_RETENTION_FAILED,
     ACTION_RETENTION_STARTED,
@@ -34,10 +34,10 @@ from ddi_ai.privacy.retention import (
     hours,
     run_retention,
 )
-from ddi_ai.security.alerts import AlertDispatcher, InMemoryAlertStore
-from ddi_ai.security.audit import AuditEntry, InMemoryAuditStore
-from ddi_ai.security.ratelimit import InMemoryRateLimiter
-from ddi_ai.workers.billing import InMemoryBillingJobs
+from luim.security.alerts import AlertDispatcher, InMemoryAlertStore
+from luim.security.audit import AuditEntry, InMemoryAuditStore
+from luim.security.ratelimit import InMemoryRateLimiter
+from luim.workers.billing import InMemoryBillingJobs
 
 T0 = datetime(2026, 3, 2, 9, 0, tzinfo=UTC)
 WEEK_S = 7 * 24 * 3600.0

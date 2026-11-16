@@ -8,7 +8,7 @@ applies exactly one mutation to the file or to one referenced image, and then ch
 
 - ``load_default_branding`` raises ``DefaultBrandingError`` naming the file (the Default_Branding
   file, or the image path as written in it), the first failing field, the check and the reason;
-- ``python -m ddi_ai.branding.check_images`` (through ``check_images.run``) exits 1 and prints the
+- ``python -m luim.branding.check_images`` (through ``check_images.run``) exits 1 and prints the
   same ``path: check: reason`` line for an image mutation, exits 2 when the file is missing, and
   exits 0 when the mutation does not touch an image.
 
@@ -34,9 +34,9 @@ from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 from PIL import Image
 
-from ddi_ai.branding import assets
-from ddi_ai.branding.check_images import EXIT_FAILED, EXIT_OK, EXIT_UNREADABLE, run
-from ddi_ai.branding.defaults import (
+from luim.branding import assets
+from luim.branding.check_images import EXIT_FAILED, EXIT_OK, EXIT_UNREADABLE, run
+from luim.branding.defaults import (
     CHECK_CONTRAST,
     CHECK_DECODE,
     CHECK_DIMENSIONS,
@@ -56,10 +56,10 @@ from ddi_ai.branding.defaults import (
     DefaultBrandingError,
     load_default_branding,
 )
-from ddi_ai.branding.fields import ASSET_FIELDS, THEME_TOKENS, VALUE_FIELDS
-from ddi_ai.branding.pairs import contrast_check
-from ddi_ai.branding.resolve import COLOUR_FIELD_ORDER, LOCKED_FIELDS, pair_fields
-from ddi_ai.branding.validate import LEVEL_ORG
+from luim.branding.fields import ASSET_FIELDS, THEME_TOKENS, VALUE_FIELDS
+from luim.branding.pairs import contrast_check
+from luim.branding.resolve import COLOUR_FIELD_ORDER, LOCKED_FIELDS, pair_fields
+from luim.branding.validate import LEVEL_ORG
 from tests.branding.strategies import UNKNOWN_NAMES, invalid_values
 from tests.fixtures.branding.default_tree import (
     DEFAULT_FILE_REL,

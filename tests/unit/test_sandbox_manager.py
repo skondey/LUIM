@@ -9,8 +9,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from ddi_ai.config.schema import SandboxSection
-from ddi_ai.sandbox.backend import (
+from luim.config.schema import SandboxSection
+from luim.sandbox.backend import (
     ContainerBackend,
     ContainerConfig,
     ContainerInfo,
@@ -18,7 +18,7 @@ from ddi_ai.sandbox.backend import (
     SandboxBackendError,
     VolumeMount,
 )
-from ddi_ai.sandbox.manager import (
+from luim.sandbox.manager import (
     DOCKER_HOST_ENV,
     LABEL_EXPIRES,
     LABEL_ROLE,
@@ -27,14 +27,14 @@ from ddi_ai.sandbox.manager import (
     SandboxManager,
     SandboxPolicyError,
 )
-from ddi_ai.sandbox.models import (
+from luim.sandbox.models import (
     DIND_IMAGE,
     REGISTRY_IMAGE,
     ExecResult,
     SandboxSpec,
     SandboxTask,
 )
-from ddi_ai.sandbox.starter import load_reference_solution, load_starter_files, load_validator
+from luim.sandbox.starter import load_reference_solution, load_starter_files, load_validator
 
 T0 = datetime(2025, 1, 15, 10, 0, tzinfo=UTC)
 PASS_JSON = '{"passed":true,"checks":[{"name":"file_exists","passed":true,"message":"ok"}]}'
@@ -349,7 +349,7 @@ class _FakeDockerClient:
 
 def test_docker_backend_network_mode_excludes_network_aliases_and_hostname():
     pytest.importorskip("docker")
-    from ddi_ai.sandbox.backend import DockerBackend
+    from luim.sandbox.backend import DockerBackend
 
     client = _FakeDockerClient()
     backend = DockerBackend(client)

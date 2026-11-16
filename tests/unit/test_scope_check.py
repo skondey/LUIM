@@ -6,9 +6,9 @@ import json
 
 import pytest
 
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.orchestrator.agent import PhaseContext
-from ddi_ai.orchestrator.scope_check import (
+from luim.models.run import GenerationRun
+from luim.orchestrator.agent import PhaseContext
+from luim.orchestrator.scope_check import (
     AMBIGUITY_TABLE,
     ScopeCheckHandler,
     assess,

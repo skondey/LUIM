@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from ddi_ai.models.base import utc_now
-from ddi_ai.models.voice import ConsentRecord, ConsentScope, LiveVerification
-from ddi_ai.security.crypto import Envelope
-from ddi_ai.voice_engine.encryption import VOICE_CATEGORY
+from luim.models.base import utc_now
+from luim.models.voice import ConsentRecord, ConsentScope, LiveVerification
+from luim.security.crypto import Envelope
+from luim.voice_engine.encryption import VOICE_CATEGORY
 
 # Test-only KEK (>= 32 characters); never used outside tests.
 TEST_KEK = "test-kek-0123456789abcdef0123456789abcdef"

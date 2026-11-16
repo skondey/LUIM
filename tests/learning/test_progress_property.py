@@ -24,7 +24,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.learning.progress import (
+from luim.learning.progress import (
     learning_days,
     learning_streak,
     local_date,

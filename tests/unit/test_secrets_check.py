@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import SecretStr
 
-from ddi_ai.security.secrets_check import (
+from luim.security.secrets_check import (
     DATABASE_PASSWORD_SETTING,
     REPO_ROOT,
     SecretProblem,
@@ -42,8 +42,8 @@ NO_PLACEHOLDERS: frozenset[str] = frozenset()
 def _config(*, profile="prod", db_password=DB_PASSWORD, billing="stripe", **overrides):
     values = {**STRONG, **overrides}
     secrets = SimpleNamespace(**{k: (None if v is None else SecretStr(v)) for k, v in values.items()})
-    url = "postgresql://ddi_ai@db:5432/ddi_ai" if db_password is None else (
-        f"postgresql://ddi_ai:{db_password}@db:5432/ddi_ai"
+    url = "postgresql://luim@db:5432/luim" if db_password is None else (
+        f"postgresql://luim:{db_password}@db:5432/luim"
     )
     return SimpleNamespace(
         profile=profile,
@@ -180,11 +180,11 @@ def test_repo_example_placeholders_are_rejected():
 
 
 def test_real_app_config():
-    from ddi_ai.config.loader import load_config
+    from luim.config.loader import load_config
 
     env = {
         "SECRET_KEY": "s" * 40,
-        "DATABASE_URL": f"postgresql://ddi_ai:{DB_PASSWORD}@db.internal:5432/ddi_ai",
+        "DATABASE_URL": f"postgresql://luim:{DB_PASSWORD}@db.internal:5432/luim",
     }
     config = load_config("prod", env=env, strict=False)
     names = {p.setting for p in check_production_secrets(config, placeholders=NO_PLACEHOLDERS)}

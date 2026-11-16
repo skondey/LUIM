@@ -20,7 +20,7 @@ from __future__ import annotations
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.accounts.lockout import (
+from luim.accounts.lockout import (
     FAILURE_WINDOW_SECONDS,
     LOCK_SECONDS,
     FailureOutcome,

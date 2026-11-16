@@ -27,7 +27,7 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.security.uploads import (
+from luim.security.uploads import (
     ALLOWED_TYPES,
     SNIFF_BYTES,
     StoredUpload,

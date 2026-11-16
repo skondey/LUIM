@@ -1,5 +1,5 @@
 /**
- * `GET /api/me/shell`: the data the Dashboard_Shell needs at start (ddi_ai/api/routers/me.py,
+ * `GET /api/me/shell`: the data the Dashboard_Shell needs at start (luim/api/routers/me.py,
  * ShellOut). Reads time out after 5 s (Req 8.5, 20.3).
  */
 import { apiFetch } from '../api/client';

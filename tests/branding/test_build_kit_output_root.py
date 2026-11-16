@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.brand.kit import REPO_ROOT
-from ddi_ai.branding import defaults
-from ddi_ai.branding.build_kit import ASSET_DIR, EXIT_DIFFERS, EXIT_OK, KIT_FILE, main
+from luim.brand.kit import REPO_ROOT
+from luim.branding import defaults
+from luim.branding.build_kit import ASSET_DIR, EXIT_DIFFERS, EXIT_OK, KIT_FILE, main
 from tests.fixtures.branding.default_tree import write_default_branding_tree
 
 # The repository directories that Requirement 10.9 protects, relative to REPO_ROOT.

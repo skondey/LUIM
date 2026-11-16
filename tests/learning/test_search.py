@@ -1,4 +1,4 @@
-"""Task 5.2: example tests for ``ddi_ai.learning.search`` (design Part E, Req 19.1-19.3, 19.6).
+"""Task 5.2: example tests for ``luim.learning.search`` (design Part E, Req 19.1-19.3, 19.6).
 
 Property 24 (search over generated course sets) is task 5.3's
 ``tests/learning/test_search_property.py``.
@@ -10,7 +10,7 @@ import unicodedata
 
 import pytest
 
-from ddi_ai.learning.search import (
+from luim.learning.search import (
     DEFAULT_MAX_QUERY_CHARS,
     DEFAULT_MAX_RESULTS,
     SearchCourse,
@@ -29,7 +29,7 @@ def _slugs(courses: tuple[SearchCourse, ...]) -> list[str]:
 
 
 def test_defaults_match_the_learning_config_section() -> None:
-    from ddi_ai.config.schema import LearningSection
+    from luim.config.schema import LearningSection
 
     section = LearningSection()
     assert DEFAULT_MAX_RESULTS == section.search_max_results == 50

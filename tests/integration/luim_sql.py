@@ -20,9 +20,9 @@ from typing import Any, TypeVar
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from ddi_ai.db.tables import User
-from ddi_ai.privacy.export import AssetReader, ExportRequest, SqlExportDataSource, build_archive
-from ddi_ai.security.crypto import Envelope, aad, blind_index
+from luim.db.tables import User
+from luim.privacy.export import AssetReader, ExportRequest, SqlExportDataSource, build_archive
+from luim.security.crypto import Envelope, aad, blind_index
 from tests.integration.sql_auth import INDEX_KEY, KEK, make_engine, make_sessionmaker
 
 T = TypeVar("T")

@@ -18,10 +18,10 @@ from __future__ import annotations
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.visuals.beats import Beat
-from ddi_ai.visuals.planner import BeatDraft, RecordedDemo, _resolve
-from ddi_ai.visuals.spec.model import VISUAL_TYPES
-from ddi_ai.visuals.timeline import DEMO_TYPE
+from luim.visuals.beats import Beat
+from luim.visuals.planner import BeatDraft, RecordedDemo, _resolve
+from luim.visuals.spec.model import VISUAL_TYPES
+from luim.visuals.timeline import DEMO_TYPE
 
 #: Commands that may be recorded; "helm list" is narrated but never recorded (missing recording).
 RECORDABLE = ("docker ps", "ls -la", "git status", "kubectl get pods")

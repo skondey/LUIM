@@ -1,6 +1,6 @@
 """Property 36: TOTP acceptance and replay (task 7.10).
 
-Expected codes are computed independently of :mod:`ddi_ai.accounts.mfa` with a
+Expected codes are computed independently of :mod:`luim.accounts.mfa` with a
 small RFC 4226 / RFC 6238 implementation (HMAC-SHA1, dynamic truncation, 6
 digits, 30 s step) built on ``hmac``/``hashlib``.
 
@@ -30,7 +30,7 @@ import uuid
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.accounts.mfa import (
+from luim.accounts.mfa import (
     CODE_INVALID_MESSAGE,
     Argon2Hasher,
     InMemoryMfaStore,
@@ -39,7 +39,7 @@ from ddi_ai.accounts.mfa import (
     match_totp,
     normalise_recovery_code,
 )
-from ddi_ai.security.crypto import Envelope
+from luim.security.crypto import Envelope
 
 STEP = 30
 DIGITS = 6

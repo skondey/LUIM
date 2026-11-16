@@ -1,4 +1,4 @@
-"""Unit tests for ddi_ai.llm (LiteLLM wrapper). No network: a fake completion_fn is injected.
+"""Unit tests for luim.llm (LiteLLM wrapper). No network: a fake completion_fn is injected.
 
 Tests are plain sync functions driving the async API with asyncio.run, so they
 don't depend on pytest-asyncio.
@@ -15,9 +15,9 @@ from types import SimpleNamespace
 import pytest
 from pydantic import BaseModel
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.config.schema import ModelRoute
-from ddi_ai.llm import (
+from luim.config.loader import load_config
+from luim.config.schema import ModelRoute
+from luim.llm import (
     BudgetExceededError,
     LLMClient,
     LLMConfigError,
@@ -27,14 +27,14 @@ from ddi_ai.llm import (
     UsageTracker,
     is_transient,
 )
-from ddi_ai.llm.client import (
+from luim.llm.client import (
     MAX_JSON_OUTPUT_TOKENS,
     ResolvedRoute,
     extract_json,
     model_string,
     unsupported_param_from_error,
 )
-from ddi_ai.llm.usage import estimate_cost, fallback_price, model_family, reset_unpriced_warnings
+from luim.llm.usage import estimate_cost, fallback_price, model_family, reset_unpriced_warnings
 
 ANTHROPIC_KEY = "sk-ant-test-0123456789abcdef"
 OPENAI_KEY = "sk-openai-test-0123456789abcdef"
@@ -379,7 +379,7 @@ def _contents(call) -> str:
 
 
 def test_truncated_reply_retries_once_with_larger_budget(caplog):
-    caplog.set_level(logging.WARNING, logger="ddi_ai.llm")
+    caplog.set_level(logging.WARNING, logger="luim.llm")
     default = make_config().llm.max_tokens
     fake = FakeLLM(
         _reply(TRUNCATED_JSON, finish_reason="length"),
@@ -499,7 +499,7 @@ def test_usage_accumulates_tokens_and_cost():
 
 def test_unknown_model_uses_conservative_estimate_and_is_flagged(caplog):
     reset_unpriced_warnings()  # the warning is logged once per model per process
-    caplog.set_level(logging.WARNING, logger="ddi_ai.llm")
+    caplog.set_level(logging.WARNING, logger="luim.llm")
     fake = FakeLLM("hi")  # 10 prompt + 5 completion tokens
     client = make_client(fake)
     response = asyncio.run(client.complete(USER, route=ModelRoute(provider="openai", model="mystery-model")))
@@ -538,7 +538,7 @@ def test_fallback_price_handles_dated_model_names():
 
 
 def test_api_key_never_in_repr_logs_or_errors(caplog):
-    caplog.set_level(logging.DEBUG, logger="ddi_ai.llm")
+    caplog.set_level(logging.DEBUG, logger="luim.llm")
     fake = FakeLLM(
         RateLimitError(f"rate limited for key {ANTHROPIC_KEY}"),
         "ok",
@@ -593,7 +593,7 @@ def test_unsupported_param_from_error(exc, expected):
 
 
 def test_rejected_temperature_is_dropped_retried_and_learned(caplog):
-    caplog.set_level(logging.WARNING, logger="ddi_ai.llm")
+    caplog.set_level(logging.WARNING, logger="luim.llm")
     fake = FakeLLM(BadRequestError(TEMPERATURE_MSG), "ok", "again")
     sleep = SleepRecorder()
     client = make_client(fake, sleep=sleep)
@@ -678,7 +678,7 @@ def test_repeated_rejection_does_not_loop():
 
 def test_configured_pricing_overrides_estimates_and_is_known(caplog):
     reset_unpriced_warnings()
-    caplog.set_level(logging.WARNING, logger="ddi_ai.llm")
+    caplog.set_level(logging.WARNING, logger="luim.llm")
     config = make_config(pricing={"mystery-model": {"input_per_mtok": "2", "output_per_mtok": "10"}})
     client = make_client(FakeLLM("hi"), config=config)  # 10 prompt + 5 completion tokens
     response = asyncio.run(client.complete(USER, route=ModelRoute(provider="openai", model="mystery-model")))
@@ -697,7 +697,7 @@ def test_configured_pricing_lookup_prefixed_and_bare():
 
 def test_unpriced_warning_logged_once_per_model(caplog):
     reset_unpriced_warnings()
-    caplog.set_level(logging.WARNING, logger="ddi_ai.llm")
+    caplog.set_level(logging.WARNING, logger="luim.llm")
     client = make_client(FakeLLM("a", "b", "c"))
     for model in ("mystery-model", "mystery-model", "other-mystery"):
         asyncio.run(client.complete(USER, route=ModelRoute(provider="openai", model=model)))
@@ -716,8 +716,8 @@ def test_pricing_config_rejects_negative_rates():
 # ------------------------------------------------- account-level errors
 
 
-from ddi_ai.llm import LLMAccountError, find_account_error  # noqa: E402
-from ddi_ai.llm.client import account_error_from_exception, account_error_kind  # noqa: E402
+from luim.llm import LLMAccountError, find_account_error  # noqa: E402
+from luim.llm.client import account_error_from_exception, account_error_kind  # noqa: E402
 
 ANTHROPIC_BILLING_MSG = (
     'litellm.BadRequestError: AnthropicException - {"type":"error","error":{"type":"invalid_request_error",'

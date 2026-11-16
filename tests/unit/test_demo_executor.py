@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from ddi_ai.demo.executor import (
+from luim.demo.executor import (
     REDACTED,
     CastWriter,
     DemoExecutionError,
@@ -15,8 +15,8 @@ from ddi_ai.demo.executor import (
     redact,
     redact_env,
 )
-from ddi_ai.sandbox.backend import SandboxBackendError
-from ddi_ai.sandbox.models import ExecResult
+from luim.sandbox.backend import SandboxBackendError
+from luim.sandbox.models import ExecResult
 from tests.unit.test_sandbox_manager import T0, Clock, FakeBackend, make_manager, template_spec
 
 

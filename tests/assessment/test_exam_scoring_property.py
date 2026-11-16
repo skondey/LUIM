@@ -21,9 +21,9 @@ from __future__ import annotations
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.assessment.exam import pass_result, score_exam
-from ddi_ai.assessment.models import Option, Question, SourceCitation
-from ddi_ai.assessment.quiz_generator import Answer
+from luim.assessment.exam import pass_result, score_exam
+from luim.assessment.models import Option, Question, SourceCitation
+from luim.assessment.quiz_generator import Answer
 
 PBT_SETTINGS = settings(max_examples=100, deadline=None)
 

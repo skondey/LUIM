@@ -6,8 +6,8 @@ import pytest
 
 np = pytest.importorskip("numpy")
 
-from ddi_ai.voice_engine.preprocessing import AudioBuffer  # noqa: E402
-from ddi_ai.voice_engine.quality import VoiceQualityChecker, detect_artifacts  # noqa: E402
+from luim.voice_engine.preprocessing import AudioBuffer  # noqa: E402
+from luim.voice_engine.quality import VoiceQualityChecker, detect_artifacts  # noqa: E402
 
 SR = 16_000
 

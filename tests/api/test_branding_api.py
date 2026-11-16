@@ -1,9 +1,9 @@
 """Branding API (luim task 4.2; design Part D): example tests and Property 9.
 
 The app is the in-memory auth stack plus the branding router (``tests/api/branding_stack.py``):
-a real :class:`~ddi_ai.branding.service.BrandingService` over an
-:class:`~ddi_ai.branding.store.InMemoryBrandingStore` and a
-:class:`~ddi_ai.storage.files.LocalFileStorage` in ``tmp_path``, the real Access_Gate, the
+a real :class:`~luim.branding.service.BrandingService` over an
+:class:`~luim.branding.store.InMemoryBrandingStore` and a
+:class:`~luim.storage.files.LocalFileStorage` in ``tmp_path``, the real Access_Gate, the
 platform body limits (with the Brand_Asset override), CSRF middleware and default deny.
 
 Requirements: 7.10, 7.11, 20.2, 23.2, 23.4, 23.5, 23.11, 24.1-24.8, 24.10, 33.3, 33.4, 33.5, 33.9.
@@ -27,8 +27,8 @@ from hypothesis import HealthCheck, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 from PIL import Image  # noqa: E402
 
-from ddi_ai.api.routers.auth import AuthRateLimits  # noqa: E402
-from ddi_ai.branding.assets import (  # noqa: E402
+from luim.api.routers.auth import AuthRateLimits  # noqa: E402
+from luim.branding.assets import (  # noqa: E402
     REASON_ANIMATED,
     REASON_CORRUPT,
     REASON_DIMENSIONS,
@@ -36,16 +36,16 @@ from ddi_ai.branding.assets import (  # noqa: E402
     REASON_TOO_LARGE,
     REASON_TRAILING,
 )
-from ddi_ai.branding.resolve import PUBLIC_FIELDS  # noqa: E402
-from ddi_ai.branding.service import (  # noqa: E402
+from luim.branding.resolve import PUBLIC_FIELDS  # noqa: E402
+from luim.branding.service import (  # noqa: E402
     ACTION_ORG_ASSET_UPLOADED,
     ACTION_ORG_CHANGED,
     ACTION_ORG_RESET,
     ACTION_OVERRIDE_ADMIN_RESET,
 )
-from ddi_ai.branding.text import RULE_CONTROL_CHARS, RULE_PLACEHOLDER, RULE_TOO_SHORT  # noqa: E402
-from ddi_ai.branding.validate import RULE_ORG_ONLY_FIELD, RULE_UNKNOWN_FIELD  # noqa: E402
-from ddi_ai.security.csrf import CSRF_ERROR_CODE  # noqa: E402
+from luim.branding.text import RULE_CONTROL_CHARS, RULE_PLACEHOLDER, RULE_TOO_SHORT  # noqa: E402
+from luim.branding.validate import RULE_ORG_ONLY_FIELD, RULE_UNKNOWN_FIELD  # noqa: E402
+from luim.security.csrf import CSRF_ERROR_CODE  # noqa: E402
 from tests.api.branding_stack import BrandingWorld, build_branding_world  # noqa: E402
 from tests.fixtures.branding.images import HAS_WEBP  # noqa: E402
 from tests.fixtures.branding.logos import brand_mark, png_bytes, starfield_logo  # noqa: E402

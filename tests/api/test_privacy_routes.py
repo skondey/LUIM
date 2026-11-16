@@ -28,37 +28,37 @@ pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 from fastapi import Depends, FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from ddi_ai.access.gate import require  # noqa: E402
-from ddi_ai.access.model import Policy  # noqa: E402
-from ddi_ai.access.registry import check_route_policies  # noqa: E402
-from ddi_ai.api.routers import ROUTERS  # noqa: E402
-from ddi_ai.api.routers import legal as legal_routes  # noqa: E402
-from ddi_ai.api.routers import privacy as privacy_routes  # noqa: E402
-from ddi_ai.config.schema import LegalDocument  # noqa: E402
-from ddi_ai.privacy.deletion import (  # noqa: E402
+from luim.access.gate import require  # noqa: E402
+from luim.access.model import Policy  # noqa: E402
+from luim.access.registry import check_route_policies  # noqa: E402
+from luim.api.routers import ROUTERS  # noqa: E402
+from luim.api.routers import legal as legal_routes  # noqa: E402
+from luim.api.routers import privacy as privacy_routes  # noqa: E402
+from luim.config.schema import LegalDocument  # noqa: E402
+from luim.privacy.deletion import (  # noqa: E402
     ACTION_DELETION_REQUESTED,
     DeletionService,
     InMemoryAccountData,
     InMemoryDeletionStore,
 )
-from ddi_ai.privacy.export import (  # noqa: E402
+from luim.privacy.export import (  # noqa: E402
     ACTION_EXPORT_REQUESTED,
     ENVELOPE_CATEGORIES,
     ExportService,
     InMemoryExportDataSource,
     InMemoryExportRequestStore,
 )
-from ddi_ai.privacy.legal import (  # noqa: E402
+from luim.privacy.legal import (  # noqa: E402
     ACTION_COOKIE_CONSENT,
     ACTION_LEGAL_ACCEPTED,
     InMemoryLegalAcceptanceStore,
     LegalService,
 )
-from ddi_ai.privacy.reauth import REAUTH_TTL_SECONDS, InMemoryReauthStore, ReauthChecker, ReauthClaim  # noqa: E402
-from ddi_ai.security.audit import ANONYMOUS_ACTOR  # noqa: E402
-from ddi_ai.security.crypto import Envelope  # noqa: E402
-from ddi_ai.security.egress import PII_CATEGORIES  # noqa: E402
-from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
+from luim.privacy.reauth import REAUTH_TTL_SECONDS, InMemoryReauthStore, ReauthChecker, ReauthClaim  # noqa: E402
+from luim.security.audit import ANONYMOUS_ACTOR  # noqa: E402
+from luim.security.crypto import Envelope  # noqa: E402
+from luim.security.egress import PII_CATEGORIES  # noqa: E402
+from luim.storage.files import LocalFileStorage  # noqa: E402
 from tests.api.auth_stack import KEK, LEGAL, AuthStack, build_auth_app, build_auth_stack  # noqa: E402
 
 BASE_URL = "https://testserver"

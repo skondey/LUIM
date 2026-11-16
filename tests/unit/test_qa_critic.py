@@ -9,7 +9,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from ddi_ai.agents.qa_critic import (
+from luim.agents.qa_critic import (
     QACritic,
     QAReport,
     ReviewItem,
@@ -21,8 +21,8 @@ from ddi_ai.agents.qa_critic import (
     report_keys,
     review_gate,
 )
-from ddi_ai.qa.findings import Finding, GateResult
-from ddi_ai.storage.files import LocalFileStorage
+from luim.qa.findings import Finding, GateResult
+from luim.storage.files import LocalFileStorage
 
 SLUG = "docker"
 
@@ -139,14 +139,14 @@ def test_property_publish_allowed_iff_all_pass_and_approved(gates, approvals):
 def test_gate_blocked_by_cost_cap_records_actionable_message(storage, caplog):
     from decimal import Decimal
 
-    from ddi_ai.llm.errors import BudgetExceededError
+    from luim.llm.errors import BudgetExceededError
 
     def blocked() -> GateResult:
         raise BudgetExceededError(
             "blocked", spent_usd=Decimal("9.94"), estimated_usd=Decimal("0.12"), ceiling_usd=Decimal("10"),
         )
 
-    with caplog.at_level("ERROR", logger="ddi_ai.orchestrator"):
+    with caplog.at_level("ERROR", logger="luim.orchestrator"):
         gate = asyncio.run(QACritic(storage, brand_kit=None)._gate("accuracy", blocked))
     assert not gate.passed
     (finding,) = gate.findings
@@ -154,5 +154,5 @@ def test_gate_blocked_by_cost_cap_records_actionable_message(storage, caplog):
     assert finding.message == (
         "accuracy review stopped: run cost cap reached ($9.94 of $10.00); resume with --cost-cap <higher>"
     )
-    assert any(r.name == "ddi_ai.orchestrator" and r.levelname == "ERROR" and "--cost-cap" in r.getMessage()
+    assert any(r.name == "luim.orchestrator" and r.levelname == "ERROR" and "--cost-cap" in r.getMessage()
                for r in caplog.records)

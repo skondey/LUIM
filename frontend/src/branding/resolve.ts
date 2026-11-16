@@ -1,6 +1,6 @@
 /**
  * Branding resolution (design Part A; Req 21.2-21.8, 21.11, 22.10, 24.1, 24.2, 27.1).
- * Port of `ddi_ai/branding/resolve.py`. Every function is pure: nothing passed in is modified and
+ * Port of `luim/branding/resolve.py`. Every function is pure: nothing passed in is modified and
  * every returned value is a copy.
  *
  * Rules per Branding_Field:

@@ -14,19 +14,19 @@ import re
 
 import pytest
 
-from ddi_ai.agents.assessment_designer import build_practice_exam
-from ddi_ai.agents.research_models import TopicMap
-from ddi_ai.agents.scriptwriter import ConceptPointDraft, NarrationDraft, ScriptDraft
-from ddi_ai.agents.voice_producer import narration_keys
-from ddi_ai.assessment.models import QuestionBank
-from ddi_ai.config.loader import load_config
-from ddi_ai.config.schema import EXECUTE_STAGES
-from ddi_ai.curriculum.engine import CODE_MODALITIES, CurriculumEngine
-from ddi_ai.models.course import Course
-from ddi_ai.orchestrator.agent import OrchestratorAgent, PhaseContext
-from ddi_ai.orchestrator.phases import ExecuteHandler
-from ddi_ai.orchestrator.stages import LAB_STAGES, LABS_OFF_REASON, LessonStageRunner, run_stage_names
-from ddi_ai.storage.files import LocalFileStorage
+from luim.agents.assessment_designer import build_practice_exam
+from luim.agents.research_models import TopicMap
+from luim.agents.scriptwriter import ConceptPointDraft, NarrationDraft, ScriptDraft
+from luim.agents.voice_producer import narration_keys
+from luim.assessment.models import QuestionBank
+from luim.config.loader import load_config
+from luim.config.schema import EXECUTE_STAGES
+from luim.curriculum.engine import CODE_MODALITIES, CurriculumEngine
+from luim.models.course import Course
+from luim.orchestrator.agent import OrchestratorAgent, PhaseContext
+from luim.orchestrator.phases import ExecuteHandler
+from luim.orchestrator.stages import LAB_STAGES, LABS_OFF_REASON, LessonStageRunner, run_stage_names
+from luim.storage.files import LocalFileStorage
 from tests.unit.test_assessment_designer import make_designer, outcomes_in
 from tests.unit.test_scriptwriter import make_map, make_writer
 

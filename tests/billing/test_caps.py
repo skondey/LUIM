@@ -1,4 +1,4 @@
-"""Unit tests for ddi_ai.billing.caps (Req 11.6, 11.11, 27.2, 27.3, 28.6, 28.7)."""
+"""Unit tests for luim.billing.caps (Req 11.6, 11.11, 27.2, 27.3, 28.6, 28.7)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 
-from ddi_ai.billing.caps import (
+from luim.billing.caps import (
     CapLimits,
     CapRefused,
     CapService,

@@ -93,6 +93,17 @@
     {"path": "tests/fixtures/legacy/celery_message.json", "text": "ddi_ai.scripts.generate_lesson_script", "kind": "legacy_fixture", "reason": "queued Celery message written by the pre-rename code, Req 34.12 and design I.7"},
     {"path": "tests/fixtures/legacy/celery_task_names.json", "text": "ddi_ai.scripts.generate_lesson_script", "kind": "legacy_fixture", "reason": "Celery task names registered by the pre-rename code, Req 34.12 and design I.7"},
     {"path": "tests/fixtures/legacy/jwt.json", "text": "\"issuer\": \"ddi-ai\"", "kind": "legacy_fixture", "reason": "JWT issuer of the pre-rename code, Req 34.19 and Internal_Identifier 3"},
-    {"path": "tests/fixtures/legacy/llm_cache.json", "text": "\"schema\": \"ddi_ai.agents.research_models.TopicMapDraft\"", "kind": "legacy_fixture", "reason": "schema path in the pre-rename LLM cache key, Req 34.14 and design I.7"}
+    {"path": "tests/fixtures/legacy/llm_cache.json", "text": "\"schema\": \"ddi_ai.agents.research_models.TopicMapDraft\"", "kind": "legacy_fixture", "reason": "schema path in the pre-rename LLM cache key, Req 34.14 and design I.7"},
+    {"path": "DEPLOYMENT_GUIDE.md", "text": "Upgrading from the ddi-ai names", "kind": "legacy_alias", "reason": "upgrade guide heading describes the old names; the CHANGELOG link anchor depends on it"},
+    {"path": "DEPLOYMENT_GUIDE.md", "text": "`ddi-ai-api`", "kind": "legacy_alias", "reason": "upgrade note names the old Grafana dashboard uid"},
+    {"path": "DEPLOYMENT_GUIDE.md", "text": "/d/ddi-ai-api/", "kind": "legacy_alias", "reason": "upgrade note names the old Grafana dashboard URL"},
+    {"path": "DEPLOYMENT_GUIDE.md", "text": "`ddi_ai.access.audit`", "kind": "stable_legacy_name", "reason": "audit logger name keeps its value after the rename"},
+    {"path": "DEPLOYMENT_GUIDE.md", "text": "`ddi_ai` import paths", "kind": "legacy_alias", "reason": "upgrade note describes the old import paths"},
+    {"path": "DEPLOYMENT_GUIDE.md", "text": "`python -m ddi_ai`", "kind": "legacy_alias", "reason": "upgrade note names the old module entry point"},
+    {"path": "DEPLOYMENT_GUIDE.md", "text": "`python -m ddi_ai.<module>`", "kind": "legacy_alias", "reason": "previous-name column of the upgrade table"},
+    {"path": "DEPLOYMENT_GUIDE.md", "text": "`celery -A ddi_ai.workers.celery_app ...`", "kind": "legacy_alias", "reason": "previous-name column of the upgrade table"},
+    {"path": "DEPLOYMENT_GUIDE.md", "text": "`from ddi_ai.<module> import ...`", "kind": "legacy_alias", "reason": "previous-name column of the upgrade table"},
+    {"path": "DEPLOYMENT_GUIDE.md", "text": "Replace `ddi_ai` module paths", "kind": "legacy_alias", "reason": "upgrade step describes the old module paths"},
+    {"path": "LOCAL_SETUP.md", "text": "ddi-ai-autonomous-course-creator", "kind": "stable_legacy_name", "reason": "link to the spec folder, which keeps its name"}
   ]
 }

@@ -29,7 +29,7 @@ from datetime import UTC, datetime, timedelta
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.privacy.retention import (
+from luim.privacy.retention import (
     ACTION_RETENTION_COMPLETED,
     ACTION_RETENTION_STARTED,
     CATEGORY_ASSISTANT_CONVERSATIONS,
@@ -47,7 +47,7 @@ from ddi_ai.privacy.retention import (
     hours,
     run_retention,
 )
-from ddi_ai.security.audit import AuditEntry, InMemoryAuditStore
+from luim.security.audit import AuditEntry, InMemoryAuditStore
 
 T0 = datetime(2026, 3, 2, 9, 0, tzinfo=UTC)
 HOUR_S = 3600

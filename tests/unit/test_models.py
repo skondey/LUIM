@@ -12,11 +12,11 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from ddi_ai.db import tables
-from ddi_ai.models import course as course_mod
-from ddi_ai.models import run as run_mod
-from ddi_ai.models import voice as voice_mod
-from ddi_ai.models.course import (
+from luim.db import tables
+from luim.models import course as course_mod
+from luim.models import run as run_mod
+from luim.models import voice as voice_mod
+from luim.models.course import (
     Capstone,
     Course,
     LearningOutcome,
@@ -28,8 +28,8 @@ from ddi_ai.models.course import (
     Season,
     Thumbnail,
 )
-from ddi_ai.models.run import Checkpoint, GenerationRun, LogEntry
-from ddi_ai.models.voice import ConsentRecord, ConsentScope, LiveVerification, VoiceProfile
+from luim.models.run import Checkpoint, GenerationRun, LogEntry
+from luim.models.voice import ConsentRecord, ConsentScope, LiveVerification, VoiceProfile
 
 T0 = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 
@@ -221,7 +221,7 @@ def test_unknown_field_rejected():
 
 
 def test_demo_plan_rules():
-    from ddi_ai.models.course import DemoPlan
+    from luim.models.course import DemoPlan
 
     assert DemoPlan().kind == "none"
     with pytest.raises(ValidationError, match="requires_sandbox_execution"):
@@ -237,7 +237,7 @@ def test_demo_plan_rules():
 
 
 def test_practice_plan_rules():
-    from ddi_ai.models.course import PracticePlan
+    from luim.models.course import PracticePlan
 
     assert PracticePlan().modality == "quiz_only"
     PracticePlan(modality="none")
@@ -251,7 +251,7 @@ def test_practice_plan_rules():
 
 
 def test_practical_lesson_needs_hands_on_practice():
-    from ddi_ai.models.course import PracticePlan
+    from luim.models.course import PracticePlan
 
     with pytest.raises(ValidationError, match="hands-on practice"):
         Lesson(id="s01e01", title="x", duration_minutes=5, practical=True, practice=PracticePlan(modality="quiz_only"))

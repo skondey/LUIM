@@ -21,8 +21,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.visuals.renderer import step_states
-from ddi_ai.visuals.spec.model import (
+from luim.visuals.renderer import step_states
+from luim.visuals.spec.model import (
     STEP_ACTIONS,
     BuildStep,
     Category,

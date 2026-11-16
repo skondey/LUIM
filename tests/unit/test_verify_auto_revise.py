@@ -10,18 +10,18 @@ from decimal import Decimal
 
 import pytest
 
-from ddi_ai.agents.qa_critic import QAReport, blocking_reasons, report_keys, write_report
-from ddi_ai.agents.scriptwriter import LessonScriptDocument
-from ddi_ai.orchestrator.phases import (
+from luim.agents.qa_critic import QAReport, blocking_reasons, report_keys, write_report
+from luim.agents.scriptwriter import LessonScriptDocument
+from luim.orchestrator.phases import (
     VerifyHandler,
     VoiceHandler,
     live_media_factory,
     script_revision_key,
 )
-from ddi_ai.orchestrator.stages import LessonStageRunner
-from ddi_ai.qa.accuracy import load_scripts
-from ddi_ai.qa.findings import Finding, GateResult
-from ddi_ai.storage.files import LocalFileStorage
+from luim.orchestrator.stages import LessonStageRunner
+from luim.qa.accuracy import load_scripts
+from luim.qa.findings import Finding, GateResult
+from luim.storage.files import LocalFileStorage
 from tests.unit.test_execute_stages import SLUG, make_course, make_ctx, recorder
 from tests.unit.test_scriptwriter import make_writer
 from tests.unit.test_scriptwriter_revise import FIXED_2, ORIGINAL_2, make_doc, reply, section

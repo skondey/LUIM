@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# DDI-Ai backup (task 33.3): Postgres custom-format dump + storage tarball.
+# Luim backup (task 33.3): Postgres custom-format dump + storage tarball.
 #
 #   scripts/backup.sh                      # run from the repo root on the VPS
-#   cron: 15 3 * * * cd /opt/ddi-ai && scripts/backup.sh >> /var/log/ddi-ai-backup.log 2>&1
+#   cron: 15 3 * * * cd /opt/luim && scripts/backup.sh >> /var/log/ddi-ai-backup.log 2>&1
 #
 # Settings (env or .env.production): BACKUP_DIR (./backups), BACKUP_RETENTION_DAYS (14),
 # RCLONE_REMOTE (optional, e.g. b2:ddi-ai-backups -> off-site copy via rclone).

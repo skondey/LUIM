@@ -10,7 +10,7 @@ import uuid
 
 import pytest
 
-from ddi_ai.accounts.role_migration import VALID_ROLES, migrate_role, migrate_roles
+from luim.accounts.role_migration import VALID_ROLES, migrate_role, migrate_roles
 
 
 def _row(role: object, **extra: object) -> dict[str, object]:
@@ -18,7 +18,7 @@ def _row(role: object, **extra: object) -> dict[str, object]:
 
 
 def test_valid_roles_match_db_check_constraint():
-    from ddi_ai.db.tables import USER_ROLES
+    from luim.db.tables import USER_ROLES
 
     assert VALID_ROLES == frozenset(USER_ROLES)
 

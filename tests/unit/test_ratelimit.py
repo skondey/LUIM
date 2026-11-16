@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from ddi_ai.security.ratelimit import (
+from luim.security.ratelimit import (
     InMemoryRateLimiter,
     RedisRateLimiter,
     next_utc_midnight,

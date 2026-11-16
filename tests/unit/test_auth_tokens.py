@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from ddi_ai.accounts.tokens import (
+from luim.accounts.tokens import (
     LINK_INVALID,
     AuthTokens,
     AuthTokenStore,
@@ -17,7 +17,7 @@ from ddi_ai.accounts.tokens import (
     SqlAuthTokenStore,
     hash_token,
 )
-from ddi_ai.config.schema import AuthSection
+from luim.config.schema import AuthSection
 
 T0 = datetime(2025, 1, 1, 12, 0, tzinfo=UTC)
 

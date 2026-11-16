@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from ddi_ai.branding import assets
-from ddi_ai.branding.assets import (
+from luim.branding import assets
+from luim.branding.assets import (
     REASON_CORRUPT,
     REASON_DIMENSIONS,
     REASON_FORMAT,
@@ -26,7 +26,7 @@ from ddi_ai.branding.assets import (
     inspect_default_logo_gif,
     sanitise,
 )
-from ddi_ai.branding.defaults import DefaultBrandingError, load_default_branding
+from luim.branding.defaults import DefaultBrandingError, load_default_branding
 from tests.fixtures.branding.default_tree import document_for_tests, write_default_branding_tree
 from tests.fixtures.branding.logos import png_bytes, starfield_logo
 

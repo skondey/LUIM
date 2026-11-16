@@ -13,11 +13,11 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from ddi_ai.branding import defaults
-from ddi_ai.branding.assets import logo_facts
-from ddi_ai.branding.check_images import EXIT_FAILED, EXIT_OK, EXIT_UNREADABLE, run
-from ddi_ai.branding.defaults import DefaultBrandingError, load_configured_default_branding, load_default_branding
-from ddi_ai.config.schema import BrandingSection
+from luim.branding import defaults
+from luim.branding.assets import logo_facts
+from luim.branding.check_images import EXIT_FAILED, EXIT_OK, EXIT_UNREADABLE, run
+from luim.branding.defaults import DefaultBrandingError, load_configured_default_branding, load_default_branding
+from luim.config.schema import BrandingSection
 from tests.fixtures.branding.default_tree import (
     document_for_tests,
     write_default_branding_tree,

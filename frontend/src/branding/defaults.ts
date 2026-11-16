@@ -1,6 +1,6 @@
 /**
  * Default_Branding for the browser (design Part A; Req 3.1, 3.3, 3.5). Port of the field and
- * Contrast_Check steps of `ddi_ai/branding/defaults.py`.
+ * Contrast_Check steps of `luim/branding/defaults.py`.
  *
  * The bundled `config/branding/default.json` gives the first frame before any API call. This
  * module checks it with the same rules as the server:
@@ -10,7 +10,7 @@
  * - the Contrast_Check on the Theme_Tokens and topic tints.
  *
  * Image files (existence, size, decoding, dimensions, frames, trailing data) are server checks
- * (`ddi_ai/branding/check_images.py`). This module checks the image reference shape and path rules
+ * (`luim/branding/check_images.py`). This module checks the image reference shape and path rules
  * only.
  *
  * The Allowed_Font_List is passed in by the caller, because the font manifest is read from

@@ -1,10 +1,10 @@
-"""Unit tests for the fingerprint records behind resume reuse (ddi_ai.cache.reuse)."""
+"""Unit tests for the fingerprint records behind resume reuse (luim.cache.reuse)."""
 
 from __future__ import annotations
 
-from ddi_ai.cache.reuse import fingerprint, record_key, remember, reusable_outputs, reuse_line
-from ddi_ai.config.loader import load_config
-from ddi_ai.storage.files import LocalFileStorage
+from luim.cache.reuse import fingerprint, record_key, remember, reusable_outputs, reuse_line
+from luim.config.loader import load_config
+from luim.storage.files import LocalFileStorage
 
 
 def test_fingerprint_ignores_timestamps_but_not_content() -> None:

@@ -15,9 +15,9 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.branding import fonts
-from ddi_ai.branding.fonts import FontManifestError, MissingFontError
-from ddi_ai.config.loader import load_config
+from luim.branding import fonts
+from luim.branding.fonts import FontManifestError, MissingFontError
+from luim.config.loader import load_config
 
 REPO = Path(__file__).resolve().parents[2]
 

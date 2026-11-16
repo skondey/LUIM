@@ -32,21 +32,21 @@ from typing import Any
 import pytest
 from PIL import Image, ImageColor, ImageDraw, ImageStat
 
-from ddi_ai.agents.scriptwriter import LessonScriptDocument, script_keys
-from ddi_ai.agents.thumbnail_designer import FORMATS, RenderedThumbnail, compose_thumbnail
-from ddi_ai.agents.video_producer import VideoProducer
-from ddi_ai.agents.voice_producer import VoiceProducer
-from ddi_ai.brand.kit import BrandKit, SubjectTheme, contrast_ratio
-from ddi_ai.branding.assets import first_frame
-from ddi_ai.branding.defaults import DefaultBranding, load_default_branding
-from ddi_ai.branding.render import default_render_snapshot, fontset_for, kit_for_run
-from ddi_ai.branding.store import InMemoryBrandingStore
-from ddi_ai.config.schema import VideoSection
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.video_pipeline.slides import FONTS_DIR, MARGIN, WIDTH, SlideRender
-from ddi_ai.voice_engine.providers.base import StockVoice
-from ddi_ai.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID, FakeVoiceProvider
+from luim.agents.scriptwriter import LessonScriptDocument, script_keys
+from luim.agents.thumbnail_designer import FORMATS, RenderedThumbnail, compose_thumbnail
+from luim.agents.video_producer import VideoProducer
+from luim.agents.voice_producer import VoiceProducer
+from luim.brand.kit import BrandKit, SubjectTheme, contrast_ratio
+from luim.branding.assets import first_frame
+from luim.branding.defaults import DefaultBranding, load_default_branding
+from luim.branding.render import default_render_snapshot, fontset_for, kit_for_run
+from luim.branding.store import InMemoryBrandingStore
+from luim.config.schema import VideoSection
+from luim.models.run import GenerationRun
+from luim.storage.files import LocalFileStorage
+from luim.video_pipeline.slides import FONTS_DIR, MARGIN, WIDTH, SlideRender
+from luim.voice_engine.providers.base import StockVoice
+from luim.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID, FakeVoiceProvider
 from tests.fixtures.branding.logos import png_bytes, transparent_logo
 from tests.fixtures.branding.render_runs import (
     OWNER_ID,
@@ -82,7 +82,7 @@ def _bright_logo_png() -> bytes:
 
 USER_LOGO = _bright_logo_png()  # a third synthetic Logo for the user's override
 
-# Logo boxes of the slide templates (ddi_ai.video_pipeline.slides: render_title_card, render_outro).
+# Logo boxes of the slide templates (luim.video_pipeline.slides: render_title_card, render_outro).
 TITLE_LOGO_BOX = (WIDTH - MARGIN - 420, 70, WIDTH - MARGIN, 210)
 OUTRO_LOGO_BOX = (WIDTH // 2 - 360, 150, WIDTH // 2 + 360, 470)
 LOGO_HALO = 24  # the plate pads the Logo by 16 px; the hashed region is the box plus this halo

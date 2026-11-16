@@ -1,5 +1,5 @@
 /**
- * Logo plate rule (design Part C; Req 26.8, 27.6). Port of `ddi_ai/branding/plate.py`.
+ * Logo plate rule (design Part C; Req 26.8, 27.6). Port of `luim/branding/plate.py`.
  *
  * ```text
  * logo_plate(rep, surface, candidates) =

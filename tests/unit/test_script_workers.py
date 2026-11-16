@@ -13,17 +13,17 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.agents.research_models import TopicMap
-from ddi_ai.agents.scriptwriter import LessonScriptDocument, ScriptDraft, NarrationDraft, ConceptPointDraft, SampleDraft
-from ddi_ai.config.loader import load_config
-from ddi_ai.curriculum.engine import CurriculumEngine
-from ddi_ai.llm import LLMClient
-from ddi_ai.llm.usage import UsageTracker
-from ddi_ai.orchestrator.agent import OrchestratorAgent, PhaseContext
-from ddi_ai.orchestrator.phases import CurriculumSpecHandler, ScriptHandler, script_task_id
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.workers.celery_app import TASK_NAME, make_celery_app, set_llm_factory
-from ddi_ai.workers.scripts import (
+from luim.agents.research_models import TopicMap
+from luim.agents.scriptwriter import LessonScriptDocument, ScriptDraft, NarrationDraft, ConceptPointDraft, SampleDraft
+from luim.config.loader import load_config
+from luim.curriculum.engine import CurriculumEngine
+from luim.llm import LLMClient
+from luim.llm.usage import UsageTracker
+from luim.orchestrator.agent import OrchestratorAgent, PhaseContext
+from luim.orchestrator.phases import CurriculumSpecHandler, ScriptHandler, script_task_id
+from luim.storage.files import LocalFileStorage
+from luim.workers.celery_app import TASK_NAME, make_celery_app, set_llm_factory
+from luim.workers.scripts import (
     CeleryScriptExecutor,
     LocalScriptExecutor,
     ScriptDispatcher,
@@ -253,7 +253,7 @@ def test_select_executor_falls_back_to_local_when_redis_is_down() -> None:
     assert notes and "Redis broker unreachable" in notes[0]
 
     strict = make_config(scripts={"executor": "celery", "fallback_to_local": False}, redis={"url": "redis://127.0.0.1:1/0"})
-    from ddi_ai.workers.scripts import ExecutorUnavailableError
+    from luim.workers.scripts import ExecutorUnavailableError
 
     with pytest.raises(ExecutorUnavailableError):
         select_executor(strict, celery_app=app)

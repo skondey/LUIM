@@ -1,6 +1,6 @@
 # Self-hosted voice: XTTS-v2
 
-`ddi_ai/voice_engine/providers/xtts.py` (`XTTSProvider`, registry name `xtts`) talks to a
+`luim/voice_engine/providers/xtts.py` (`XTTSProvider`, registry name `xtts`) talks to a
 self-hosted XTTS-v2 HTTP server. It is the no-API-cost alternative to ElevenLabs (Req 9.3, 9.4).
 
 ## Run the server
@@ -16,7 +16,7 @@ docker compose -f docker-compose.xtts.yml up -d
 - The server has no authentication. The compose file binds it to `127.0.0.1:8020`. Do not expose
   it publicly; put it behind an authenticating proxy if it must be reachable from other hosts.
 
-## Configure DDI-Ai
+## Configure Luim
 
 ```yaml
 voice:
@@ -54,5 +54,5 @@ Any implementation must check consent first, exactly like `clone_voice`.
 
 ## Quality check
 
-Compare against ElevenLabs with the voice quality checker (`ddi_ai/voice_engine/quality.py`):
+Compare against ElevenLabs with the voice quality checker (`luim/voice_engine/quality.py`):
 speaker similarity and WER on the same script. This has not been measured for this setup yet.

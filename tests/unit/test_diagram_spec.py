@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from ddi_ai.visuals.spec import (
+from luim.visuals.spec import (
     ARROWS,
     VISUAL_TYPES,
     BuildStep,

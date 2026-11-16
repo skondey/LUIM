@@ -10,7 +10,7 @@ pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API 
 
 from fastapi import HTTPException  # noqa: E402
 
-from ddi_ai.api.routers.courses import is_restricted_asset, media_type_for, safe_asset_path  # noqa: E402
+from luim.api.routers.courses import is_restricted_asset, media_type_for, safe_asset_path  # noqa: E402
 from tests.unit.api_helpers import build_env  # noqa: E402
 
 SLUG = "intro-python"

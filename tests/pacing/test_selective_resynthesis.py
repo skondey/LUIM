@@ -12,9 +12,9 @@ from decimal import Decimal
 
 import pytest
 
-from ddi_ai.agents.scriptwriter import LessonScriptDocument, ScriptSection
-from ddi_ai.agents.voice_producer import VoiceProducer, narration_is_current, narration_keys
-from ddi_ai.cache.reuse import (
+from luim.agents.scriptwriter import LessonScriptDocument, ScriptSection
+from luim.agents.voice_producer import VoiceProducer, narration_is_current, narration_keys
+from luim.cache.reuse import (
     CreditCapExceeded,
     NarratedSection,
     check_credit_cap,
@@ -24,11 +24,11 @@ from ddi_ai.cache.reuse import (
     plan_resynthesis,
     select_resynthesis,
 )
-from ddi_ai.config.schema import PacingSection
-from ddi_ai.pacing.profile import resolve_pace
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.voice_engine.providers.base import StockVoice
-from ddi_ai.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID, FakeVoiceProvider
+from luim.config.schema import PacingSection
+from luim.pacing.profile import resolve_pace
+from luim.storage.files import LocalFileStorage
+from luim.voice_engine.providers.base import StockVoice
+from luim.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID, FakeVoiceProvider
 
 SLUG = "docker"
 SLOW = resolve_pace(PacingSection(profile="slow"))

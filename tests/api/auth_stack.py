@@ -23,22 +23,22 @@ from urllib.parse import unquote
 
 from fastapi import FastAPI
 
-from ddi_ai.access.gate import AccessDenied, AccountState, Gate, SessionState, access_denied_handler
-from ddi_ai.access.model import ALL_ROLES
-from ddi_ai.accounts.jwt_keys import JwtKeyring
-from ddi_ai.accounts.lockout import InMemoryLockout
-from ddi_ai.accounts.mailer import FakeMailer
-from ddi_ai.accounts.mfa import Argon2Hasher, InMemoryMfaChallengeStore, InMemoryMfaStore, MfaService
-from ddi_ai.accounts.service import Account, AuthService, InMemoryAccountStore, LegalVersions
-from ddi_ai.accounts.sessions import InMemorySessionStore, SessionManager
-from ddi_ai.accounts.tokens import AuthTokens, InMemoryAuthTokenStore
-from ddi_ai.api.routers import auth as auth_routes
-from ddi_ai.api.routers import me as me_routes
-from ddi_ai.security.audit import InMemoryAuditStore
-from ddi_ai.security.crypto import Envelope, aad, blind_index, normalise_email
-from ddi_ai.security.errors import install_error_handlers
-from ddi_ai.security.ratelimit import InMemoryRateLimiter
-from ddi_ai.workers.auth_mail import AuthMailJobs, InlineMailQueue
+from luim.access.gate import AccessDenied, AccountState, Gate, SessionState, access_denied_handler
+from luim.access.model import ALL_ROLES
+from luim.accounts.jwt_keys import JwtKeyring
+from luim.accounts.lockout import InMemoryLockout
+from luim.accounts.mailer import FakeMailer
+from luim.accounts.mfa import Argon2Hasher, InMemoryMfaChallengeStore, InMemoryMfaStore, MfaService
+from luim.accounts.service import Account, AuthService, InMemoryAccountStore, LegalVersions
+from luim.accounts.sessions import InMemorySessionStore, SessionManager
+from luim.accounts.tokens import AuthTokens, InMemoryAuthTokenStore
+from luim.api.routers import auth as auth_routes
+from luim.api.routers import me as me_routes
+from luim.security.audit import InMemoryAuditStore
+from luim.security.crypto import Envelope, aad, blind_index, normalise_email
+from luim.security.errors import install_error_handlers
+from luim.security.ratelimit import InMemoryRateLimiter
+from luim.workers.auth_mail import AuthMailJobs, InlineMailQueue
 
 KEK = "k" * 32
 INDEX_KEY = "i" * 32
@@ -198,7 +198,7 @@ def build_auth_stack(
         clock=clock.ts,
     )
     mailer = FakeMailer()
-    jobs = AuthMailJobs(accounts, tokens, mailer, envelope, base_url=BASE_URL, app_name="DDI-Ai")
+    jobs = AuthMailJobs(accounts, tokens, mailer, envelope, base_url=BASE_URL, app_name="Acme Learning")
     service = AuthService(
         accounts,
         hasher=hasher,

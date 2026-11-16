@@ -15,8 +15,8 @@ from collections import Counter
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.agents.scriptwriter import LessonScriptDocument, ScriptSection
-from ddi_ai.visuals.beats import delimit, narrated_sentences, validate
+from luim.agents.scriptwriter import LessonScriptDocument, ScriptSection
+from luim.visuals.beats import delimit, narrated_sentences, validate
 
 # --- strategies ---------------------------------------------------------------------------
 

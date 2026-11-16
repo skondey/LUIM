@@ -2,9 +2,9 @@
 
 import pytest
 
-from ddi_ai.db.session import to_sqlalchemy_url
+from luim.db.session import to_sqlalchemy_url
 
-DSN_TAIL = "user:secret@localhost:15432/ddi_ai"
+DSN_TAIL = "user:secret@localhost:15432/luim"
 
 
 @pytest.mark.parametrize("scheme", ["postgresql", "postgres", "POSTGRESQL"])

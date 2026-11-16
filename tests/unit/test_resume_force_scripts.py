@@ -5,9 +5,9 @@ In-memory store, placeholder phases: no Redis, database or LLM.
 
 from __future__ import annotations
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.orchestrator.agent import OrchestratorAgent, main
-from ddi_ai.orchestrator.state_manager import InMemoryStateManager
+from luim.config.loader import load_config
+from luim.orchestrator.agent import OrchestratorAgent, main
+from luim.orchestrator.state_manager import InMemoryStateManager
 
 MESSAGE = "scripts will be regenerated (force_scripts)"
 

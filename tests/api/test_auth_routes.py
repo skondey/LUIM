@@ -19,9 +19,9 @@ pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from ddi_ai.accounts.service import REGISTER_ACCEPTED  # noqa: E402
-from ddi_ai.api.routers.auth import REFRESH_COOKIE, AuthRateLimits, address_limit_key  # noqa: E402
-from ddi_ai.security.csrf import CSRF_COOKIE  # noqa: E402
+from luim.accounts.service import REGISTER_ACCEPTED  # noqa: E402
+from luim.api.routers.auth import REFRESH_COOKIE, AuthRateLimits, address_limit_key  # noqa: E402
+from luim.security.csrf import CSRF_COOKIE  # noqa: E402
 from tests.api.auth_stack import INDEX_KEY, LEGAL, PASSWORD, AuthStack, build_auth_app, build_auth_stack  # noqa: E402
 
 BASE_URL = "https://testserver"

@@ -1,7 +1,7 @@
 """``GET/PUT /api/me/preferences`` (paid-access task 16.15): playback speed per account.
 
 Over the in-memory Auth_Service stack (``tests/api/auth_stack.py``) with an
-:class:`~ddi_ai.accounts.preferences.InMemoryPreferenceStore` on
+:class:`~luim.accounts.preferences.InMemoryPreferenceStore` on
 ``app.state.preference_store``.
 
 Requirements: 4.1, 4.3, 4.5, 4.6, 4.7.
@@ -17,8 +17,8 @@ pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from ddi_ai.accounts.preferences import InMemoryPreferenceStore, Preferences  # noqa: E402
-from ddi_ai.api.routers.me import PREFERENCE_STORE_STATE_ATTR  # noqa: E402
+from luim.accounts.preferences import InMemoryPreferenceStore, Preferences  # noqa: E402
+from luim.api.routers.me import PREFERENCE_STORE_STATE_ATTR  # noqa: E402
 from tests.api.auth_stack import PASSWORD, AuthStack, build_auth_app, build_auth_stack  # noqa: E402
 
 BASE_URL = "https://testserver"

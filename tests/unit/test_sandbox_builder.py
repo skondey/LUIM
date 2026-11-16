@@ -6,20 +6,20 @@ import json
 
 import pytest
 
-from ddi_ai.agents.sandbox_builder import (
+from luim.agents.sandbox_builder import (
     FALLBACK_NOTE,
     SandboxBuilder,
     infer_environment,
     sandbox_spec_key,
     script_samples,
 )
-from ddi_ai.config.loader import load_config
-from ddi_ai.config.schema import SandboxSection
-from ddi_ai.llm import LLMAccountError, LLMClient
-from ddi_ai.models.course import Lesson, PracticePlan
-from ddi_ai.models.practice import PRACTICE_MODALITIES
-from ddi_ai.sandbox.models import ENVIRONMENTS, SandboxSpec
-from ddi_ai.storage.files import LocalFileStorage
+from luim.config.loader import load_config
+from luim.config.schema import SandboxSection
+from luim.llm import LLMAccountError, LLMClient
+from luim.models.course import Lesson, PracticePlan
+from luim.models.practice import PRACTICE_MODALITIES
+from luim.sandbox.models import ENVIRONMENTS, SandboxSpec
+from luim.storage.files import LocalFileStorage
 
 KEYS_ENV = {"ANTHROPIC_API_KEY": "sk-ant-test-0123456789abcdef", "OPENAI_API_KEY": "sk-openai-test-0123456789abcdef"}
 BUILDABLE = {"terminal_sandbox", "code_sandbox", "spreadsheet_task", "document_task"}

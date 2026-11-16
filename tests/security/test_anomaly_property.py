@@ -27,7 +27,7 @@ from datetime import UTC, datetime, timedelta
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.security.anomaly import (
+from luim.security.anomaly import (
     COUNTED_KINDS,
     DATA_EXPORTS_PLATFORM,
     FAILED_SIGNINS_ACCOUNT,

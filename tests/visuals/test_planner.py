@@ -6,12 +6,12 @@ import json
 
 import pytest
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.llm import LLMClient
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.video_pipeline.captions import split_sentences
-from ddi_ai.visuals.beats import Beat
-from ddi_ai.visuals.planner import (
+from luim.config.loader import load_config
+from luim.llm import LLMClient
+from luim.storage.files import LocalFileStorage
+from luim.video_pipeline.captions import split_sentences
+from luim.visuals.beats import Beat
+from luim.visuals.planner import (
     MAX_REASON_CHARS,
     BeatVisual,
     RecordedDemo,
@@ -22,7 +22,7 @@ from ddi_ai.visuals.planner import (
     match_demo,
     one_sentence,
 )
-from ddi_ai.visuals.spec import parse
+from luim.visuals.spec import parse
 
 BEATS = [
     Beat(id="s1.b1", section_id="s1", sentences=(0,), text="Run docker ps to list the running containers."),
@@ -98,7 +98,7 @@ def make_planner(*replies: str, storage=None) -> tuple[VisualPlanner, ScriptedLL
     cfg = load_config("test", env={"ANTHROPIC_API_KEY": "sk-ant-test-0123456789abcdef"})
     fake = ScriptedLLM(*replies)
     llm = LLMClient(cfg, fake, sleep=_no_sleep)
-    return VisualPlanner(llm, storage, brand_kit_sha256="kit-sha", brand_facts=("Desert Diamond",)), fake, llm
+    return VisualPlanner(llm, storage, brand_kit_sha256="kit-sha", brand_facts=("Acme Learning",)), fake, llm
 
 
 async def run(planner, demos=(DEMO_OK,), slug="docker"):

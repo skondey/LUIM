@@ -1,8 +1,8 @@
 """Admin_Console API routes (paid-access task 11.7): example tests over the in-memory stack.
 
 The app is the auth stack of ``tests/api/auth_stack.py`` plus the Admin router,
-with a real :class:`~ddi_ai.admin.service.AdminService` over an
-:class:`~ddi_ai.admin.service.InMemoryAdminStore` that shares the stack's
+with a real :class:`~luim.admin.service.AdminService` over an
+:class:`~luim.admin.service.InMemoryAdminStore` that shares the stack's
 accounts and hash-chained Audit_Log. Admin access tokens come from real
 Sessions (``SessionManager.create``) of accounts with MFA enabled, as the
 Access_Gate requires for Admins.
@@ -26,17 +26,17 @@ pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from ddi_ai.admin.service import (  # noqa: E402
+from luim.admin.service import (  # noqa: E402
     ACTION_CREDIT_ADJUST,
     ACTION_EMAIL_REVEAL,
     AdminService,
     CapLimitsCache,
     InMemoryAdminStore,
 )
-from ddi_ai.api.routers import admin as admin_routes  # noqa: E402
-from ddi_ai.billing.caps import CapLimits  # noqa: E402
-from ddi_ai.privacy.reauth import REAUTH_TTL_SECONDS, InMemoryReauthStore, ReauthChecker, ReauthClaim  # noqa: E402
-from ddi_ai.security.audit import AuditRecord  # noqa: E402
+from luim.api.routers import admin as admin_routes  # noqa: E402
+from luim.billing.caps import CapLimits  # noqa: E402
+from luim.privacy.reauth import REAUTH_TTL_SECONDS, InMemoryReauthStore, ReauthChecker, ReauthClaim  # noqa: E402
+from luim.security.audit import AuditRecord  # noqa: E402
 from tests.api.auth_stack import BASE_URL, INDEX_KEY, AuthStack, build_auth_app, build_auth_stack  # noqa: E402
 
 ADMIN_EMAIL = "root@example.com"

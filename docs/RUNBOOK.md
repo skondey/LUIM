@@ -1,6 +1,6 @@
 # Runbook
 
-All commands from `/opt/ddi-ai` with:
+All commands from `/opt/luim` with:
 
 ```bash
 alias dc='docker compose --env-file .env.production -f docker-compose.prod.yml'

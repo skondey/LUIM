@@ -6,7 +6,7 @@
 # Note: the Google Fonts repo ships *variable* fonts, not static Regular/Bold
 # files. They are saved under bracket-free local names (`<Family>-VariableFont.ttf`,
 # `<Family>-Italic-VariableFont.ttf`), the names listed in assets/fonts/fonts.json.
-# ddi_ai/video_pipeline/slides.py looks fonts up by glob (`Fraunces*.ttf`,
+# luim/video_pipeline/slides.py looks fonts up by glob (`Fraunces*.ttf`,
 # `Inter*.ttf`, also `.otf`; non-italic files preferred), so these variable
 # files are picked up as-is; Pillow renders their default instance.
 

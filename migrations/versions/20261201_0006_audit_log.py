@@ -41,7 +41,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 # Frozen here (not imported) so this revision never changes; equals
-# ddi_ai.db.tables.AUDIT_GENESIS_HASH.
+# luim.db.tables.AUDIT_GENESIS_HASH.
 _GENESIS_HASH = hashlib.sha256(b'ddi-ai-audit-genesis').hexdigest()
 
 _AUDIT_LOG_GUARD = """

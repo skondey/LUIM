@@ -15,9 +15,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from ddi_ai.access.model import ADMIN, LEARNER, Entitlement, Scope, Subject
-from ddi_ai.access.registry import route_table
-from ddi_ai.access.signed_urls import (
+from luim.access.model import ADMIN, LEARNER, Entitlement, Scope, Subject
+from luim.access.registry import route_table
+from luim.access.signed_urls import (
     LINK_INVALID,
     MediaPathError,
     MediaSigner,
@@ -25,8 +25,8 @@ from ddi_ai.access.signed_urls import (
     SigningKeyMissingError,
     signer_from_config,
 )
-from ddi_ai.api.deps import get_storage
-from ddi_ai.api.routers.media import (
+from luim.api.deps import get_storage
+from luim.api.routers.media import (
     MediaAccess,
     RangeNotSatisfiableError,
     get_media_access,
@@ -34,8 +34,8 @@ from ddi_ai.api.routers.media import (
     parse_byte_range,
     router,
 )
-from ddi_ai.config.loader import load_config
-from ddi_ai.storage.files import LocalFileStorage
+from luim.config.loader import load_config
+from luim.storage.files import LocalFileStorage
 
 KEY = b"k" * 32
 T0 = 1_700_000_000.0

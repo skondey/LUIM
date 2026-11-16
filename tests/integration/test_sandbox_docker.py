@@ -16,10 +16,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from ddi_ai.config.env_names import read
-from ddi_ai.config.schema import SandboxSection
-from ddi_ai.sandbox.models import SandboxSpec, SandboxTask
-from ddi_ai.sandbox.starter import load_reference_solution, load_starter_files, load_validator
+from luim.config.env_names import read
+from luim.config.schema import SandboxSection
+from luim.sandbox.models import SandboxSpec, SandboxTask
+from luim.sandbox.starter import load_reference_solution, load_starter_files, load_validator
 
 pytestmark = pytest.mark.integration
 
@@ -38,7 +38,7 @@ def docker_client():
 
 @pytest.fixture
 def backend(docker_client):
-    from ddi_ai.sandbox.backend import DockerBackend
+    from luim.sandbox.backend import DockerBackend
 
     return DockerBackend(docker_client)
 
@@ -66,7 +66,7 @@ def solve(manager, handle):
 
 
 def test_python_sandbox_limits_files_validation_and_teardown(backend, docker_client):
-    from ddi_ai.sandbox.manager import SandboxManager
+    from luim.sandbox.manager import SandboxManager
 
     manager = SandboxManager(backend, SandboxSection(ttl_seconds=600, max_concurrent=4))
     handle = manager.create_sandbox(env_spec("python", "python:3.12-slim"))
@@ -108,7 +108,7 @@ def test_python_sandbox_limits_files_validation_and_teardown(backend, docker_cli
 
 @pytest.mark.parametrize(("env", "image"), [("linux-shell", "alpine:3.20"), ("git", "alpine/git:2.45.2")])
 def test_reference_solutions_pass_their_validators(backend, env, image):
-    from ddi_ai.sandbox.manager import SandboxManager
+    from luim.sandbox.manager import SandboxManager
 
     manager = SandboxManager(backend, SandboxSection(ttl_seconds=600, max_concurrent=4))
     handle = manager.create_sandbox(env_spec(env, image))
@@ -121,7 +121,7 @@ def test_reference_solutions_pass_their_validators(backend, env, image):
 
 
 def test_reaper_removes_expired_sandbox(backend, docker_client):
-    from ddi_ai.sandbox.manager import SandboxManager
+    from luim.sandbox.manager import SandboxManager
 
     past = datetime.now(UTC) - timedelta(hours=2)
     manager = SandboxManager(backend, SandboxSection(ttl_seconds=600, max_concurrent=4), clock=lambda: past)
@@ -133,7 +133,7 @@ def test_reaper_removes_expired_sandbox(backend, docker_client):
 
 @pytest.mark.skipif(read(os.environ, "TEST_DIND") != "1", reason="privileged dind test: set LUIM_TEST_DIND=1")
 def test_docker_lesson_pushes_to_local_registry(backend):
-    from ddi_ai.sandbox.manager import SandboxManager
+    from luim.sandbox.manager import SandboxManager
 
     manager = SandboxManager(backend, SandboxSection(ttl_seconds=600, max_concurrent=4, allow_dind=True))
     spec = env_spec("docker", "docker:27-cli", requires_dind=True, registry=True)

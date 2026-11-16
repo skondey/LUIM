@@ -1,7 +1,7 @@
 """Migration 0012 and the branding and learning table definitions (luim design Data Models; Req 32.1, 32.6).
 
 No database: the migration is rendered as offline SQL (Alembic ``as_sql``) and compared with the
-DDL SQLAlchemy compiles from ``ddi_ai.db.tables``, so a column, CHECK, key or index that differs
+DDL SQLAlchemy compiles from ``luim.db.tables``, so a column, CHECK, key or index that differs
 between the two fails here. The round trip against PostgreSQL (Property 47) is
 ``tests/migrations/test_0012_roundtrip.py`` (task 5.8, ``integration``).
 """
@@ -21,8 +21,8 @@ from alembic.script import ScriptDirectory
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateIndex, CreateTable
 
-from ddi_ai.db.tables import Base
-from ddi_ai.security.egress import BRANDING_OVERRIDES, LEARNING_RECORDS, USER_BRAND_ASSETS
+from luim.db.tables import Base
+from luim.security.egress import BRANDING_OVERRIDES, LEARNING_RECORDS, USER_BRAND_ASSETS
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MIGRATION = REPO_ROOT / "migrations" / "versions" / "20270115_0012_branding_and_learning.py"
@@ -95,7 +95,7 @@ def test_0012_is_the_single_head_after_0011() -> None:
     assert script.get_revision("0012").down_revision == "0011"
 
 
-# ------------------------------------------------------------------ parity with ddi_ai.db.tables
+# ------------------------------------------------------------------ parity with luim.db.tables
 
 
 @pytest.mark.parametrize("table", NEW_TABLES)

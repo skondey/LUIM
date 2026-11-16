@@ -7,12 +7,12 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from ddi_ai.brand.kit import load_brand_kit
-from ddi_ai.video_pipeline.slides import SlideStyle
-from ddi_ai.visuals import renderer
-from ddi_ai.visuals.layout import LayoutSettings, TextMeasurer
-from ddi_ai.visuals.palette import lesson_palette
-from ddi_ai.visuals.renderer import (
+from luim.brand.kit import load_brand_kit
+from luim.video_pipeline.slides import SlideStyle
+from luim.visuals import renderer
+from luim.visuals.layout import LayoutSettings, TextMeasurer
+from luim.visuals.palette import lesson_palette
+from luim.visuals.renderer import (
     REDUCED_MOTION_MAX_MS,
     STEP_TOLERANCE_MS,
     FlashLimitError,
@@ -25,7 +25,7 @@ from ddi_ai.visuals.renderer import (
     plan_transitions,
     render_visual,
 )
-from ddi_ai.visuals.spec.model import BuildStep, Category, Connection, DiagramModel, Element
+from luim.visuals.spec.model import BuildStep, Category, Connection, DiagramModel, Element
 
 KIT = load_brand_kit()
 STYLE = SlideStyle.from_kit(KIT)

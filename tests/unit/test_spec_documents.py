@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.agents.research_models import TopicMap
-from ddi_ai.curriculum.engine import CurriculumEngine, CurriculumPlan
-from ddi_ai.models.course import Course
-from ddi_ai.models.practice import DEMO_KINDS
-from ddi_ai.spec.documents import (
+from luim.agents.research_models import TopicMap
+from luim.curriculum.engine import CurriculumEngine, CurriculumPlan
+from luim.models.course import Course
+from luim.models.practice import DEMO_KINDS
+from luim.spec.documents import (
     SANDBOX_MODALITIES,
     cell,
     lesson_task_id,
@@ -26,7 +26,7 @@ from ddi_ai.spec.documents import (
     render_tasks,
     write_spec,
 )
-from ddi_ai.storage.files import LocalFileStorage
+from luim.storage.files import LocalFileStorage
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "topic_map_docker.json"
 

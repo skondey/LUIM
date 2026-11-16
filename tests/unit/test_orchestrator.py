@@ -11,9 +11,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.orchestrator.agent import (
+from luim.config.loader import load_config
+from luim.models.run import GenerationRun
+from luim.orchestrator.agent import (
     PHASE_ORDER,
     OrchestratorAgent,
     OrchestratorError,
@@ -49,7 +49,7 @@ def _skipped(run: GenerationRun) -> list[str]:
 
 def test_auto_run_completes_with_phases_in_order(config, caplog):
     agent = OrchestratorAgent(config, clock=FakeClock())
-    with caplog.at_level(logging.INFO, logger="ddi_ai.orchestrator"):
+    with caplog.at_level(logging.INFO, logger="luim.orchestrator"):
         result = agent.generate_course("  Hello   World ", mode="auto")
     run = result.run
 

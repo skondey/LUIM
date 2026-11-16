@@ -12,13 +12,13 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.config.schema import PacingSection
-from ddi_ai.pacing.preflight import PacingConfigError
-from ddi_ai.pacing.profile import resolve_pace
-from ddi_ai.video_pipeline.compositor import Compositor, atomic_render_dir
-from ddi_ai.video_pipeline.demo_render import DemoClipOptions, DemoPacing, prepare_clip, retime_cast
-from ddi_ai.video_pipeline.ffmpeg import EncodeSettings, FFmpegRunner, still_segment
-from ddi_ai.video_pipeline.slides import (
+from luim.config.schema import PacingSection
+from luim.pacing.preflight import PacingConfigError
+from luim.pacing.profile import resolve_pace
+from luim.video_pipeline.compositor import Compositor, atomic_render_dir
+from luim.video_pipeline.demo_render import DemoClipOptions, DemoPacing, prepare_clip, retime_cast
+from luim.video_pipeline.ffmpeg import EncodeSettings, FFmpegRunner, still_segment
+from luim.video_pipeline.slides import (
     FontSet,
     SlideDwell,
     SlideStyle,

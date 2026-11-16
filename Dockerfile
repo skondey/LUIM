@@ -1,7 +1,7 @@
 # LUIM API / worker image (task 35.2)
-# Build:  docker build -t ddi-ai:latest .
-# Run:    docker run -p 8080:8080 --env-file .env.production ddi-ai:latest
-# Worker: same image, command: celery -A ddi_ai.workers.celery_app worker --loglevel=INFO
+# Build:  docker build -t luim:latest .
+# Run:    docker run -p 8080:8080 --env-file .env.production luim:latest
+# Worker: same image, command: celery -A luim.workers.celery_app worker --loglevel=INFO
 
 # ---------- build stage: compile wheels into a virtualenv ----------
 FROM python:3.12-slim AS builder
@@ -23,7 +23,7 @@ RUN pip install -r requirements-prod.txt
 
 # The package is installed without dependency metadata; the lock files above install the dependencies.
 COPY pyproject.toml README.md ./
-COPY ddi_ai ./ddi_ai
+COPY luim ./luim
 RUN pip install --no-deps .
 
 # ---------- docker CLI only (sandboxes talk to a Docker daemon; no daemon in this image) ----------
@@ -56,7 +56,7 @@ COPY --chown=10001:10001 alembic.ini gunicorn.conf.py ./
 COPY --chown=10001:10001 migrations ./migrations
 COPY --chown=10001:10001 config ./config
 COPY --chown=10001:10001 assets ./assets
-COPY --chown=10001:10001 ddi_ai ./ddi_ai
+COPY --chown=10001:10001 luim ./luim
 
 RUN mkdir -p /app/storage /tmp/prometheus && chown -R 10001:10001 /app/storage /tmp/prometheus
 
@@ -68,4 +68,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4).status == 200 else 1)"
 
 ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["gunicorn", "-c", "gunicorn.conf.py", "-k", "uvicorn.workers.UvicornWorker", "ddi_ai.api.app:app"]
+CMD ["gunicorn", "-c", "gunicorn.conf.py", "-k", "uvicorn.workers.UvicornWorker", "luim.api.app:app"]

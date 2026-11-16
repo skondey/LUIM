@@ -18,11 +18,11 @@ import uuid
 import zipfile
 from datetime import UTC, date, datetime
 
-from ddi_ai.db import tables as _tables  # noqa: F401 - registers every table on Base.metadata
-from ddi_ai.db.base import Base
-from ddi_ai.learning.service import milestone_aad
-from ddi_ai.privacy.deletion import BRANDING_AND_LEARNING_TABLES, SqlAccountData, is_brand_asset_key
-from ddi_ai.privacy.export import (
+from luim.db import tables as _tables  # noqa: F401 - registers every table on Base.metadata
+from luim.db.base import Base
+from luim.learning.service import milestone_aad
+from luim.privacy.deletion import BRANDING_AND_LEARNING_TABLES, SqlAccountData, is_brand_asset_key
+from luim.privacy.export import (
     ARCHIVE_FILES,
     BRANDING_EXPORT_TABLES,
     ENVELOPE_CATEGORIES,
@@ -33,10 +33,10 @@ from ddi_ai.privacy.export import (
     InMemoryExportRequestStore,
     SqlExportDataSource,
 )
-from ddi_ai.security.audit import InMemoryAuditStore
-from ddi_ai.security.crypto import Envelope, aad
-from ddi_ai.security.egress import BRANDING_OVERRIDES, LEARNING_RECORDS, USER_BRAND_ASSETS
-from ddi_ai.storage.files import LocalFileStorage
+from luim.security.audit import InMemoryAuditStore
+from luim.security.crypto import Envelope, aad
+from luim.security.egress import BRANDING_OVERRIDES, LEARNING_RECORDS, USER_BRAND_ASSETS
+from luim.storage.files import LocalFileStorage
 
 KEK = "privacy-learning-kek-" + "k" * 32
 T0 = datetime(2027, 1, 18, 9, 0, tzinfo=UTC)

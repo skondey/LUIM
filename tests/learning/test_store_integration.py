@@ -27,10 +27,10 @@ from typing import Any
 import pytest
 from sqlalchemy import func, select
 
-from ddi_ai.db.tables import CourseCompletion, LearnerGoal, LearningEvent, LessonCompletion, SavedCourse
-from ddi_ai.learning.service import milestone_aad
-from ddi_ai.learning.store import SqlLearningStore
-from ddi_ai.privacy.deletion import SqlAccountData
+from luim.db.tables import CourseCompletion, LearnerGoal, LearningEvent, LessonCompletion, SavedCourse
+from luim.learning.service import milestone_aad
+from luim.learning.store import SqlLearningStore
+from luim.privacy.deletion import SqlAccountData
 from tests.integration.luim_sql import export_files, json_file, make_envelope, new_user, run, store_sessionmaker
 from tests.integration.sql_auth import delete_users
 

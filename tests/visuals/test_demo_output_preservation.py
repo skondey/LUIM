@@ -28,11 +28,11 @@ from typing import Any
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.agents.scriptwriter import LessonScriptDocument, ScriptSection
-from ddi_ai.agents.video_producer import build_edl
-from ddi_ai.brand.kit import load_brand_kit
-from ddi_ai.config.loader import load_config
-from ddi_ai.video_pipeline.demo_render import (
+from luim.agents.scriptwriter import LessonScriptDocument, ScriptSection
+from luim.agents.video_producer import build_edl
+from luim.brand.kit import load_brand_kit
+from luim.config.loader import load_config
+from luim.video_pipeline.demo_render import (
     DEFAULT_MIN_FONT_PX,
     DEFAULT_PROMPT,
     DemoClipOptions,
@@ -41,7 +41,7 @@ from ddi_ai.video_pipeline.demo_render import (
     prepare_clip,
     unrecorded_lines,
 )
-from ddi_ai.video_pipeline.slides import SlideStyle
+from luim.video_pipeline.slides import SlideStyle
 from tests.visuals.test_demo_real_output_property import sessions
 
 SLUG = "docker"

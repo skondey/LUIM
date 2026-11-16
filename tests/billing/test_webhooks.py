@@ -1,4 +1,4 @@
-"""Unit tests for ddi_ai.billing.webhooks (Req 9.1-9.5, 9.7, 9.10, 28.4)."""
+"""Unit tests for luim.billing.webhooks (Req 9.1-9.5, 9.7, 9.10, 28.4)."""
 
 from __future__ import annotations
 
@@ -9,12 +9,12 @@ from typing import Any
 
 import pytest
 
-from ddi_ai.access.model import Scope
-from ddi_ai.billing.checkout import InMemoryPurchaseStore, PurchaseRecord
-from ddi_ai.billing.entitlements import InMemoryEntitlementStore
-from ddi_ai.billing.ledger import InMemoryCreditLedger
-from ddi_ai.billing.plans import Plan, load_plans
-from ddi_ai.billing.webhooks import (
+from luim.access.model import Scope
+from luim.billing.checkout import InMemoryPurchaseStore, PurchaseRecord
+from luim.billing.entitlements import InMemoryEntitlementStore
+from luim.billing.ledger import InMemoryCreditLedger
+from luim.billing.plans import Plan, load_plans
+from luim.billing.webhooks import (
     ACTION_NO_CHANGE,
     ACTION_PAYMENT,
     ACTION_REJECTED,
@@ -28,8 +28,8 @@ from ddi_ai.billing.webhooks import (
     signature_header,
     verify_signature,
 )
-from ddi_ai.security.audit import AuditRecord, InMemoryAuditStore
-from ddi_ai.security.crypto import Envelope
+from luim.security.audit import AuditRecord, InMemoryAuditStore
+from luim.security.crypto import Envelope
 
 T0 = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
 SECRET = "whsec_test_" + "s" * 32

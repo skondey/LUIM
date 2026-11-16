@@ -14,14 +14,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from ddi_ai.access.model import Subject
-from ddi_ai.advisor.brief import CourseBrief, Slot
-from ddi_ai.advisor.service import AdvisorService
-from ddi_ai.assistant.guard import REFUSAL_MESSAGE, check_message
-from ddi_ai.assistant.response import AssistantResponse
-from ddi_ai.assistant.service import PROVIDER_CONFIG_MESSAGE, UNAVAILABLE_MESSAGE
-from ddi_ai.billing.catalogue import CatalogueEntry, CourseListing, CourseRecord
-from ddi_ai.llm.errors import LLMConfigError
+from luim.access.model import Subject
+from luim.advisor.brief import CourseBrief, Slot
+from luim.advisor.service import AdvisorService
+from luim.assistant.guard import REFUSAL_MESSAGE, check_message
+from luim.assistant.response import AssistantResponse
+from luim.assistant.service import PROVIDER_CONFIG_MESSAGE, UNAVAILABLE_MESSAGE
+from luim.billing.catalogue import CatalogueEntry, CourseListing, CourseRecord
+from luim.llm.errors import LLMConfigError
 
 
 LEARNER = Subject(user_id="0b8f3c1e-6a59-4c1c-9a57-2f2b8f0d6d11", role="student", email_verified=True)

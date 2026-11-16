@@ -4,7 +4,7 @@ Revision ID: 0011
 Revises: 0010
 Create Date: 2026-12-01 11:00:00.000000
 
-BEFORE UPGRADING PAST 0010: run ``ddi-ai security migrate-pii`` (task 3.9),
+BEFORE UPGRADING PAST 0010: run ``luim security migrate-pii`` (task 3.9),
 which fills ``users.email_ct`` / ``email_hmac`` with the KEK (Alembic never
 sees it), and verify that no ``users`` row still has ``email_ct IS NULL``.
 This revision checks that itself and refuses (raises, nothing changed) while
@@ -12,9 +12,9 @@ any such row exists. It then drops ``users.email`` and its unique constraint
 ``uq_users_email`` (Req 16.2, 16.3).
 
 Application code no longer reads or writes the plaintext column: ``User``
-(``ddi_ai/db/tables.py``) does not map ``email``, accounts are looked up by
+(``luim/db/tables.py``) does not map ``email``, accounts are looked up by
 ``email_hmac`` and the address is decrypted from ``email_ct``. Only
-``ddi_ai/security/migrate_pii.py`` (task 3.9) still reads ``users.email``, as
+``luim/security/migrate_pii.py`` (task 3.9) still reads ``users.email``, as
 its source, through a lightweight table and only while the column exists, so
 this revision can be applied once ``migrate-pii`` has run and verified.
 
@@ -47,7 +47,7 @@ def upgrade() -> None:
         BEGIN
             SELECT count(*) INTO pending FROM users WHERE email_ct IS NULL;
             IF pending > 0 THEN
-                RAISE EXCEPTION 'refusing to drop users.email: % users rows have email_ct IS NULL; run ddi-ai security migrate-pii, verify, then upgrade again',
+                RAISE EXCEPTION 'refusing to drop users.email: % users rows have email_ct IS NULL; run luim security migrate-pii, verify, then upgrade again',
                     pending;
             END IF;
         END

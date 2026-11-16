@@ -23,8 +23,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.access.gate import TokenInvalid
-from ddi_ai.accounts.jwt_keys import (
+from luim.access.gate import TokenInvalid
+from luim.accounts.jwt_keys import (
     ACCESS_TOKEN_TYPE,
     ENV_KID,
     JWT_ALGORITHM,
@@ -32,7 +32,7 @@ from ddi_ai.accounts.jwt_keys import (
     VERIFY_GRACE,
     JwtKeyring,
 )
-from ddi_ai.api.auth import TokenService
+from luim.api.auth import TokenService
 
 GRACE_S = int(VERIFY_GRACE.total_seconds())
 DAY_S = 24 * 3600

@@ -13,7 +13,7 @@ Redis holds queues and caches; it is not backed up. In-flight runs may need to b
 ```bash
 scripts/backup.sh
 # cron, 03:15 UTC daily:
-15 3 * * * cd /opt/ddi-ai && scripts/backup.sh >> /home/deploy/ddi-ai-backup.log 2>&1
+15 3 * * * cd /opt/luim && scripts/backup.sh >> /home/deploy/ddi-ai-backup.log 2>&1
 ```
 
 Settings (environment or `.env.production`): `BACKUP_DIR` (default `./backups`), `BACKUP_RETENTION_DAYS` (default 14), `RCLONE_REMOTE` (optional off-site copy).

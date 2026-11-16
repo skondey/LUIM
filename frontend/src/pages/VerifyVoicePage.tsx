@@ -18,7 +18,7 @@ import { convertToWav, startRecording, type ActiveRecording } from '../audio/rec
 import { useMicrophone } from '../audio/useMicrophone';
 import LevelMeter from '../components/LevelMeter';
 
-/** Backend limit (ddi_ai.voice_engine.verification.MAX_CLIP_SECONDS). */
+/** Backend limit (luim.voice_engine.verification.MAX_CLIP_SECONDS). */
 const MAX_CLIP_SECONDS = 30;
 const DEPENDENCY_MESSAGE =
   'Server is missing voice verification packages (faster-whisper, resemblyzer); ask the admin to install requirements-voice.txt.';
@@ -321,7 +321,7 @@ export default function VerifyVoicePage() {
               {modeSource === 'missing' ? (
                 <p>
                   The API didn&apos;t report how voices are activated, so it&apos;s probably still running an older
-                  version. Restart the API (Ctrl+C, then <code>python -m ddi_ai.api.main --profile dev</code>) and
+                  version. Restart the API (Ctrl+C, then <code>python -m luim.api.main --profile dev</code>) and
                   reload this page to get the &apos;Activate my voice&apos; option.
                 </p>
               ) : (

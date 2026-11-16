@@ -5,7 +5,7 @@ import { isSafeAppPath } from '../routes/safePath';
 import { useAuth } from './AuthContext';
 
 /**
- * Asks `GET /api/access/check?route=<pathname>` (ddi_ai/api/routers/access.py)
+ * Asks `GET /api/access/check?route=<pathname>` (luim/api/routers/access.py)
  * before rendering a page, and redirects when the server refuses
  * (Req 6.3, 7.5, 7.11, 17.9, 22.7). Every API call the page makes is still
  * enforced server-side; this only decides what the SPA renders.

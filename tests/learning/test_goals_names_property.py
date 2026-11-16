@@ -29,23 +29,23 @@ import pytest
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.access.model import LEARNER, Subject
-from ddi_ai.accounts.display_name import display_name_problem, normalise_display_name
-from ddi_ai.billing.catalogue import CatalogueService, InMemoryCatalogueStore
-from ddi_ai.branding.defaults import DefaultBranding, load_default_branding
-from ddi_ai.branding.service import BrandingService
-from ddi_ai.branding.store import InMemoryBrandingStore
-from ddi_ai.learning.catalog import LearningCatalog
-from ddi_ai.learning.service import (
+from luim.access.model import LEARNER, Subject
+from luim.accounts.display_name import display_name_problem, normalise_display_name
+from luim.billing.catalogue import CatalogueService, InMemoryCatalogueStore
+from luim.branding.defaults import DefaultBranding, load_default_branding
+from luim.branding.service import BrandingService
+from luim.branding.store import InMemoryBrandingStore
+from luim.learning.catalog import LearningCatalog
+from luim.learning.service import (
     LearningInvalid,
     LearningService,
     milestone_text_problem,
     normalise_milestone_text,
     weekly_goal_problem,
 )
-from ddi_ai.learning.store import UNCHANGED, InMemoryLearningStore
-from ddi_ai.security.crypto import Envelope, aad
-from ddi_ai.storage.files import LocalFileStorage
+from luim.learning.store import UNCHANGED, InMemoryLearningStore
+from luim.security.crypto import Envelope, aad
+from luim.storage.files import LocalFileStorage
 
 KEK = "goals-names-property-kek-" + "k" * 32
 T0 = datetime(2027, 1, 18, 11, 30, tzinfo=UTC)

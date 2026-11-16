@@ -27,7 +27,7 @@ import json
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.security.csrf import (
+from luim.security.csrf import (
     CSRF_COOKIE,
     CSRF_ERROR_CODE,
     SESSION_COOKIE,

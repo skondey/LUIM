@@ -34,9 +34,9 @@ from hypothesis import settings
 from hypothesis import strategies as st
 from hypothesis.stateful import Bundle, RuleBasedStateMachine, invariant, multiple, precondition, rule
 
-from ddi_ai.access.gate import AccountState, Gate, InMemoryRevocationCache, SessionState, TokenInvalid
-from ddi_ai.accounts.jwt_keys import JwtKeyring
-from ddi_ai.accounts.sessions import (
+from luim.access.gate import AccountState, Gate, InMemoryRevocationCache, SessionState, TokenInvalid
+from luim.accounts.jwt_keys import JwtKeyring
+from luim.accounts.sessions import (
     MAX_REFRESH_TOKEN_LENGTH,
     SIGNIN_REQUIRED,
     CacheRevocationPublisher,

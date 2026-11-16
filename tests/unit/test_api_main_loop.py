@@ -1,4 +1,4 @@
-"""``python -m ddi_ai.api.main`` event loop choice: SelectorEventLoop on Windows (psycopg async)."""
+"""``python -m luim.api.main`` event loop choice: SelectorEventLoop on Windows (psycopg async)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ import pytest
 
 uvicorn = pytest.importorskip("uvicorn")
 
-from ddi_ai.api import main as api_main  # noqa: E402
-from ddi_ai.config import loader  # noqa: E402
+from luim.api import main as api_main  # noqa: E402
+from luim.config import loader  # noqa: E402
 
 APP = object()
 SECURED = object()  # what secure_asgi(APP) returns: the app main() must serve (security headers)

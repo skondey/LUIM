@@ -19,8 +19,8 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.assessment.learner_view import QUIZ_ANSWER_FIELDS, learner_question, strip_answer_fields
-from ddi_ai.assessment.models import CodeSnippet, Option, Question, RubricCriterion, SourceCitation
+from luim.assessment.learner_view import QUIZ_ANSWER_FIELDS, learner_question, strip_answer_fields
+from luim.assessment.models import CodeSnippet, Option, Question, RubricCriterion, SourceCitation
 
 PBT_SETTINGS = settings(max_examples=100, deadline=None)
 

@@ -15,7 +15,7 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.security.crypto import DecryptionError, Envelope, aad
+from luim.security.crypto import DecryptionError, Envelope, aad
 
 CATEGORY = "email"
 

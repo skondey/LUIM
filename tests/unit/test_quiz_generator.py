@@ -12,9 +12,9 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from ddi_ai.agents.research_models import Concept, SourceRef, TopicMap
-from ddi_ai.assessment.models import AssessmentQuiz, Option, Question, RubricCriterion, SourceCitation
-from ddi_ai.assessment.quiz_generator import (
+from luim.agents.research_models import Concept, SourceRef, TopicMap
+from luim.assessment.models import AssessmentQuiz, Option, Question, RubricCriterion, SourceCitation
+from luim.assessment.quiz_generator import (
     QuizGenerationError,
     QuizGenerator,
     answer_position_issue,
@@ -25,11 +25,11 @@ from ddi_ai.assessment.quiz_generator import (
     score_quiz,
     validate_quiz,
 )
-from ddi_ai.config.loader import load_config
-from ddi_ai.curriculum.engine import CurriculumEngine
-from ddi_ai.llm import LLMClient
-from ddi_ai.research.types import Citation
-from ddi_ai.storage.files import LocalFileStorage
+from luim.config.loader import load_config
+from luim.curriculum.engine import CurriculumEngine
+from luim.llm import LLMClient
+from luim.research.types import Citation
+from luim.storage.files import LocalFileStorage
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "topic_map_docker.json"
 KEYS_ENV = {"ANTHROPIC_API_KEY": "sk-ant-test-0123456789abcdef", "OPENAI_API_KEY": "sk-openai-test-0123456789abcdef"}

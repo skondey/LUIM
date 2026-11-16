@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.config.env_names import read
+from luim.config.env_names import read
 
 E2E_DIR = Path(__file__).resolve().parent
 ENABLED = read(os.environ, "E2E") == "1"

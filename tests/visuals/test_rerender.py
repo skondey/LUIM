@@ -20,12 +20,12 @@ import pytest
 typer = pytest.importorskip("typer")
 from typer.testing import CliRunner  # noqa: E402
 
-from ddi_ai.cli import main as cli  # noqa: E402
-from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
-from ddi_ai.visuals import rerender as rr  # noqa: E402
-from ddi_ai.visuals.beats import Beat  # noqa: E402
-from ddi_ai.visuals.gate import BeatFailure, VisualGateResult  # noqa: E402
-from ddi_ai.visuals.planner import PlanBeat, PlanVisual, RecordedDemo, VisualPlan  # noqa: E402
+from luim.cli import main as cli  # noqa: E402
+from luim.storage.files import LocalFileStorage  # noqa: E402
+from luim.visuals import rerender as rr  # noqa: E402
+from luim.visuals.beats import Beat  # noqa: E402
+from luim.visuals.gate import BeatFailure, VisualGateResult  # noqa: E402
+from luim.visuals.planner import PlanBeat, PlanVisual, RecordedDemo, VisualPlan  # noqa: E402
 
 runner = CliRunner()
 
@@ -309,7 +309,7 @@ def test_estimate_formatting() -> None:
 
 
 def test_only_scripts_under_another_demo_policy_are_stale(storage: LocalFileStorage) -> None:
-    from ddi_ai.agents.scriptwriter import demo_policy
+    from luim.agents.scriptwriter import demo_policy
 
     _course(storage, ["s01e01", "s01e02", "s01e03"])
     _save_json(storage, rr.script_key(SLUG, "s01e01"), _script("s01e01"))

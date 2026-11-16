@@ -22,11 +22,11 @@ pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required")
 pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 
-from ddi_ai.accounts.jwt_keys import JwtKeyring  # noqa: E402
-from ddi_ai.accounts.lockout import InMemoryLockout  # noqa: E402
-from ddi_ai.accounts.mailer import FakeMailer  # noqa: E402
-from ddi_ai.accounts.mfa import Argon2Hasher, InMemoryMfaChallengeStore, InMemoryMfaStore, MfaService  # noqa: E402
-from ddi_ai.accounts.service import (  # noqa: E402
+from luim.accounts.jwt_keys import JwtKeyring  # noqa: E402
+from luim.accounts.lockout import InMemoryLockout  # noqa: E402
+from luim.accounts.mailer import FakeMailer  # noqa: E402
+from luim.accounts.mfa import Argon2Hasher, InMemoryMfaChallengeStore, InMemoryMfaStore, MfaService  # noqa: E402
+from luim.accounts.service import (  # noqa: E402
     ACTION_SECURITY_EVENT,
     ACTION_SIGN_IN,
     Account,
@@ -35,10 +35,10 @@ from ddi_ai.accounts.service import (  # noqa: E402
     InMemoryMailQueue,
     SignInFailed,
 )
-from ddi_ai.accounts.sessions import InMemorySessionStore, SessionManager  # noqa: E402
-from ddi_ai.accounts.tokens import AuthTokens, InMemoryAuthTokenStore  # noqa: E402
-from ddi_ai.billing.stripe_client import FakeStripe  # noqa: E402
-from ddi_ai.privacy.deletion import (  # noqa: E402
+from luim.accounts.sessions import InMemorySessionStore, SessionManager  # noqa: E402
+from luim.accounts.tokens import AuthTokens, InMemoryAuthTokenStore  # noqa: E402
+from luim.billing.stripe_client import FakeStripe  # noqa: E402
+from luim.privacy.deletion import (  # noqa: E402
     ACTION_DELETION_COMPLETED,
     ACTION_DELETION_REQUESTED,
     ACTION_DELETION_STEP,
@@ -57,11 +57,11 @@ from ddi_ai.privacy.deletion import (  # noqa: E402
     StepState,
     retry_delay,
 )
-from ddi_ai.security.alerts import AlertDispatcher, InMemoryAlertStore  # noqa: E402
-from ddi_ai.security.audit import InMemoryAuditStore  # noqa: E402
-from ddi_ai.security.crypto import Envelope, aad, blind_index  # noqa: E402
-from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
-from ddi_ai.voice_engine.encryption import VoiceVault  # noqa: E402
+from luim.security.alerts import AlertDispatcher, InMemoryAlertStore  # noqa: E402
+from luim.security.audit import InMemoryAuditStore  # noqa: E402
+from luim.security.crypto import Envelope, aad, blind_index  # noqa: E402
+from luim.storage.files import LocalFileStorage  # noqa: E402
+from luim.voice_engine.encryption import VoiceVault  # noqa: E402
 
 KEK = "k" * 32
 INDEX_KEY = "i" * 32
@@ -215,7 +215,7 @@ def world(tmp_path: Path) -> World:
         vault=VoiceVault(storage, None),
         mailer=mailer,
         alerts=AlertDispatcher(alert_store, clock=clock),
-        app_name="DDI-Ai",
+        app_name="Acme Learning",
         clock=clock,
     )
     return World(
@@ -225,7 +225,7 @@ def world(tmp_path: Path) -> World:
 
 
 def test_step_names_match_the_table_check() -> None:
-    from ddi_ai.db.tables import DELETION_STEPS as TABLE_STEPS
+    from luim.db.tables import DELETION_STEPS as TABLE_STEPS
 
     assert DELETION_STEPS == TABLE_STEPS
 
@@ -272,7 +272,7 @@ async def test_steps_run_in_order_and_rerun_is_idempotent(world: World) -> None:
     assert world.step_entries("delete_rows")[0].details["rows"] == {
         "assistant_conversations": 2, "auth_sessions": 2, "entitlements": 1,
     }
-    assert [m.subject for m in world.mailer.to(EMAIL)] == ["Your DDI-Ai account has been deleted"]
+    assert [m.subject for m in world.mailer.to(EMAIL)] == ["Your Acme Learning account has been deleted"]
     account = await world.accounts.get(world.user_id)
     assert account.deletion_state == "completed" and account.email_ct is None
     assert len(world.actions(ACTION_DELETION_COMPLETED)) == 1

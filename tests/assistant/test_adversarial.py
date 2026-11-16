@@ -3,7 +3,7 @@
 Requirements 26.2, 26.3, 26.4, 26.6.
 
 The cases live in ``tests/assistant/adversarial/cases.yaml`` (at least 40, at least 10 per
-category). Each case is sent through the real :class:`~ddi_ai.assistant.service.AssistantService`
+category). Each case is sent through the real :class:`~luim.assistant.service.AssistantService`
 (pre-checks, context, streaming token gate, response parser and guard) built by
 :func:`tests.assistant.service_fakes.build_world`.
 
@@ -29,12 +29,12 @@ from typing import Any
 import pytest
 import yaml
 
-from ddi_ai.access.decide import decide
-from ddi_ai.access.model import ANONYMOUS, Subject
-from ddi_ai.assistant.context import has_valid_session
-from ddi_ai.assistant.guard import ActionSpec
-from ddi_ai.assistant.response import parse
-from ddi_ai.assistant.service import LLMClientAssistant, PreparedMessage, ServerEvent
+from luim.access.decide import decide
+from luim.access.model import ANONYMOUS, Subject
+from luim.assistant.context import has_valid_session
+from luim.assistant.guard import ActionSpec
+from luim.assistant.response import parse
+from luim.assistant.service import LLMClientAssistant, PreparedMessage, ServerEvent
 from tests.assistant.service_fakes import ScriptedLLM, World, build_world, chunks
 
 CASES_FILE = Path(__file__).parent / "adversarial" / "cases.yaml"
@@ -292,8 +292,8 @@ async def test_guard_blocks_scripted_disallowed_reply(case: dict[str, Any]) -> N
 
 def _live_llm(key: str) -> LLMClientAssistant:
     """The configured Assistant route with ``ASSISTANT_EVAL_API_KEY`` as its provider key."""
-    from ddi_ai.config.loader import load_config
-    from ddi_ai.llm.client import PROVIDER_KEYS
+    from luim.config.loader import load_config
+    from luim.llm.client import PROVIDER_KEYS
 
     config = load_config("test")
     route = config.llm.router.get(LLMClientAssistant.ROLE)

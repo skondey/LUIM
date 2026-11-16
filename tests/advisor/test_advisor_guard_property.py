@@ -18,11 +18,11 @@ from decimal import Decimal
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.access.model import LEARNER, Subject
-from ddi_ai.assistant.guard import DONT_KNOW_MESSAGE, filter_response
-from ddi_ai.assistant.kb import KBEntry, KnowledgeBase, plan_entries
-from ddi_ai.assistant.response import AssistantResponse, SourceRef
-from ddi_ai.billing.plans import Plan
+from luim.access.model import LEARNER, Subject
+from luim.assistant.guard import DONT_KNOW_MESSAGE, filter_response
+from luim.assistant.kb import KBEntry, KnowledgeBase, plan_entries
+from luim.assistant.response import AssistantResponse, SourceRef
+from luim.billing.plans import Plan
 
 # Feature: luim-advisor-and-course-creation, Property 9: Unheld details are not stated
 

@@ -31,11 +31,11 @@ pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 
 from sqlalchemy import func, insert, select  # noqa: E402
 
-from ddi_ai.accounts.mfa import Argon2Hasher  # noqa: E402
-from ddi_ai.accounts.service import REGISTER_ACCEPTED, SqlAccountStore  # noqa: E402
-from ddi_ai.billing.ledger import CreditLedger, InsufficientCredits  # noqa: E402
-from ddi_ai.db.tables import CreditLedgerEntry, LegalAcceptance, User  # noqa: E402
-from ddi_ai.security.crypto import blind_index  # noqa: E402
+from luim.accounts.mfa import Argon2Hasher  # noqa: E402
+from luim.accounts.service import REGISTER_ACCEPTED, SqlAccountStore  # noqa: E402
+from luim.billing.ledger import CreditLedger, InsufficientCredits  # noqa: E402
+from luim.db.tables import CreditLedgerEntry, LegalAcceptance, User  # noqa: E402
+from luim.security.crypto import blind_index  # noqa: E402
 from tests.integration.sql_auth import (  # noqa: E402
     INDEX_KEY,
     LEGAL,

@@ -18,8 +18,8 @@ import typer.main
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-import ddi_ai.cli.legacy_alias as legacy_alias
-import ddi_ai.cli.main as luim_cli
+import luim.cli.legacy_alias as legacy_alias
+import luim.cli.main as luim_cli
 
 
 def _command_tree_tokens() -> tuple[str, ...]:

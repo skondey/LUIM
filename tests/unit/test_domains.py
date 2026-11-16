@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from ddi_ai.agents.domains import (
+from luim.agents.domains import (
     PROFILES,
     REVIEW_REASON,
     classify_program,
@@ -14,7 +14,7 @@ from ddi_ai.agents.domains import (
     profile_for,
     queries_for,
 )
-from ddi_ai.agents.research_models import DOMAINS
+from luim.agents.research_models import DOMAINS
 
 
 @pytest.mark.parametrize(
@@ -43,7 +43,7 @@ from ddi_ai.agents.research_models import DOMAINS
         ("Welding", "trades"),
         ("Diamond Grading", "gemology"),
         ("  contract   LAW ", "law"),
-        # Desert Diamond's curated IT titles: compound phrases beat bare "engineering".
+        # The curated IT titles: compound phrases beat bare "engineering".
         ("DevOps Engineering (Docker, K8, and Jenkins)", "software"),
         ("System Engineering (Windows, Linux and Unix)", "software"),
         ("Cloud System Engineering (AWS and AI)", "cloud"),

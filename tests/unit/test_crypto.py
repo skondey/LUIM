@@ -10,7 +10,7 @@ import hmac
 
 import pytest
 
-from ddi_ai.security.crypto import (
+from luim.security.crypto import (
     DecryptionError,
     Envelope,
     KeyUnavailableError,

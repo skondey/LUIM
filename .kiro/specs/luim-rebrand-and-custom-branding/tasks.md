@@ -314,7 +314,7 @@ All test sub-tasks are required. Each property test implements one design Correc
     - In `config/profiles/dev.yaml`, set `no-reply@luim.localhost` and `support@luim.localhost`.
     - Use the Org-resolved names in the account, privacy and consent emails (`workers/auth_mail.py`, privacy mails), and as JSON-quoted context data in the Assistant prompt (`assistant/service.py`) and fixed replies (`assistant/guard.py`).
     - _Requirements: 1.4, 1.7, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 18.3, 18.4_
-  - [x] 10.6 Remove the remaining legacy literals and fix the discovery scripts
+  - [-] 10.6 Remove the remaining legacy literals and fix the discovery scripts
     - Sweep the files in design Part H "Clean-up sweep": frontend strings and alt text, the `api/client.ts` comment, the `MfaEnrolPage.test.tsx` fixture, `privacy/deletion.py`, `privacy/export.py`, `cli/main.py`, `orchestrator/agent.py`, `demo/executor.py`, module docstrings and comments, `Caddyfile` and Dockerfile comments, and the `.github/workflows/ci.yml` header.
     - Make `discovery/discover_brand.py` and `discover_brand.js` take the URL only from `argv[1]`, validate it as absolute http(s), and print usage and exit 2 before importing Playwright.
     - Delete the text files `discovery/brand.json` and `discovery/programs.json`. Add `design/**` and `!design/luim/assets/**` to `.dockerignore`.
@@ -383,7 +383,7 @@ All test sub-tasks are required. Each property test implements one design Correc
     - `ci.yml`: `luim:ci` and `luim-frontend:ci` image tags, `LUIM_` env names, `pip install -e .`.
     - Create `CHANGELOG.md`. Add the upgrade section of design I.9 to `DEPLOYMENT_GUIDE.md`.
     - _Requirements: 32.10, 34.4, 34.9, 34.10, 34.11, 34.18_
-  - [x] 12.6 Implement the Package_Rename_Check, its allowlist and the guarded CI steps
+  - [ ] 12.6 Implement the Package_Rename_Check, its allowlist and the guarded CI steps
     - Create `scripts/package_rename_common.py` (file listing with git and walk fallback, text detection, concatenated patterns, classification, allowlist loading with `ddi_ai/` → `luim/` path normalisation).
     - Create `scripts/check_package_rename.py`: output format and exit codes 0, 1 and 2.
     - Create `scripts/package_rename_allowlist.json`, built from a repository-wide search for `ddi_ai`/`ddi-ai` and classified against Table I-2, with one entry per file and exact string.

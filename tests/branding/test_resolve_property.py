@@ -16,10 +16,10 @@ from typing import Any
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.branding import fields as f
-from ddi_ai.branding.derive import derive_palette
-from ddi_ai.branding.pairs import check_pairs
-from ddi_ai.branding.resolve import (
+from luim.branding import fields as f
+from luim.branding.derive import derive_palette
+from luim.branding.pairs import check_pairs
+from luim.branding.resolve import (
     OrgBranding,
     certificate_view,
     public_view,

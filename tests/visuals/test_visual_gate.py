@@ -8,11 +8,11 @@ import json
 
 import pytest
 
-from ddi_ai.agents.qa_critic import QACritic, render_markdown
-from ddi_ai.pacing.profile import resolve_pace
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.visuals.framecheck import CHECKED_KINDS, FrameCheck, framecheck_key
-from ddi_ai.visuals.gate import (
+from luim.agents.qa_critic import QACritic, render_markdown
+from luim.pacing.profile import resolve_pace
+from luim.storage.files import LocalFileStorage
+from luim.visuals.framecheck import CHECKED_KINDS, FrameCheck, framecheck_key
+from luim.visuals.gate import (
     CARD_SPAN,
     DESCRIPTION,
     FRAME_DIFF,
@@ -29,10 +29,10 @@ from ddi_ai.visuals.gate import (
     plan_key,
     timeline_key,
 )
-from ddi_ai.visuals.planner import PlanBeat, PlanVisual, VisualPlan
-from ddi_ai.visuals.spec.model import BuildStep, Category, DiagramModel, Element
-from ddi_ai.visuals.timeline import PlannedBeat, PlannedVisual, TimelinePlan, schedule
-from ddi_ai.voice_engine.narration import NarrationTimeline, SentenceTiming, WordStart
+from luim.visuals.planner import PlanBeat, PlanVisual, VisualPlan
+from luim.visuals.spec.model import BuildStep, Category, DiagramModel, Element
+from luim.visuals.timeline import PlannedBeat, PlannedVisual, TimelinePlan, schedule
+from luim.voice_engine.narration import NarrationTimeline, SentenceTiming, WordStart
 
 SLUG = "docker"
 

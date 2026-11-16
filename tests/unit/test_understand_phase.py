@@ -13,10 +13,10 @@ from uuid import uuid4
 
 import pytest
 
-from ddi_ai.agents.research_models import Concept, SourceRef, TopicMap
-from ddi_ai.agents.researcher import ResearchError, ResearchResult
-from ddi_ai.config.loader import load_config
-from ddi_ai.orchestrator.agent import (
+from luim.agents.research_models import Concept, SourceRef, TopicMap
+from luim.agents.researcher import ResearchError, ResearchResult
+from luim.config.loader import load_config
+from luim.orchestrator.agent import (
     DEFAULT_HANDLERS,
     OrchestratorAgent,
     PhaseContext,
@@ -24,14 +24,14 @@ from ddi_ai.orchestrator.agent import (
     crash_handler,
     main,
 )
-from ddi_ai.orchestrator.phases import (
+from luim.orchestrator.phases import (
     CostCapExceededError,
     CurriculumSpecHandler,
     ResearchUnderstandHandler,
     build_default_handlers,
 )
-from ddi_ai.orchestrator.state_manager import InMemoryStateManager
-from ddi_ai.research.types import Citation
+from luim.orchestrator.state_manager import InMemoryStateManager
+from luim.research.types import Citation
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -185,8 +185,8 @@ def test_build_default_handlers(config):
     live = build_default_handlers(config, live=True)
     assert isinstance(live["understand"], ResearchUnderstandHandler)
     assert isinstance(live["spec"], CurriculumSpecHandler)  # task 7.3: real SPEC after live research
-    from ddi_ai.orchestrator.phases import ExecuteHandler, ScriptHandler, VoiceHandler
-    from ddi_ai.orchestrator.stages import LessonStageRunner
+    from luim.orchestrator.phases import ExecuteHandler, ScriptHandler, VoiceHandler
+    from luim.orchestrator.stages import LessonStageRunner
 
     # task 9.3: lesson scripts, task 13.3: narration, then the optional per-course stages
     assert isinstance(live["execute"], ExecuteHandler)

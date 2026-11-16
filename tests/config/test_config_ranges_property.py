@@ -5,7 +5,7 @@ candidate value (inside / outside / on the bounds, fractional for whole-number
 settings, numeric text, non-numeric text, bools, None, NaN / infinity, lists)
 and is loaded through ``load_config``. The permitted ranges below are taken from
 the requirements, and the expected outcome is computed here, independently of
-``ddi_ai.config.schema.bounded``.
+``luim.config.schema.bounded``.
 
 A rejected value raises ``ConfigError`` from ``load_config``: no config object
 exists, so no narration, script or render step can start with it.
@@ -20,7 +20,7 @@ from functools import reduce
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.config.loader import ConfigError, deep_merge, load_config
+from luim.config.loader import ConfigError, deep_merge, load_config
 
 HOLD_RULE = "(a demo hold may not exceed visuals.max_static_interval_s)"
 AFTER_MODEL = "after_model_built"

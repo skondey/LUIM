@@ -18,7 +18,7 @@ from dataclasses import replace
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.visuals.spec import (
+from luim.visuals.spec import (
     ARROWS,
     STEP_ACTIONS,
     VISUAL_TYPES,
@@ -32,8 +32,8 @@ from ddi_ai.visuals.spec import (
     parse,
     print_spec,
 )
-from ddi_ai.visuals.spec.model import IDENT_PATTERN
-from ddi_ai.visuals.spec.printer import ordered_categories
+from luim.visuals.spec.model import IDENT_PATTERN
+from luim.visuals.spec.printer import ordered_categories
 
 # --- strategies ---------------------------------------------------------------------------
 

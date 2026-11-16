@@ -31,10 +31,10 @@ from decimal import Decimal
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.access.decide import decide
-from ddi_ai.access.model import ADMIN, ANONYMOUS, AUTHOR, LEARNER, Entitlement, Scope, Subject
-from ddi_ai.assistant.context import AccountSummary, has_valid_session
-from ddi_ai.assistant.guard import (
+from luim.access.decide import decide
+from luim.access.model import ADMIN, ANONYMOUS, AUTHOR, LEARNER, Entitlement, Scope, Subject
+from luim.assistant.context import AccountSummary, has_valid_session
+from luim.assistant.guard import (
     DEFAULT_ACTION_SPECS,
     DONT_KNOW_MESSAGE,
     SUPPORT_ACTION_ID,
@@ -42,9 +42,9 @@ from ddi_ai.assistant.guard import (
     build_allowlist,
     filter_response,
 )
-from ddi_ai.assistant.kb import KBEntry, KnowledgeBase, plan_entries
-from ddi_ai.assistant.response import MAX_ACTIONS_LIMIT, AssistantAction, AssistantResponse, SourceRef
-from ddi_ai.billing.plans import Plan
+from luim.assistant.kb import KBEntry, KnowledgeBase, plan_entries
+from luim.assistant.response import MAX_ACTIONS_LIMIT, AssistantAction, AssistantResponse, SourceRef
+from luim.billing.plans import Plan
 
 # Same Plans and Knowledge_Base as tests/assistant/test_guard.py.
 NOW = datetime(2025, 1, 1, tzinfo=UTC)

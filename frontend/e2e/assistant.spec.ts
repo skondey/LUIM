@@ -60,6 +60,25 @@ function apiReply(path: string): { status?: number; body: unknown } {
       return { body: { playback_speed: 1 } };
     case '/api/courses':
       return { body: COURSES };
+    case '/api/learning/courses':
+      return {
+        body: {
+          courses: [
+            {
+              slug: SLUG,
+              title: COURSE_TITLE,
+              level: 'beginner',
+              hours: null,
+              seasons: 1,
+              icon: '',
+              progress: 0,
+              last_event_at: null,
+              saved: false,
+              completed_on: null,
+            },
+          ],
+        },
+      };
     default:
       return { status: 404, body: { error: 'not_found', message: `Not mocked in e2e: ${path}` } };
   }
@@ -110,7 +129,7 @@ test.describe('help Assistant panel visibility (C7 exploration)', () => {
   test.beforeEach(async ({ page }) => {
     await mockApi(page);
     await page.goto('/courses');
-    await expect(page.getByRole('link', { name: COURSE_TITLE })).toBeVisible();
+    await expect(page.getByRole('heading', { name: COURSE_TITLE })).toBeVisible();
     await expect(launcher(page)).toBeVisible();
   });
 

@@ -11,10 +11,10 @@ from dataclasses import replace
 
 import pytest
 
-from ddi_ai.config.schema import PacingSection
-from ddi_ai.pacing.preflight import PacingConfigError, assert_render_inputs, render_input_problems
-from ddi_ai.pacing.profile import resolve_pace
-from ddi_ai.video_pipeline.compositor import atomic_render_dir
+from luim.config.schema import PacingSection
+from luim.pacing.preflight import PacingConfigError, assert_render_inputs, render_input_problems
+from luim.pacing.profile import resolve_pace
+from luim.video_pipeline.compositor import atomic_render_dir
 
 
 @pytest.fixture

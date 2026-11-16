@@ -18,8 +18,8 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.config.schema import PACE_PROFILES, PacingSection, VideoDemo
-from ddi_ai.pacing.profile import DEMO_PACING_KEYS, PACING_KEYS, PRESETS, resolve_pace
+from luim.config.schema import PACE_PROFILES, PacingSection, VideoDemo
+from luim.pacing.profile import DEMO_PACING_KEYS, PACING_KEYS, PRESETS, resolve_pace
 
 
 def _float(lo: float, hi: float, *, exclude_min: bool = False) -> st.SearchStrategy[float]:

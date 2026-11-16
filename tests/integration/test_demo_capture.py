@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import pytest
 
-from ddi_ai.config.schema import SandboxSection
-from ddi_ai.demo.executor import parse_cast
+from luim.config.schema import SandboxSection
+from luim.demo.executor import parse_cast
 
 pytestmark = pytest.mark.integration
 
@@ -24,16 +24,16 @@ def manager():
         client.ping()
     except Exception as exc:  # DockerException, connection refused, ...
         pytest.skip(f"Docker Engine not reachable ({type(exc).__name__})")
-    from ddi_ai.sandbox.backend import DockerBackend
-    from ddi_ai.sandbox.manager import SandboxManager
+    from luim.sandbox.backend import DockerBackend
+    from luim.sandbox.manager import SandboxManager
 
     yield SandboxManager(DockerBackend(client), SandboxSection(ttl_seconds=600, max_concurrent=4))
     client.close()
 
 
 def test_real_commands_recorded_in_alpine_sandbox(manager):
-    from ddi_ai.agents.demo_engineer import minimal_spec
-    from ddi_ai.demo.executor import DemoExecutor
+    from luim.agents.demo_engineer import minimal_spec
+    from luim.demo.executor import DemoExecutor
 
     commands = ["mkdir -p app", "cd app", "pwd", "echo hello > a.txt && cat a.txt", "cat missing.txt"]
     handle = manager.create_sandbox(minimal_spec("s01e01", "demo", commands))
@@ -50,7 +50,7 @@ def test_real_commands_recorded_in_alpine_sandbox(manager):
 
 async def test_real_browser_demo_records_video(tmp_path):
     pytest.importorskip("playwright")
-    from ddi_ai.demo.browser import BrowserDemo, BrowserUnavailableError, PlaywrightBrowserRunner
+    from luim.demo.browser import BrowserDemo, BrowserUnavailableError, PlaywrightBrowserRunner
 
     demo = BrowserDemo(
         steps=[

@@ -1,4 +1,4 @@
-"""Example tests for ``ddi_ai.pacing.formulas`` (Req 1.5, 1.6, 1.10, 2.3, 2.4, 3.2-3.6)."""
+"""Example tests for ``luim.pacing.formulas`` (Req 1.5, 1.6, 1.10, 2.3, 2.4, 3.2-3.6)."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ import math
 
 import pytest
 
-from ddi_ai.pacing import resolve_pace
-from ddi_ai.pacing.formulas import (
+from luim.pacing import resolve_pace
+from luim.pacing.formulas import (
     DemoTiming,
     LessonInputs,
     SlideText,

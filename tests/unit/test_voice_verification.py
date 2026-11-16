@@ -19,21 +19,21 @@ from fastapi.testclient import TestClient  # noqa: E402
 from hypothesis import given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
-from ddi_ai.api.auth import AuthUser  # noqa: E402
-from ddi_ai.api.deps import VoiceRepos, get_provider, get_repos, get_storage  # noqa: E402
-from ddi_ai.api.main import create_app  # noqa: E402
-from ddi_ai.config.loader import load_config  # noqa: E402
-from ddi_ai.models.base import utc_now  # noqa: E402
-from ddi_ai.models.voice import VerificationChallenge, VoiceProfile  # noqa: E402
-from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
-from ddi_ai.storage.voice_stores import (  # noqa: E402
+from luim.api.auth import AuthUser  # noqa: E402
+from luim.api.deps import VoiceRepos, get_provider, get_repos, get_storage  # noqa: E402
+from luim.api.main import create_app  # noqa: E402
+from luim.config.loader import load_config  # noqa: E402
+from luim.models.base import utc_now  # noqa: E402
+from luim.models.voice import VerificationChallenge, VoiceProfile  # noqa: E402
+from luim.storage.files import LocalFileStorage  # noqa: E402
+from luim.storage.voice_stores import (  # noqa: E402
     FileConsentStore,
     InMemoryVoiceProfileStore,
     revoke_voice_profile,
 )
-from ddi_ai.voice_engine import verification as live  # noqa: E402
-from ddi_ai.voice_engine.encryption import VoiceVault  # noqa: E402
-from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider, wav_bytes  # noqa: E402
+from luim.voice_engine import verification as live  # noqa: E402
+from luim.voice_engine.encryption import VoiceVault  # noqa: E402
+from luim.voice_engine.providers.fake import FakeVoiceProvider, wav_bytes  # noqa: E402
 from tests.unit.api_helpers import act_as  # noqa: E402
 from tests.unit.voice_helpers import make_consent, voice_envelope  # noqa: E402
 

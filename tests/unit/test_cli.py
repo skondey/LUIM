@@ -14,11 +14,11 @@ import pytest
 typer = pytest.importorskip("typer")
 from typer.testing import CliRunner  # noqa: E402
 
-from ddi_ai.cli import main as cli  # noqa: E402
-from ddi_ai.config.loader import load_config  # noqa: E402
-from ddi_ai.models.run import GenerationRun  # noqa: E402
-from ddi_ai.orchestrator.agent import OrchestratorAgent  # noqa: E402
-from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
+from luim.cli import main as cli  # noqa: E402
+from luim.config.loader import load_config  # noqa: E402
+from luim.models.run import GenerationRun  # noqa: E402
+from luim.orchestrator.agent import OrchestratorAgent  # noqa: E402
+from luim.storage.files import LocalFileStorage  # noqa: E402
 
 RUN_ID = UUID("12345678-1234-5678-1234-567812345678")
 VOICE_ID = "0b6f3c1e-8a5d-4c2e-9f1a-2d3c4b5a6e7f"  # a UUID: passed through without a DB lookup
@@ -146,7 +146,7 @@ def test_build_resume_argv_force_scripts() -> None:
 
 
 def test_list_voices_shows_id_status_and_verified_at(monkeypatch: pytest.MonkeyPatch) -> None:
-    from ddi_ai.models.voice import VoiceProfile
+    from luim.models.voice import VoiceProfile
     from tests.unit.voice_helpers import make_consent
 
     pid = UUID("0b6f3c1e-8a5d-4c2e-9f1a-2d3c4b5a6e7f")
@@ -174,7 +174,7 @@ def test_lessons_filter_passed_by_make_and_resume(fake: FakeOrchestrator) -> Non
 
 
 def test_parse_lesson_ids() -> None:
-    from ddi_ai.orchestrator.agent import parse_lesson_ids
+    from luim.orchestrator.agent import parse_lesson_ids
 
     assert parse_lesson_ids(" s01e01, s01e02,,s01e01 ") == ["s01e01", "s01e02"]
     assert parse_lesson_ids("") is None and parse_lesson_ids(None) is None
@@ -244,7 +244,7 @@ def _stored_run(
     n: int, program: str, *, day: int, completed: tuple[str, ...] = ("understand", "spec"),
     slug: str | None = None, placeholder: bool = False, **state: Any,
 ) -> tuple[GenerationRun, dict[str, Any]]:
-    from ddi_ai.models.run import Checkpoint
+    from luim.models.run import Checkpoint
 
     rid = UUID(int=n)
     at = datetime(2025, 1, day, tzinfo=timezone.utc)

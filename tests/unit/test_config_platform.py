@@ -15,15 +15,15 @@ from pathlib import Path
 import pytest
 import yaml
 
-from ddi_ai.config.loader import PROFILES, ConfigError, deep_merge, load_config, masked_dump, render_masked
-from ddi_ai.config.schema import ASSISTANT_ACTIONS, RAW_VOICE_AFTER_MODEL
-from ddi_ai.security.secrets_check import check_production_secrets
+from luim.config.loader import PROFILES, ConfigError, deep_merge, load_config, masked_dump, render_masked
+from luim.config.schema import ASSISTANT_ACTIONS, RAW_VOICE_AFTER_MODEL
+from luim.security.secrets_check import check_production_secrets
 
 REPO_CONFIG = Path(__file__).resolve().parents[2] / "config"
 FIXTURE_KB = Path(__file__).resolve().parents[1] / "fixtures" / "knowledge_base"
 PROD_SECRETS = {
     "SECRET_KEY": "k" * 40,
-    "DATABASE_URL": "postgresql://ddi_ai:Str0ng-prod-pw@db.internal:5432/ddi_ai",
+    "DATABASE_URL": "postgresql://luim:Str0ng-prod-pw@db.internal:5432/luim",
 }
 NEW_SECTIONS = ("auth", "access", "email", "billing", "assistant", "retention", "legal", "analytics", "alerts", "security")
 
@@ -391,7 +391,7 @@ def test_mail_tls_off_refused_in_prod():
 
 
 def test_smtp_mailer_takes_require_tls_from_config():
-    from ddi_ai.accounts.mailer import SmtpMailer
+    from luim.accounts.mailer import SmtpMailer
 
     assert SmtpMailer.from_config(load_config("dev", env={})).require_tls is False
     assert SmtpMailer.from_config(load_config("prod", env=PROD_SECRETS, overrides=OPERATOR)).require_tls is True

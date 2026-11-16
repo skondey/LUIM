@@ -15,10 +15,10 @@ import wave
 
 import pytest
 
-from ddi_ai.agents.scriptwriter import LessonScriptDocument
-from ddi_ai.agents.video_producer import VideoProducer, video_keys
-from ddi_ai.config.schema import VideoSection
-from ddi_ai.storage.files import LocalFileStorage
+from luim.agents.scriptwriter import LessonScriptDocument
+from luim.agents.video_producer import VideoProducer, video_keys
+from luim.config.schema import VideoSection
+from luim.storage.files import LocalFileStorage
 
 pytestmark = [
     pytest.mark.integration,

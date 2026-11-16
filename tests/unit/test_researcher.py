@@ -11,8 +11,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import ddi_ai.agents.researcher as researcher_module
-from ddi_ai.agents.research_models import (
+import luim.agents.researcher as researcher_module
+from luim.agents.research_models import (
     ConceptDraft,
     SourceRef,
     TopicMap,
@@ -20,13 +20,13 @@ from ddi_ai.agents.research_models import (
     build_topic_map,
     slugify,
 )
-from ddi_ai.agents.researcher import Researcher, ResearchError
-from ddi_ai.agents.subject_profiler import SubjectProfiler
-from ddi_ai.config.loader import load_config
-from ddi_ai.llm import LLMClient
-from ddi_ai.prompts import load_prompt
-from ddi_ai.research.types import Citation, PageContent
-from ddi_ai.storage.files import LocalFileStorage
+from luim.agents.researcher import Researcher, ResearchError
+from luim.agents.subject_profiler import SubjectProfiler
+from luim.config.loader import load_config
+from luim.llm import LLMClient
+from luim.prompts import load_prompt
+from luim.research.types import Citation, PageContent
+from luim.storage.files import LocalFileStorage
 
 KEYS_ENV = {"ANTHROPIC_API_KEY": "sk-ant-test-0123456789abcdef", "OPENAI_API_KEY": "sk-openai-test-0123456789abcdef"}
 NOW = datetime(2025, 1, 15, 12, 0, tzinfo=UTC)

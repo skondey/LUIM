@@ -15,7 +15,7 @@ import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
-from ddi_ai.access.gate import (
+from luim.access.gate import (
     AccessClaims,
     AccessDenied,
     AccountState,
@@ -29,9 +29,9 @@ from ddi_ai.access.gate import (
     owner_by_path_param,
     require,
 )
-from ddi_ai.access.middleware import AccessRefusal, DefaultDenyMiddleware
-from ddi_ai.access.model import ADMIN, LEARNER, Policy, Subject
-from ddi_ai.access.registry import PUBLIC, check_route_policies, route_table
+from luim.access.middleware import AccessRefusal, DefaultDenyMiddleware
+from luim.access.model import ADMIN, LEARNER, Policy, Subject
+from luim.access.registry import PUBLIC, check_route_policies, route_table
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
 SECRET = "protected-content-91c2"

@@ -8,14 +8,14 @@ import pytest
 
 np = pytest.importorskip("numpy", reason="numpy (requirements-voice.txt) is required for merging clips")
 
-from ddi_ai.voice_engine.errors import VoiceProviderRequestError  # noqa: E402
-from ddi_ai.voice_engine.preprocessing import encode_wav  # noqa: E402
-from ddi_ai.voice_engine.providers.base import AudioSample  # noqa: E402
-from ddi_ai.voice_engine.providers.elevenlabs import ElevenLabsProvider  # noqa: E402
-from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider  # noqa: E402
-from ddi_ai.voice_engine.sample_merge import GAP_SECONDS, merge_samples, plan_groups  # noqa: E402
-from ddi_ai.voice_engine.upload import decode_pcm_wav  # noqa: E402
-from ddi_ai.voice_engine.wav import wav_info  # noqa: E402
+from luim.voice_engine.errors import VoiceProviderRequestError  # noqa: E402
+from luim.voice_engine.preprocessing import encode_wav  # noqa: E402
+from luim.voice_engine.providers.base import AudioSample  # noqa: E402
+from luim.voice_engine.providers.elevenlabs import ElevenLabsProvider  # noqa: E402
+from luim.voice_engine.providers.fake import FakeVoiceProvider  # noqa: E402
+from luim.voice_engine.sample_merge import GAP_SECONDS, merge_samples, plan_groups  # noqa: E402
+from luim.voice_engine.upload import decode_pcm_wav  # noqa: E402
+from luim.voice_engine.wav import wav_info  # noqa: E402
 from tests.unit.voice_helpers import make_consent  # noqa: E402
 
 RATE = 16_000

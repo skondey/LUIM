@@ -1,7 +1,7 @@
 """Migration 0013 on PostgreSQL: the practice_exam_runs table (luim-advisor-and-course-creation task 5.5).
 
 Reuses the throwaway ``db_at_0011`` database fixture and the connection helpers from the 0012
-round-trip test. The real ``ddi_ai`` database is never touched, and everything skips when Postgres
+round-trip test. The real ``luim`` database is never touched, and everything skips when Postgres
 is unreachable.
 
 The test upgrades to ``0013`` (which applies ``0012`` first), downgrades to ``0012``, and upgrades

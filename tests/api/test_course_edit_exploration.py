@@ -14,11 +14,11 @@ Interfaces under test (design.md, "Fix Implementation", C8):
 * ``POST /api/courses/{slug}/lessons`` ``{section_id, title, summary, type}``: 202, the
   lesson is appended to ``spec/course.json`` and a run limited to the new lesson id is started.
 * Audit sink: ``app.state.course_audit``, an async ``append(AuditEntry)`` (the same
-  convention as ``app.state.voice_audit`` in ddi_ai/api/voice_data.py). Actions
+  convention as ``app.state.voice_audit`` in luim/api/voice_data.py). Actions
   ``course.edited`` / ``course.voice_changed`` / ``course.content_added``.
 
 Course ownership is what the API already uses for runs: ``run.params["owner_id"]`` of the
-course's generation run (ddi_ai/api/routers/runs.py).
+course's generation run (luim/api/routers/runs.py).
 
 Offline: in-memory users, runs and voice profiles, local file storage, a recording run
 launcher (tests/unit/api_helpers.py), InMemoryAuditStore. No database, no network.
@@ -41,11 +41,11 @@ import pytest
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
 pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required for API auth")
 
-from ddi_ai.models.base import utc_now  # noqa: E402
-from ddi_ai.models.course import Course  # noqa: E402
-from ddi_ai.models.run import GenerationRun  # noqa: E402
-from ddi_ai.models.voice import VoiceProfile  # noqa: E402
-from ddi_ai.security.audit import InMemoryAuditStore  # noqa: E402
+from luim.models.base import utc_now  # noqa: E402
+from luim.models.course import Course  # noqa: E402
+from luim.models.run import GenerationRun  # noqa: E402
+from luim.models.voice import VoiceProfile  # noqa: E402
+from luim.security.audit import InMemoryAuditStore  # noqa: E402
 from tests.unit.api_helpers import ApiEnv, build_env  # noqa: E402
 from tests.unit.author_fix_helpers import (  # noqa: E402
     INSTALL_LESSON_ID,

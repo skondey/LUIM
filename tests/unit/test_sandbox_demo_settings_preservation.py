@@ -5,17 +5,17 @@ demo-heavy policy must resolve as before.
 
 Observed on the unfixed code (read, not run):
 
-* ``SandboxSection`` (``ddi_ai/config/schema.py``) and ``config/base.yaml``: ``network_enabled``,
+* ``SandboxSection`` (``luim/config/schema.py``) and ``config/base.yaml``: ``network_enabled``,
   ``allow_dind`` and ``dind_dedicated_host`` default to false; limits 1 CPU, 2048 MB memory,
   4096 MB disk, 256 PIDs, 3600 s TTL; every limit must be > 0 (``cpu_limit`` <= 64).
 * ``AppConfig.strict_problems`` (the prod start check) names ``sandbox.allow_dind`` iff
   ``allow_dind`` is true and ``dind_dedicated_host`` is false.
-* ``SandboxManager`` (``ddi_ai/sandbox/manager.py``): ``check_policy`` refuses egress unless
+* ``SandboxManager`` (``luim/sandbox/manager.py``): ``check_policy`` refuses egress unless
   ``network_enabled`` and Docker-in-Docker unless ``allow_dind``; the learner container is
   never privileged, drops every capability, sets ``no-new-privileges``, has resources
   clamped to the config and an internal network unless egress was allowed. Only the dind
   sidecar is privileged.
-* ``validate_demo_settings`` / ``resolve_demo_emphasis`` (``ddi_ai/visuals/demo_share.py``)
+* ``validate_demo_settings`` / ``resolve_demo_emphasis`` (``luim/visuals/demo_share.py``)
   with the configured ``video`` section: ``demo_heavy`` (or none) -> ``video.demo_ratio_target``,
   ``balanced`` -> 0.35, ``off`` -> 0, a number in [0, 0.95] -> itself; out-of-range
   ``video.demo_ratio_target`` is refused when the config is built.
@@ -33,10 +33,10 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.config.schema import SandboxSection, VideoSection
-from ddi_ai.sandbox.manager import LABEL_ROLE, SandboxManager, SandboxPolicyError
-from ddi_ai.visuals.demo_share import BALANCED_DEMO_RATIO, validate_demo_settings
+from luim.config.loader import load_config
+from luim.config.schema import SandboxSection, VideoSection
+from luim.sandbox.manager import LABEL_ROLE, SandboxManager, SandboxPolicyError
+from luim.visuals.demo_share import BALANCED_DEMO_RATIO, validate_demo_settings
 from tests.unit.test_sandbox_manager import T0, Clock, FakeBackend, template_spec
 
 DIND_PROBLEM = "sandbox.allow_dind"

@@ -2,17 +2,17 @@
 
 Two layers are exercised, both with in-memory fakes (no database, no Redis):
 
-* API: a FastAPI app with the real :class:`~ddi_ai.access.gate.Gate`,
+* API: a FastAPI app with the real :class:`~luim.access.gate.Gate`,
   ``require(Policy(owner=owner_by_path_param(...)))``, the
-  :func:`~ddi_ai.access.gate.access_denied_handler` and the
-  :class:`~ddi_ai.access.middleware.DefaultDenyMiddleware`, serving read and
+  :func:`~luim.access.gate.access_denied_handler` and the
+  :class:`~luim.access.middleware.DefaultDenyMiddleware`, serving read and
   delete endpoints for every kind of user-owned object (Custom_Course, run,
   voice profile, Entitlement, Credit_Ledger entry, assistant conversation,
   Session). A Learner or Author requesting another user's object (id in any
   accepted spelling) gets exactly the response (status, body, headers) of a
   non-existent or malformed id on the same endpoint; no handler runs, nothing
   is audited and no object changes. The owner still reaches the object.
-* SPA: :func:`~ddi_ai.api.routers.access.check_route` answers the same for
+* SPA: :func:`~luim.api.routers.access.check_route` answers the same for
   another user's Custom_Course as for an unknown slug.
 """
 
@@ -29,7 +29,7 @@ from fastapi.testclient import TestClient
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.access.gate import (
+from luim.access.gate import (
     GATE_STATE_ATTR,
     AccessClaims,
     AccessDenied,
@@ -42,9 +42,9 @@ from ddi_ai.access.gate import (
     owner_by_path_param,
     require,
 )
-from ddi_ai.access.middleware import AccessRefusal, DefaultDenyMiddleware
-from ddi_ai.access.model import AUTHOR, LEARNER, Policy, Role, Scope, Subject
-from ddi_ai.api.routers.access import ALLOWED, AccessCheck, OwnedCourse, check_route
+from luim.access.middleware import AccessRefusal, DefaultDenyMiddleware
+from luim.access.model import AUTHOR, LEARNER, Policy, Role, Scope, Subject
+from luim.api.routers.access import ALLOWED, AccessCheck, OwnedCourse, check_route
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
 NOT_FOUND_BODY = {"error": "not_found"}

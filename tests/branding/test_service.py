@@ -15,12 +15,12 @@ from typing import Any
 
 import pytest
 
-from ddi_ai.branding import assets as a
-from ddi_ai.branding import defaults, fonts
-from ddi_ai.branding.defaults import DefaultBranding, DefaultBrandingError, load_default_branding
-from ddi_ai.branding.fonts import MissingFontError
-from ddi_ai.branding.resolve import PUBLIC_FIELDS
-from ddi_ai.branding.service import (
+from luim.branding import assets as a
+from luim.branding import defaults, fonts
+from luim.branding.defaults import DefaultBranding, DefaultBrandingError, load_default_branding
+from luim.branding.fonts import MissingFontError
+from luim.branding.resolve import PUBLIC_FIELDS
+from luim.branding.service import (
     ACTION_ORG_ASSET_UPLOADED,
     ACTION_ORG_CHANGED,
     ACTION_ORG_LOCKS_CHANGED,
@@ -32,11 +32,11 @@ from ddi_ai.branding.service import (
     BrandingService,
     BrandingVersionConflict,
 )
-from ddi_ai.branding.startup import check_branding_startup
-from ddi_ai.branding.store import InMemoryBrandingStore
-from ddi_ai.config.schema import BrandingSection
-from ddi_ai.security.audit import InMemoryAuditStore
-from ddi_ai.storage.files import LocalFileStorage
+from luim.branding.startup import check_branding_startup
+from luim.branding.store import InMemoryBrandingStore
+from luim.config.schema import BrandingSection
+from luim.security.audit import InMemoryAuditStore
+from luim.storage.files import LocalFileStorage
 from tests.fixtures.branding.default_tree import write_default_branding_tree, write_test_font_manifest
 from tests.fixtures.branding.logos import png_bytes, starfield_logo
 
@@ -354,7 +354,7 @@ async def test_compatible_org_raises_no_alert(service: BrandingService, alerts: 
 async def test_gc_job_removes_replaced_assets_only(
     service: BrandingService, store: InMemoryBrandingStore, storage: LocalFileStorage
 ) -> None:
-    from ddi_ai.workers.branding import AssetGcJobs
+    from luim.workers.branding import AssetGcJobs
 
     old = await service.upload_asset("org", "brand_mark", _logo(), version=0, actor_id=ADMIN)
     new = await service.upload_asset("org", "brand_mark", _logo(), version=1, actor_id=ADMIN)
@@ -399,8 +399,8 @@ async def test_gc_keeps_the_file_when_the_recheck_finds_a_reference(
 
 
 def test_gc_task_is_registered_and_scheduled_hourly() -> None:
-    from ddi_ai.workers.branding import GC_TASK_NAME, set_branding_jobs
-    from ddi_ai.workers.celery_app import celery_settings, make_celery_app
+    from luim.workers.branding import GC_TASK_NAME, set_branding_jobs
+    from luim.workers.celery_app import celery_settings, make_celery_app
 
     app = make_celery_app(eager=True)
     assert GC_TASK_NAME in app.tasks
@@ -428,8 +428,8 @@ def test_gc_task_is_registered_and_scheduled_hourly() -> None:
 
 
 def test_create_app_loads_the_default_branding() -> None:
-    from ddi_ai.api.main import create_app
-    from ddi_ai.config.loader import load_config
+    from luim.api.main import create_app
+    from luim.config.loader import load_config
 
     app = create_app(load_config("test", env={}))
 
@@ -441,9 +441,9 @@ def test_create_app_loads_the_default_branding() -> None:
 def test_missing_font_file_stops_create_app_and_the_worker(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    from ddi_ai.api.main import create_app
-    from ddi_ai.config.loader import load_config
-    from ddi_ai.workers.branding import check_branding_at_worker_start
+    from luim.api.main import create_app
+    from luim.config.loader import load_config
+    from luim.workers.branding import check_branding_at_worker_start
 
     manifest = write_test_font_manifest(tmp_path)
     (manifest.parent / "DMSans-VariableFont.ttf").unlink()
@@ -472,6 +472,6 @@ def test_missing_logo_stops_startup_naming_path_and_field(tmp_path: Path, monkey
 
 
 def test_worker_start_check_passes_on_a_valid_tree() -> None:
-    from ddi_ai.workers.branding import check_branding_at_worker_start
+    from luim.workers.branding import check_branding_at_worker_start
 
     check_branding_at_worker_start(BrandingSection())  # no SystemExit

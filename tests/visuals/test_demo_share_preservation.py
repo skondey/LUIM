@@ -7,7 +7,7 @@ The warning never fails a Quality_Gate (parent Req 30.10).
 Observed on the unfixed code (read, not run):
 
 * ``measured_demo_share(edl)`` is the ``screen_capture`` frames over ``total_frames``,
-  unrounded (``ddi_ai/visuals/demo_share.py``).
+  unrounded (``luim/visuals/demo_share.py``).
 * ``demo_share_warning(lesson_id, measured, target)`` returns a ``DemoShareWarning`` iff
   ``measured < target`` (unrounded); its message names the lesson and both whole percentages.
 * Neither ``QACritic`` nor the Visual_Gate calls ``demo_share_warning`` today, and no QA gate
@@ -30,11 +30,11 @@ from typing import Any
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.agents.scriptwriter import LessonScriptDocument
-from ddi_ai.agents.video_producer import build_edl
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.visuals import demo_share
-from ddi_ai.visuals.demo_share import (
+from luim.agents.scriptwriter import LessonScriptDocument
+from luim.agents.video_producer import build_edl
+from luim.storage.files import LocalFileStorage
+from luim.visuals import demo_share
+from luim.visuals.demo_share import (
     DemoShareWarning,
     demo_share_warning,
     measured_demo_share,
@@ -205,7 +205,7 @@ def recorded_script() -> LessonScriptDocument:
 
 async def test_qa_has_no_failing_demo_gate_for_a_below_target_lesson_with_a_real_demo(tmp_path):
     """**Validates: Requirements 3.16** (Property 2): QA never fails a demo gate for such a lesson."""
-    from ddi_ai.agents.qa_critic import QACritic
+    from luim.agents.qa_critic import QACritic
 
     storage = LocalFileStorage(tmp_path / "storage")
     lesson = install_lesson()

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from ddi_ai.visuals.labels import (
+from luim.visuals.labels import (
     LabelMismatch,
     LabelSite,
     check_labels,
@@ -13,7 +13,7 @@ from ddi_ai.visuals.labels import (
     label_matches,
     normalise,
 )
-from ddi_ai.visuals.spec import BuildStep, Category, Connection, DiagramModel, Element
+from luim.visuals.spec import BuildStep, Category, Connection, DiagramModel, Element
 
 NARRATION = "Docker builds an image from a Dockerfile, then the container runs it."
 

@@ -8,16 +8,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from ddi_ai.agents.qa_critic import QACritic, report_keys
-from ddi_ai.config.loader import load_config
-from ddi_ai.config.schema import EXECUTE_STAGES
-from ddi_ai.models.course import Capstone, Course, LearningOutcome, Lesson, Project, Quiz, Season
-from ddi_ai.llm.errors import LLMAccountError
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.orchestrator.agent import DEFAULT_ENABLED_PHASES, OrchestratorAgent, PhaseContext, enabled_phases_for
-from ddi_ai.orchestrator.state_manager import InMemoryStateManager
-from ddi_ai.orchestrator.phases import DeliverHandler, VerifyHandler
-from ddi_ai.orchestrator.stages import (
+from luim.agents.qa_critic import QACritic, report_keys
+from luim.config.loader import load_config
+from luim.config.schema import EXECUTE_STAGES
+from luim.models.course import Capstone, Course, LearningOutcome, Lesson, Project, Quiz, Season
+from luim.llm.errors import LLMAccountError
+from luim.models.run import GenerationRun
+from luim.orchestrator.agent import DEFAULT_ENABLED_PHASES, OrchestratorAgent, PhaseContext, enabled_phases_for
+from luim.orchestrator.state_manager import InMemoryStateManager
+from luim.orchestrator.phases import DeliverHandler, VerifyHandler
+from luim.orchestrator.stages import (
     LABS_OFF_REASON,
     LessonStageRunner,
     StagePhaseError,
@@ -27,7 +27,7 @@ from ddi_ai.orchestrator.stages import (
     run_stage_names,
     videos_stage,
 )
-from ddi_ai.storage.files import LocalFileStorage
+from luim.storage.files import LocalFileStorage
 from tests.unit.test_assessment_designer import FakeLLM
 
 KEYS_ENV = {"ANTHROPIC_API_KEY": "sk-ant-test-0123456789abcdef", "OPENAI_API_KEY": "sk-openai-test-0123456789abcdef"}
@@ -136,8 +136,8 @@ def test_missing_docker_and_ffmpeg_skip_with_reason(storage):
 def test_demos_stage_passes_llm_and_records_setup_cost(storage, monkeypatch):
     from decimal import Decimal
 
-    import ddi_ai.agents.demo_engineer as demo_engineer
-    import ddi_ai.orchestrator.stages as stages_mod
+    import luim.agents.demo_engineer as demo_engineer
+    import luim.orchestrator.stages as stages_mod
 
     llm = object()
     purposes: list[str] = []
@@ -386,7 +386,7 @@ def test_partial_qa_checks_selected_lessons_and_never_publishes(storage):
 
 
 def test_partial_run_blocks_publish_even_if_critic_allows(storage):
-    from ddi_ai.agents.qa_critic import QAReport
+    from luim.agents.qa_critic import QAReport
 
     class AllowingCritic:
         async def run(self, slug):
@@ -434,7 +434,7 @@ def test_labs_off_skips_lab_stages_for_this_run_only(storage):
 
 
 def test_children_animation_is_recorded_and_reaches_the_videos_stage(storage, monkeypatch):
-    import ddi_ai.agents.video_producer as video_producer
+    import luim.agents.video_producer as video_producer
 
     produced: list[str] = []
     animations: list[str | None] = []
@@ -461,7 +461,7 @@ def test_children_animation_is_recorded_and_reaches_the_videos_stage(storage, mo
 
 
 def test_no_animation_style_without_children_animation(storage, monkeypatch):
-    import ddi_ai.agents.video_producer as video_producer
+    import luim.agents.video_producer as video_producer
 
     class FakeProducer:
         def __init__(self, storage, video_config, *, kit=None):
@@ -496,9 +496,9 @@ def bank_reply(kwargs) -> str:
 
 
 def test_practice_exam_stage_writes_banks_and_one_timed_exam(storage, monkeypatch):
-    import ddi_ai.orchestrator.stages as stages_mod
-    from ddi_ai.assessment.models import PracticeExam
-    from ddi_ai.llm import LLMClient
+    import luim.orchestrator.stages as stages_mod
+    from luim.assessment.models import PracticeExam
+    from luim.llm import LLMClient
 
     fake = FakeLLM(bank_reply)
     llm = LLMClient(load_config("test", env=KEYS_ENV), fake, sleep=_no_sleep_async)

@@ -27,12 +27,12 @@ from hypothesis import strategies as st
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
 pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required for API auth")
 
-from ddi_ai.api.course_edits import ELEVENLABS, script_key  # noqa: E402
-from ddi_ai.api.routers.courses import _voice_estimate  # noqa: E402
-from ddi_ai.config.loader import load_config  # noqa: E402
-from ddi_ai.models.run import GenerationRun  # noqa: E402
-from ddi_ai.models.voice import VoiceProfile  # noqa: E402
-from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
+from luim.api.course_edits import ELEVENLABS, script_key  # noqa: E402
+from luim.api.routers.courses import _voice_estimate  # noqa: E402
+from luim.config.loader import load_config  # noqa: E402
+from luim.models.run import GenerationRun  # noqa: E402
+from luim.models.voice import VoiceProfile  # noqa: E402
+from luim.storage.files import LocalFileStorage  # noqa: E402
 from tests.unit.author_fix_helpers import SLUG, make_course  # noqa: E402
 from tests.unit.voice_helpers import make_consent  # noqa: E402
 

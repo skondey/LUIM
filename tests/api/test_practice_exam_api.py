@@ -18,11 +18,11 @@ import pytest
 
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
 
-from ddi_ai.access.model import Entitlement, Scope  # noqa: E402
-from ddi_ai.assessment.exam_store import InMemoryExamStore  # noqa: E402
-from ddi_ai.assessment.models import Option, Question, QuestionBank, RubricCriterion, SourceCitation  # noqa: E402
-from ddi_ai.models.base import utc_now  # noqa: E402
-from ddi_ai.models.run import GenerationRun  # noqa: E402
+from luim.access.model import Entitlement, Scope  # noqa: E402
+from luim.assessment.exam_store import InMemoryExamStore  # noqa: E402
+from luim.assessment.models import Option, Question, QuestionBank, RubricCriterion, SourceCitation  # noqa: E402
+from luim.models.base import utc_now  # noqa: E402
+from luim.models.run import GenerationRun  # noqa: E402
 from tests.unit.api_helpers import build_env  # noqa: E402
 from tests.unit.author_fix_helpers import SLUG, make_course  # noqa: E402
 

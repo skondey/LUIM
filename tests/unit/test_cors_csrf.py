@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
-from ddi_ai.security.csrf import (
+from luim.security.csrf import (
     CSRF_COOKIE,
     SESSION_COOKIE,
     CSRFMiddleware,
@@ -21,7 +21,7 @@ from ddi_ai.security.csrf import (
     csrf_token_for,
     verify_csrf_token,
 )
-from ddi_ai.security.origins import (
+from luim.security.origins import (
     CORSMiddleware,
     OriginAllowlist,
     allowlist_from_config,

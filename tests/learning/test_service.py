@@ -1,4 +1,4 @@
-"""Task 5.4: ``ddi_ai.learning.service`` over the in-memory store (design Part E).
+"""Task 5.4: ``luim.learning.service`` over the in-memory store (design Part E).
 
 Real collaborators: :class:`InMemoryLearningStore`, :class:`LearningCatalog` over a
 ``LocalFileStorage`` and the in-memory Catalogue, the platform :class:`Envelope` and a
@@ -16,14 +16,14 @@ from typing import Any
 
 import pytest
 
-from ddi_ai.access.model import LEARNER, Entitlement, Scope, Subject
-from ddi_ai.accounts.display_name import DisplayNameRecord
-from ddi_ai.billing.catalogue import CatalogueService, CourseListing, CourseRecord, InMemoryCatalogueStore
-from ddi_ai.branding.defaults import DefaultBranding, load_default_branding
-from ddi_ai.branding.service import BrandingService
-from ddi_ai.branding.store import InMemoryBrandingStore
-from ddi_ai.learning.catalog import LearningCatalog, course_key
-from ddi_ai.learning.service import (
+from luim.access.model import LEARNER, Entitlement, Scope, Subject
+from luim.accounts.display_name import DisplayNameRecord
+from luim.billing.catalogue import CatalogueService, CourseListing, CourseRecord, InMemoryCatalogueStore
+from luim.branding.defaults import DefaultBranding, load_default_branding
+from luim.branding.service import BrandingService
+from luim.branding.store import InMemoryBrandingStore
+from luim.learning.catalog import LearningCatalog, course_key
+from luim.learning.service import (
     RULE_CONTROL_CHARS,
     RULE_NOT_WHOLE_NUMBER,
     RULE_OUT_OF_RANGE,
@@ -37,9 +37,9 @@ from ddi_ai.learning.service import (
     ProfileDataUnavailable,
     milestone_aad,
 )
-from ddi_ai.learning.store import GoalsRecord, InMemoryLearningStore
-from ddi_ai.security.crypto import Envelope
-from ddi_ai.storage.files import LocalFileStorage
+from luim.learning.store import GoalsRecord, InMemoryLearningStore
+from luim.security.crypto import Envelope
+from luim.storage.files import LocalFileStorage
 
 KEK = "learning-test-kek-" + "k" * 32
 T0 = datetime(2027, 1, 18, 11, 30, tzinfo=UTC)  # a Monday

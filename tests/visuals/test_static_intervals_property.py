@@ -17,7 +17,7 @@ from typing import get_args
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.visuals.timeline import EventKind, RenderEvent, static_intervals
+from luim.visuals.timeline import EventKind, RenderEvent, static_intervals
 
 EXCLUDED = frozenset({"background_motion", "caption_cue", "progress"})  # glossary: Static_Interval
 KINDS = get_args(EventKind)

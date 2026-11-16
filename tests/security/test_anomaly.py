@@ -1,4 +1,4 @@
-"""Unit tests for ddi_ai.security.anomaly (Req 18.3, 23.1)."""
+"""Unit tests for luim.security.anomaly (Req 18.3, 23.1)."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from ddi_ai.accounts.sessions import RefreshReuseDetected
-from ddi_ai.config.schema import AlertsSection
-from ddi_ai.security.anomaly import (
+from luim.accounts.sessions import RefreshReuseDetected
+from luim.config.schema import AlertsSection
+from luim.security.anomaly import (
     DATA_EXPORTS_PLATFORM,
     FAILED_SIGNINS_ACCOUNT,
     FAILED_SIGNINS_PLATFORM,

@@ -9,10 +9,10 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from ddi_ai.curriculum.engine import PHYSICAL_PRACTICE_NOTE, PRACTICAL_TYPES
-from ddi_ai.models.course import DemoPlan, LearningOutcome, Lesson, LessonType, PracticePlan
-from ddi_ai.models.practice import DEMO_KINDS, PRACTICE_MODALITIES
-from ddi_ai.templates.lesson_scripts import (
+from luim.curriculum.engine import PHYSICAL_PRACTICE_NOTE, PRACTICAL_TYPES
+from luim.models.course import DemoPlan, LearningOutcome, Lesson, LessonType, PracticePlan
+from luim.models.practice import DEMO_KINDS, PRACTICE_MODALITIES
+from luim.templates.lesson_scripts import (
     DEMO_GUIDANCE,
     DEMO_HEADINGS,
     DEMO_SHOT,

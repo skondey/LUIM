@@ -1,4 +1,4 @@
-"""Unit tests for ddi_ai.security.alerts and the security beat job (Req 20.8, 23.1, 23.9, 28.6)."""
+"""Unit tests for luim.security.alerts and the security beat job (Req 20.8, 23.1, 23.9, 28.6)."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ from decimal import Decimal
 
 import pytest
 
-from ddi_ai.accounts.mailer import FakeMailer
-from ddi_ai.billing.caps import CapLimits, CapService, InMemoryCostUsageStore
-from ddi_ai.security.alerts import (
+from luim.accounts.mailer import FakeMailer
+from luim.billing.caps import CapLimits, CapService, InMemoryCostUsageStore
+from luim.security.alerts import (
     ACTION_ALERT_EMAIL_FAILED,
     ACTION_ALERT_RAISED,
     EMAIL_ATTEMPT_OFFSETS,
@@ -25,8 +25,8 @@ from ddi_ai.security.alerts import (
     StaticAdminRecipients,
     sanitize_payload,
 )
-from ddi_ai.security.anomaly import FAILED_SIGNINS_PLATFORM, AnomalyDetector, InMemoryAnomalyStore
-from ddi_ai.workers.security import TICK_TASK_NAME, AlertJobs, set_security_jobs
+from luim.security.anomaly import FAILED_SIGNINS_PLATFORM, AnomalyDetector, InMemoryAnomalyStore
+from luim.workers.security import TICK_TASK_NAME, AlertJobs, set_security_jobs
 
 T0 = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 ADMINS = ["root@example.com", "ops@example.org"]
@@ -69,7 +69,7 @@ def make_dispatcher(store, mailer, clock, oob=None, *, inline=True, recipients=N
         mailer,
         recipients if recipients is not None else StaticAdminRecipients(list(ADMINS)),
         out_of_band=oob,
-        app_name="DDI-AI",
+        app_name="Acme Learning",
         deliver_inline=inline,
         clock=clock,
     )
@@ -173,7 +173,7 @@ async def test_retry_succeeds_after_transient_failure_and_ack_stops_mail(store, 
     clock.advance(minutes=2)
     assert await dispatcher.retry_due() == 1
     assert store.alerts[first.id].email_sent_at == clock()
-    assert {m.subject for m in mailer.outbox} == {"[DDI-AI] Admin alert: webhook_signature_failures"}
+    assert {m.subject for m in mailer.outbox} == {"[Acme Learning] Admin alert: webhook_signature_failures"}
 
 
 async def test_no_active_admin_counts_as_failed_attempt(store, mailer, clock) -> None:
@@ -189,7 +189,7 @@ async def test_no_active_admin_counts_as_failed_attempt(store, mailer, clock) ->
 async def test_store_failure_goes_out_of_band_then_is_written_later(store, mailer, clock, oob, caplog) -> None:
     dispatcher = make_dispatcher(store, mailer, clock, oob)
     store.unavailable = True
-    with caplog.at_level(logging.CRITICAL, logger="ddi_ai.security.alerts"):
+    with caplog.at_level(logging.CRITICAL, logger="luim.security.alerts"):
         assert await dispatcher.send_alert(FAILED_SIGNINS_PLATFORM, {"observed_count": 51}) is None
     assert any(r.levelno == logging.CRITICAL and FAILED_SIGNINS_PLATFORM in r.getMessage() for r in caplog.records)
     assert len(mailer.outbox) == len(ADMINS)  # emailed without the database
@@ -215,7 +215,7 @@ async def test_audit_write_failure_alert_needs_no_database(store, mailer, clock,
     store.unavailable = True
     recipients.fail = True  # the database is down entirely
     actor = str(uuid.uuid4())
-    with caplog.at_level(logging.CRITICAL, logger="ddi_ai.security.alerts"):
+    with caplog.at_level(logging.CRITICAL, logger="luim.security.alerts"):
         await dispatcher.audit_write_failed("admin.role_changed", actor_id=actor, error="AuditWriteError")
 
     assert any(KIND_AUDIT_WRITE_FAILED in r.getMessage() for r in caplog.records if r.levelno == logging.CRITICAL)
@@ -252,7 +252,7 @@ async def test_tick_raises_anomaly_alerts_once_per_window(store, mailer, clock) 
 
 
 def test_celery_registers_security_tick_every_minute(store, mailer, clock) -> None:
-    from ddi_ai.workers.celery_app import celery_settings, make_celery_app
+    from luim.workers.celery_app import celery_settings, make_celery_app
 
     schedule = celery_settings("redis://localhost:6380/0")["beat_schedule"]
     [entry] = [e for e in schedule.values() if e["task"] == TICK_TASK_NAME]

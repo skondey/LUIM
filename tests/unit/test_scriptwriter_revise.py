@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from decimal import Decimal
 
-from ddi_ai.agents.scriptwriter import (
+from luim.agents.scriptwriter import (
     LessonScriptDocument,
     ResearchSnippet,
     ScriptCitation,
@@ -14,7 +14,7 @@ from ddi_ai.agents.scriptwriter import (
     group_findings,
     word_bounds,
 )
-from ddi_ai.qa.findings import Finding
+from luim.qa.findings import Finding
 from tests.unit.test_scriptwriter import make_writer
 
 LESSON = "s03e02"

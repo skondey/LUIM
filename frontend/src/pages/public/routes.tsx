@@ -7,7 +7,7 @@ import VerifyPage from './VerifyPage';
 import VerifyPendingPage from './VerifyPendingPage';
 
 /**
- * `/reset` serves both steps: the emailed link is `/reset?token=` (ddi_ai/workers/auth_mail.py),
+ * `/reset` serves both steps: the emailed link is `/reset?token=` (luim/workers/auth_mail.py),
  * so a token selects the new-password form and no token selects the request form.
  */
 function ResetEntry() {
@@ -15,7 +15,7 @@ function ResetEntry() {
   return params.get('token') ? <ResetPage /> : <ResetRequestPage />;
 }
 
-/** Public account pages; mount inside `<Routes>` (link paths match ddi_ai/workers/auth_mail.py). */
+/** Public account pages; mount inside `<Routes>` (link paths match luim/workers/auth_mail.py). */
 export const publicAuthRoutes = (
   <>
     <Route path="/sign-in" element={<SignInPage />} />

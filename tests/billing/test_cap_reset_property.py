@@ -20,7 +20,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.billing.caps import CAP_KINDS, CAP_PERIODS, period_key, reset_time
+from luim.billing.caps import CAP_KINDS, CAP_PERIODS, period_key, reset_time
 
 US = timedelta(microseconds=1)
 MAX_OFFSET_MIN = 24 * 60 - 1  # timezone offsets must be strictly within ±24 h

@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from ddi_ai.agents.translator import (
+from luim.agents.translator import (
     Glossary,
     Translator,
     protect,
@@ -14,11 +14,11 @@ from ddi_ai.agents.translator import (
     restore,
     script_key,
 )
-from ddi_ai.config.loader import load_config
-from ddi_ai.i18n import normalize_language
-from ddi_ai.i18n.detect import detect_audio_language, detect_text_language
-from ddi_ai.llm import LLMClient
-from ddi_ai.storage.files import LocalFileStorage
+from luim.config.loader import load_config
+from luim.i18n import normalize_language
+from luim.i18n.detect import detect_audio_language, detect_text_language
+from luim.llm import LLMClient
+from luim.storage.files import LocalFileStorage
 
 KEYS_ENV = {"ANTHROPIC_API_KEY": "sk-ant-test-0123456789abcdef", "OPENAI_API_KEY": "sk-openai-test-0123456789abcdef"}
 

@@ -8,14 +8,14 @@ Create Date: 2026-12-01 10:50:00.000000
   ciphertext under the ``voice`` data key, AAD ``voice_profiles.embedding_ct.<id>``
   (Req 16.3). Similarity is computed in-app after decryption.
 * Alembic never sees the KEK, so this revision does not encrypt anything. The
-  data is filled by ``ddi-ai security migrate-pii`` (task 3.9).
+  data is filled by ``luim security migrate-pii`` (task 3.9).
 * The plaintext ``embedding`` column is dropped only when it is safe: at least
   one row already has ``embedding_ct`` and no row still has a plaintext
   embedding without ciphertext. Rows with ``embedding IS NULL`` (e.g. revoked
   profiles) have nothing to migrate and do not block the drop. Otherwise the
   column is kept and a NOTICE is raised. Because ``embedding_ct`` is added in
   this same revision, a first upgrade normally keeps ``embedding``; the
-  application (``ddi_ai.storage.voice_repository``) still uses it until the
+  application (``luim.storage.voice_repository``) still uses it until the
   Voice_Engine switches to ciphertext (task 3.10). Drop it in a follow-up
   revision after running and verifying ``migrate-pii``.
 
@@ -36,7 +36,7 @@ down_revision: str | Sequence[str] | None = '0009'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-SPEAKER_EMBEDDING_DIM = 256  # matches ddi_ai.db.tables.SPEAKER_EMBEDDING_DIM and migration 0001
+SPEAKER_EMBEDDING_DIM = 256  # matches luim.db.tables.SPEAKER_EMBEDDING_DIM and migration 0001
 
 
 def upgrade() -> None:
@@ -58,7 +58,7 @@ def upgrade() -> None:
                 RAISE NOTICE 'voice_profiles.embedding dropped: all % stored embeddings have embedding_ct',
                     encrypted;
             ELSE
-                RAISE NOTICE 'voice_profiles.embedding kept: % plaintext rows lack embedding_ct, % encrypted; run ddi-ai security migrate-pii, then drop it in a later revision',
+                RAISE NOTICE 'voice_profiles.embedding kept: % plaintext rows lack embedding_ct, % encrypted; run luim security migrate-pii, then drop it in a later revision',
                     pending, encrypted;
             END IF;
         END

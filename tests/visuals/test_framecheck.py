@@ -7,8 +7,8 @@ import math
 import pytest
 from PIL import Image, ImageDraw
 
-from ddi_ai.video_pipeline.ffmpeg import FFmpegRunner
-from ddi_ai.visuals.framecheck import (
+from luim.video_pipeline.ffmpeg import FFmpegRunner
+from luim.visuals.framecheck import (
     FFmpegFrameSource,
     change_visible,
     check_event,

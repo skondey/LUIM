@@ -7,7 +7,7 @@ import uuid
 
 import pytest
 
-from ddi_ai.security.redactor import (
+from luim.security.redactor import (
     REDACTED,
     REDACTION_FAILED,
     RedactingFilter,

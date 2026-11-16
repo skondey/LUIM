@@ -15,9 +15,9 @@ import pytest
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
 pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required for API auth")
 
-from ddi_ai.api.routers.courses import PROGRAM_OPTION_KEYS  # noqa: E402
-from ddi_ai.models.course import Course  # noqa: E402
-from ddi_ai.models.voice import VoiceProfile  # noqa: E402
+from luim.api.routers.courses import PROGRAM_OPTION_KEYS  # noqa: E402
+from luim.models.course import Course  # noqa: E402
+from luim.models.voice import VoiceProfile  # noqa: E402
 from tests.unit.api_helpers import PASSWORD, build_env, make_config  # noqa: E402
 from tests.unit.voice_helpers import make_consent  # noqa: E402
 
@@ -100,8 +100,8 @@ def test_program_options_are_validated(env, body):
 
 
 def _store_course(env) -> Course:
-    from ddi_ai.agents.research_models import TopicMap
-    from ddi_ai.curriculum.engine import CurriculumEngine
+    from luim.agents.research_models import TopicMap
+    from luim.curriculum.engine import CurriculumEngine
 
     course = CurriculumEngine().generate_curriculum(TopicMap.from_json(FIXTURE.read_bytes())).course
     env.storage.save(f"courses/{course.slug}/spec/course.json", course.to_json().encode())

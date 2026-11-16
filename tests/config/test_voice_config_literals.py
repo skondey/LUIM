@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from ddi_ai.config.loader import ConfigError, load_config
+from luim.config.loader import ConfigError, load_config
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASE_YAML = REPO_ROOT / "config" / "base.yaml"
@@ -37,17 +37,17 @@ VOICE_AND_LOUDNESS_TERMS = ("voice", "stabil", "similar", "style", "elevenlabs",
 
 # Production modules scanned for literal copies of the voice and loudness values.
 SCANNED_FILES: tuple[str, ...] = (
-    "ddi_ai/orchestrator/phases.py",  # Narration_Stage (VoiceHandler) and the Video_Stage handler
-    "ddi_ai/video_pipeline/__init__.py",
-    "ddi_ai/video_pipeline/animation.py",
-    "ddi_ai/video_pipeline/captions.py",
-    "ddi_ai/video_pipeline/compositor.py",
-    "ddi_ai/video_pipeline/demo_render.py",
-    "ddi_ai/video_pipeline/ffmpeg.py",
-    "ddi_ai/video_pipeline/icons.py",
-    "ddi_ai/video_pipeline/slides.py",
-    "ddi_ai/voice_engine/providers/elevenlabs.py",
-    "ddi_ai/voice_engine/preprocessing.py",
+    "luim/orchestrator/phases.py",  # Narration_Stage (VoiceHandler) and the Video_Stage handler
+    "luim/video_pipeline/__init__.py",
+    "luim/video_pipeline/animation.py",
+    "luim/video_pipeline/captions.py",
+    "luim/video_pipeline/compositor.py",
+    "luim/video_pipeline/demo_render.py",
+    "luim/video_pipeline/ffmpeg.py",
+    "luim/video_pipeline/icons.py",
+    "luim/video_pipeline/slides.py",
+    "luim/voice_engine/providers/elevenlabs.py",
+    "luim/voice_engine/preprocessing.py",
 )
 
 

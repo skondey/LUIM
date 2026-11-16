@@ -8,7 +8,7 @@ import json
 import httpx
 import pytest
 
-from ddi_ai.agents.publisher import (
+from luim.agents.publisher import (
     SIGNATURE_HEADER,
     TIMESTAMP_HEADER,
     Publisher,
@@ -16,10 +16,10 @@ from ddi_ai.agents.publisher import (
     WebhookNotifier,
     webhook_signature,
 )
-from ddi_ai.publisher.packager import CoursePackager, audience_for, render_landing_html
-from ddi_ai.publisher.uploader import PackageUploader, SignatureError, SignedUrlSigner
-from ddi_ai.research.search import UnsafeURLError
-from ddi_ai.storage.files import LocalFileStorage
+from luim.publisher.packager import CoursePackager, audience_for, render_landing_html
+from luim.publisher.uploader import PackageUploader, SignatureError, SignedUrlSigner
+from luim.research.search import UnsafeURLError
+from luim.storage.files import LocalFileStorage
 
 SLUG = "docker"
 KEY = b"k" * 32

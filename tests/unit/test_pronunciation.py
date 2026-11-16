@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.voice_engine.pronunciation import PronunciationDictionary, course_dictionary_key
+from luim.storage.files import LocalFileStorage
+from luim.voice_engine.pronunciation import PronunciationDictionary, course_dictionary_key
 
 
 @pytest.fixture(scope="module")

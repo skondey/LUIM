@@ -3,7 +3,7 @@
 ``PATCH /api/courses/{slug}`` keeps editing metadata exactly as today: only the fields sent
 change, every other stored key keeps its value, and an invalid edit changes nothing.
 
-Observed on the unfixed code (read, not run), ``ddi_ai/api/routers/courses.py``:
+Observed on the unfixed code (read, not run), ``luim/api/routers/courses.py``:
 
 * ``CourseUpdateRequest`` (``extra="forbid"``) strips ``title``/``subtitle``/``description``,
   refuses an empty body, an empty title and clearing ``level``/``language`` (422).
@@ -35,9 +35,9 @@ from hypothesis import strategies as st
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
 pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required for API auth")
 
-from ddi_ai.models.base import utc_now  # noqa: E402
-from ddi_ai.models.run import GenerationRun  # noqa: E402
-from ddi_ai.security.audit import InMemoryAuditStore  # noqa: E402
+from luim.models.base import utc_now  # noqa: E402
+from luim.models.run import GenerationRun  # noqa: E402
+from luim.security.audit import InMemoryAuditStore  # noqa: E402
 from tests.unit.api_helpers import build_env  # noqa: E402
 from tests.unit.author_fix_helpers import SLUG, make_course  # noqa: E402
 

@@ -9,14 +9,14 @@ Lessons that are not Hands_On_Lessons, and lessons that teach a physical skill, 
 
 Observed on the unfixed code (read, not run):
 
-* ``build_edl`` (``ddi_ai/agents/video_producer.py``) renders ``slide`` and ``animation``
+* ``build_edl`` (``luim/agents/video_producer.py``) renders ``slide`` and ``animation``
   shots as ``render = slide | animation`` with ``fallback = None``, frame spans
   ``round(end * fps) - round(start * fps)`` on the script timeline, then an ``outro``.
 * ``demo_issues`` returns ``[]`` for non-technical or physical-skill scripts.
-* ``screen_capture_sections`` (``ddi_ai/agents/demo_engineer.py``) returns ``[]`` for
+* ``screen_capture_sections`` (``luim/agents/demo_engineer.py``) returns ``[]`` for
   non-technical or physical-skill scripts, so the Demo_Engineer records nothing for them.
-* ``is_demo_policy_stale`` (``ddi_ai/visuals/rerender.py``) is False for them (never rewritten).
-* ``safe_demo`` (``ddi_ai/agents/scriptwriter.py``) replaces a physical skill's
+* ``is_demo_policy_stale`` (``luim/visuals/rerender.py``) is False for them (never rewritten).
+* ``safe_demo`` (``luim/agents/scriptwriter.py``) replaces a physical skill's
   ``screen_capture`` demo with ``worked_example`` and keeps every other demo unchanged.
 
 Offline: tmp_path storage, no Docker, no LLM, no network.
@@ -31,22 +31,22 @@ from typing import Any
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.agents.demo_engineer import screen_capture_sections
-from ddi_ai.agents.scriptwriter import (
+from luim.agents.demo_engineer import screen_capture_sections
+from luim.agents.scriptwriter import (
     LessonScriptDocument,
     ScriptSection,
     demo_issues,
     is_technical,
     safe_demo,
 )
-from ddi_ai.agents.video_producer import build_edl
-from ddi_ai.curriculum.engine import CurriculumEngine
-from ddi_ai.models.course import DemoPlan, Lesson
-from ddi_ai.models.practice import DEMO_KINDS
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.visuals import demo_share
-from ddi_ai.visuals.demo_share import demo_share_warning, measured_demo_share
-from ddi_ai.visuals.rerender import is_demo_policy_stale
+from luim.agents.video_producer import build_edl
+from luim.curriculum.engine import CurriculumEngine
+from luim.models.course import DemoPlan, Lesson
+from luim.models.practice import DEMO_KINDS
+from luim.storage.files import LocalFileStorage
+from luim.visuals import demo_share
+from luim.visuals.demo_share import demo_share_warning, measured_demo_share
+from luim.visuals.rerender import is_demo_policy_stale
 from tests.unit.author_fix_helpers import SLUG, make_course
 from tests.unit.test_scriptwriter import KNIFE_CONCEPTS, make_map
 
@@ -220,7 +220,7 @@ def test_physical_skill_lessons_never_get_a_screen_capture_demo(plan, index):
 
 async def test_qa_has_no_failing_demo_gate_for_concept_and_physical_skill_lessons(tmp_path):
     """**Validates: Requirements 3.17** (Property 2): no demo-presence check for these lessons."""
-    from ddi_ai.agents.qa_critic import QACritic
+    from luim.agents.qa_critic import QACritic
 
     concept_id, physical_id = "s01e01", "s01e02"
     physical_lesson = Lesson(

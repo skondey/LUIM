@@ -11,13 +11,13 @@ pytest.importorskip("python_multipart", reason="python-multipart (requirements.t
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from ddi_ai.api.auth import AuthUser  # noqa: E402
-from ddi_ai.api.deps import VoiceRepos, get_repos, get_storage  # noqa: E402
-from ddi_ai.api.main import create_app  # noqa: E402
-from ddi_ai.config.loader import load_config  # noqa: E402
-from ddi_ai.models.base import utc_now  # noqa: E402
-from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
-from ddi_ai.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
+from luim.api.auth import AuthUser  # noqa: E402
+from luim.api.deps import VoiceRepos, get_repos, get_storage  # noqa: E402
+from luim.api.main import create_app  # noqa: E402
+from luim.config.loader import load_config  # noqa: E402
+from luim.models.base import utc_now  # noqa: E402
+from luim.storage.files import LocalFileStorage  # noqa: E402
+from luim.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
 from tests.unit.api_helpers import act_as  # noqa: E402
 from tests.unit.voice_helpers import make_consent  # noqa: E402
 

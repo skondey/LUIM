@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.agents.assessment_designer import (
+from luim.agents.assessment_designer import (
     AssessmentDesigner,
     AssessmentDesignError,
     build_practice_exam,
@@ -18,8 +18,8 @@ from ddi_ai.agents.assessment_designer import (
     select_exam_questions,
     solution_key,
 )
-from ddi_ai.agents.research_models import Concept, SourceRef, TopicMap
-from ddi_ai.assessment.models import (
+from luim.agents.research_models import Concept, SourceRef, TopicMap
+from luim.assessment.models import (
     AssessmentQuiz,
     Milestone,
     Option,
@@ -30,11 +30,11 @@ from ddi_ai.assessment.models import (
     SourceCitation,
     coverage_report,
 )
-from ddi_ai.config.loader import load_config
-from ddi_ai.curriculum.engine import CurriculumEngine
-from ddi_ai.llm import LLMClient
-from ddi_ai.research.types import Citation
-from ddi_ai.storage.files import LocalFileStorage
+from luim.config.loader import load_config
+from luim.curriculum.engine import CurriculumEngine
+from luim.llm import LLMClient
+from luim.research.types import Citation
+from luim.storage.files import LocalFileStorage
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "topic_map_docker.json"
 KEYS_ENV = {"ANTHROPIC_API_KEY": "sk-ant-test-0123456789abcdef", "OPENAI_API_KEY": "sk-openai-test-0123456789abcdef"}

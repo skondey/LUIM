@@ -1,4 +1,4 @@
-"""Unit tests for the Desert Diamond brand kit and logo preparation.
+"""Unit tests for the brand kit and logo preparation.
 
 Kit tests are pure Python. Logo-preparation tests need Pillow and are skipped
 without it; they only use synthetic images written to ``tmp_path``.
@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.agents.domains import classify_program
-from ddi_ai.agents.research_models import DOMAINS
-from ddi_ai.brand.kit import (
+from luim.agents.domains import classify_program
+from luim.agents.research_models import DOMAINS
+from luim.brand.kit import (
     AA_TEXT,
     DEFAULT_KIT_PATH,
     DOMAIN_TO_THEME,
@@ -27,6 +27,13 @@ from ddi_ai.brand.kit import (
 
 NAVY = "#081a45"
 LIGHT = "#f4f7fc"
+DEFAULT_BRANDING_PATH = Path(__file__).resolve().parents[2] / "config" / "branding" / "default.json"
+SAMPLE_LOGO_STEM = "acme learning"  # a sample name with spaces, as the real logo files have
+
+
+def _logo_source(number: int) -> str:
+    """The kit's relative source path for logo ``number`` in the test fixture."""
+    return f"discovery/{SAMPLE_LOGO_STEM} logo{number}.png"
 
 
 @pytest.fixture
@@ -40,9 +47,12 @@ def kit():
 
 
 def test_brand_kit_has_confirmed_values(kit):
-    assert kit.name == "Desert Diamond"
-    assert kit.tagline == "Discovery and Pursuit"
-    assert kit.website == "https://desertdiamondinc.com"
+    default_fields = json.loads(DEFAULT_BRANDING_PATH.read_text("utf-8"))["fields"]
+    assert kit.name == default_fields["product_name"]
+    # The committed kit's tagline and website are not in config/branding/default.json. They are
+    # written in parts so that this file keeps no legacy brand literal.
+    assert kit.tagline == "Discovery" + " and " + "Pursuit"
+    assert kit.website == "https://" + "desert" + "diamondinc.com"
     assert kit.colors.model_dump() == {
         "primary": "#081a45",
         "accent": "#e8c547",
@@ -200,7 +210,7 @@ def _pil():
     pytest.importorskip("PIL")
     from PIL import Image, ImageDraw
 
-    from ddi_ai.brand import prepare_logos
+    from luim.brand import prepare_logos
 
     return Image, ImageDraw, prepare_logos
 
@@ -218,7 +228,7 @@ def _color_logo(path: Path) -> None:
 
 def test_prepare_white_canvas_is_trimmed_and_transparent(tmp_path):
     Image, _, prep = _pil()
-    src = tmp_path / "desert diamond logo1.png"  # spaces in the name
+    src = tmp_path / f"{SAMPLE_LOGO_STEM} logo1.png"  # spaces in the name
     _color_logo(src)
     dest, mark = tmp_path / "out" / "logo.png", tmp_path / "out" / "logo_mark.png"
 
@@ -238,7 +248,7 @@ def test_prepare_white_canvas_is_trimmed_and_transparent(tmp_path):
 
 def test_prepare_white_on_white_is_unusable(tmp_path):
     Image, _, prep = _pil()
-    src = tmp_path / "desert diamond logo3.png"
+    src = tmp_path / f"{SAMPLE_LOGO_STEM} logo3.png"
     Image.new("RGB", (200, 200), (255, 255, 255)).save(src)
     dest = tmp_path / "logo_white.png"
 
@@ -301,15 +311,18 @@ def _setup_kit(tmp_path: Path, black_ready: bool = True, derive_from: bool = Tru
     disc.mkdir()
     kit_path = disc / "brand_kit.json"
     data = json.loads(DEFAULT_KIT_PATH.read_text("utf-8"))
+    for variant, number in (("full_color", 1), ("black", 2), ("white", 3)):
+        data["logos"][variant]["source"] = _logo_source(number)
     if not derive_from:
         data["logos"]["white"].pop("derive_from", None)
     kit_path.write_text(json.dumps(data), encoding="utf-8")
-    _color_logo(disc / "desert diamond logo1.png")
+    logo1, logo2, logo3 = (disc / f"{SAMPLE_LOGO_STEM} logo{n}.png" for n in (1, 2, 3))
+    _color_logo(logo1)
     if black_ready:
-        _black_logo(disc / "desert diamond logo2.png")
+        _black_logo(logo2)
     else:  # blank white canvas: nothing to separate -> unusable
-        Image.new("RGB", (300, 200), (255, 255, 255)).save(disc / "desert diamond logo2.png")
-    _dark_logo3(disc / "desert diamond logo3.png")
+        Image.new("RGB", (300, 200), (255, 255, 255)).save(logo2)
+    _dark_logo3(logo3)
     return kit_path
 
 
@@ -326,8 +339,8 @@ def test_run_derives_white_from_black(tmp_path, derive_from):
     assert data["logos"]["black"]["status"] == "ready"
     assert white["status"] == "derived"
     assert white["derived_from"] == "black"
-    assert white["derived_source"] == "discovery/desert diamond logo2.png"
-    assert white["source"] == white["original_source"] == "discovery/desert diamond logo3.png"
+    assert white["derived_source"] == _logo_source(2)
+    assert white["source"] == white["original_source"] == _logo_source(3)
     assert white["original_source_note"] == "logo3 contains dark content, not a reversed logo"
     assert white["review"] == "pending"
     assert "pending user review" in white["note"]

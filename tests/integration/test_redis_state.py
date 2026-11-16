@@ -12,16 +12,16 @@ from uuid import uuid4
 import pytest
 import redis
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.config.settings import get_settings
-from ddi_ai.orchestrator.agent import (
+from luim.config.loader import load_config
+from luim.config.settings import get_settings
+from luim.orchestrator.agent import (
     OrchestratorAgent,
     SimulatedCrash,
     crash_handler,
     main,
 )
-from ddi_ai.orchestrator.state_manager import RedisStateManager, StateStoreError
-from ddi_ai.utils.urls import mask_url
+from luim.orchestrator.state_manager import RedisStateManager, StateStoreError
+from luim.utils.urls import mask_url
 
 pytestmark = pytest.mark.integration
 

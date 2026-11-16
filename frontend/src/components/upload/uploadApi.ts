@@ -1,4 +1,4 @@
-/** Upload enrollment API (task 31.2). Backend: ddi_ai/api/routers/voice_upload.py */
+/** Upload enrollment API (task 31.2). Backend: luim/api/routers/voice_upload.py */
 import { ApiError, apiFetch, getAccessToken } from '../../api/client';
 
 export const ACCEPTED_EXTENSIONS = ['.mp4', '.m4a', '.mp3', '.wav', '.flac', '.ogg'];

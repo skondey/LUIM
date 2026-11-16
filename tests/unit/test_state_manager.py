@@ -10,9 +10,9 @@ from uuid import uuid4
 
 import pytest
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.orchestrator.agent import (
+from luim.config.loader import load_config
+from luim.models.run import GenerationRun
+from luim.orchestrator.agent import (
     DEFAULT_ENABLED_PHASES,
     DEFAULT_HANDLERS,
     OrchestratorAgent,
@@ -22,7 +22,7 @@ from ddi_ai.orchestrator.agent import (
     crash_handler,
     main,
 )
-from ddi_ai.orchestrator.state_manager import InMemoryStateManager, StateStoreError
+from luim.orchestrator.state_manager import InMemoryStateManager, StateStoreError
 
 ALL_DONE = ["understand", "spec", "execute", "deliver"]
 

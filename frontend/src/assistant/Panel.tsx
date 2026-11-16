@@ -112,7 +112,7 @@ export default function Panel({ id, visible, view, onViewChange, onClose, onMini
 
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const listEndRef = useRef<HTMLLIElement>(null);
+  const listEndRef = useRef<HTMLDivElement>(null);
   const [announcement, setAnnouncement] = useState('');
   // Replies already finished when the panel mounted are not announced again.
   const announcedRef = useRef<Set<string> | null>(null);
@@ -248,17 +248,17 @@ export default function Panel({ id, visible, view, onViewChange, onClose, onMini
         </div>
       ) : (
         <>
-          <ol className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3" role="log" aria-label="Conversation">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3" role="log" aria-label="Conversation">
             {messages.length === 0 && (
-              <li className="text-sm text-muted">
+              <div className="text-sm text-muted">
                 {pageMode ? page.greeting : 'Ask about courses, plans, credits, voice enrolment, privacy or your account.'}
-              </li>
+              </div>
             )}
             {messages.map((m) => (
               <MessageItem key={m.id} message={m} onAction={onAction} />
             ))}
-            <li ref={listEndRef} aria-hidden="true" className="h-0 list-none" />
-          </ol>
+            <div ref={listEndRef} aria-hidden="true" className="h-0 list-none" />
+          </div>
 
           <div className="flex-none space-y-2 border-t border-line p-3">
             {error && (
@@ -315,7 +315,7 @@ function MessageItem({ message, onAction }: { message: AssistantMessage; onActio
   const actions = (message.actions ?? []).filter((a) => isSupportAction(a) || isSafeRoute(a.route));
   const sources = message.sources ?? [];
   return (
-    <li className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
       <div
         className={`max-w-[85%] min-w-0 rounded-xl px-3 py-2 text-sm ${
           isUser ? 'bg-chrome text-nav-text' : 'bg-panel text-fg'
@@ -346,7 +346,7 @@ function MessageItem({ message, onAction }: { message: AssistantMessage; onActio
           <RecommendationCards recommendations={message.advisor.recommendations} brief={message.advisorBrief} />
         )}
       </div>
-    </li>
+    </div>
   );
 }
 

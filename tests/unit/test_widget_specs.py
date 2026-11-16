@@ -7,9 +7,9 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from ddi_ai.assessment.models import RubricCriterion
-from ddi_ai.config.loader import load_config
-from ddi_ai.interactive.widget_specs import (
+from luim.assessment.models import RubricCriterion
+from luim.config.loader import load_config
+from luim.interactive.widget_specs import (
     SCHEMA_ID,
     Accessibility,
     Blank,
@@ -32,9 +32,9 @@ from ddi_ai.interactive.widget_specs import (
     plan_widget_types,
     widgets_json_schema,
 )
-from ddi_ai.llm import LLMClient
-from ddi_ai.models.course import DemoPlan, Lesson, PracticePlan
-from ddi_ai.storage.files import LocalFileStorage
+from luim.llm import LLMClient
+from luim.models.course import DemoPlan, Lesson, PracticePlan
+from luim.storage.files import LocalFileStorage
 
 KEYS_ENV = {"ANTHROPIC_API_KEY": "sk-ant-test-0123456789abcdef", "OPENAI_API_KEY": "sk-openai-test-0123456789abcdef"}
 A11Y = Accessibility(aria_label="Widget", keyboard_alternative="Use the Move up / Move down buttons.")

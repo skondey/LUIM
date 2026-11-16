@@ -32,8 +32,8 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.access.model import Scope
-from ddi_ai.billing.checkout import PurchaseRecord
+from luim.access.model import Scope
+from luim.billing.checkout import PurchaseRecord
 from tests.billing.test_webhooks import T0, Env, checkout, meta, ts
 
 SUB_ID = "sub_prop_1"

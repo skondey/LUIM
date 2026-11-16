@@ -17,7 +17,7 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.access.signed_urls import (
+from luim.access.signed_urls import (
     LINK_INVALID,
     MAX_TTL_SECONDS,
     MEDIA_FILE_ROUTE,

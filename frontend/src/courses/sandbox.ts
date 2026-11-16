@@ -1,5 +1,5 @@
 /**
- * Practice-lab view model for sandboxes/<lesson_id>.json (SandboxSpec, ddi_ai/sandbox/models.py).
+ * Practice-lab view model for sandboxes/<lesson_id>.json (SandboxSpec, luim/sandbox/models.py).
  *
  * Stored fields: schema_version, lesson_id, title, environment, image,
  * starter_files[{path, content, executable}], tasks[{id, title, instruction, hints[], validator_id}],
@@ -162,7 +162,7 @@ function containerPrefix(lessonId: string): string {
 
 /**
  * Commands that reproduce the lab on the learner's own Docker, mirroring the hosted
- * sandbox (ddi_ai/sandbox/manager.py): the CLI shares the dind daemon's network
+ * sandbox (luim/sandbox/manager.py): the CLI shares the dind daemon's network
  * namespace (DOCKER_HOST=tcp://localhost:2375) and an optional registry:2 sidecar is
  * reachable as registry:5000. `--entrypoint sh` keeps images whose entrypoint is a
  * tool (e.g. alpine/git) usable as a shell.

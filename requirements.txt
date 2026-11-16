@@ -1,4 +1,4 @@
-# DDI-Ai runtime dependencies (exact pins, verified on Python 3.12 / Windows)
+# Luim runtime dependencies (exact pins, verified on Python 3.12 / Windows)
 # API
 # Multipart form parsing (voice enrollment uploads) and the ASGI server.
 # NOTE: these two pins were added without installing them here; versions unverified.
@@ -20,19 +20,19 @@
 # LLM and agent framework
 # API auth (task 28.2): JWT (HS256) and argon2 password hashing.
 # NOTE: added without installing them here; versions unverified.
-# TOTP MFA (RFC 6238) for ddi_ai.accounts.mfa (task 7.9). Pure Python.
+# TOTP MFA (RFC 6238) for luim.accounts.mfa (task 7.9). Pure Python.
 # NOTE: added without installing it here; version unverified.
-# Field-level envelope encryption (AES-256-GCM) and HKDF (ddi_ai.security.crypto, task 3.1).
+# Field-level envelope encryption (AES-256-GCM) and HKDF (luim.security.crypto, task 3.1).
 # NOTE: added without installing it here; version unverified in this environment.
-# Content-type sniffing of uploads from magic bytes (ddi_ai.security.uploads, task 4.9). Pure Python.
+# Content-type sniffing of uploads from magic bytes (luim.security.uploads, task 4.9). Pure Python.
 # NOTE: added without installing it here; version unverified.
-# Metrics endpoint (/metrics in ddi_ai.api.app, task 33.2). Optional at runtime.
+# Metrics endpoint (/metrics in luim.api.app, task 33.2). Optional at runtime.
 # NOTE: added without installing it here; version unverified.
-# CPU/memory sampling in run logs (ddi_ai.cache.resources, task 31.6). Optional at runtime.
+# CPU/memory sampling in run logs (luim.cache.resources, task 31.6). Optional at runtime.
 # NOTE: added without installing it here; version unverified.
-# Payment_Provider client (ddi_ai.billing.stripe_client, task 9.7). Imported lazily.
+# Payment_Provider client (luim.billing.stripe_client, task 9.7). Imported lazily.
 # NOTE: added without installing it here; version unverified (run pip-compile).
-# IANA time zone data for zoneinfo (ddi_ai.learning.progress, luim task 5.2): Windows and slim
+# IANA time zone data for zoneinfo (luim.learning.progress, luim task 5.2): Windows and slim
 # images ship no system zone database. Unknown or empty zones fall back to UTC.
 # NOTE: added without installing it here; version unverified (latest on PyPI at time of writing).
 # Transitive only; pinned explicitly.

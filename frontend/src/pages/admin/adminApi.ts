@@ -1,7 +1,7 @@
 import { ApiError, apiFetch, getAccessToken } from '../../api/client';
 
 /**
- * Typed calls to the Admin_Console API (ddi_ai/api/routers/admin.py, prefix `/api/admin`).
+ * Typed calls to the Admin_Console API (luim/api/routers/admin.py, prefix `/api/admin`).
  * Every mutating call carries a `reason` (10-500 characters, no email address); the
  * server checks it, audits the action and reports invalid fields as 422
  * `validation_failed` with `fields: [{name, rule}]` (Req 13.1, 13.3, 13.5, 13.7).
@@ -282,7 +282,7 @@ export interface CapChange {
   actor_id: string;
 }
 
-/** Cap kinds accepted by `PUT /caps/{name}` (ddi_ai/billing/caps.py `CAP_KINDS`), with their config keys. */
+/** Cap kinds accepted by `PUT /caps/{name}` (luim/billing/caps.py `CAP_KINDS`), with their config keys. */
 export const CAPS: ReadonlyArray<{ kind: string; name: string; label: string }> = [
   { kind: 'gen_user', name: 'billing.monthly_caps_usd.per_user', label: 'Generation, per user per month' },
   { kind: 'gen_platform', name: 'billing.monthly_caps_usd.platform', label: 'Generation, platform per month' },

@@ -1,4 +1,4 @@
-/** Shared types and helpers for the legal pages (backend: ddi_ai/api/routers/legal.py). */
+/** Shared types and helpers for the legal pages (backend: luim/api/routers/legal.py). */
 
 export const LEGAL_LIST_PATH = '/api/legal';
 export const LEGAL_PENDING_PATH = '/api/legal/pending';

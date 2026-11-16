@@ -4,7 +4,7 @@ Sign-up / sign-in / cookie refresh over the Auth_Service routes are covered by
 ``tests/api/test_auth_routes.py`` (self sign-up only ever creates a Learner; the
 first Admin comes from the bootstrap command, Req 5.2, 5.3).
 
-Uses :func:`ddi_ai.api.app.build_app` (edge middleware, error envelope, CSRF and
+Uses :func:`luim.api.app.build_app` (edge middleware, error envelope, CSRF and
 default-deny included) with the test config and FastAPI's TestClient, so no
 uvicorn is needed. Stores are in-memory; the Access_Gate is the test Gate of
 ``tests/unit/api_helpers.py`` (reads the role from the in-memory user store) and
@@ -23,9 +23,9 @@ pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API 
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from ddi_ai.api.app import build_app  # noqa: E402
-from ddi_ai.api.auth import InMemoryUserStore  # noqa: E402
-from ddi_ai.api.deps import (  # noqa: E402
+from luim.api.app import build_app  # noqa: E402
+from luim.api.auth import InMemoryUserStore  # noqa: E402
+from luim.api.deps import (  # noqa: E402
     VoiceRepos,
     get_repos,
     get_run_launcher,
@@ -33,10 +33,10 @@ from ddi_ai.api.deps import (  # noqa: E402
     get_storage,
     get_user_store,
 )
-from ddi_ai.api.routers.auth import get_password_hasher  # noqa: E402
-from ddi_ai.orchestrator.state_manager import InMemoryStateManager  # noqa: E402
-from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
-from ddi_ai.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
+from luim.api.routers.auth import get_password_hasher  # noqa: E402
+from luim.orchestrator.state_manager import InMemoryStateManager  # noqa: E402
+from luim.storage.files import LocalFileStorage  # noqa: E402
+from luim.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
 from tests.unit.api_helpers import PASSWORD, FakeLauncher, env_gate, fast_hasher, make_config  # noqa: E402
 
 EMAIL = "admin@example.com"

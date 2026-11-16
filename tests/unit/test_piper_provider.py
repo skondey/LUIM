@@ -11,9 +11,9 @@ from pathlib import Path
 import httpx
 import pytest
 
-from ddi_ai.voice_engine.errors import VoiceEngineError, VoiceNotFoundError
-from ddi_ai.voice_engine.providers.base import StockVoice
-from ddi_ai.voice_engine.providers.piper import PiperVoiceProvider, model_urls, parse_voice_name
+from luim.voice_engine.errors import VoiceEngineError, VoiceNotFoundError
+from luim.voice_engine.providers.base import StockVoice
+from luim.voice_engine.providers.piper import PiperVoiceProvider, model_urls, parse_voice_name
 
 VOICE = "en_US-lessac-medium"
 SAMPLE_RATE = 16_000

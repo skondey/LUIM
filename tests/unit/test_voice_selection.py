@@ -11,9 +11,9 @@ from uuid import UUID
 
 import pytest
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.orchestrator.agent import OrchestratorAgent, is_stock_voice, main
-from ddi_ai.orchestrator.state_manager import InMemoryStateManager
+from luim.config.loader import load_config
+from luim.orchestrator.agent import OrchestratorAgent, is_stock_voice, main
+from luim.orchestrator.state_manager import InMemoryStateManager
 
 PID = "0b6f3c1e-8a5d-4c2e-9f1a-2d3c4b5a6e7f"
 
@@ -120,7 +120,7 @@ def cli_with_voices(monkeypatch):
     pytest.importorskip("typer")
     from typer.testing import CliRunner
 
-    from ddi_ai.cli import main as cli
+    from luim.cli import main as cli
 
     profiles: list = []
     fetches: list[bool] = []
@@ -140,7 +140,7 @@ def cli_with_voices(monkeypatch):
 
 
 def test_match_voice_profile_by_name_is_case_insensitive_and_trimmed():
-    from ddi_ai.cli.main import match_voice_profile
+    from luim.cli.main import match_voice_profile
 
     chosen = _profile("Authos Voice01")
     profiles = [_profile("Jane", pid=OTHER_ID), chosen]
@@ -150,7 +150,7 @@ def test_match_voice_profile_by_name_is_case_insensitive_and_trimmed():
 
 
 def test_match_voice_profile_errors():
-    from ddi_ai.cli.main import VoiceSelectionError, match_voice_profile
+    from luim.cli.main import VoiceSelectionError, match_voice_profile
 
     profiles = [_profile("Jane"), _profile("Bob", "pending_verification", OTHER_ID)]
     with pytest.raises(VoiceSelectionError, match=r"available: 'Jane' \(active\), 'Bob' \(pending_verification\)"):
@@ -166,7 +166,7 @@ def test_match_voice_profile_errors():
 
 
 def test_match_voice_profile_version_errors():
-    from ddi_ai.cli.main import VoiceSelectionError, match_voice_profile
+    from luim.cli.main import VoiceSelectionError, match_voice_profile
 
     v1 = _profile("kondeysvoice", version=1)
     with pytest.raises(VoiceSelectionError, match=r"has no version 3; available versions: 1 \(active\)"):

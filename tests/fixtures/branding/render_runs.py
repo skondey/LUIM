@@ -17,14 +17,14 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from ddi_ai.brand.kit import BrandKit, load_brand_kit
-from ddi_ai.branding.assets import store_asset
-from ddi_ai.branding.build_kit import KIT_FILE, build_outputs, write_outputs
-from ddi_ai.branding.defaults import DefaultBranding
-from ddi_ai.branding.render import capture_with_store
-from ddi_ai.branding.resolve import OrgBranding
-from ddi_ai.branding.store import BrandingStore, asset_record
-from ddi_ai.storage.files import LocalFileStorage
+from luim.brand.kit import BrandKit, load_brand_kit
+from luim.branding.assets import store_asset
+from luim.branding.build_kit import KIT_FILE, build_outputs, write_outputs
+from luim.branding.defaults import DefaultBranding
+from luim.branding.render import capture_with_store
+from luim.branding.resolve import OrgBranding
+from luim.branding.store import BrandingStore, asset_record
+from luim.storage.files import LocalFileStorage
 
 # The user who owns the override images (the same id as tests/branding/strategies.py USER_ID).
 OWNER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"

@@ -16,11 +16,11 @@ from pathlib import Path
 import httpx
 import pytest
 
-from ddi_ai.config.schema import PacingSection
-from ddi_ai.pacing.formulas import speaking_rate
-from ddi_ai.pacing.profile import resolve_pace
-from ddi_ai.voice_engine.narration import narrate, pause_samples, trim_silence
-from ddi_ai.voice_engine.providers.base import (
+from luim.config.schema import PacingSection
+from luim.pacing.formulas import speaking_rate
+from luim.pacing.profile import resolve_pace
+from luim.voice_engine.narration import narrate, pause_samples, trim_silence
+from luim.voice_engine.providers.base import (
     AudioResult,
     AudioSample,
     StockVoice,
@@ -28,10 +28,10 @@ from ddi_ai.voice_engine.providers.base import (
     VoiceProvider,
     WordTiming,
 )
-from ddi_ai.voice_engine.providers.elevenlabs import ElevenLabsProvider, apply_pace, words_from_alignment
-from ddi_ai.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID, FakeVoiceProvider
-from ddi_ai.voice_engine.providers.piper import PiperVoiceProvider
-from ddi_ai.voice_engine.wav import write_wav_mono
+from luim.voice_engine.providers.elevenlabs import ElevenLabsProvider, apply_pace, words_from_alignment
+from luim.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID, FakeVoiceProvider
+from luim.voice_engine.providers.piper import PiperVoiceProvider
+from luim.voice_engine.wav import write_wav_mono
 
 # s1: 2 sentences, s2: no narration, s3: 3 sentences -> pauses: sentence, section, sentence, sentence.
 SCRIPT = {

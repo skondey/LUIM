@@ -26,8 +26,8 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.config.schema import EXECUTE_STAGES
-from ddi_ai.orchestrator.stages import (
+from luim.config.schema import EXECUTE_STAGES
+from luim.orchestrator.stages import (
     LAB_STAGES,
     PRACTICE_EXAM_STAGE,
     lab_skip_reasons,

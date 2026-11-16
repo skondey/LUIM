@@ -1,4 +1,4 @@
-"""App security wiring helpers (ddi_ai.api.wiring, ddi_ai.api.main; paid-access task 7.17)."""
+"""App security wiring helpers (luim.api.wiring, luim.api.main; paid-access task 7.17)."""
 
 from __future__ import annotations
 
@@ -10,11 +10,11 @@ import pytest
 
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
 
-from ddi_ai.accounts.jwt_keys import JwtKeyring  # noqa: E402
-from ddi_ai.accounts.sessions import InMemorySessionStore, SessionManager  # noqa: E402
-from ddi_ai.api.catalogue import ConfigCatalogue  # noqa: E402
-from ddi_ai.api.main import PlatformBodyLimits, cors_origins  # noqa: E402
-from ddi_ai.api.wiring import csrf_key_from_config, dev_subject, session_resolver  # noqa: E402
+from luim.accounts.jwt_keys import JwtKeyring  # noqa: E402
+from luim.accounts.sessions import InMemorySessionStore, SessionManager  # noqa: E402
+from luim.api.catalogue import ConfigCatalogue  # noqa: E402
+from luim.api.main import PlatformBodyLimits, cors_origins  # noqa: E402
+from luim.api.wiring import csrf_key_from_config, dev_subject, session_resolver  # noqa: E402
 from tests.unit.api_helpers import SECRET, make_config  # noqa: E402
 
 

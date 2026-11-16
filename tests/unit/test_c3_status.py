@@ -15,10 +15,10 @@ from pathlib import Path
 import pytest
 from PIL import Image, ImageColor
 
-from ddi_ai.brand.kit import AA_TEXT, load_brand_kit
-from ddi_ai.config.schema import VideoBackgrounds
-from ddi_ai.video_pipeline.icons import detect_tool, tool_icon
-from ddi_ai.video_pipeline.slides import (
+from luim.brand.kit import AA_TEXT, load_brand_kit
+from luim.config.schema import VideoBackgrounds
+from luim.video_pipeline.icons import detect_tool, tool_icon
+from luim.video_pipeline.slides import (
     HEIGHT,
     PROGRESS_BOX,
     WIDTH,

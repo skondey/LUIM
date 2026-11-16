@@ -1,7 +1,7 @@
 """Property 25: Flash limit (task 17.15).
 
 Exercises ``check_flash_limit``, ``peak_flashes`` and ``plan_transitions`` from
-:mod:`ddi_ai.visuals.renderer` on synthetic schedules and synthetic
+:mod:`luim.visuals.renderer` on synthetic schedules and synthetic
 :class:`RenderedVisual` objects whose keyframes carry controlled luminance
 figures, so each keyframe is a flash or not by construction.
 
@@ -29,7 +29,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.visuals.renderer import (
+from luim.visuals.renderer import (
     FLASH_LUMINANCE_DELTA,
     FLASH_MIN_AREA,
     MAX_FLASHES_PER_SECOND,
@@ -44,7 +44,7 @@ from ddi_ai.visuals.renderer import (
     peak_flashes,
     plan_transitions,
 )
-from ddi_ai.visuals.spec.model import BuildStep
+from luim.visuals.spec.model import BuildStep
 
 WINDOW_MS = 1000
 ACTIONS = ("show", "highlight", "zoom", "pan")

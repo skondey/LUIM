@@ -15,7 +15,7 @@ import pytest
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.visuals.beats import (
+from luim.visuals.beats import (
     Beat,
     BeatDelimitationError,
     Sentence,

@@ -7,7 +7,7 @@ candidates are unique, come from the listed catalogue and are not in ``offered_s
 names a brief term that the course matches. The list is empty exactly when no listed course outside
 ``offered_slugs`` matches a brief term.
 
-Each catalogue entry holds a valid ``Course`` document (``ddi_ai.models.course``) in its
+Each catalogue entry holds a valid ``Course`` document (``luim.models.course``) in its
 ``CourseRecord``. Every entry is a listed catalogue course, so the listed set is the input list.
 The oracle below reads the brief and the course text directly. It does not call the tokeniser in
 ``recommend``.
@@ -22,12 +22,12 @@ import re
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.advisor.brief import GOAL_MAX, REASON_MAX, TOPIC_MAX, CourseBrief
-from ddi_ai.advisor.recommend import MIN_TOKEN_CHARS, STOP_WORDS, recommend
-from ddi_ai.billing.catalogue import CatalogueEntry, CourseListing, CourseRecord
-from ddi_ai.branding.text import normalise
-from ddi_ai.learning.search import fold
-from ddi_ai.models.course import Course
+from luim.advisor.brief import GOAL_MAX, REASON_MAX, TOPIC_MAX, CourseBrief
+from luim.advisor.recommend import MIN_TOKEN_CHARS, STOP_WORDS, recommend
+from luim.billing.catalogue import CatalogueEntry, CourseListing, CourseRecord
+from luim.branding.text import normalise
+from luim.learning.search import fold
+from luim.models.course import Course
 
 RESULT_LIMIT = 3
 MAX_CATALOGUE = 8

@@ -8,7 +8,7 @@ import tarfile
 import pytest
 from pydantic import ValidationError
 
-from ddi_ai.sandbox.models import (
+from luim.sandbox.models import (
     DEFAULT_IMAGE,
     ENVIRONMENTS,
     IMAGES_WITH_BASH,
@@ -19,14 +19,14 @@ from ddi_ai.sandbox.models import (
     ValidatorScript,
     interpreter_for,
 )
-from ddi_ai.sandbox.starter import (
+from luim.sandbox.starter import (
     TEMPLATES_DIR,
     load_reference_solution,
     load_starter_files,
     load_validator,
     starter_archive,
 )
-from ddi_ai.sandbox.validation import lint_script, parse_validator_output, result_from_exec
+from luim.sandbox.validation import lint_script, parse_validator_output, result_from_exec
 
 SH_OK = '#!/bin/sh\nprintf \'{"passed":true,"checks":[{"name":"a","passed":true,"message":""}]}\\n\'\n'
 

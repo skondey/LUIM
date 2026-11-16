@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from ddi_ai.demo.browser import (
+from luim.demo.browser import (
     VIEWPORT_HEIGHT,
     VIEWPORT_WIDTH,
     BrowserDemo,

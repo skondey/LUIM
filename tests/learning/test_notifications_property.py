@@ -23,8 +23,8 @@ from uuid import UUID
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.learning.notifications import select_notifications
-from ddi_ai.models.run import Checkpoint, GenerationRun
+from luim.learning.notifications import select_notifications
+from luim.models.run import Checkpoint, GenerationRun
 
 OWNER = "user-1"
 WINDOW = timedelta(hours=168)

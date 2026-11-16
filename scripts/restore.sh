@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DDI-Ai restore (task 33.3). DESTRUCTIVE: replaces the database and the storage volume contents.
+# Luim restore (task 33.3). DESTRUCTIVE: replaces the database and the storage volume contents.
 #
 #   scripts/restore.sh <STAMP>             # e.g. 20250101T031500Z (files in BACKUP_DIR)
 #   scripts/restore.sh <STAMP> --yes       # skip the confirmation prompt

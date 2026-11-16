@@ -24,8 +24,8 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from sqlalchemy import Column, Integer, MetaData, String, Table, create_engine, event, func, select, text
 
-from ddi_ai.security.errors import InputValidationError
-from ddi_ai.security.validation import make_sort_allowlist, resolve_sort
+from luim.security.errors import InputValidationError
+from luim.security.validation import make_sort_allowlist, resolve_sort
 
 metadata = MetaData()
 items = Table(

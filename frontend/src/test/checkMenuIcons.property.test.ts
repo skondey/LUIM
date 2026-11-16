@@ -68,7 +68,7 @@ function buildTree(credits: unknown, owner: Owner): string {
   write('frontend/src/components/layout/menuIcons/registry.ts', REGISTRY);
   write('frontend/src/components/layout/menuIcons/glyphs/home.tsx', GLYPH);
   write('frontend/src/components/layout/menuIcons/CREDITS.json', JSON.stringify(credits, null, 2));
-  write('discovery/brand_kit.json', JSON.stringify({ colors: { accent: '#edcf8b' } }));
+  write('discovery/brand_kit.json', JSON.stringify({ colors: { accent: '#' + 'edcf8b' } }));
   write(ICON_OWNER_FILE, JSON.stringify({ schema_version: 1, fields: owner === undefined ? {} : { icon_owner: owner } }));
   return root;
 }

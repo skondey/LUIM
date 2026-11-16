@@ -17,12 +17,12 @@ import struct
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.brand.kit import load_brand_kit
-from ddi_ai.video_pipeline.slides import SlideStyle
-from ddi_ai.visuals.layout import LayoutError, LayoutSettings, TextMeasurer
-from ddi_ai.visuals.palette import lesson_palette
-from ddi_ai.visuals.renderer import RenderedVisual, plan_transitions, render_visual
-from ddi_ai.visuals.spec.model import (
+from luim.brand.kit import load_brand_kit
+from luim.video_pipeline.slides import SlideStyle
+from luim.visuals.layout import LayoutError, LayoutSettings, TextMeasurer
+from luim.visuals.palette import lesson_palette
+from luim.visuals.renderer import RenderedVisual, plan_transitions, render_visual
+from luim.visuals.spec.model import (
     ARROWS,
     STEP_ACTIONS,
     VISUAL_TYPES,

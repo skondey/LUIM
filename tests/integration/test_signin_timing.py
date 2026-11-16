@@ -32,10 +32,10 @@ pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 
 from sqlalchemy import update  # noqa: E402
 
-from ddi_ai.accounts.mfa import Argon2Hasher  # noqa: E402
-from ddi_ai.accounts.service import REGISTER_ACCEPTED, SignInFailed, SqlAccountStore  # noqa: E402
-from ddi_ai.db.tables import User  # noqa: E402
-from ddi_ai.security.crypto import blind_index  # noqa: E402
+from luim.accounts.mfa import Argon2Hasher  # noqa: E402
+from luim.accounts.service import REGISTER_ACCEPTED, SignInFailed, SqlAccountStore  # noqa: E402
+from luim.db.tables import User  # noqa: E402
+from luim.security.crypto import blind_index  # noqa: E402
 from tests.integration.sql_auth import (  # noqa: E402
     INDEX_KEY,
     LEGAL,

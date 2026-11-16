@@ -6,9 +6,9 @@ import math
 
 import pytest
 
-from ddi_ai.config.schema import VoiceQuality
-from ddi_ai.voice_engine.preprocessing import AudioBuffer
-from ddi_ai.voice_engine.quality import (
+from luim.config.schema import VoiceQuality
+from luim.voice_engine.preprocessing import AudioBuffer
+from luim.voice_engine.quality import (
     AutocorrelationSpeakerEncoder,
     QualityThresholds,
     VoiceQualityChecker,

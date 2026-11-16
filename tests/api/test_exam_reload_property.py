@@ -22,14 +22,14 @@ from hypothesis import strategies as st
 pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required for API auth")
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
 
-from ddi_ai.access.model import Entitlement, Scope  # noqa: E402
-from ddi_ai.agents.assessment_designer import question_bank_key  # noqa: E402
-from ddi_ai.api.routers.practice_exam import EXAM_STORE_STATE_ATTR  # noqa: E402
-from ddi_ai.assessment.exam_store import InMemoryExamStore  # noqa: E402
-from ddi_ai.assessment.learner_view import QUIZ_ANSWER_FIELDS  # noqa: E402
-from ddi_ai.assessment.models import Option, Question, QuestionBank, SourceCitation  # noqa: E402
-from ddi_ai.models.base import utc_now  # noqa: E402
-from ddi_ai.models.run import GenerationRun  # noqa: E402
+from luim.access.model import Entitlement, Scope  # noqa: E402
+from luim.agents.assessment_designer import question_bank_key  # noqa: E402
+from luim.api.routers.practice_exam import EXAM_STORE_STATE_ATTR  # noqa: E402
+from luim.assessment.exam_store import InMemoryExamStore  # noqa: E402
+from luim.assessment.learner_view import QUIZ_ANSWER_FIELDS  # noqa: E402
+from luim.assessment.models import Option, Question, QuestionBank, SourceCitation  # noqa: E402
+from luim.models.base import utc_now  # noqa: E402
+from luim.models.run import GenerationRun  # noqa: E402
 from tests.unit.api_helpers import build_env  # noqa: E402
 from tests.unit.author_fix_helpers import make_course  # noqa: E402
 

@@ -1,10 +1,10 @@
-# DDI-Ai Web API
+# Luim Web API
 
-Base URL in development: `http://127.0.0.1:8000` (`uvicorn ddi_ai.api.app:app --port 8000`). Interactive docs at `/docs`. Summarised from the docstrings in `ddi_ai/api/routers/*.py` and `ddi_ai/api/app.py`; those are the source of truth.
+Base URL in development: `http://127.0.0.1:8000` (`uvicorn luim.api.app:app --port 8000`). Interactive docs at `/docs`. Summarised from the docstrings in `luim/api/routers/*.py` and `luim/api/app.py`; those are the source of truth.
 
 Auth: `Authorization: Bearer <access token>` unless noted. Roles: `admin`, `lecturer`, `student`.
 
-## Meta (`ddi_ai/api/app.py`)
+## Meta (`luim/api/app.py`)
 
 | Method | Path | Notes |
 |---|---|---|
@@ -18,7 +18,7 @@ Every response carries `X-Request-ID` and security headers. Global rate limit pe
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/auth/register` | Public self sign-up; every account is a `student` (Learner), a `role` key is ignored. The first Admin comes from `ddi-ai admin bootstrap` |
+| POST | `/api/auth/register` | Public self sign-up; every account is a `student` (Learner), a `role` key is ignored. The first Admin comes from `luim admin bootstrap` |
 | POST | `/api/auth/login` | Email + password -> access (15 min) + refresh (7 days) tokens. Rate limited per IP, 429 with `Retry-After` |
 | POST | `/api/auth/refresh` | Refresh token -> new token pair |
 | GET | `/api/auth/me` | The caller |

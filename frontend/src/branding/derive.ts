@@ -1,5 +1,5 @@
 /**
- * Derived palette (design Part B; Req 7.4, 7.5, 21.10, 29.2). Port of `ddi_ai/branding/derive.py`.
+ * Derived palette (design Part B; Req 7.4, 7.5, 21.10, 29.2). Port of `luim/branding/derive.py`.
  *
  * Every colour the Dashboard_Shell draws is computed here from the seven Theme_Tokens and the
  * Inspiration_Topic tints, so component and style code uses CSS custom properties only.

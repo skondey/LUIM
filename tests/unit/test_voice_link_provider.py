@@ -22,22 +22,23 @@ from fastapi import HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from typer.testing import CliRunner  # noqa: E402
 
-from ddi_ai.api.auth import AuthUser  # noqa: E402
-from ddi_ai.api.deps import VoiceRepos, get_elevenlabs_builder, get_repos, get_storage  # noqa: E402
-from ddi_ai.api.main import create_app  # noqa: E402
-from ddi_ai.config.loader import load_config  # noqa: E402
-from ddi_ai.models.base import utc_now  # noqa: E402
-from ddi_ai.models.voice import ATTESTATION_TEXT, ConsentScope, SelfAttestation, VoiceProfile  # noqa: E402
-from ddi_ai.orchestrator.phases import (  # noqa: E402
+from luim.api.auth import AuthUser  # noqa: E402
+from luim.api.deps import VoiceRepos, get_elevenlabs_builder, get_repos, get_storage  # noqa: E402
+from luim.api.main import create_app  # noqa: E402
+from luim.api.routers.voice_verification import LEGACY_CLONE_PREFIX  # noqa: E402
+from luim.config.loader import load_config  # noqa: E402
+from luim.models.base import utc_now  # noqa: E402
+from luim.models.voice import ATTESTATION_TEXT, ConsentScope, SelfAttestation, VoiceProfile  # noqa: E402
+from luim.orchestrator.phases import (  # noqa: E402
     ConfigVoiceProviderFactory,
     build_profile_provider,
     is_fake_voice,
 )
-from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
-from ddi_ai.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
-from ddi_ai.voice_engine.providers.elevenlabs import ElevenLabsProvider  # noqa: E402
-from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider  # noqa: E402
-from ddi_ai.voice_engine.providers.registry import (  # noqa: E402
+from luim.storage.files import LocalFileStorage  # noqa: E402
+from luim.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
+from luim.voice_engine.providers.elevenlabs import ElevenLabsProvider  # noqa: E402
+from luim.voice_engine.providers.fake import FakeVoiceProvider  # noqa: E402
+from luim.voice_engine.providers.registry import (  # noqa: E402
     narration_provider_from_config,
     narration_provider_name,
 )
@@ -235,7 +236,7 @@ def test_unknown_voice_is_refused(make_env):
 
 
 def test_voice_cloned_by_ddi_for_another_profile_is_refused(make_env):
-    env = make_env(voice_extra={"description": f"DDI-Ai voice profile {uuid.uuid4()}"})
+    env = make_env(voice_extra={"description": f"{LEGACY_CLONE_PREFIX}{uuid.uuid4()}"})
     before = env.profile()
     r = env.link()
     assert r.status_code == 409 and "another voice profile" in _message(r)
@@ -378,7 +379,7 @@ def test_plain_factories_are_still_called_with_the_context_only():
 
 @pytest.fixture
 def cli(monkeypatch):
-    from ddi_ai.cli import main
+    from luim.cli import main
 
     config = load_config("test", env={})
     monkeypatch.setattr(main, "_load_config", lambda profile: config)
@@ -421,7 +422,7 @@ def test_cli_reports_a_refusal(cli):
 
 
 def test_cli_profile_matching_accepts_pending_and_refuses_revoked_or_ambiguous():
-    from ddi_ai.cli.main import VoiceSelectionError, match_link_profile
+    from luim.cli.main import VoiceSelectionError, match_link_profile
 
     def p(version, status):
         return SimpleNamespace(id=uuid.uuid4(), name="kondeysvoice", version=version, status=status)

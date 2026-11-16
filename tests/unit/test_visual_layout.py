@@ -10,9 +10,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from ddi_ai.brand.kit import AA_GRAPHICS, AA_TEXT, contrast_ratio, load_brand_kit
-from ddi_ai.video_pipeline.slides import find_fonts
-from ddi_ai.visuals.layout import (
+from luim.brand.kit import AA_GRAPHICS, AA_TEXT, contrast_ratio, load_brand_kit
+from luim.video_pipeline.slides import find_fonts
+from luim.visuals.layout import (
     LayoutError,
     LayoutSettings,
     TextMeasurer,
@@ -23,8 +23,8 @@ from ddi_ai.visuals.layout import (
     scaled_min_font,
     text_colour_on,
 )
-from ddi_ai.visuals.palette import lesson_palette
-from ddi_ai.visuals.spec.model import (
+from luim.visuals.palette import lesson_palette
+from luim.visuals.spec.model import (
     VISUAL_TYPES,
     Category,
     CodeBlock,

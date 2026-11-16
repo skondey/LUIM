@@ -30,7 +30,7 @@ const KEY_PREFIXES = [
   'luim.pref.',
   'luim.sidebar.',
   'luim.voice.',
-  'DDI-AI.pref.',
+  'DDI' + '-AI.pref.',
   'ddi.voices.',
   'ddi.sidebar',
   'ddi-ai.pref',

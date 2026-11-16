@@ -8,12 +8,12 @@ import json
 import httpx
 import pytest
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.voice_engine.errors import ConsentRequiredError, VoiceNotFoundError, VoiceProviderError
-from ddi_ai.voice_engine.providers.base import AudioSample, SynthesisOptions
-from ddi_ai.voice_engine.providers.fake import wav_bytes
-from ddi_ai.voice_engine.providers.registry import default_registry
-from ddi_ai.voice_engine.providers.xtts import XTTSProvider, samples_digest
+from luim.config.loader import load_config
+from luim.voice_engine.errors import ConsentRequiredError, VoiceNotFoundError, VoiceProviderError
+from luim.voice_engine.providers.base import AudioSample, SynthesisOptions
+from luim.voice_engine.providers.fake import wav_bytes
+from luim.voice_engine.providers.registry import default_registry
+from luim.voice_engine.providers.xtts import XTTSProvider, samples_digest
 from tests.unit.voice_helpers import make_consent
 
 LATENTS = {"gpt_cond_latent": [[0.1, 0.2]], "speaker_embedding": [0.3, 0.4]}

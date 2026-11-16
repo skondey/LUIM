@@ -1,6 +1,6 @@
 # PII_Inventory (Req 15.1, 15.3, 15.4). One entry per Glossary PII category.
 #
-# Keys under `categories` are the category ids of ddi_ai.security.egress
+# Keys under `categories` are the category ids of luim.security.egress
 # (the values used in `info={"pii": <category>}` on SQLAlchemy columns).
 #
 # Per entry:
@@ -14,16 +14,16 @@
 #                    basis, retention or another statement before go-live.
 #   operator_notes   What exactly the operator has to confirm.
 #   locations        Database columns as `table.column` (every column declared
-#                    with info={"pii": ...} in ddi_ai/db/tables.py), plus the ids
+#                    with info={"pii": ...} in luim/db/tables.py), plus the ids
 #                    of logs, file stores, caches and backups from
-#                    ddi_ai/security/locations.py.
-#   recipients       Ids of ddi_ai/security/egress.py clients that receive the
+#                    luim/security/locations.py.
+#   recipients       Ids of luim/security/egress.py clients that receive the
 #                    category. Empty list: no transfer out of the Platform.
 #   encryption       Protection applied at rest (Envelope DEK category, blind
 #                    index, LUKS2 volume, restic repository encryption).
 #   roles            Platform roles (users.role: student = Learner,
 #                    lecturer = Author, admin = Admin) and the access each has.
-#   retention_key    The retention.* config key (ddi_ai/config/schema.py,
+#   retention_key    The retention.* config key (luim/config/schema.py,
 #                    RetentionSection) that bounds the category, or null when no
 #                    key exists yet (then operator_confirm is true).
 #   additional_retention_keys  Other retention.* keys that apply to part of it.
@@ -220,7 +220,7 @@ categories:
       - xtts_server
     encryption: >-
       Envelope AES-256-GCM files (*.enc), DEK category "voice"
-      (ddi_ai.voice_engine.encryption); legacy plaintext *.wav are read until
+      (luim.voice_engine.encryption); legacy plaintext *.wav are read until
       migrate-pii runs. LUKS2 volume; restic repository encryption off-host.
     roles:
       lecturer: own voice profiles only

@@ -32,8 +32,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.billing.checkout import PurchaseRecord
-from ddi_ai.billing.webhooks import (
+from luim.billing.checkout import PurchaseRecord
+from luim.billing.webhooks import (
     ACTION_EVENT_FAILED,
     BillingTransaction,
     InMemoryWebhookStore,

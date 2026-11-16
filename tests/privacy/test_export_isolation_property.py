@@ -32,17 +32,17 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.accounts.mailer import FakeMailer
-from ddi_ai.privacy.export import (
+from luim.accounts.mailer import FakeMailer
+from luim.privacy.export import (
     ENVELOPE_CATEGORIES,
     ExportService,
     InlineExportQueue,
     InMemoryExportDataSource,
     InMemoryExportRequestStore,
 )
-from ddi_ai.security.audit import AuditEntry, InMemoryAuditStore
-from ddi_ai.security.crypto import Envelope, aad
-from ddi_ai.storage.files import LocalFileStorage
+from luim.security.audit import AuditEntry, InMemoryAuditStore
+from luim.security.crypto import Envelope, aad
+from luim.storage.files import LocalFileStorage
 
 KEK = "test-kek-" + "k" * 40
 T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)

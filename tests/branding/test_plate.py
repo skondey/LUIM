@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from ddi_ai.branding.contrast import ratio
-from ddi_ai.branding.plate import BLACK, WHITE, logo_plate, logo_plate_for, plate_candidates
+from luim.branding.contrast import ratio
+from luim.branding.plate import BLACK, WHITE, logo_plate, logo_plate_for, plate_candidates
 
 TOKENS = {"text": "#F6F3ED", "background": "#070a10"}
 

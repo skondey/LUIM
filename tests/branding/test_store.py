@@ -20,8 +20,8 @@ from sqlalchemy import CheckConstraint
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateTable
 
-from ddi_ai.branding import assets as a
-from ddi_ai.branding.store import (
+from luim.branding import assets as a
+from luim.branding.store import (
     BrandAssetUnavailable,
     BrandingStore,
     BrandingVersionConflict,
@@ -29,10 +29,10 @@ from ddi_ai.branding.store import (
     asset_record,
     check_asset_record,
 )
-from ddi_ai.db import tables
-from ddi_ai.db.base import Base
-from ddi_ai.security.audit import AuditEntry, InMemoryAuditStore
-from ddi_ai.storage.files import LocalFileStorage
+from luim.db import tables
+from luim.db.base import Base
+from luim.security.audit import AuditEntry, InMemoryAuditStore
+from luim.storage.files import LocalFileStorage
 
 NOW = datetime(2027, 1, 20, 10, 0, tzinfo=UTC)
 ADMIN = str(uuid.uuid4())

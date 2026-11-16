@@ -6,9 +6,9 @@ from decimal import Decimal
 
 import pytest
 
-from ddi_ai.billing.plans import Plan, from_minor, load_plans, to_minor
-from ddi_ai.config.loader import load_config
-from ddi_ai.config.schema import BillingSection
+from luim.billing.plans import Plan, from_minor, load_plans, to_minor
+from luim.config.loader import load_config
+from luim.config.schema import BillingSection
 
 COURSE = {"id": "docker", "type": "course", "name": "Docker", "price": "49.00", "currency": "USD", "course_slug": "docker"}
 SUB = {"id": "monthly", "type": "subscription", "name": "Monthly", "price": "19.00", "currency": "USD", "period_months": 1}

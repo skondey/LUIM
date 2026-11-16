@@ -22,19 +22,19 @@ pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from ddi_ai.access.model import Scope  # noqa: E402
-from ddi_ai.access.registry import check_route_policies  # noqa: E402
-from ddi_ai.api.routers import ROUTERS  # noqa: E402
-from ddi_ai.api.routers import catalogue as catalogue_routes  # noqa: E402
-from ddi_ai.billing.catalogue import (  # noqa: E402
+from luim.access.model import Scope  # noqa: E402
+from luim.access.registry import check_route_policies  # noqa: E402
+from luim.api.routers import ROUTERS  # noqa: E402
+from luim.api.routers import catalogue as catalogue_routes  # noqa: E402
+from luim.billing.catalogue import (  # noqa: E402
     PUBLIC_FIELDS,
     CatalogueService,
     CourseListing,
     CourseRecord,
     InMemoryCatalogueStore,
 )
-from ddi_ai.billing.entitlements import InMemoryEntitlementStore  # noqa: E402
-from ddi_ai.billing.plans import load_plans  # noqa: E402
+from luim.billing.entitlements import InMemoryEntitlementStore  # noqa: E402
+from luim.billing.plans import load_plans  # noqa: E402
 from tests.api.auth_stack import PASSWORD, AuthStack, build_auth_app, build_auth_stack  # noqa: E402
 
 BASE_URL = "https://testserver"

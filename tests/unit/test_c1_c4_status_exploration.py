@@ -23,7 +23,7 @@ import uuid
 
 import pytest
 
-from ddi_ai.config.loader import load_config
+from luim.config.loader import load_config
 
 # ------------------------------------------------------------------ C1 (2.1, 2.2, 2.5)
 
@@ -33,14 +33,14 @@ def _voice_env(tmp_path, mode: str = "attestation"):
     pytest.importorskip("python_multipart", reason="python-multipart (requirements.txt) is required by the API")
     from fastapi.testclient import TestClient
 
-    from ddi_ai.api.auth import AuthUser
-    from ddi_ai.api.deps import VoiceRepos, get_provider, get_repos, get_storage
-    from ddi_ai.api.main import create_app
-    from ddi_ai.models.voice import VoiceProfile
-    from ddi_ai.storage.files import LocalFileStorage
-    from ddi_ai.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore
-    from ddi_ai.voice_engine.encryption import VoiceVault
-    from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider, wav_bytes
+    from luim.api.auth import AuthUser
+    from luim.api.deps import VoiceRepos, get_provider, get_repos, get_storage
+    from luim.api.main import create_app
+    from luim.models.voice import VoiceProfile
+    from luim.storage.files import LocalFileStorage
+    from luim.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore
+    from luim.voice_engine.encryption import VoiceVault
+    from luim.voice_engine.providers.fake import FakeVoiceProvider, wav_bytes
     from tests.unit.api_helpers import act_as
     from tests.unit.voice_helpers import make_consent, voice_envelope
 
@@ -106,7 +106,7 @@ def _key(name: str) -> str:
 
 
 def test_c2_cleanup_chain_has_high_pass_and_de_click_in_order():
-    from ddi_ai.voice_engine.preprocessing import PreprocessConfig
+    from luim.voice_engine.preprocessing import PreprocessConfig
 
     names = [_key(step.name) for step in PreprocessConfig().build_steps()]
     order = ["mono", "resample", "highpass", "denoise", "declick", "trim", "vad", "normalize"]
@@ -137,15 +137,15 @@ def demo_config():
 
 @pytest.fixture(scope="module")
 def style():
-    from ddi_ai.brand.kit import load_brand_kit
-    from ddi_ai.video_pipeline.slides import SlideStyle
+    from luim.brand.kit import load_brand_kit
+    from luim.video_pipeline.slides import SlideStyle
 
     return SlideStyle.from_kit(load_brand_kit(), domain="software")
 
 
 def test_c4_default_typing_is_slower_with_pauses_after_command_and_output(demo_config):
     """2.14: configurable characters per second, slower than before, with pauses."""
-    from ddi_ai.video_pipeline.demo_render import DemoPacing, retime_cast
+    from luim.video_pipeline.demo_render import DemoPacing, retime_cast
 
     pacing = DemoPacing.from_config(demo_config)
     assert pacing.char_seconds > OLD_SECONDS_PER_CHAR
@@ -161,8 +161,8 @@ def test_c4_default_typing_is_slower_with_pauses_after_command_and_output(demo_c
 
 def test_c4_terminal_has_coloured_prompt_cursor_and_highlighted_command(demo_config, style):
     """2.13: realistic terminal window, prompt, visible cursor, current command highlighted."""
-    from ddi_ai.video_pipeline.compositor import snapshot_lines
-    from ddi_ai.video_pipeline.demo_render import DemoClipOptions, DemoPacing, frame_plan, prepare_clip
+    from luim.video_pipeline.compositor import snapshot_lines
+    from luim.video_pipeline.demo_render import DemoClipOptions, DemoPacing, frame_plan, prepare_clip
 
     options = DemoClipOptions(pacing=DemoPacing.from_config(demo_config), layout=demo_config.layout,
                               min_font=demo_config.min_font_px, prompt=demo_config.prompt,
@@ -178,7 +178,7 @@ def test_c4_terminal_has_coloured_prompt_cursor_and_highlighted_command(demo_con
 
 def test_c4_zoom_keeps_text_at_the_configured_minimum_font(demo_config, style):
     """2.15: zoom / re-wrap keeps on-screen text at least ``min_font_px`` at 1080p."""
-    from ddi_ai.video_pipeline.demo_render import demo_layout
+    from luim.video_pipeline.demo_render import demo_layout
 
     for content_cols in (20, 100, 240):
         layout = demo_layout(style, cols=240, content_cols=content_cols, min_font=demo_config.min_font_px,
@@ -188,7 +188,7 @@ def test_c4_zoom_keeps_text_at_the_configured_minimum_font(demo_config, style):
 
 def test_c4_tool_icon_has_a_recorded_source_and_licence(tmp_path):
     """2.16: a recognisable tool gets an icon whose source and licence are recorded."""
-    from ddi_ai.video_pipeline.icons import detect_tool, tool_icon
+    from luim.video_pipeline.icons import detect_tool, tool_icon
 
     tool = detect_tool(["docker run hello-world"])
     assert tool == "docker"

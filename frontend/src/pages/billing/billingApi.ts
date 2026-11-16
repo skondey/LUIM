@@ -2,7 +2,7 @@ import { ApiError, apiFetch } from '../../api/client';
 
 /**
  * Typed calls for the billing and catalogue pages.
- * Backend: ddi_ai/api/routers/billing.py and ddi_ai/api/routers/catalogue.py.
+ * Backend: luim/api/routers/billing.py and luim/api/routers/catalogue.py.
  *
  * Prices are display text: `price` is the configured price string and `currency` the
  * ISO 4217 code, both exactly as the server sent them (Req 8.2, 10.2). Never parse,
@@ -46,7 +46,7 @@ export interface Thumbnail {
   alt_text: string;
 }
 
-/** Fields shared by catalogue items and my-courses items (`_course_facts` in ddi_ai/billing/catalogue.py). */
+/** Fields shared by catalogue items and my-courses items (`_course_facts` in luim/billing/catalogue.py). */
 export interface CourseFacts {
   slug: string;
   title: string;
@@ -107,7 +107,7 @@ export interface PortalSession {
   url: string;
 }
 
-/** Error codes the checkout route answers with (ddi_ai/billing/checkout.py). */
+/** Error codes the checkout route answers with (luim/billing/checkout.py). */
 export const CHECKOUT_ERRORS = {
   signInRequired: 'sign_in_required',
   planNotFound: 'plan_not_found',

@@ -1,7 +1,7 @@
 import { ApiError, apiFetch, getAccessToken } from '../../api/client';
 
 /**
- * Typed calls for the privacy routes (ddi_ai/api/routers/privacy.py, prefix `/api/privacy`).
+ * Typed calls for the privacy routes (luim/api/routers/privacy.py, prefix `/api/privacy`).
  *
  * Export and deletion requests need a re-authentication within the last 5 minutes in this
  * Session; without one the server answers 403 `reauth_required` (see `isReauthRequired`).

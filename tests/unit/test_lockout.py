@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from ddi_ai.accounts.lockout import (
+from luim.accounts.lockout import (
     FAILURE_WINDOW_SECONDS,
     LOCK_SECONDS,
     FailureOutcome,
@@ -17,8 +17,8 @@ from ddi_ai.accounts.lockout import (
     LockoutUnavailable,
     RedisLockout,
 )
-from ddi_ai.config.loader import load_config
-from ddi_ai.security.ratelimit import RateLimiterUnavailable
+from luim.config.loader import load_config
+from luim.security.ratelimit import RateLimiterUnavailable
 
 NOT_LOCKED = FailureOutcome(locked=False, send_notice=False)
 NEW_LOCK = FailureOutcome(locked=True, send_notice=True)

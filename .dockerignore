@@ -27,6 +27,6 @@ design/**
 !discovery/brand_kit.json
 *.log
 # Sandbox starter templates ship a sample log that the image needs.
-!ddi_ai/sandbox/templates/**/*.log
+!luim/sandbox/templates/**/*.log
 docker-compose*.yml
 Dockerfile

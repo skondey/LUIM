@@ -1,4 +1,4 @@
-"""Unit tests for ddi_ai.image.generator (task 20.1). No network: httpx.MockTransport."""
+"""Unit tests for luim.image.generator (task 20.1). No network: httpx.MockTransport."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from PIL import Image
 
-from ddi_ai.brand.kit import load_brand_kit, theme_for
-from ddi_ai.config.loader import load_config
-from ddi_ai.image.generator import (
+from luim.brand.kit import load_brand_kit, theme_for
+from luim.config.loader import load_config
+from luim.image.generator import (
     BRAND_CONSTRAINTS,
     BrandedPlaceholderProvider,
     ImageConfigError,

@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.accounts.tokens import (
+from luim.accounts.tokens import (
     LINK_INVALID,
     MAX_TOKEN_LENGTH,
     AuthTokens,

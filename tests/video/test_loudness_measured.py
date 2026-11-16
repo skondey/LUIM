@@ -1,7 +1,7 @@
 """Measured loudness acceptance check (Requirement 9.7).
 
 Renders a 30-second ``anoisesrc`` signal through the loudnorm audio step that the
-Video_Stage uses (``audio_graph`` in ``ddi_ai/video_pipeline/ffmpeg.py``), with
+Video_Stage uses (``audio_graph`` in ``luim/video_pipeline/ffmpeg.py``), with
 ``I`` taken from ``video.audio.target_lufs`` in the configuration. The integrated
 loudness of the output is then measured with the ``ebur128`` filter. The check
 passes when the measured value is within 1.0 LU of the target.
@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.video_pipeline.ffmpeg import EncodeSettings, audio_graph
+from luim.config.loader import load_config
+from luim.video_pipeline.ffmpeg import EncodeSettings, audio_graph
 
 SAMPLE_SECONDS = 30
 NOISE_SEED = 20260201

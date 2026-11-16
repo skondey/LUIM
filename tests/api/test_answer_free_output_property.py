@@ -18,10 +18,10 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.api.routers.practice_exam import _open_body, _submitted_body, _void_body
-from ddi_ai.api.routers.quiz_grading import _grade
-from ddi_ai.assessment.learner_view import QUIZ_ANSWER_FIELDS, learner_question
-from ddi_ai.assessment.models import (
+from luim.api.routers.practice_exam import _open_body, _submitted_body, _void_body
+from luim.api.routers.quiz_grading import _grade
+from luim.assessment.learner_view import QUIZ_ANSWER_FIELDS, learner_question
+from luim.assessment.models import (
     CHOICE_TYPES,
     AssessmentQuiz,
     CodeSnippet,
@@ -30,7 +30,7 @@ from ddi_ai.assessment.models import (
     RubricCriterion,
     SourceCitation,
 )
-from ddi_ai.assessment.quiz_generator import score_questions
+from luim.assessment.quiz_generator import score_questions
 
 PBT_SETTINGS = settings(max_examples=100, deadline=None)
 

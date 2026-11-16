@@ -17,10 +17,10 @@ from dataclasses import dataclass
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.config.schema import VisualsSection
-from ddi_ai.pacing.profile import resolve_pace
-from ddi_ai.visuals.spec.model import STEP_ACTIONS, BuildStep
-from ddi_ai.visuals.timeline import (
+from luim.config.schema import VisualsSection
+from luim.pacing.profile import resolve_pace
+from luim.visuals.spec.model import STEP_ACTIONS, BuildStep
+from luim.visuals.timeline import (
     PlannedBeat,
     PlannedVisual,
     Schedule,
@@ -29,7 +29,7 @@ from ddi_ai.visuals.timeline import (
     schedule,
     static_intervals,
 )
-from ddi_ai.voice_engine.narration import NarrationTimeline, SentenceTiming, WordStart
+from luim.voice_engine.narration import NarrationTimeline, SentenceTiming, WordStart
 
 SR = 1000  # samples per second: sample counts read as milliseconds
 PACE = resolve_pace()

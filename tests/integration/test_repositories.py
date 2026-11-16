@@ -14,15 +14,15 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import text
 
-from ddi_ai.models.base import utc_now
-from ddi_ai.models.course import Capstone, Course, LearningOutcome, Lesson, Project, Quiz, Season
-from ddi_ai.models.run import Checkpoint, GenerationRun, LogEntry
-from ddi_ai.models.voice import ConsentRecord, ConsentScope, LiveVerification, VoiceProfile
-from ddi_ai.storage.course_repository import CourseRepository
-from ddi_ai.storage.errors import BudgetExceededError, ConflictError, NotFoundError
-from ddi_ai.storage.run_repository import RunRepository
-from ddi_ai.storage.voice_repository import VoiceRepository
-from ddi_ai.voice_engine.encryption import VoiceCipher, VoiceDataUnavailable
+from luim.models.base import utc_now
+from luim.models.course import Capstone, Course, LearningOutcome, Lesson, Project, Quiz, Season
+from luim.models.run import Checkpoint, GenerationRun, LogEntry
+from luim.models.voice import ConsentRecord, ConsentScope, LiveVerification, VoiceProfile
+from luim.storage.course_repository import CourseRepository
+from luim.storage.errors import BudgetExceededError, ConflictError, NotFoundError
+from luim.storage.run_repository import RunRepository
+from luim.storage.voice_repository import VoiceRepository
+from luim.voice_engine.encryption import VoiceCipher, VoiceDataUnavailable
 from tests.unit.voice_helpers import voice_envelope
 
 pytestmark = pytest.mark.integration

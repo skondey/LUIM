@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from ddi_ai.billing.ledger import (
+from luim.billing.ledger import (
     InMemoryCreditLedger,
     InsufficientCredits,
     LedgerEntry,

@@ -7,10 +7,10 @@ import math
 
 import pytest
 
-from ddi_ai.agents.scriptwriter import DEFAULT_DEMO_RATIO_TARGET, demo_ratio_for
-from ddi_ai.brand.kit import load_brand_kit
-from ddi_ai.config.schema import VideoSection
-from ddi_ai.video_pipeline.demo_render import (
+from luim.agents.scriptwriter import DEFAULT_DEMO_RATIO_TARGET, demo_ratio_for
+from luim.brand.kit import load_brand_kit
+from luim.config.schema import VideoSection
+from luim.video_pipeline.demo_render import (
     DemoClipOptions,
     DemoPacing,
     frame_plan,
@@ -19,8 +19,8 @@ from ddi_ai.video_pipeline.demo_render import (
     terminal_lines,
     unrecorded_lines,
 )
-from ddi_ai.video_pipeline.slides import SlideStyle
-from ddi_ai.visuals.demo_share import (
+from luim.video_pipeline.slides import SlideStyle
+from luim.visuals.demo_share import (
     DemoEmphasisError,
     demo_share_warning,
     measured_demo_share,

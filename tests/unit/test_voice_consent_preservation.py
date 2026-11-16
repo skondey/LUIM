@@ -14,13 +14,13 @@ both verification modes (``attestation`` and ``live``):
 
 Observed on the unfixed code (read, not run):
 
-* ``require_consent`` (``ddi_ai/voice_engine/providers/base.py``) raises for revoked, expired,
+* ``require_consent`` (``luim/voice_engine/providers/base.py``) raises for revoked, expired,
   not-yet-in-force and unverified consents; ``VoiceProvider.clone_voice``/``synthesize`` call it first.
-* ``clone_verified_voice`` (``ddi_ai/api/routers/voice.py``) maps ``ConsentRequiredError`` to 403
+* ``clone_verified_voice`` (``luim/api/routers/voice.py``) maps ``ConsentRequiredError`` to 403
   after running ``on_error``.
 * ``require_self_attestation``: 409 when ``mode != "attestation"``; 403 unless
   ``user.id == owner_id == consent.speaker_id`` (admins included).
-* ``VoiceHandler`` (``ddi_ai/orchestrator/phases.py``) skips narration for an unusable
+* ``VoiceHandler`` (``luim/orchestrator/phases.py``) skips narration for an unusable
   profile (the C5 fix turns that skip into ``VoicePhaseError``). Either way nothing is
   synthesised and the stock voice is never used, which is what these tests pin. They do
   NOT pin the skip itself: ``tests/unit/test_voice_producer.py::
@@ -43,14 +43,14 @@ from fastapi import HTTPException
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.agents.scriptwriter import LessonScriptDocument, ScriptSection
-from ddi_ai.agents.voice_producer import check_voice_ready
-from ddi_ai.api.auth import AuthUser
-from ddi_ai.api.routers.voice import clone_verified_voice, require_self_attestation
-from ddi_ai.config.loader import load_config
-from ddi_ai.models.base import utc_now
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.models.voice import (
+from luim.agents.scriptwriter import LessonScriptDocument, ScriptSection
+from luim.agents.voice_producer import check_voice_ready
+from luim.api.auth import AuthUser
+from luim.api.routers.voice import clone_verified_voice, require_self_attestation
+from luim.config.loader import load_config
+from luim.models.base import utc_now
+from luim.models.run import GenerationRun
+from luim.models.voice import (
     ATTESTATION_TEXT,
     ConsentRecord,
     ConsentScope,
@@ -58,18 +58,18 @@ from ddi_ai.models.voice import (
     SelfAttestation,
     VoiceProfile,
 )
-from ddi_ai.orchestrator.agent import PhaseContext
-from ddi_ai.orchestrator.phases import VoiceHandler, VoicePhaseError
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.storage.voice_stores import (
+from luim.orchestrator.agent import PhaseContext
+from luim.orchestrator.phases import VoiceHandler, VoicePhaseError
+from luim.storage.files import LocalFileStorage
+from luim.storage.voice_stores import (
     InMemoryVerificationChallengeStore,
     InMemoryVoiceProfileStore,
     profile_audio_prefix,
     revoke_voice_profile,
 )
-from ddi_ai.voice_engine.errors import ConsentRequiredError
-from ddi_ai.voice_engine.providers.base import SynthesisOptions
-from ddi_ai.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID, FakeVoiceProvider
+from luim.voice_engine.errors import ConsentRequiredError
+from luim.voice_engine.providers.base import SynthesisOptions
+from luim.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID, FakeVoiceProvider
 from tests.unit.voice_helpers import make_consent
 
 SLUG = "docker"

@@ -34,9 +34,9 @@ pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required")
 pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 
-from ddi_ai.access.model import Scope  # noqa: E402
-from ddi_ai.accounts.service import ACTION_DEACTIVATE, ACTION_ROLE_CHANGE, ROLE_ADMIN, AdminActionRejected  # noqa: E402
-from ddi_ai.admin import (  # noqa: E402
+from luim.access.model import Scope  # noqa: E402
+from luim.accounts.service import ACTION_DEACTIVATE, ACTION_ROLE_CHANGE, ROLE_ADMIN, AdminActionRejected  # noqa: E402
+from luim.admin import (  # noqa: E402
     ACTION_CREDIT_ADJUST,
     ACTION_ENTITLEMENT_GRANT,
     ACTION_ENTITLEMENT_REVOKE,
@@ -44,8 +44,8 @@ from ddi_ai.admin import (  # noqa: E402
     CapLimitsCache,
     InMemoryAdminStore,
 )
-from ddi_ai.billing.caps import CapLimits  # noqa: E402
-from ddi_ai.security.audit import AuditError  # noqa: E402
+from luim.billing.caps import CapLimits  # noqa: E402
+from luim.security.audit import AuditError  # noqa: E402
 from tests.api.auth_stack import INDEX_KEY, AuthStack, build_auth_stack  # noqa: E402
 
 REASON = "support case 1234 resolved"

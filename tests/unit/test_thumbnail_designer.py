@@ -9,7 +9,7 @@ import math
 
 from PIL import Image, ImageStat
 
-from ddi_ai.agents.thumbnail_designer import (
+from luim.agents.thumbnail_designer import (
     FORMATS,
     OVERLAY_STEPS,
     ThumbnailDesigner,
@@ -20,11 +20,11 @@ from ddi_ai.agents.thumbnail_designer import (
     fallback_concept,
     thumbnail_key,
 )
-from ddi_ai.brand.kit import AA_TEXT, contrast_ratio, load_brand_kit, theme_for
-from ddi_ai.config.loader import load_config
-from ddi_ai.image.generator import BrandedPlaceholderProvider, GeneratedImage, ImageRequest, render_placeholder
-from ddi_ai.llm import LLMClient
-from ddi_ai.storage.files import LocalFileStorage
+from luim.brand.kit import AA_TEXT, contrast_ratio, load_brand_kit, theme_for
+from luim.config.loader import load_config
+from luim.image.generator import BrandedPlaceholderProvider, GeneratedImage, ImageRequest, render_placeholder
+from luim.llm import LLMClient
+from luim.storage.files import LocalFileStorage
 
 KIT = load_brand_kit()
 TECH = theme_for(KIT, "software")
@@ -176,10 +176,10 @@ async def test_llm_concept_used_and_fallback_on_bad_reply():
 
 
 def test_cli_rejects_missing_course(tmp_path, monkeypatch, capsys):
-    from ddi_ai.agents import thumbnail_designer as td
+    from luim.agents import thumbnail_designer as td
 
-    monkeypatch.setattr("ddi_ai.storage.files.get_storage", lambda *a, **k: LocalFileStorage(tmp_path))
-    monkeypatch.setattr("ddi_ai.config.loader.load_config", lambda *a, **k: load_config("test", env={}))
+    monkeypatch.setattr("luim.storage.files.get_storage", lambda *a, **k: LocalFileStorage(tmp_path))
+    monkeypatch.setattr("luim.config.loader.load_config", lambda *a, **k: load_config("test", env={}))
     assert td.main(["--slug", "docker", "--placeholder", "--no-llm"]) == 1
     assert "course.json not found" in capsys.readouterr().err
 

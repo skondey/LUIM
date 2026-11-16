@@ -1,6 +1,6 @@
-# Deploy DDI-Ai on a Hostinger VPS
+# Deploy Luim on a Hostinger VPS
 
-Target: Hostinger **KVM 4** VPS (4 vCPU, 16 GB RAM), Ubuntu 24.04. Shared/web hosting will not work: DDI-Ai needs Docker, long-running workers, Postgres and ffmpeg.
+Target: Hostinger **KVM 4** VPS (4 vCPU, 16 GB RAM), Ubuntu 24.04. Shared/web hosting will not work: Luim needs Docker, long-running workers, Postgres and ffmpeg.
 
 Stack (`docker-compose.prod.yml`): Caddy (HTTPS) → `api` (gunicorn + uvicorn workers) and `frontend` (nginx), plus `worker` (Celery), Postgres 16 + pgvector, Redis (password protected). Files live in the `ddi_storage` volume (local storage, no MinIO/S3 needed).
 
@@ -42,8 +42,8 @@ docker compose version
 ## 4. Clone and configure
 
 ```bash
-sudo mkdir -p /opt/ddi-ai && sudo chown deploy:deploy /opt/ddi-ai
-git clone <your-repo-url> /opt/ddi-ai && cd /opt/ddi-ai
+sudo mkdir -p /opt/luim && sudo chown deploy:deploy /opt/luim
+git clone <your-repo-url> /opt/luim && cd /opt/luim
 cp .env.production.example .env.production && chmod 600 .env.production
 nano .env.production
 ```
@@ -85,7 +85,7 @@ Later accounts must be created by an admin (Bearer token from `POST /api/auth/lo
 ```bash
 chmod +x scripts/*.sh
 crontab -e
-# 15 3 * * * cd /opt/ddi-ai && scripts/backup.sh >> /home/deploy/ddi-ai-backup.log 2>&1
+# 15 3 * * * cd /opt/luim && scripts/backup.sh >> /home/deploy/luim-backup.log 2>&1
 docker compose --env-file .env.production -f docker-compose.monitoring.yml up -d   # optional
 ```
 
@@ -94,11 +94,11 @@ Details: [BACKUP_RECOVERY.md](BACKUP_RECOVERY.md). Grafana/Prometheus are reacha
 ## 9. Update and rollback
 
 ```bash
-cd /opt/ddi-ai
+cd /opt/luim
 scripts/backup.sh                                   # always before an update
 git fetch && git log --oneline HEAD..origin/main    # review
-docker tag ddi-ai:latest ddi-ai:previous            # keep the running image
-docker tag ddi-ai-frontend:latest ddi-ai-frontend:previous
+docker tag luim:latest luim:previous            # keep the running image
+docker tag luim-frontend:latest luim-frontend:previous
 git pull && dc up -d --build && dc exec api alembic upgrade head
 ```
 
@@ -106,7 +106,7 @@ Rollback (code only, schema unchanged):
 
 ```bash
 git checkout <previous-commit>
-docker tag ddi-ai:previous ddi-ai:latest && docker tag ddi-ai-frontend:previous ddi-ai-frontend:latest
+docker tag luim:previous luim:latest && docker tag luim-frontend:previous luim-frontend:latest
 dc up -d --no-build
 ```
 

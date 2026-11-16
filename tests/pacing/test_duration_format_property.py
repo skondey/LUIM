@@ -11,7 +11,7 @@ import re
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.pacing.formulas import MAX_MMSS_SECONDS, format_mmss, parse_mmss
+from luim.pacing.formulas import MAX_MMSS_SECONDS, format_mmss, parse_mmss
 
 _SHAPE = re.compile(r"\d{2,}:[0-5]\d")
 

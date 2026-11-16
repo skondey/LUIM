@@ -21,7 +21,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.security.origins import CORSMiddleware, OriginAllowlist
+from luim.security.origins import CORSMiddleware, OriginAllowlist
 
 DEFAULT_PORTS = {"http": 80, "https": 443}
 SCHEMES = ("http", "https")

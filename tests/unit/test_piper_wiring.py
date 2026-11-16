@@ -7,12 +7,12 @@ import logging
 from decimal import Decimal
 from types import SimpleNamespace
 
-from ddi_ai.agents.voice_producer import resolve_stock_voice
-from ddi_ai.config.loader import load_config
-from ddi_ai.orchestrator.phases import VoiceHandler
-from ddi_ai.voice_engine.providers import registry
-from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider
-from ddi_ai.voice_engine.providers.piper import PiperVoiceProvider
+from luim.agents.voice_producer import resolve_stock_voice
+from luim.config.loader import load_config
+from luim.orchestrator.phases import VoiceHandler
+from luim.voice_engine.providers import registry
+from luim.voice_engine.providers.fake import FakeVoiceProvider
+from luim.voice_engine.providers.piper import PiperVoiceProvider
 
 _real_find_spec = importlib.util.find_spec
 

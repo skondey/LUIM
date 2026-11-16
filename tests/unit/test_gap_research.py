@@ -9,13 +9,13 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.agents.gap_research import (
+from luim.agents.gap_research import (
     SAFETY_NOTE_PREFIX,
     GapResearcher,
     is_safety_gap,
     make_research_more,
 )
-from ddi_ai.agents.research_models import (
+from luim.agents.research_models import (
     Concept,
     ConceptDraft,
     SourceRef,
@@ -24,11 +24,11 @@ from ddi_ai.agents.research_models import (
     merge_topic_maps,
     next_source_number,
 )
-from ddi_ai.agents.researcher import Researcher
-from ddi_ai.config.loader import load_config
-from ddi_ai.llm import LLMClient
-from ddi_ai.research.types import Citation, PageContent
-from ddi_ai.storage.files import LocalFileStorage
+from luim.agents.researcher import Researcher
+from luim.config.loader import load_config
+from luim.llm import LLMClient
+from luim.research.types import Citation, PageContent
+from luim.storage.files import LocalFileStorage
 
 KEYS_ENV = {"ANTHROPIC_API_KEY": "sk-ant-test-0123456789abcdef", "OPENAI_API_KEY": "sk-openai-test-0123456789abcdef"}
 CREATED = datetime(2025, 1, 15, 10, 5, tzinfo=UTC)

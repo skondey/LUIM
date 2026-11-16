@@ -12,7 +12,7 @@ import {
 } from './adminApi';
 
 /**
- * Admin_Console emergency actions (Req 23.2, 23.7; ddi_ai/api/routers/admin.py).
+ * Admin_Console emergency actions (Req 23.2, 23.7; luim/api/routers/admin.py).
  *
  * Each action needs the confirmation phrase typed exactly. The server also needs a
  * re-authentication (password + MFA) from the last 5 minutes: on 403

@@ -6,7 +6,7 @@ import unicodedata
 
 import pytest
 
-from ddi_ai.branding import text as t
+from luim.branding import text as t
 
 DECOMPOSED_E = "e\u0301"  # "e" + COMBINING ACUTE ACCENT, NFC "\u00e9"
 

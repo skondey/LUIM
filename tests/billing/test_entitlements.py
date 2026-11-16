@@ -1,4 +1,4 @@
-"""Unit tests for ddi_ai.billing.entitlements (Req 7.2, 7.3, 9.3, 9.4, 9.5, 13.1)."""
+"""Unit tests for luim.billing.entitlements (Req 7.2, 7.3, 9.3, 9.4, 9.5, 13.1)."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from ddi_ai.access.model import Entitlement, Scope
-from ddi_ai.billing.entitlements import (
+from luim.access.model import Entitlement, Scope
+from luim.billing.entitlements import (
     EntitlementNotFound,
     EntitlementValueError,
     InMemoryEntitlementStore,

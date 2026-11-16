@@ -38,10 +38,10 @@ pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required")
 pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 
-from ddi_ai.access.model import Scope  # noqa: E402
-from ddi_ai.accounts.service import ROLE_ADMIN  # noqa: E402
-from ddi_ai.admin import AdminService, AdminValidationError, CapLimitsCache, InMemoryAdminStore  # noqa: E402
-from ddi_ai.billing.caps import CapLimits  # noqa: E402
+from luim.access.model import Scope  # noqa: E402
+from luim.accounts.service import ROLE_ADMIN  # noqa: E402
+from luim.admin import AdminService, AdminValidationError, CapLimitsCache, InMemoryAdminStore  # noqa: E402
+from luim.billing.caps import CapLimits  # noqa: E402
 from tests.api.auth_stack import INDEX_KEY, AuthStack, Clock, build_auth_stack  # noqa: E402
 
 NOW = datetime(2026, 3, 2, 9, 0, tzinfo=UTC)

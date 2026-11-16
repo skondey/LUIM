@@ -22,23 +22,23 @@ import pytest
 
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
 
-from ddi_ai.access.gate import Gate, get_gate  # noqa: E402
-from ddi_ai.access.model import Entitlement, Scope, Subject  # noqa: E402
-from ddi_ai.api.deps import get_run_launcher  # noqa: E402
-from ddi_ai.billing.caps import CapLimits, CapService, InMemoryCostUsageStore  # noqa: E402
-from ddi_ai.billing.catalogue import CatalogueService, InMemoryCatalogueStore  # noqa: E402
-from ddi_ai.billing.ledger import InMemoryCreditLedger  # noqa: E402
-from ddi_ai.billing.metering import BillingMeter, InMemoryRunBillingStore  # noqa: E402
-from ddi_ai.billing.program_runs import InMemoryEstimateStore, ProgramRunService  # noqa: E402
-from ddi_ai.billing.run_meter import RunMeter  # noqa: E402
-from ddi_ai.llm.usage import UsageRecord  # noqa: E402
-from ddi_ai.orchestrator.agent import (  # noqa: E402
+from luim.access.gate import Gate, get_gate  # noqa: E402
+from luim.access.model import Entitlement, Scope, Subject  # noqa: E402
+from luim.api.deps import get_run_launcher  # noqa: E402
+from luim.billing.caps import CapLimits, CapService, InMemoryCostUsageStore  # noqa: E402
+from luim.billing.catalogue import CatalogueService, InMemoryCatalogueStore  # noqa: E402
+from luim.billing.ledger import InMemoryCreditLedger  # noqa: E402
+from luim.billing.metering import BillingMeter, InMemoryRunBillingStore  # noqa: E402
+from luim.billing.program_runs import InMemoryEstimateStore, ProgramRunService  # noqa: E402
+from luim.billing.run_meter import RunMeter  # noqa: E402
+from luim.llm.usage import UsageRecord  # noqa: E402
+from luim.orchestrator.agent import (  # noqa: E402
     OrchestratorAgent,
     PhaseContext,
     spec_placeholder,
     understand_placeholder,
 )
-from ddi_ai.orchestrator.phases import _add_cost, _remaining_budget_tracker  # noqa: E402
+from luim.orchestrator.phases import _add_cost, _remaining_budget_tracker  # noqa: E402
 from tests.unit.api_helpers import EnvAccounts, EnvTokenVerifier, build_env  # noqa: E402
 
 T0 = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
@@ -357,8 +357,8 @@ def test_reached_cap_stops_the_run_before_the_next_step_and_settles(make) -> Non
 
 def test_beat_job_cancels_runs_past_the_approval_window(make) -> None:
     pytest.importorskip("celery")
-    from ddi_ai.workers.billing import CANCEL_APPROVALS_TASK_NAME, InMemoryBillingJobs, set_billing_jobs
-    from ddi_ai.workers.celery_app import celery_settings, make_celery_app
+    from luim.workers.billing import CANCEL_APPROVALS_TASK_NAME, InMemoryBillingJobs, set_billing_jobs
+    from luim.workers.celery_app import celery_settings, make_celery_app
 
     schedule = {e["task"]: e for e in celery_settings("redis://localhost:6380/0")["beat_schedule"].values()}
     assert schedule[CANCEL_APPROVALS_TASK_NAME]["schedule"] == 60

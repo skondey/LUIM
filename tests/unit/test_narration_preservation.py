@@ -8,7 +8,7 @@
   each paid lesson for ``characters / 1000 * price`` and records the same actual cost; a
   reused lesson is never metered again.
 
-Observed on the unfixed code (read, not run), ``ddi_ai/orchestrator/phases.py``:
+Observed on the unfixed code (read, not run), ``luim/orchestrator/phases.py``:
 
 * ``VoiceHandler.__call__``: a falsy ``voice_profile_id`` goes to ``_narrate_stock`` (stock
   voice, ``voice.kind == "stock"``, no profile loader call). ``is_stock_voice`` treats
@@ -37,17 +37,17 @@ from typing import Any
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.agents.research_models import TopicMap
-from ddi_ai.agents.scriptwriter import LessonScriptDocument, ScriptSection, lesson_fingerprint
-from ddi_ai.config.loader import load_config
-from ddi_ai.curriculum.engine import CurriculumEngine
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.models.voice import VoiceProfile
-from ddi_ai.orchestrator.agent import PhaseContext, is_stock_voice
-from ddi_ai.orchestrator.phases import ScriptHandler, VoiceHandler
-from ddi_ai.spec.documents import spec_prefix
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID, FakeVoiceProvider
+from luim.agents.research_models import TopicMap
+from luim.agents.scriptwriter import LessonScriptDocument, ScriptSection, lesson_fingerprint
+from luim.config.loader import load_config
+from luim.curriculum.engine import CurriculumEngine
+from luim.models.run import GenerationRun
+from luim.models.voice import VoiceProfile
+from luim.orchestrator.agent import PhaseContext, is_stock_voice
+from luim.orchestrator.phases import ScriptHandler, VoiceHandler
+from luim.spec.documents import spec_prefix
+from luim.storage.files import LocalFileStorage
+from luim.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID, FakeVoiceProvider
 from tests.unit.test_scriptwriter import FIXTURE
 from tests.unit.voice_helpers import make_consent
 

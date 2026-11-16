@@ -23,19 +23,19 @@ pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from ddi_ai.api.routers import billing as billing_routes  # noqa: E402
-from ddi_ai.billing.checkout import (  # noqa: E402
+from luim.api.routers import billing as billing_routes  # noqa: E402
+from luim.billing.checkout import (  # noqa: E402
     CheckoutService,
     InMemoryCatalogue,
     InMemoryPurchaseStore,
     InMemorySubscriptions,
 )
-from ddi_ai.billing.plans import load_plans  # noqa: E402
-from ddi_ai.billing.portal import InMemoryCustomerIds  # noqa: E402
-from ddi_ai.billing.stripe_client import FakeStripe  # noqa: E402
-from ddi_ai.billing.webhooks import InMemoryWebhookStore, WebhookService, signature_header  # noqa: E402
-from ddi_ai.security.crypto import Envelope  # noqa: E402
-from ddi_ai.security.csrf import CSRF_ERROR_CODE, SESSION_COOKIE, CSRFMiddleware  # noqa: E402
+from luim.billing.plans import load_plans  # noqa: E402
+from luim.billing.portal import InMemoryCustomerIds  # noqa: E402
+from luim.billing.stripe_client import FakeStripe  # noqa: E402
+from luim.billing.webhooks import InMemoryWebhookStore, WebhookService, signature_header  # noqa: E402
+from luim.security.crypto import Envelope  # noqa: E402
+from luim.security.csrf import CSRF_ERROR_CODE, SESSION_COOKIE, CSRFMiddleware  # noqa: E402
 from tests.api.auth_stack import CSRF_KEY, KEK, PASSWORD, AuthStack, build_auth_app, build_auth_stack  # noqa: E402
 
 BASE_URL = "https://testserver"

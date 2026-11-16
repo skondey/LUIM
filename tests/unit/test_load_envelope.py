@@ -12,8 +12,8 @@ from pydantic import SecretStr
 
 pytest.importorskip("sqlalchemy", reason="SQLAlchemy (requirements.txt) is required")
 
-from ddi_ai.security.crypto import Envelope, KeyUnavailableError, aad  # noqa: E402
-from ddi_ai.workers.auth_mail import load_envelope  # noqa: E402
+from luim.security.crypto import Envelope, KeyUnavailableError, aad  # noqa: E402
+from luim.workers.auth_mail import load_envelope  # noqa: E402
 
 KEK = "ab" * 32  # 64 hex chars, like `openssl rand -hex 32`
 

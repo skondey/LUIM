@@ -12,9 +12,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from ddi_ai.access.model import ANONYMOUS, Entitlement, Scope, Subject
-from ddi_ai.assistant.context import AccountSummary
-from ddi_ai.assistant.guard import (
+from luim.access.model import ANONYMOUS, Entitlement, Scope, Subject
+from luim.assistant.context import AccountSummary
+from luim.assistant.guard import (
     DONT_KNOW_MESSAGE,
     MESSAGE_EMPTY,
     MESSAGE_TOO_LONG,
@@ -27,10 +27,10 @@ from ddi_ai.assistant.guard import (
     filter_response,
     scan_sensitive,
 )
-from ddi_ai.assistant.kb import KBEntry, KnowledgeBase, plan_entries
-from ddi_ai.assistant.response import AssistantAction, AssistantResponse, SourceRef
-from ddi_ai.billing.plans import Plan
-from ddi_ai.config.schema import AssistantSection, AssistantSupport
+from luim.assistant.kb import KBEntry, KnowledgeBase, plan_entries
+from luim.assistant.response import AssistantAction, AssistantResponse, SourceRef
+from luim.billing.plans import Plan
+from luim.config.schema import AssistantSection, AssistantSupport
 
 NOW = datetime(2025, 1, 1, tzinfo=UTC)
 

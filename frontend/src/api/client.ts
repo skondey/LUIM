@@ -2,7 +2,7 @@
  * Fetch wrapper for the LUIM backend.
  * All paths are relative ("/api/..."); in dev the Vite proxy forwards them to FastAPI.
  *
- * Session model (ddi_ai/api/routers/auth.py, ddi_ai/security/csrf.py):
+ * Session model (luim/api/routers/auth.py, luim/security/csrf.py):
  * - The refresh token lives only in the HttpOnly `__Host-ddi_rt` cookie, so every
  *   request is sent with `credentials: "include"`.
  * - The access token is held in a module-level variable (never Web Storage) and
@@ -29,7 +29,7 @@ export interface FieldError {
 
 /**
  * An error response. Understands both the platform envelope
- * `{"error", "message", "fields"?, "plan"?, "retry_after_s"?}` (ddi_ai/security/errors.py)
+ * `{"error", "message", "fields"?, "plan"?, "retry_after_s"?}` (luim/security/errors.py)
  * and the legacy `{"detail": string | object, "error"?, "request_id"?}` shape.
  */
 export class ApiError extends Error {

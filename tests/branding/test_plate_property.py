@@ -26,9 +26,9 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.branding.contrast import normalise, ratio
-from ddi_ai.branding.fields import THEME_TOKENS
-from ddi_ai.branding.plate import BLACK, WHITE, logo_plate, logo_plate_for, plate_candidates
+from luim.branding.contrast import normalise, ratio
+from luim.branding.fields import THEME_TOKENS
+from luim.branding.plate import BLACK, WHITE, logo_plate, logo_plate_for, plate_candidates
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_FILE = REPO / "config" / "branding" / "default.json"

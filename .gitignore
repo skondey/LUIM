@@ -42,8 +42,8 @@ build/
 *.log
 logs/
 # Sandbox starter templates ship a sample log that tests and the image need.
-!ddi_ai/sandbox/templates/**/logs/
-!ddi_ai/sandbox/templates/**/*.log
+!luim/sandbox/templates/**/logs/
+!luim/sandbox/templates/**/*.log
 
 # OS / editor
 .DS_Store

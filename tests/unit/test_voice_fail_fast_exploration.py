@@ -9,7 +9,7 @@ the counterexample that confirms the defect. Do not weaken them to make them pas
 
 Offline: fake voice provider, tmp_path storage, placeholder stages. No database, no network.
 
-Counterexample on unfixed code: ``VoiceHandler._skip`` (ddi_ai/orchestrator/phases.py)
+Counterexample on unfixed code: ``VoiceHandler._skip`` (luim/orchestrator/phases.py)
 logs "narration skipped" and records ``execute["narration"] = {"skipped": True, ...}``
 unless ``voice.required``; the videos stage then renders a silent EDL (``"narration": false``,
 "narration missing; rendering a silent video on the script timeline"), exactly like
@@ -25,15 +25,15 @@ from uuid import UUID
 
 import pytest
 
-from ddi_ai.agents.scriptwriter import LessonScriptDocument, ScriptSection
-from ddi_ai.config.loader import load_config
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.models.voice import VoiceProfile
-from ddi_ai.orchestrator.agent import PhaseContext
-from ddi_ai.orchestrator.phases import ExecuteHandler, VoiceHandler, VoicePhaseError
-from ddi_ai.orchestrator.stages import LessonStageRunner
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider
+from luim.agents.scriptwriter import LessonScriptDocument, ScriptSection
+from luim.config.loader import load_config
+from luim.models.run import GenerationRun
+from luim.models.voice import VoiceProfile
+from luim.orchestrator.agent import PhaseContext
+from luim.orchestrator.phases import ExecuteHandler, VoiceHandler, VoicePhaseError
+from luim.orchestrator.stages import LessonStageRunner
+from luim.storage.files import LocalFileStorage
+from luim.voice_engine.providers.fake import FakeVoiceProvider
 from tests.unit.author_fix_helpers import SLUG, make_course
 from tests.unit.voice_helpers import make_consent
 
@@ -189,7 +189,7 @@ def _profile(name: str, status: str, pid: UUID, version: int):
 
 
 def test_match_voice_profile_resolves_name_and_version():
-    from ddi_ai.cli.main import match_voice_profile
+    from luim.cli.main import match_voice_profile
 
     v1 = _profile("kondeysvoice", "active", V1_ID, 1)
     v2 = _profile("kondeysvoice", "active", V2_ID, 2)
@@ -199,7 +199,7 @@ def test_match_voice_profile_resolves_name_and_version():
 
 
 def test_match_voice_profile_accepts_name_at_version():
-    from ddi_ai.cli.main import match_voice_profile
+    from luim.cli.main import match_voice_profile
 
     v1 = _profile("kondeysvoice", "active", V1_ID, 1)
     v2 = _profile("kondeysvoice", "active", V2_ID, 2)
@@ -207,7 +207,7 @@ def test_match_voice_profile_accepts_name_at_version():
 
 
 def test_match_voice_profile_refuses_an_inactive_version():
-    from ddi_ai.cli.main import VoiceSelectionError, match_voice_profile
+    from luim.cli.main import VoiceSelectionError, match_voice_profile
 
     v1 = _profile("kondeysvoice", "pending_verification", V1_ID, 1)
     v2 = _profile("kondeysvoice", "active", V2_ID, 2)

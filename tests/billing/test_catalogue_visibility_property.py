@@ -32,15 +32,15 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.access.model import Entitlement, Scope
-from ddi_ai.billing.catalogue import (
+from luim.access.model import Entitlement, Scope
+from luim.billing.catalogue import (
     PUBLIC_FIELDS,
     CatalogueService,
     CourseListing,
     CourseRecord,
     InMemoryCatalogueStore,
 )
-from ddi_ai.billing.plans import load_plans
+from luim.billing.plans import load_plans
 
 NOW = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
 DAY = timedelta(days=1)

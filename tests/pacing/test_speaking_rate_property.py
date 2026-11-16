@@ -22,7 +22,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.pacing.formulas import (
+from luim.pacing.formulas import (
     PacingWarning,
     deviation_pct,
     duration_gate,

@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from ddi_ai.utils import proactor
+from luim.utils import proactor
 
 
 class FakePolicy:
@@ -61,8 +61,8 @@ def test_other_platforms_leave_policy_alone(
 
 def test_cli_subcommands_install_selector_policy(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     typer_testing = pytest.importorskip("typer.testing")
-    from ddi_ai.cli import main as cli
-    from ddi_ai.storage.files import LocalFileStorage
+    from luim.cli import main as cli
+    from luim.storage.files import LocalFileStorage
 
     calls: list[str] = []
     monkeypatch.setattr(cli, "use_selector_event_loop_on_windows", lambda: calls.append("selector"))

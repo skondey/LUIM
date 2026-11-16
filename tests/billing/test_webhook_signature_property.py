@@ -24,7 +24,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.billing.webhooks import (
+from luim.billing.webhooks import (
     ACTION_REJECTED,
     SignatureError,
     compute_signature,

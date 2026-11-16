@@ -24,7 +24,7 @@ pytest.importorskip("fastapi", reason="FastAPI (requirements.txt) is required fo
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for the course routes")
 pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required for the course routes")
 
-from ddi_ai.api.routers.courses import GenerateRequest  # noqa: E402
+from luim.api.routers.courses import GenerateRequest  # noqa: E402
 
 MAX_DISCIPLINE_CODE_POINTS = 200
 

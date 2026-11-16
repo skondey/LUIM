@@ -36,22 +36,22 @@ from unittest.mock import patch
 
 import pytest
 
-from ddi_ai.brand.kit import load_brand_kit
-from ddi_ai.config.env_names import read
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.video_pipeline.ffmpeg import FFmpegRunner
-from ddi_ai.video_pipeline.slides import SlideStyle
-from ddi_ai.visuals import rerender as rr
-from ddi_ai.visuals.beats import Beat
-from ddi_ai.visuals.framecheck import check_video
-from ddi_ai.visuals.gate import VisualGateResult
-from ddi_ai.visuals.layout import LayoutSettings, TextMeasurer
-from ddi_ai.visuals.palette import BrandKitError, lesson_palette
-from ddi_ai.visuals.planner import PlanBeat, PlanVisual, RecordedDemo, VisualPlan
-from ddi_ai.visuals.renderer import MissingIconNote, RenderedVisual, render_visual
-from ddi_ai.visuals.spec.model import VISUAL_TYPES, BuildStep, Category, CodeBlock, Connection, DiagramModel, Element
-from ddi_ai.voice_engine import quality_gate
-from ddi_ai.voice_engine.providers.base import VoiceProvider
+from luim.brand.kit import load_brand_kit
+from luim.config.env_names import read
+from luim.storage.files import LocalFileStorage
+from luim.video_pipeline.ffmpeg import FFmpegRunner
+from luim.video_pipeline.slides import SlideStyle
+from luim.visuals import rerender as rr
+from luim.visuals.beats import Beat
+from luim.visuals.framecheck import check_video
+from luim.visuals.gate import VisualGateResult
+from luim.visuals.layout import LayoutSettings, TextMeasurer
+from luim.visuals.palette import BrandKitError, lesson_palette
+from luim.visuals.planner import PlanBeat, PlanVisual, RecordedDemo, VisualPlan
+from luim.visuals.renderer import MissingIconNote, RenderedVisual, render_visual
+from luim.visuals.spec.model import VISUAL_TYPES, BuildStep, Category, CodeBlock, Connection, DiagramModel, Element
+from luim.voice_engine import quality_gate
+from luim.voice_engine.providers.base import VoiceProvider
 
 KIT = load_brand_kit()
 STYLE = SlideStyle.from_kit(KIT)
@@ -404,7 +404,7 @@ def test_declining_the_cost_confirmation_changes_nothing(
     pytest.importorskip("typer")
     from typer.testing import CliRunner
 
-    from ddi_ai.cli import main as cli
+    from luim.cli import main as cli
 
     _fixture_course(storage)
     pipeline = FakePipeline(storage)

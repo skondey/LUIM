@@ -4,7 +4,7 @@ Opt-in. Without `DDI_E2E=1` every test here is skipped (marker `e2e`).
 
 | Test | Needs |
 |---|---|
-| `test_cli_plan_only.py` | Nothing external. Runs `python -m ddi_ai.orchestrator.agent --program "Git" --mode plan-only --research placeholder --state memory` |
+| `test_cli_plan_only.py` | Nothing external. Runs `python -m luim.orchestrator.agent --program "Git" --mode plan-only --research placeholder --state memory` |
 | `test_api_flow.py` | Nothing external. Production app (`build_app`) via TestClient, in-memory stores, offline fake launcher |
 | `test_ui_playwright.py` | Frontend dev server on http://localhost:5173 and Playwright Chromium. Skips if either is missing |
 

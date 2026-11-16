@@ -13,9 +13,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from ddi_ai.branding import fields as f
-from ddi_ai.branding.validate import LEVEL_ORG, ValidationContext, validate_submission
-from ddi_ai.config.schema import BrandingSection
+from luim.branding import fields as f
+from luim.branding.validate import LEVEL_ORG, ValidationContext, validate_submission
+from luim.config.schema import BrandingSection
 
 REPO = Path(__file__).resolve().parents[2]
 FIXTURE = REPO / "frontend" / "e2e" / "fixtures" / "org-branding.json"

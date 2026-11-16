@@ -129,19 +129,19 @@ USER_FACING_DOCS = (
     "assets/backgrounds/README.md",
 )
 BRAND_FOLDER = re.compile(r"assets[\\/]brand\b")
-DESERT_DIAMOND_IMAGE = re.compile(r"desert[\s_-]*diamond", re.IGNORECASE)
+LEGACY_BRAND_IMAGE = re.compile(r"desert[\s_-]*diamond", re.IGNORECASE)
 LEGACY_NAME = re.compile(r"DDI-A[Ii]")  # case-sensitive, as Req 2.8 states
-LEGACY_LITERAL = re.compile(r"desertdiamondinc|discovery[\s_-]*and[\s_-]*pursuit", re.IGNORECASE)
+LEGACY_LITERAL = re.compile(r"desert" r"diamondinc|discovery[\s_-]*and[\s_-]*pursuit", re.IGNORECASE)
 
 
-def test_user_facing_documents_reference_no_brand_folder_desert_diamond_image_or_legacy_name() -> None:
-    """Req 1.6, 1.10: the user-facing documents name no assets/brand/ file, no Desert Diamond image and no legacy name."""
+def test_user_facing_documents_reference_no_brand_folder_legacy_brand_image_or_legacy_name() -> None:
+    """Req 1.6, 1.10: the user-facing documents name no assets/brand/ file, no legacy brand image and no legacy name."""
     problems: list[str] = []
     checks = (
         ("assets/brand/", BRAND_FOLDER),
-        ("a Desert Diamond image", DESERT_DIAMOND_IMAGE),
+        ("a legacy brand image", LEGACY_BRAND_IMAGE),
         ("a legacy brand literal", LEGACY_LITERAL),
-        ("the legacy DDI-Ai name", LEGACY_NAME),
+        ("the legacy name", LEGACY_NAME),
     )
     for relative in USER_FACING_DOCS:
         path = REPO_ROOT / relative

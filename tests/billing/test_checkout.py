@@ -1,4 +1,4 @@
-"""Unit tests for ddi_ai.billing.checkout (Req 8.3, 8.4, 8.5, 8.8, 8.9, 8.10)."""
+"""Unit tests for luim.billing.checkout (Req 8.3, 8.4, 8.5, 8.8, 8.9, 8.10)."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ from typing import Any
 
 import pytest
 
-from ddi_ai.access.model import Entitlement, Scope, Subject
-from ddi_ai.billing.checkout import (
+from luim.access.model import Entitlement, Scope, Subject
+from luim.billing.checkout import (
     AlreadyOwned,
     CheckoutService,
     CheckoutUnavailable,
@@ -23,9 +23,9 @@ from ddi_ai.billing.checkout import (
     PlanNotFound,
     SignInRequired,
 )
-from ddi_ai.billing.entitlements import InMemoryEntitlementStore
-from ddi_ai.billing.plans import Plan, load_plans
-from ddi_ai.billing.stripe_client import CheckoutSession, FakeStripe, PaymentProviderError
+from luim.billing.entitlements import InMemoryEntitlementStore
+from luim.billing.plans import Plan, load_plans
+from luim.billing.stripe_client import CheckoutSession, FakeStripe, PaymentProviderError
 
 T0 = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
 BASE = "https://learn.example.com"

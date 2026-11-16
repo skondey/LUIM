@@ -1,6 +1,6 @@
 import { ApiError, apiFetch } from './client';
 
-// Backend: ddi_ai/api/routers/practice_exam.py. The server owns question selection,
+// Backend: luim/api/routers/practice_exam.py. The server owns question selection,
 // grading, and review data. Before submission it sends learner projections only.
 
 // ------------------------------------------------------------ types

@@ -8,10 +8,10 @@ from __future__ import annotations
 import pytest
 from rich.console import Console
 
-from ddi_ai.cli.main import account_error_message, print_account_error
-from ddi_ai.llm.errors import LLMAccountError
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.workers.scripts import (
+from luim.cli.main import account_error_message, print_account_error
+from luim.llm.errors import LLMAccountError
+from luim.models.run import GenerationRun
+from luim.workers.scripts import (
     LocalScriptExecutor,
     ScriptDispatcher,
     account_error_payload,

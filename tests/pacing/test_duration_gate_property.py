@@ -1,7 +1,7 @@
 """Property test for the pace-adjusted duration gate (task 16.6; Req 3.2, 3.3, 3.4, 3.6).
 
 The pace is passed as a stored ``ResolvedPace`` snapshot dict (Req 3.1). Expected
-values are computed independently of ``ddi_ai.pacing.formulas``:
+values are computed independently of ``luim.pacing.formulas``:
 
 * target = narration + pauses + Σ max(0, dwell − narration) + demos (Req 3.2)
 * the gate passes iff |measured − target| ≤ 0.15 × target, both bounds inclusive (Req 3.3)
@@ -19,8 +19,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.config.schema import PACE_PROFILES
-from ddi_ai.pacing.formulas import (
+from luim.config.schema import PACE_PROFILES
+from luim.pacing.formulas import (
     DemoTiming,
     LessonInputs,
     SlideTiming,

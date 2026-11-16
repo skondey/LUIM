@@ -10,7 +10,7 @@ import pytest
 pyotp = pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required for MFA")
 pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required for MFA")
 
-from ddi_ai.accounts.mfa import (  # noqa: E402
+from luim.accounts.mfa import (  # noqa: E402
     CHALLENGE_TTL_SECONDS,
     MFA_CATEGORY,
     RECOVERY_CODE_COUNT,
@@ -35,7 +35,7 @@ from ddi_ai.accounts.mfa import (  # noqa: E402
     time_step,
     totp_code,
 )
-from ddi_ai.security.crypto import Envelope, aad  # noqa: E402
+from luim.security.crypto import Envelope, aad  # noqa: E402
 
 KEK = "k" * 40
 PASSWORD = "correct horse battery staple"

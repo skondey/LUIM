@@ -16,7 +16,7 @@ from __future__ import annotations
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.assistant.guard import MESSAGE_EMPTY, MESSAGE_TOO_LONG, check_message
+from luim.assistant.guard import MESSAGE_EMPTY, MESSAGE_TOO_LONG, check_message
 
 WHITESPACE = " \t\n\r\x0b\x0c\u00a0\u2003\u3000"
 

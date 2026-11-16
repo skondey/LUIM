@@ -299,7 +299,7 @@ orchestrator:
 # Lesson scripts (EXECUTE phase, tasks 9.2 / 9.3).
 scripts:
   # celery: one task per lesson on the redis.url broker
-  #   (worker: celery -A ddi_ai.workers.celery_app worker --loglevel=info --pool=solo on Windows)
+  #   (worker: celery -A luim.workers.celery_app worker --loglevel=info --pool=solo on Windows)
   # local: in-process asyncio with bounded concurrency
   executor: celery
   fallback_to_local: true     # celery: run locally when Redis or no worker answers
@@ -389,7 +389,7 @@ publish:
 # Paid access platform (spec: paid-access-security-and-assistant).
 # Values marked OPERATOR have no default. The prod profile refuses to start
 # until each one is set and names the missing setting (`python -m
-# ddi_ai.config.loader --validate --profile prod --strict` lists them).
+# luim.config.loader --validate --profile prod --strict` lists them).
 # Development stubs live in config/profiles/dev.yaml.
 # Secrets (env / .env only): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
 # SMTP_USERNAME, SMTP_PASSWORD, DDI_DATA_KEK, DDI_INDEX_KEY,

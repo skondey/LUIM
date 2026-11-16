@@ -3,7 +3,7 @@ import { ApiError, apiFetch } from '../api/client';
 import type { AssistantConversation } from './AssistantContext';
 
 /**
- * Support_Handoff contact form, posted to `POST /api/support` (ddi_ai/api/routers/assistant.py).
+ * Support_Handoff contact form, posted to `POST /api/support` (luim/api/routers/assistant.py).
  *
  * The transcript consent checkbox starts unticked (Req 27.7); the conversation id and
  * token are sent only when it is ticked (Req 27.8). A failed submission keeps every

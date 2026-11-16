@@ -1,6 +1,6 @@
 """Gunicorn settings for the API container (task 35.3).
 
-Run: gunicorn -c gunicorn.conf.py ddi_ai.api.app:app
+Run: gunicorn -c gunicorn.conf.py luim.api.app:app
 Everything is overridable through environment variables; no secrets live here.
 """
 

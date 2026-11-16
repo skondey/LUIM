@@ -13,9 +13,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from ddi_ai.access.model import Scope
-from ddi_ai.billing.entitlements import InMemoryEntitlementStore
-from ddi_ai.billing.webhooks import (
+from luim.access.model import Scope
+from luim.billing.entitlements import InMemoryEntitlementStore
+from luim.billing.webhooks import (
     MAX_RETRIES,
     PROCESS_TASK_NAME,
     RETRY_COUNTDOWNS_S,
@@ -24,8 +24,8 @@ from ddi_ai.billing.webhooks import (
     ReviewItem,
     StoredEvent,
 )
-from ddi_ai.security.audit import InMemoryAuditStore
-from ddi_ai.workers.billing import (
+from luim.security.audit import InMemoryAuditStore
+from luim.workers.billing import (
     ACTION_ENTITLEMENT_EXPIRED,
     ACTION_WEBHOOK_IDS_PURGED,
     EXPIRE_TASK_NAME,
@@ -34,7 +34,7 @@ from ddi_ai.workers.billing import (
     retry_countdown,
     set_billing_jobs,
 )
-from ddi_ai.workers.celery_app import celery_settings, make_celery_app
+from luim.workers.celery_app import celery_settings, make_celery_app
 
 T0 = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
 

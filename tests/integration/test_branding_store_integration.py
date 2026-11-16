@@ -27,13 +27,13 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
-from ddi_ai.branding.assets import BrandAssetRecord
-from ddi_ai.branding.store import BrandingVersionConflict, SqlBrandingStore
-from ddi_ai.branding.validate import ASSET_REF_KEY
-from ddi_ai.db.tables import AuditHead
-from ddi_ai.privacy.deletion import SqlAccountData
-from ddi_ai.security.audit import AuditEntry, AuditLog
-from ddi_ai.storage.files import LocalFileStorage
+from luim.branding.assets import BrandAssetRecord
+from luim.branding.store import BrandingVersionConflict, SqlBrandingStore
+from luim.branding.validate import ASSET_REF_KEY
+from luim.db.tables import AuditHead
+from luim.privacy.deletion import SqlAccountData
+from luim.security.audit import AuditEntry, AuditLog
+from luim.storage.files import LocalFileStorage
 from tests.integration.luim_sql import export_files, json_file, make_envelope, new_user
 from tests.integration.sql_auth import delete_users, make_engine, make_sessionmaker
 

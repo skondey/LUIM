@@ -28,10 +28,10 @@ from typing import Any
 
 import pytest
 
-from ddi_ai.branding import defaults
-from ddi_ai.branding import fields as f
-from ddi_ai.branding.check_images import EXIT_OK, run
-from ddi_ai.branding.defaults import (
+from luim.branding import defaults
+from luim.branding import fields as f
+from luim.branding.check_images import EXIT_OK, run
+from luim.branding.defaults import (
     DefaultBrandingError,
     DefaultImage,
     check_image_file,
@@ -39,10 +39,10 @@ from ddi_ai.branding.defaults import (
     load_configured_default_branding,
     load_default_branding,
 )
-from ddi_ai.branding.fields import FieldKind
-from ddi_ai.branding.pairs import contrast_check
-from ddi_ai.branding.text import text_problem
-from ddi_ai.config.schema import BrandingSection
+from luim.branding.fields import FieldKind
+from luim.branding.pairs import contrast_check
+from luim.branding.text import text_problem
+from luim.config.schema import BrandingSection
 from tests.fixtures.branding.default_tree import (
     DEFAULT_FILE_REL,
     REAL_DEFAULT_FILE,
@@ -257,20 +257,20 @@ def test_no_reference_design_learner_data() -> None:
 
 # Literal string constants that equal a Default value by coincidence: (file, literal) -> why.
 LITERAL_ALLOWLIST: dict[tuple[str, str], str] = {
-    ("ddi_ai/agents/domains.py", "Mathematics"): "domain profile display name used for subject classification",
+    ("luim/agents/domains.py", "Mathematics"): "domain profile display name used for subject classification",
     # Req 1.4 requires the app.name default "LUIM"; the Default icon_owner is also "LUIM" by coincidence.
-    ("ddi_ai/config/schema.py", "LUIM"): "app.name default (Req 1.4), not a Default_Branding copy",
+    ("luim/config/schema.py", "LUIM"): "app.name default (Req 1.4), not a Default_Branding copy",
     # Req 5.1 fixes the clone description prefix; it is not a Default_Branding copy.
-    ("ddi_ai/api/routers/voice_verification.py", "LUIM voice profile "): "fixed voice clone prefix (Req 5.1)",
-    ("ddi_ai/api/main.py", "Run the LUIM API (uvicorn)."): "developer CLI help text, not brand copy",
-    ("ddi_ai/config/env_names.py", "LUIM_"): "environment variable prefix constant, not brand copy",
-    ("ddi_ai/config/loader.py", "Validate or show LUIM configuration."): "developer CLI help text, not brand copy",
+    ("luim/api/routers/voice_verification.py", "LUIM voice profile "): "fixed voice clone prefix (Req 5.1)",
+    ("luim/api/main.py", "Run the LUIM API (uvicorn)."): "developer CLI help text, not brand copy",
+    ("luim/config/env_names.py", "LUIM_"): "environment variable prefix constant, not brand copy",
+    ("luim/config/loader.py", "Validate or show LUIM configuration."): "developer CLI help text, not brand copy",
     (
-        "ddi_ai/orchestrator/agent.py",
+        "luim/orchestrator/agent.py",
         "Run the LUIM orchestrator (live research in UNDERSTAND; later phases are placeholders).",
     ): "developer CLI help text, not brand copy",
     (
-        "ddi_ai/video_pipeline/icons.py",
+        "luim/video_pipeline/icons.py",
         "generated text badge (LUIM; brand-kit colours; no third-party artwork)",
     ): "licence text written to the icon manifest, not brand copy",
 }
@@ -404,7 +404,7 @@ def test_no_default_value_literal_in_component_code() -> None:
     patterns = _colour_patterns(colours)
     findings: list[str] = []
 
-    backend = sorted((REPO / "ddi_ai").rglob("*.py"))
+    backend = sorted((REPO / "luim").rglob("*.py"))
     assert backend, "no backend sources found"
     for path in backend:
         rel = _rel(path)
@@ -461,7 +461,7 @@ def test_real_brand_image_passes_the_image_checks() -> None:
 
 
 def test_real_check_images_passes() -> None:
-    """``python -m ddi_ai.branding.check_images`` on the repository (Req 3.10)."""
+    """``python -m luim.branding.check_images`` on the repository (Req 3.10)."""
     section = BrandingSection()
     out, err = io.StringIO(), io.StringIO()
     code = run(

@@ -18,7 +18,7 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.security.headers import SECURITY_HEADERS, SecurityHeadersMiddleware
+from luim.security.headers import SECURITY_HEADERS, SecurityHeadersMiddleware
 
 MANAGED = {name.lower(): value for name, value in SECURITY_HEADERS}
 METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")

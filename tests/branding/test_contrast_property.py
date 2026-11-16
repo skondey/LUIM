@@ -28,11 +28,11 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.brand.kit import contrast_ratio
-from ddi_ai.branding import contrast as c
-from ddi_ai.branding.derive import derive_palette
-from ddi_ai.branding.fields import THEME_TOKENS
-from ddi_ai.branding.pairs import evaluate_pairs, pairs_for
+from luim.brand.kit import contrast_ratio
+from luim.branding import contrast as c
+from luim.branding.derive import derive_palette
+from luim.branding.fields import THEME_TOKENS
+from luim.branding.pairs import evaluate_pairs, pairs_for
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_FILE = REPO / "config" / "branding" / "default.json"

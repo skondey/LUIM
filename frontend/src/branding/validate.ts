@@ -1,5 +1,5 @@
 /**
- * Validation of branding submissions (design Part A, steps 1-4). Port of `ddi_ai/branding/validate.py`.
+ * Validation of branding submissions (design Part A, steps 1-4). Port of `luim/branding/validate.py`.
  *
  * The browser uses this for the cache check and the Branding_Editor preview. The server stays
  * authoritative: it repeats the same checks on every save (Req 22.6, 22.7).

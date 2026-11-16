@@ -47,16 +47,16 @@ from hypothesis import HealthCheck, settings
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, precondition, rule, run_state_machine_as_test
 
-from ddi_ai.access.model import LEARNER, Entitlement, Scope, Subject
-from ddi_ai.accounts.display_name import DisplayNameRecord
-from ddi_ai.billing.catalogue import CatalogueService, CourseListing, CourseRecord, InMemoryCatalogueStore
-from ddi_ai.branding.defaults import DefaultBranding, load_default_branding
-from ddi_ai.branding.service import BrandingService
-from ddi_ai.branding.store import InMemoryBrandingStore
-from ddi_ai.learning.catalog import LearningCatalog, course_key
-from ddi_ai.learning.service import CourseNotFound, LearningService, LessonUnavailable
-from ddi_ai.learning.store import EVENT_LAB_PASSED, EVENT_LESSON_COMPLETED, InMemoryLearningStore
-from ddi_ai.storage.files import LocalFileStorage
+from luim.access.model import LEARNER, Entitlement, Scope, Subject
+from luim.accounts.display_name import DisplayNameRecord
+from luim.billing.catalogue import CatalogueService, CourseListing, CourseRecord, InMemoryCatalogueStore
+from luim.branding.defaults import DefaultBranding, load_default_branding
+from luim.branding.service import BrandingService
+from luim.branding.store import InMemoryBrandingStore
+from luim.learning.catalog import LearningCatalog, course_key
+from luim.learning.service import CourseNotFound, LearningService, LessonUnavailable
+from luim.learning.store import EVENT_LAB_PASSED, EVENT_LESSON_COMPLETED, InMemoryLearningStore
+from luim.storage.files import LocalFileStorage
 
 T0 = datetime(2027, 1, 18, 11, 30, tzinfo=UTC)  # a Monday
 ME = "11111111-1111-4111-8111-111111111111"

@@ -3,13 +3,13 @@
 :func:`build_learning_world` builds the app of ``tests/api/branding_stack.py`` (auth, ``me`` and
 branding routers, the real Access_Gate, body limits, CSRF and default deny) with the learning
 and search routers added, and presets ``app.state.learning_service`` to a real
-:class:`~ddi_ai.learning.service.LearningService` over:
+:class:`~luim.learning.service.LearningService` over:
 
-* an :class:`~ddi_ai.learning.store.InMemoryLearningStore` on the stack's clock;
-* a :class:`~ddi_ai.learning.catalog.LearningCatalog` over a
-  :class:`~ddi_ai.billing.catalogue.CatalogueService` (an
-  :class:`~ddi_ai.billing.catalogue.InMemoryCatalogueStore` and one per-course Plan for each
-  course) and the world's :class:`~ddi_ai.storage.files.LocalFileStorage`, where each
+* an :class:`~luim.learning.store.InMemoryLearningStore` on the stack's clock;
+* a :class:`~luim.learning.catalog.LearningCatalog` over a
+  :class:`~luim.billing.catalogue.CatalogueService` (an
+  :class:`~luim.billing.catalogue.InMemoryCatalogueStore` and one per-course Plan for each
+  course) and the world's :class:`~luim.storage.files.LocalFileStorage`, where each
   course's ``courses/<slug>/spec/course.json`` is written;
 * the stack's Envelope (``profile`` data key), the world's Branding_Service and its
   Display_Name store.
@@ -34,15 +34,15 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from ddi_ai.access.model import Entitlement, Scope
-from ddi_ai.api.routers import learning as learning_routes
-from ddi_ai.api.routers import search as search_routes
-from ddi_ai.billing.catalogue import CatalogueService, CourseListing, CourseRecord, InMemoryCatalogueStore
-from ddi_ai.billing.plans import Plan
-from ddi_ai.learning.catalog import LearningCatalog, course_key
-from ddi_ai.learning.service import LearningService
-from ddi_ai.learning.store import InMemoryLearningStore
-from ddi_ai.orchestrator.state_manager import InMemoryStateManager
+from luim.access.model import Entitlement, Scope
+from luim.api.routers import learning as learning_routes
+from luim.api.routers import search as search_routes
+from luim.billing.catalogue import CatalogueService, CourseListing, CourseRecord, InMemoryCatalogueStore
+from luim.billing.plans import Plan
+from luim.learning.catalog import LearningCatalog, course_key
+from luim.learning.service import LearningService
+from luim.learning.store import InMemoryLearningStore
+from luim.orchestrator.state_manager import InMemoryStateManager
 from tests.api.auth_stack import AuthStack
 from tests.api.branding_stack import BrandingWorld, base_config, build_branding_world
 

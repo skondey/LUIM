@@ -176,7 +176,7 @@ jobs:
   # Scoped exception (ALLOWLIST in the filter, expires 2027-01-31): filelock advisories
   # GHSA-v4x8-3wr5-3wq8, GHSA-9vhv-jxww-xfm5 and CVE-2026-112907 are fixed only in
   # filelock 4.2.1, but litellm requires filelock<4 (BerriAI/litellm#48394). All three affect
-  # filelock's ReadWriteLock API, which ddi_ai does not use. They are reported as warnings,
+  # filelock's ReadWriteLock API, which luim does not use. They are reported as warnings,
   # only for the `filelock` dependency. After the expiry date they fail the job again.
   pip-audit:
     name: pip-audit
@@ -211,7 +211,7 @@ jobs:
 
           # Scoped exception for the `filelock` dependency only: {id: (reason, expiry)}.
           _FILELOCK_REASON = (
-              "filelock ReadWriteLock only; not used by ddi_ai; "
+              "filelock ReadWriteLock only; not used by luim; "
               "litellm caps filelock<4 (BerriAI/litellm#48394)"
           )
           ALLOWLIST = {
@@ -327,10 +327,10 @@ jobs:
         include:
           - name: api
             dockerfile: Dockerfile
-            image: ddi-ai:ci
+            image: luim:ci
           - name: frontend
             dockerfile: frontend/Dockerfile
-            image: ddi-ai-frontend:ci
+            image: luim-frontend:ci
     steps:
       - uses: actions/checkout@v4.2.2
       - name: Install trivy
@@ -455,8 +455,8 @@ jobs:
           python - 2> secret-check.err <<'PY'
           from dotenv import dotenv_values
 
-          from ddi_ai.config.loader import load_config
-          from ddi_ai.security.secrets_check import enforce_or_exit
+          from luim.config.loader import load_config
+          from luim.security.secrets_check import enforce_or_exit
 
           env = {k: v for k, v in dotenv_values(".env.production.example").items() if v is not None}
           # strict=False: let the secret check itself, not the loader's strict checks, report.
@@ -475,7 +475,7 @@ jobs:
       - name: Tailwind legacy colour check
         run: node scripts/check-tailwind-legacy.mjs
       - name: Default branding image check
-        run: python -m ddi_ai.branding.check_images
+        run: python -m luim.branding.check_images
       - name: Brand_Kit matches Default_Branding
         run: |
           # build_kit --check compares the committed outputs under --out with a fresh build and
@@ -486,16 +486,14 @@ jobs:
           mkdir -p "$out/discovery" "$out/assets"
           cp discovery/brand_kit.json "$out/discovery/"
           cp -r assets/brand "$out/assets/"
-          python -m ddi_ai.branding.build_kit --check --out "$out"
+          python -m luim.branding.build_kit --check --out "$out"
       - name: Contrast test vectors are current
         run: python scripts/gen_contrast_vectors.py --check
       # luim-rename: guarded until scripts/rename_package.py runs
       - name: Package_Rename_Check (Req 34.15)
-        if: hashFiles('luim/__init__.py') != ''
         run: python scripts/check_package_rename.py
       # luim-rename: guarded until scripts/rename_package.py runs
       - name: Package rename pending check (Req 34.1)
-        if: hashFiles('luim/__init__.py') != ''
         run: python scripts/rename_package.py --check
 
   # Migrations and database-backed store tests. The Postgres image is the one from

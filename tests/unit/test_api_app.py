@@ -1,4 +1,4 @@
-"""Production entrypoint edge layer (ddi_ai.api.app, tasks 35.1 / 35.4)."""
+"""Production entrypoint edge layer (luim.api.app, tasks 35.1 / 35.4)."""
 
 from __future__ import annotations
 
@@ -9,12 +9,12 @@ pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from ddi_ai.access.registry import check_route_policies  # noqa: E402
-from ddi_ai.api.app import build_app, hash_api_key, parse_api_key_hashes  # noqa: E402
-from ddi_ai.api.auth import InMemoryUserStore  # noqa: E402
-from ddi_ai.api.deps import get_user_store  # noqa: E402
-from ddi_ai.api.main import DOCS_CONTENT_SECURITY_POLICY, secure_asgi  # noqa: E402
-from ddi_ai.security.headers import CONTENT_SECURITY_POLICY  # noqa: E402
+from luim.access.registry import check_route_policies  # noqa: E402
+from luim.api.app import build_app, hash_api_key, parse_api_key_hashes  # noqa: E402
+from luim.api.auth import InMemoryUserStore  # noqa: E402
+from luim.api.deps import get_user_store  # noqa: E402
+from luim.api.main import DOCS_CONTENT_SECURITY_POLICY, secure_asgi  # noqa: E402
+from luim.security.headers import CONTENT_SECURITY_POLICY  # noqa: E402
 from tests.unit.api_helpers import make_config  # noqa: E402
 
 GOOD_KEY = "test-api-key-0123456789"
@@ -37,7 +37,7 @@ def app_for(*, checks=None, **kwargs):
 
 
 def client(*, base_url: str = "http://testserver", checks=None, **kwargs) -> TestClient:
-    # Served like ddi_ai.api.app:app: the security headers wrap the whole app.
+    # Served like luim.api.app:app: the security headers wrap the whole app.
     return TestClient(secure_asgi(app_for(checks=checks, **kwargs)), base_url=base_url)
 
 

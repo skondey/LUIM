@@ -27,7 +27,7 @@ import uuid
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.billing.ledger import InMemoryCreditLedger, InsufficientCredits, LedgerChange
+from luim.billing.ledger import InMemoryCreditLedger, InsufficientCredits, LedgerChange
 
 ADMIN = "admin-test"
 REASON = "property test starting balance"

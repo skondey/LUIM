@@ -20,10 +20,10 @@ pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required")
 pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 
-from ddi_ai.accounts.jwt_keys import JwtKeyring  # noqa: E402
-from ddi_ai.accounts.lockout import InMemoryLockout  # noqa: E402
-from ddi_ai.accounts.mailer import FakeMailer  # noqa: E402
-from ddi_ai.accounts.mfa import (  # noqa: E402
+from luim.accounts.jwt_keys import JwtKeyring  # noqa: E402
+from luim.accounts.lockout import InMemoryLockout  # noqa: E402
+from luim.accounts.mailer import FakeMailer  # noqa: E402
+from luim.accounts.mfa import (  # noqa: E402
     Argon2Hasher,
     InMemoryMfaChallengeStore,
     InMemoryMfaStore,
@@ -32,7 +32,7 @@ from ddi_ai.accounts.mfa import (  # noqa: E402
     time_step,
     totp_code,
 )
-from ddi_ai.accounts.service import (  # noqa: E402
+from luim.accounts.service import (  # noqa: E402
     ACTION_DEACTIVATE,
     ACTION_EMAIL_VERIFIED,
     ACTION_MFA_CHALLENGE,
@@ -56,11 +56,11 @@ from ddi_ai.accounts.service import (  # noqa: E402
     SignedIn,
     SignInFailed,
 )
-from ddi_ai.accounts.sessions import InMemorySessionStore, SessionManager  # noqa: E402
-from ddi_ai.accounts.tokens import AuthTokens, InMemoryAuthTokenStore  # noqa: E402
-from ddi_ai.security.audit import ANONYMOUS_ACTOR, InMemoryAuditStore  # noqa: E402
-from ddi_ai.security.crypto import Envelope, aad, blind_index, normalise_email  # noqa: E402
-from ddi_ai.workers.auth_mail import AuthMailJobs, InlineMailQueue  # noqa: E402
+from luim.accounts.sessions import InMemorySessionStore, SessionManager  # noqa: E402
+from luim.accounts.tokens import AuthTokens, InMemoryAuthTokenStore  # noqa: E402
+from luim.security.audit import ANONYMOUS_ACTOR, InMemoryAuditStore  # noqa: E402
+from luim.security.crypto import Envelope, aad, blind_index, normalise_email  # noqa: E402
+from luim.workers.auth_mail import AuthMailJobs, InlineMailQueue  # noqa: E402
 
 KEK = "k" * 32
 INDEX_KEY = "i" * 32
@@ -155,7 +155,7 @@ def env() -> Env:
         clock=clock.ts,
     )
     mailer = FakeMailer()
-    jobs = AuthMailJobs(accounts, tokens, mailer, envelope, base_url=BASE_URL, app_name="DDI-Ai")
+    jobs = AuthMailJobs(accounts, tokens, mailer, envelope, base_url=BASE_URL, app_name="Acme Learning")
     service = AuthService(
         accounts,
         hasher=hasher,
@@ -214,7 +214,7 @@ async def test_register_is_identical_for_new_and_existing_addresses(env: Env) ->
 
     # The worker sent a verification link to the new address and a notice for the repeat.
     subjects = [m.subject for m in env.mailer.to(EMAIL)]
-    assert subjects == ["Confirm your email address for DDI-Ai", "Sign-up attempt with your email address on DDI-Ai"]
+    assert subjects == ["Confirm your email address for Acme Learning", "Sign-up attempt with your email address on Acme Learning"]
     assert "/verify?token=" in env.mailer.to(EMAIL)[0].body
     assert "token=" not in env.mailer.to(EMAIL)[1].body
 
@@ -372,7 +372,7 @@ async def test_password_reset_flow(env: Env) -> None:
     with pytest.raises(LinkInvalid):
         await env.service.reset_password(token, OTHER_PASSWORD, IP)
     assert env.session_store.sessions[signed_in.tokens.session.id].revoked_at is not None  # Security_Event
-    assert env.mailer.to(EMAIL)[-1].subject == "Your DDI-Ai password was changed"
+    assert env.mailer.to(EMAIL)[-1].subject == "Your Acme Learning password was changed"
     with pytest.raises(SignInFailed):
         await env.service.sign_in(EMAIL, PASSWORD, IP)
     assert isinstance(await env.service.sign_in(EMAIL, OTHER_PASSWORD, IP), SignedIn)

@@ -7,7 +7,7 @@ import SessionsPage from './SessionsPage';
 
 /**
  * Signed-in account security pages; mount inside `<Routes>` (usually under the app layout).
- * `/mfa/enrol` is the server's redirect target for restricted Sessions (ddi_ai/api/routers/access.py).
+ * `/mfa/enrol` is the server's redirect target for restricted Sessions (luim/api/routers/access.py).
  */
 export const accountRoutes = (
   <>

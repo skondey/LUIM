@@ -1,4 +1,4 @@
-"""Task 5.2: example tests for ``ddi_ai.learning.notifications`` (design Part E, Req 20.5).
+"""Task 5.2: example tests for ``luim.learning.notifications`` (design Part E, Req 20.5).
 
 Property 25 (selection over generated runs) is task 5.3's
 ``tests/learning/test_notifications_property.py``.
@@ -11,14 +11,14 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from ddi_ai.learning.notifications import (
+from luim.learning.notifications import (
     MAX_NOTIFICATIONS,
     NOTIFICATION_WINDOW,
     notification_status,
     run_awaiting_approval,
     select_notifications,
 )
-from ddi_ai.models.run import Checkpoint, GenerationRun
+from luim.models.run import Checkpoint, GenerationRun
 
 NOW = datetime(2027, 1, 15, 12, 0, tzinfo=UTC)
 OWNER = "user-1"
@@ -85,7 +85,7 @@ def test_notification_status(run: GenerationRun, expected: str | None) -> None:
 
 
 def test_awaiting_rule_matches_the_runs_router() -> None:
-    runs_router = pytest.importorskip("ddi_ai.api.routers.runs")
+    runs_router = pytest.importorskip("luim.api.routers.runs")
     samples = [
         _awaiting(),
         _run("paused", mode="review", phases=("understand",)),

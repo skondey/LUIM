@@ -6,7 +6,7 @@ owner: <incident lead name>
 
 # Incident-response runbook
 
-Covers security incidents on the DDI-Ai platform: account or Admin takeover,
+Covers security incidents on the Luim platform: account or Admin takeover,
 token or key leaks, personal-data breaches, Audit_Log tampering, payment or
 webhook abuse and compromised dependencies (Req 23.3).
 

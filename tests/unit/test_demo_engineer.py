@@ -9,7 +9,7 @@ import shlex
 import pytest
 from pydantic import ValidationError
 
-from ddi_ai.agents.demo_engineer import (
+from luim.agents.demo_engineer import (
     DemoEngineer,
     DemoEngineerError,
     ShotList,
@@ -19,13 +19,13 @@ from ddi_ai.agents.demo_engineer import (
     infer_demo_environment,
     minimal_spec,
 )
-from ddi_ai.agents.sandbox_builder import sandbox_spec_key
-from ddi_ai.agents.scriptwriter import script_keys
-from ddi_ai.config.loader import load_config
-from ddi_ai.demo.executor import parse_cast
-from ddi_ai.llm import LLMClient
-from ddi_ai.sandbox.models import ExecResult
-from ddi_ai.storage.files import LocalFileStorage
+from luim.agents.sandbox_builder import sandbox_spec_key
+from luim.agents.scriptwriter import script_keys
+from luim.config.loader import load_config
+from luim.demo.executor import parse_cast
+from luim.llm import LLMClient
+from luim.sandbox.models import ExecResult
+from luim.storage.files import LocalFileStorage
 from tests.unit.test_sandbox_builder import KEYS_ENV, FakeLLM, _no_sleep
 from tests.unit.test_sandbox_manager import FakeBackend, make_manager, template_spec
 
@@ -394,7 +394,7 @@ async def test_failed_demo_is_retried_once_with_the_error(storage):
 
 
 async def test_flagged_demo_is_recorded_again_on_resume_and_clears_review(storage):
-    from ddi_ai.agents.qa_critic import collect_review_items
+    from luim.agents.qa_critic import collect_review_items
 
     save_script(storage, script(commands=("docker stop web",)))
     first, _, _ = docker_engineer(storage)  # no LLM: the real failure is recorded and flagged
@@ -411,7 +411,7 @@ async def test_flagged_demo_is_recorded_again_on_resume_and_clears_review(storag
 
 
 async def test_curl_shim_is_injected_for_curl_on_docker_cli(storage):
-    from ddi_ai.demo.setup import CURL_SHIM_PATH, CURL_SHIM_SETUP
+    from luim.demo.setup import CURL_SHIM_PATH, CURL_SHIM_SETUP
     from tests.unit.test_sandbox_manager import tar_members
 
     eng, world, _ = docker_engineer(storage)  # no LLM: the shim does not depend on it
@@ -546,7 +546,7 @@ async def test_failure_in_one_section_skips_the_rest_and_flags(storage):
 
 
 def test_screen_capture_section_merges_samples_for_qa():
-    from ddi_ai.agents.demo_engineer import screen_capture_section, screen_capture_sections
+    from luim.agents.demo_engineer import screen_capture_section, screen_capture_sections
 
     doc = demo_heavy_script()
     assert [s["id"] for s in screen_capture_sections(doc)] == ["shot_03", "shot_04"]

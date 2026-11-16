@@ -27,9 +27,9 @@ pytest.importorskip("fastapi", reason="FastAPI (requirements.txt) is required fo
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for the course routes")
 pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required for the course routes")
 
-from ddi_ai.api.routers.courses import GenerateRequest  # noqa: E402
-from ddi_ai.config.schema import EXECUTE_STAGES  # noqa: E402
-from ddi_ai.orchestrator.stages import LAB_STAGES, run_stage_names  # noqa: E402
+from luim.api.routers.courses import GenerateRequest  # noqa: E402
+from luim.config.schema import EXECUTE_STAGES  # noqa: E402
+from luim.orchestrator.stages import LAB_STAGES, run_stage_names  # noqa: E402
 
 # None means the key is absent from the body.
 _OPTIONAL_BOOL = st.one_of(st.none(), st.booleans())

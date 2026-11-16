@@ -8,7 +8,7 @@
   ``use_subject_themes``, follows the text-colour and plate rules, and does not change when
   Org_Branding changes after the run started.
 
-Both properties run the real capture (``ddi_ai.branding.render.capture_with_store``) against an
+Both properties run the real capture (``luim.branding.render.capture_with_store``) against an
 in-memory branding store and a temporary file storage. Default_Branding files and the base Brand_Kit
 are built from synthetic Logos under temporary directories.
 
@@ -28,11 +28,11 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.brand.kit import DEFAULT_THEME, LOGO_VARIANTS, BrandKit, SubjectTheme, contrast_ratio
-from ddi_ai.brand.kit import pick_full_logo, text_color_for
-from ddi_ai.branding import fields as f
-from ddi_ai.branding.defaults import DefaultBranding, load_default_branding
-from ddi_ai.branding.render import (
+from luim.brand.kit import DEFAULT_THEME, LOGO_VARIANTS, BrandKit, SubjectTheme, contrast_ratio
+from luim.brand.kit import pick_full_logo, text_color_for
+from luim.branding import fields as f
+from luim.branding.defaults import DefaultBranding, load_default_branding
+from luim.branding.render import (
     IMAGE_FIELDS,
     SOURCE_ORG,
     VALUE_FIELDS,
@@ -40,10 +40,10 @@ from ddi_ai.branding.render import (
     kit_for_run,
     kit_from_snapshot,
 )
-from ddi_ai.branding.resolve import render_fields
-from ddi_ai.branding.store import InMemoryBrandingStore
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.storage.files import LocalFileStorage
+from luim.branding.resolve import render_fields
+from luim.branding.store import InMemoryBrandingStore
+from luim.models.run import GenerationRun
+from luim.storage.files import LocalFileStorage
 from tests.branding.strategies import stored_colours, stored_overrides, valid_defaults, valid_orgs
 from tests.fixtures.branding.default_tree import document_for_tests, write_default_branding_tree
 from tests.fixtures.branding.logos import binary_alpha_logo, brand_mark, png_bytes, starfield_logo, transparent_logo

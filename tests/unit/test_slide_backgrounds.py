@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from ddi_ai.agents.video_producer import VideoProducer
-from ddi_ai.brand.kit import contrast_ratio, load_brand_kit
-from ddi_ai.config.schema import VideoBackgrounds, VideoSection
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.video_pipeline.slides import (
+from luim.agents.video_producer import VideoProducer
+from luim.brand.kit import contrast_ratio, load_brand_kit
+from luim.config.schema import VideoBackgrounds, VideoSection
+from luim.storage.files import LocalFileStorage
+from luim.video_pipeline.slides import (
     HEIGHT,
     WIDTH,
     SlideStyle,

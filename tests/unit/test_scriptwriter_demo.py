@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from ddi_ai.agents.research_models import TopicMap
-from ddi_ai.agents.scriptwriter import (
+from luim.agents.research_models import TopicMap
+from luim.agents.scriptwriter import (
     ConceptPointDraft,
     DemoSegmentDraft,
     NarrationDraft,
@@ -20,12 +20,12 @@ from ddi_ai.agents.scriptwriter import (
     demo_ratio_for,
     save_script_files,
 )
-from ddi_ai.config.loader import load_config
-from ddi_ai.curriculum.engine import CurriculumEngine
-from ddi_ai.llm import LLMClient
-from ddi_ai.orchestrator.phases import _demo_policy_stale
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.templates.lesson_scripts import parse_section_markers
+from luim.config.loader import load_config
+from luim.curriculum.engine import CurriculumEngine
+from luim.llm import LLMClient
+from luim.orchestrator.phases import _demo_policy_stale
+from luim.storage.files import LocalFileStorage
+from luim.templates.lesson_scripts import parse_section_markers
 from tests.unit.test_scriptwriter import (
     FIXTURE,
     KEYS_ENV,

@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from ddi_ai.assistant import response as resp_mod
-from ddi_ai.assistant.response import (
+from luim.assistant import response as resp_mod
+from luim.assistant.response import (
     MESSAGE_MAX,
     TEXT_MAX_CHARS,
     AssistantAction,

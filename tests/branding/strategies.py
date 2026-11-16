@@ -1,6 +1,6 @@
 """Shared Hypothesis generators for the branding property tests (task 1.6).
 
-Valid values are built from the ``ddi_ai.branding.fields`` registry, so every limit (code points,
+Valid values are built from the ``luim.branding.fields`` registry, so every limit (code points,
 item counts, kinds, levels) comes from one place. Invalid values start from a valid value and
 change exactly one aspect of it (one code point too many, one control character, one bad hex
 digit, one item too many, one foreign asset id, ...), so each one breaks exactly one known rule.
@@ -28,14 +28,14 @@ from typing import Any
 from hypothesis import assume
 from hypothesis import strategies as st
 
-from ddi_ai.branding import fields as f
-from ddi_ai.branding import text as text_rules
-from ddi_ai.branding.derive import derive_palette
-from ddi_ai.branding.fields import FieldKind, FieldSpec
-from ddi_ai.branding.pairs import check_pairs
-from ddi_ai.branding.resolve import OrgBranding
-from ddi_ai.branding.text import normalise
-from ddi_ai.branding.validate import (
+from luim.branding import fields as f
+from luim.branding import text as text_rules
+from luim.branding.derive import derive_palette
+from luim.branding.fields import FieldKind, FieldSpec
+from luim.branding.pairs import check_pairs
+from luim.branding.resolve import OrgBranding
+from luim.branding.text import normalise
+from luim.branding.validate import (
     LEVEL_ORG,
     LEVEL_USER,
     RULE_ASSET_UNAVAILABLE,
@@ -57,7 +57,7 @@ from ddi_ai.branding.validate import (
     check_value,
     validate_submission,
 )
-from ddi_ai.config.schema import BrandingSection
+from luim.config.schema import BrandingSection
 
 REPO = Path(__file__).resolve().parents[2]
 _DOC = json.loads((REPO / "config" / "branding" / "default.json").read_text("utf-8"))

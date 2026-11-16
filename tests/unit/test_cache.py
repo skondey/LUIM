@@ -10,10 +10,10 @@ from types import SimpleNamespace
 import pytest
 from pydantic import BaseModel
 
-from ddi_ai.cache import CachedLLMClient, RenderCache, file_sha256, llm_cache_key, log_resources, render_cache_key
-from ddi_ai.llm.client import LLMResponse
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.storage.files import LocalFileStorage
+from luim.cache import CachedLLMClient, RenderCache, file_sha256, llm_cache_key, log_resources, render_cache_key
+from luim.llm.client import LLMResponse
+from luim.models.run import GenerationRun
+from luim.storage.files import LocalFileStorage
 
 MSGS = [{"role": "user", "content": "Explain containers"}]
 

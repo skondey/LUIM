@@ -1,4 +1,4 @@
-"""Task 5.4: ``ddi_ai.learning.catalog`` (design Part E).
+"""Task 5.4: ``luim.learning.catalog`` (design Part E).
 
 Covers the course-facts parser (lesson order, invalid ids, labs and quizzes), the icon table,
 the ETag cache of ``spec/course.json`` (with and without a backend ``etag``) and the My learning
@@ -13,9 +13,9 @@ from typing import Any
 
 import pytest
 
-from ddi_ai.access.model import ADMIN, AUTHOR, LEARNER, Entitlement, Scope, Subject
-from ddi_ai.billing.catalogue import CatalogueService, CourseListing, CourseRecord, InMemoryCatalogueStore
-from ddi_ai.learning.catalog import (
+from luim.access.model import ADMIN, AUTHOR, LEARNER, Entitlement, Scope, Subject
+from luim.billing.catalogue import CatalogueService, CourseListing, CourseRecord, InMemoryCatalogueStore
+from luim.learning.catalog import (
     DEFAULT_ICON_KEY,
     DEFAULT_ICON_SET_FILE,
     LearningCatalog,
@@ -26,7 +26,7 @@ from ddi_ai.learning.catalog import (
     parse_course_facts,
     parse_hours,
 )
-from ddi_ai.storage.files import LocalFileStorage
+from luim.storage.files import LocalFileStorage
 
 
 def course_doc(slug: str, title: str, seasons: list[list[str]], *, program: str = "Docker", labs=(), quiz=True) -> dict:

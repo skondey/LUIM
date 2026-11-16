@@ -1,8 +1,8 @@
 """Shared fixtures for integration tests that need a migrated Postgres database.
 
-``migrated_db_url`` creates a throwaway ``ddi_ai_test_<random>`` database once
+``migrated_db_url`` creates a throwaway ``luim_test_<random>`` database once
 per test session, runs ``alembic upgrade head`` on it and drops it at the end.
-The real ``ddi_ai`` database is never touched. Everything skips cleanly when
+The real ``luim`` database is never touched. Everything skips cleanly when
 Postgres is unreachable.
 
 ``db_session`` yields an :class:`AsyncSession` bound to a connection whose
@@ -25,8 +25,8 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from ddi_ai.config.settings import get_settings
-from ddi_ai.db.session import CONNECT_ARGS, to_sqlalchemy_url
+from luim.config.settings import get_settings
+from luim.db.session import CONNECT_ARGS, to_sqlalchemy_url
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -61,7 +61,7 @@ def migrated_db_url() -> Iterator[str]:
     except psycopg.OperationalError as exc:
         pytest.skip(f"Postgres not reachable at {base.host}:{base.port} ({type(exc).__name__})")
 
-    name = f"ddi_ai_test_{uuid.uuid4().hex[:12]}"
+    name = f"luim_test_{uuid.uuid4().hex[:12]}"
     with admin:
         admin.execute(f'CREATE DATABASE "{name}"')
         try:

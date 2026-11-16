@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.assessment.exam_store import (
+from luim.assessment.exam_store import (
     ExamAlreadySubmitted,
     ExamRunConflict,
     InMemoryExamStore,

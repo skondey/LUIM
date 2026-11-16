@@ -8,10 +8,10 @@ from datetime import timedelta
 
 import pytest
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.models.base import utc_now
-from ddi_ai.models.voice import ConsentRecord, ConsentScope, LiveVerification
-from ddi_ai.voice_engine import (
+from luim.config.loader import load_config
+from luim.models.base import utc_now
+from luim.models.voice import ConsentRecord, ConsentScope, LiveVerification
+from luim.voice_engine import (
     FAKE_STOCK_VOICE_ID,
     AudioSample,
     ConsentRequiredError,
@@ -25,7 +25,7 @@ from ddi_ai.voice_engine import (
     default_registry,
     require_consent,
 )
-from ddi_ai.voice_engine.providers.elevenlabs import ElevenLabsProvider
+from luim.voice_engine.providers.elevenlabs import ElevenLabsProvider
 from tests.unit.voice_helpers import make_consent
 
 WAV = AudioSample(data=b"RIFF....WAVEfmt fake-sample", filename="a.wav")

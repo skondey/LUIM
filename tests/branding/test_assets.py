@@ -17,8 +17,8 @@ import pytest
 from PIL import Image, features
 from PIL.PngImagePlugin import PngInfo
 
-from ddi_ai.branding import assets as a
-from ddi_ai.storage.files import LocalFileStorage
+from luim.branding import assets as a
+from luim.storage.files import LocalFileStorage
 
 _PNG_HEADER_ONLY = b"\x89PNG\r\n\x1a\n"
 HAS_WEBP = features.check("webp")

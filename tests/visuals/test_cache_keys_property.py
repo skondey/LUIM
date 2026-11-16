@@ -19,7 +19,7 @@ from typing import Any
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.cache.render_cache import visual_plan_cache_key, visual_render_cache_key
+from luim.cache.render_cache import visual_plan_cache_key, visual_render_cache_key
 
 # Lone surrogates cannot be UTF-8 encoded and never occur in narration or specs.
 _text = st.text(alphabet=st.characters(blacklist_categories=("Cs",)), min_size=1, max_size=40)

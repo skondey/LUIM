@@ -1,4 +1,4 @@
-"""Unit tests for ddi_ai.billing.metering (Req 11.1, 11.4, 11.5, 11.6, 11.11, 28.7)."""
+"""Unit tests for luim.billing.metering (Req 11.1, 11.4, 11.5, 11.6, 11.11, 28.7)."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ from decimal import Decimal
 
 import pytest
 
-from ddi_ai.billing.caps import CapLimits, CapRefused, CapService, InMemoryCostUsageStore
-from ddi_ai.billing.ledger import InMemoryCreditLedger, InsufficientCredits
-from ddi_ai.billing.metering import (
+from luim.billing.caps import CapLimits, CapRefused, CapService, InMemoryCostUsageStore
+from luim.billing.ledger import InMemoryCreditLedger, InsufficientCredits
+from luim.billing.metering import (
     BillingMeter,
     InMemoryRunBillingStore,
     MeteringConfigError,

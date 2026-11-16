@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from ddi_ai.visuals.beats import Beat
-from ddi_ai.visuals.spec import (
+from luim.visuals.beats import Beat
+from luim.visuals.spec import (
     BuildStep,
     Category,
     CodeBlock,
@@ -14,7 +14,7 @@ from ddi_ai.visuals.spec import (
     Element,
     parse,
 )
-from ddi_ai.visuals.spec.validate import (
+from luim.visuals.spec.validate import (
     DEFAULT_ICONS,
     beat_words,
     ensure_valid,

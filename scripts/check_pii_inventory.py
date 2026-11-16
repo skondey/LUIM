@@ -3,15 +3,15 @@
 
 Checks ``docs/privacy/pii_inventory.yaml`` against the code:
 
-* Every SQLAlchemy column (``ddi_ai.db.tables``, ``Base.metadata``) whose name
+* Every SQLAlchemy column (``luim.db.tables``, ``Base.metadata``) whose name
   matches :data:`PII_NAME_HEURISTICS` declares ``info={"pii": <category>}``, or
   ``info={"pii": None}`` once reviewed as not PII. Foreign-key ``*_id`` columns,
   numeric and date/time columns and :data:`HEURISTIC_ALLOWLIST` are skipped.
 * Every declared PII column is listed as ``table.column`` under its category's
-  ``locations``; every ``ddi_ai.security.egress`` client under each category it
-  sends (``recipients``); every ``ddi_ai.security.locations`` storage location
+  ``locations``; every ``luim.security.egress`` client under each category it
+  sends (``recipients``); every ``luim.security.locations`` storage location
   under each category it holds (``locations``).
-* Every Glossary category (``ddi_ai.security.egress.PII_CATEGORIES``) has an
+* Every Glossary category (``luim.security.egress.PII_CATEGORIES``) has an
   entry, and no entry has an empty purpose, legal basis, locations, encryption,
   roles, retention period or ``retention_key``.
 
@@ -132,7 +132,7 @@ def _check_entries(
 ) -> list[str]:
     problems = [f"category {cat}: no inventory entry" for cat in glossary if cat not in entries]
     problems += [
-        f"category {cat}: not a Glossary category (ddi_ai.security.egress.PII_CATEGORIES)"
+        f"category {cat}: not a Glossary category (luim.security.egress.PII_CATEGORIES)"
         for cat in entries
         if cat not in glossary
     ]
@@ -227,7 +227,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--root",
         type=Path,
         default=DEFAULT_ROOT,
-        help=f"repository root holding ddi_ai/ and {INVENTORY_RELPATH.as_posix()} (default: %(default)s)",
+        help=f"repository root holding luim/ and {INVENTORY_RELPATH.as_posix()} (default: %(default)s)",
     )
     args = parser.parse_args(argv)
     root: Path = args.root.resolve()
@@ -235,10 +235,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.path.insert(0, str(root))
 
     # Imported after --root is on sys.path; importing tables registers them on Base.metadata.
-    from ddi_ai.config.schema import RetentionSection
-    from ddi_ai.db.tables import Base
-    from ddi_ai.security.egress import EGRESS_CLIENTS, PII_CATEGORIES
-    from ddi_ai.security.locations import STORAGE_LOCATIONS
+    from luim.config.schema import RetentionSection
+    from luim.db.tables import Base
+    from luim.security.egress import EGRESS_CLIENTS, PII_CATEGORIES
+    from luim.security.locations import STORAGE_LOCATIONS
 
     path = root / INVENTORY_RELPATH
     try:

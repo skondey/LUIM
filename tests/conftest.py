@@ -41,14 +41,14 @@ def _test_default_branding(request: pytest.FixtureRequest, monkeypatch: pytest.M
     """Point the configured ``branding.default_file``/``asset_root``/``font_manifest`` at the test tree.
 
     ``create_app()`` and worker start load the Default_Branding through
-    ``ddi_ai.branding.defaults.load_configured_default_branding``, which reads both paths through
+    ``luim.branding.defaults.load_configured_default_branding``, which reads both paths through
     ``configured_paths``. Every test therefore loads the generated tree, whatever config object
     it builds, and never depends on the real ``design/luim/assets/logo.png`` or on the operator's
     ``icon_owner``. Tests of the real files call ``load_default_branding`` with explicit paths, or
     carry the ``real_default_branding`` marker.
     """
     if request.node.get_closest_marker(REAL_DEFAULT_BRANDING) is None:
-        from ddi_ai.branding import defaults, fonts
+        from luim.branding import defaults, fonts
 
         tree = request.getfixturevalue("default_branding_tree")
         paths = (tree.default_file, tree.asset_root)
@@ -64,14 +64,14 @@ def _test_default_branding(request: pytest.FixtureRequest, monkeypatch: pytest.M
 def _test_render_source(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Run-branding captures read an in-memory Org_Branding and a temporary file storage.
 
-    Every new run captures its Render_Branding_Snapshot (``ddi_ai.branding.render``), including
+    Every new run captures its Render_Branding_Snapshot (``luim.branding.render``), including
     the CLI and ``ThreadRunLauncher`` paths. Without this, those tests would need the database.
     Tests of the capture against a real store pass their own store to ``capture_with_store``.
     The storage lives outside ``tmp_path`` so that a test's own directory stays as the test made it.
     """
-    from ddi_ai.branding import render
-    from ddi_ai.branding.store import InMemoryBrandingStore
-    from ddi_ai.storage.files import LocalFileStorage
+    from luim.branding import render
+    from luim.branding.store import InMemoryBrandingStore
+    from luim.storage.files import LocalFileStorage
 
     store = InMemoryBrandingStore()
     storage = LocalFileStorage(tmp_path_factory.mktemp("render_storage"))
@@ -97,7 +97,7 @@ def migrated_store_db_url() -> Iterator[str]:
     """A throwaway database at alembic ``head`` for the branding and learning store tests (luim task 5.8).
 
     The same pattern as ``tests/integration/conftest.py::migrated_db_url``, which only tests under
-    ``tests/integration`` can see. The real ``ddi_ai`` database is never touched, and the tests
+    ``tests/integration`` can see. The real ``luim`` database is never touched, and the tests
     skip when Postgres is unreachable.
     """
     import uuid
@@ -108,7 +108,7 @@ def migrated_store_db_url() -> Iterator[str]:
     from alembic.config import Config
     from sqlalchemy.engine import make_url
 
-    from ddi_ai.config.settings import get_settings
+    from luim.config.settings import get_settings
 
     repo_root = Path(__file__).resolve().parents[1]
     base = make_url(get_settings().database_url)
@@ -121,7 +121,7 @@ def migrated_store_db_url() -> Iterator[str]:
     except psycopg.OperationalError as exc:
         pytest.skip(f"Postgres not reachable at {base.host}:{base.port} ({type(exc).__name__})")
 
-    name = f"ddi_ai_test_{uuid.uuid4().hex[:12]}"
+    name = f"luim_test_{uuid.uuid4().hex[:12]}"
     with admin:
         admin.execute(f'CREATE DATABASE "{name}"')
         try:

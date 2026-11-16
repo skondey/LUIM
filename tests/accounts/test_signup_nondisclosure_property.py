@@ -34,10 +34,10 @@ pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required")
 pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 
-from ddi_ai.accounts.jwt_keys import JwtKeyring  # noqa: E402
-from ddi_ai.accounts.lockout import InMemoryLockout  # noqa: E402
-from ddi_ai.accounts.mfa import Argon2Hasher, InMemoryMfaChallengeStore, InMemoryMfaStore, MfaService  # noqa: E402
-from ddi_ai.accounts.service import (  # noqa: E402
+from luim.accounts.jwt_keys import JwtKeyring  # noqa: E402
+from luim.accounts.lockout import InMemoryLockout  # noqa: E402
+from luim.accounts.mfa import Argon2Hasher, InMemoryMfaChallengeStore, InMemoryMfaStore, MfaService  # noqa: E402
+from luim.accounts.service import (  # noqa: E402
     ACTION_REGISTER,
     REGISTER_ACCEPTED,
     Account,
@@ -46,10 +46,10 @@ from ddi_ai.accounts.service import (  # noqa: E402
     InMemoryMailQueue,
     LegalVersions,
 )
-from ddi_ai.accounts.sessions import InMemorySessionStore, SessionManager  # noqa: E402
-from ddi_ai.accounts.tokens import AuthTokens, InMemoryAuthTokenStore  # noqa: E402
-from ddi_ai.security.audit import InMemoryAuditStore  # noqa: E402
-from ddi_ai.security.crypto import Envelope, aad, blind_index, normalise_email  # noqa: E402
+from luim.accounts.sessions import InMemorySessionStore, SessionManager  # noqa: E402
+from luim.accounts.tokens import AuthTokens, InMemoryAuthTokenStore  # noqa: E402
+from luim.security.audit import InMemoryAuditStore  # noqa: E402
+from luim.security.crypto import Envelope, aad, blind_index, normalise_email  # noqa: E402
 
 KEK = "k" * 32
 INDEX_KEY = "i" * 32

@@ -12,8 +12,8 @@ from decimal import Decimal
 
 import pytest
 
-from ddi_ai.accounts.mailer import FakeMailer
-from ddi_ai.privacy.export import (
+from luim.accounts.mailer import FakeMailer
+from luim.privacy.export import (
     ACTION_EXPORT_COMPLETED,
     ACTION_EXPORT_DOWNLOADED,
     ACTION_EXPORT_NOTICE,
@@ -34,10 +34,10 @@ from ddi_ai.privacy.export import (
     export_aad,
     export_file_key,
 )
-from ddi_ai.security.anomaly import DATA_EXPORTS_PLATFORM, PLATFORM_SUBJECT, AnomalyDetector, InMemoryAnomalyStore
-from ddi_ai.security.audit import InMemoryAuditStore
-from ddi_ai.security.crypto import DecryptionError, Envelope, aad
-from ddi_ai.storage.files import LocalFileStorage
+from luim.security.anomaly import DATA_EXPORTS_PLATFORM, PLATFORM_SUBJECT, AnomalyDetector, InMemoryAnomalyStore
+from luim.security.audit import InMemoryAuditStore
+from luim.security.crypto import DecryptionError, Envelope, aad
+from luim.storage.files import LocalFileStorage
 
 KEK = "test-kek-" + "k" * 40
 T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
@@ -134,7 +134,7 @@ def world(tmp_path):
         queue=queue,
         detector=AnomalyDetector(detector_store, clock=clock),
         inventory={},
-        app_name="DDI-Ai",
+        app_name="Acme Learning",
         base_url="https://ddi.example.test",
         clock=clock,
     )
@@ -286,7 +286,7 @@ async def test_steps_are_audited_and_export_counted(world):
 
 async def test_audit_entries_by_others_are_scrubbed(world):
     service, audit, alice, bob = world["service"], world["audit"], world["alice"], world["bob"]
-    from ddi_ai.security.audit import AuditEntry
+    from luim.security.audit import AuditEntry
 
     await audit.append(AuditEntry(action="admin.credit_adjust", outcome="success", actor_id=str(bob),
                                   target_id=str(alice), source_ip="203.0.113.7", details={"note": "bobsecret"}, ts=T0))

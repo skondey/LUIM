@@ -18,9 +18,9 @@ from fractions import Fraction
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.config.schema import PACE_PROFILES, PacingSection
-from ddi_ai.pacing.formulas import SlideText, dwell_shortfall, onscreen_words, required_dwell
-from ddi_ai.pacing.profile import resolve_pace
+from luim.config.schema import PACE_PROFILES, PacingSection
+from luim.pacing.formulas import SlideText, dwell_shortfall, onscreen_words, required_dwell
+from luim.pacing.profile import resolve_pace
 
 TOLERANCE = Fraction(1, 10)  # 100 ms
 

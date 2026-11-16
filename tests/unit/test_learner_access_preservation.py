@@ -5,11 +5,11 @@ While a course is edited, re-narrated or extended, Learners keep seeing only its
 
 Observed on the unfixed code (read, not run):
 
-* ``lesson_availability(course, failed)`` (``ddi_ai/api/routers/courses.py``) marks a lesson
+* ``lesson_availability(course, failed)`` (``luim/api/routers/courses.py``) marks a lesson
   ``{"available": False, "status": QUALITY_FAILED, ...}`` iff it is in the lesson-status map,
   otherwise ``{"available": True, "status": "available"}``. It reads no metadata, so a
   metadata edit cannot change it.
-* ``decide`` (``ddi_ai/access/decide.py``) is pure: a Learner reaches course content iff an
+* ``decide`` (``luim/access/decide.py``) is pure: a Learner reaches course content iff an
   active Entitlement covers the course at decision time; the course's content is not an input.
   ``tests/access/test_decide_property.py`` checks the full matrix; this file pins the Learner
   case next to an edit.
@@ -25,10 +25,10 @@ from datetime import UTC, datetime, timedelta
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.access.decide import decide
-from ddi_ai.access.model import LEARNER, Allow, Deny, Entitlement, Policy, ResourceFacts, Scope, Subject
-from ddi_ai.api.routers.courses import lesson_availability
-from ddi_ai.publisher.packager import QUALITY_FAILED
+from luim.access.decide import decide
+from luim.access.model import LEARNER, Allow, Deny, Entitlement, Policy, ResourceFacts, Scope, Subject
+from luim.api.routers.courses import lesson_availability
+from luim.publisher.packager import QUALITY_FAILED
 from tests.unit.author_fix_helpers import SLUG, make_course
 
 NOW = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)

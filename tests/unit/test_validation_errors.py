@@ -14,14 +14,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 from sqlalchemy import column
 
-from ddi_ai.security.errors import (
+from luim.security.errors import (
     DEFAULT_MESSAGES,
     ApiError,
     InputValidationError,
     install_error_handlers,
     sanitise_message,
 )
-from ddi_ai.security.validation import (
+from luim.security.validation import (
     MB,
     BodySizeLimitMiddleware,
     ShortStr,
@@ -79,7 +79,7 @@ def build_app(*, debug: bool = False) -> FastAPI:
     @app.get("/boom")
     def boom() -> None:
         raise RuntimeError(
-            f'File "/srv/app/ddi_ai/api/app.py", line 12: SELECT * FROM users WHERE pw=\'{SECRET}\''
+            f'File "/srv/app/luim/api/app.py", line 12: SELECT * FROM users WHERE pw=\'{SECRET}\''
         )
 
     @app.get("/http-leak")

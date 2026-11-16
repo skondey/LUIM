@@ -38,7 +38,7 @@ billing:
     per_user: 20.00
     platform: 200.00
   plans:
-    # Prices are quoted so they stay exact text ("49.00") for ddi_ai.billing.plans.
+    # Prices are quoted so they stay exact text ("49.00") for luim.billing.plans.
     - {id: dev-docker, type: course, name: "Docker course (dev)", price: "49.00", currency: USD, course_slug: docker}
     - {id: dev-monthly, type: subscription, name: "Monthly (dev)", price: "19.00", currency: USD, period_months: 1, credits: 500}
     - {id: dev-credits-1000, type: credit_pack, name: "1000 Credits (dev)", price: "10.00", currency: USD, credits: 1000}

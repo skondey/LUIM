@@ -21,7 +21,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.cache.reuse import (
+from luim.cache.reuse import (
     CreditCapExceeded,
     NarratedSection,
     narrated_sections,
@@ -29,8 +29,8 @@ from ddi_ai.cache.reuse import (
     plan_resynthesis,
     select_resynthesis,
 )
-from ddi_ai.config.schema import PacingSection
-from ddi_ai.pacing.profile import ResolvedPace, resolve_pace
+from luim.config.schema import PacingSection
+from luim.pacing.profile import ResolvedPace, resolve_pace
 
 BASE = resolve_pace(PacingSection(profile="slow"))
 # Engine spellings as they may appear in timing files (case / whitespace vary).

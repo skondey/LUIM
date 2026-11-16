@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from ddi_ai.assistant.kb import (
+from luim.assistant.kb import (
     KB_FILTERS,
     KB_SOURCE_TYPE,
     KBEntryError,
@@ -22,10 +22,10 @@ from ddi_ai.assistant.kb import (
     parse_entry,
     plan_entries,
 )
-from ddi_ai.billing.plans import load_plans
-from ddi_ai.config.schema import LegalDocument
-from ddi_ai.rag.chunker import HashingEmbedder, TextChunker, WordTokenCounter
-from ddi_ai.rag.store import IndexResult, InMemoryRAGStore
+from luim.billing.plans import load_plans
+from luim.config.schema import LegalDocument
+from luim.rag.chunker import HashingEmbedder, TextChunker, WordTokenCounter
+from luim.rag.store import IndexResult, InMemoryRAGStore
 
 PLANS_CFG = [
     {"id": "pro-monthly", "type": "subscription", "name": "Pro", "price": "19.00", "currency": "USD",

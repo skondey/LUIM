@@ -17,7 +17,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.visuals.demo_share import (
+from luim.visuals.demo_share import (
     BALANCED_DEMO_RATIO,
     DemoEmphasisError,
     demo_share_warning,

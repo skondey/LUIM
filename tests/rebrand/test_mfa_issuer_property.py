@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.accounts.mfa import (
+from luim.accounts.mfa import (
     MFA_CATEGORY,
     Argon2Hasher,
     InMemoryMfaStore,
@@ -20,7 +20,7 @@ from ddi_ai.accounts.mfa import (
     time_step,
     totp_code,
 )
-from ddi_ai.security.crypto import Envelope
+from luim.security.crypto import Envelope
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TEST_KEK = "rebrand-mfa-test-kek-0123456789abcdef0123456789"

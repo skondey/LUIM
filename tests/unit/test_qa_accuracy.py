@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import json
 
-from ddi_ai.agents.scriptwriter import LexicalResearchRetriever, ResearchSnippet
-from ddi_ai.config.loader import load_config
-from ddi_ai.llm import LLMClient
-from ddi_ai.qa.accuracy import check_accuracy
-from ddi_ai.storage.files import LocalFileStorage
+from luim.agents.scriptwriter import LexicalResearchRetriever, ResearchSnippet
+from luim.config.loader import load_config
+from luim.llm import LLMClient
+from luim.qa.accuracy import BRAND, check_accuracy
+from luim.storage.files import LocalFileStorage
 
 KEYS_ENV = {"ANTHROPIC_API_KEY": "sk-ant-test-0123456789abcdef", "OPENAI_API_KEY": "sk-openai-test-0123456789abcdef"}
 SLUG = "docker-basics"
@@ -101,7 +101,7 @@ def test_unknown_citation_flagged(tmp_path):
 
 def test_brand_claim_needs_review(tmp_path):
     doc = script()
-    doc["sections"][0]["narration"] = "Desert Diamond was founded in 1998. Containers are great."
+    doc["sections"][0]["narration"] = f"{BRAND.title()} was founded in 1998. Containers are great."
     result = check_accuracy(storage_with(tmp_path, doc), SLUG)
     assert result.passed  # minor only
     [f] = result.findings
@@ -157,7 +157,7 @@ class FailingLLM:
 def test_account_error_is_reraised_not_recorded(tmp_path):
     import pytest
 
-    from ddi_ai.llm import LLMAccountError
+    from luim.llm import LLMAccountError
 
     fake = FailingLLM(BadRequestError(BILLING_MSG))
     llm = LLMClient(load_config("test", env=KEYS_ENV), fake, sleep=_no_sleep)
@@ -175,7 +175,7 @@ ISSUE_REPLY = json.dumps({"issues": [
 
 
 def test_unchanged_lesson_reuses_cached_review(tmp_path):
-    from ddi_ai.qa.accuracy import accuracy_cache_key
+    from luim.qa.accuracy import accuracy_cache_key
 
     storage = storage_with(tmp_path, script())
     llm, fake = make_llm(ISSUE_REPLY)
@@ -206,7 +206,7 @@ def test_changed_script_or_force_re_reviews(tmp_path):
 
 
 def test_failed_review_is_not_cached(tmp_path):
-    from ddi_ai.qa.accuracy import accuracy_cache_key
+    from luim.qa.accuracy import accuracy_cache_key
 
     storage = storage_with(tmp_path, script())
     bad, _ = make_llm("not json at all")

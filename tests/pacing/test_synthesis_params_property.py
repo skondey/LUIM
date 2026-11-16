@@ -18,13 +18,13 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.config.schema import PACE_PROFILES, PacingSection
-from ddi_ai.pacing.profile import PRESETS, resolve_pace
-from ddi_ai.visuals.beats import narrated_sentences
-from ddi_ai.voice_engine.narration import narrate
-from ddi_ai.voice_engine.providers.base import StockVoice, SynthesisOptions
-from ddi_ai.voice_engine.providers.elevenlabs import ElevenLabsProvider
-from ddi_ai.voice_engine.providers.piper import PiperVoiceProvider
+from luim.config.schema import PACE_PROFILES, PacingSection
+from luim.pacing.profile import PRESETS, resolve_pace
+from luim.visuals.beats import narrated_sentences
+from luim.voice_engine.narration import narrate
+from luim.voice_engine.providers.base import StockVoice, SynthesisOptions
+from luim.voice_engine.providers.elevenlabs import ElevenLabsProvider
+from luim.voice_engine.providers.piper import PiperVoiceProvider
 
 PIPER_VOICE = "en_US-lessac-medium"
 RATE = 16_000

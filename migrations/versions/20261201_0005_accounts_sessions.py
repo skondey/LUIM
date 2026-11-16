@@ -11,7 +11,7 @@ Create Date: 2026-12-01 10:00:00.000000
   id, MFA, the security epoch, deactivation and deletion state. Existing
   accounts were created by an Admin before self sign-up, so they are marked
   email-verified as of their creation time; new accounts start unverified.
-* ``users.email`` (plaintext) is kept. ``ddi-ai security migrate-pii`` fills
+* ``users.email`` (plaintext) is kept. ``luim security migrate-pii`` fills
   ``email_ct`` / ``email_hmac`` using the KEK, which Alembic never sees;
   migration 0011 drops ``email`` afterwards.
 """
@@ -22,7 +22,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import context, op
 
-from ddi_ai.accounts.role_migration import migrate_roles
+from luim.accounts.role_migration import migrate_roles
 
 # revision identifiers, used by Alembic.
 revision: str = '0005'

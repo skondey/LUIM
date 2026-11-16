@@ -22,8 +22,8 @@ import pytest
 
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
 
-from ddi_ai.access.model import Entitlement, Scope  # noqa: E402
-from ddi_ai.api.routers.courses import is_restricted_asset  # noqa: E402
+from luim.access.model import Entitlement, Scope  # noqa: E402
+from luim.api.routers.courses import is_restricted_asset  # noqa: E402
 from tests.unit.api_helpers import build_env  # noqa: E402
 from tests.unit.author_fix_helpers import SLUG, make_course  # noqa: E402
 
@@ -239,7 +239,7 @@ def test_non_admin_quiz_documents_strip_answers_but_keep_non_quiz_rubrics(env) -
 
 
 def test_non_admin_course_detail_strips_embedded_quiz_answers_only(env) -> None:
-    from ddi_ai.models.course import PracticePlan, QuizQuestion
+    from luim.models.course import PracticePlan, QuizQuestion
 
     learner, _author, admin = people(env)
     course = make_course()

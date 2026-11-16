@@ -15,6 +15,6 @@ Production incidents and recovery steps: [RUNBOOK.md](RUNBOOK.md). Docker Compos
 | Videos stage skipped "ffmpeg" | ffmpeg not on PATH | `winget install Gyan.FFmpeg`, then open a new terminal |
 | Demos stage skipped "Docker" | Docker Desktop not running | Start Docker Desktop, wait until `docker version` shows **Server** |
 | Browser demos / UI e2e test skipped | Playwright Chromium missing | `python -m playwright install chromium` |
-| Frontend calls fail with 502/ECONNREFUSED | API not on port 8000 (Vite proxies `/api` to `127.0.0.1:8000`) | `python -m ddi_ai.api.main --profile dev` (serves on `127.0.0.1:8000`) |
-| Windows: `POST /api/auth/register` (or any DB endpoint) returns 500; traceback ends in the SQLAlchemy pool connect, "Psycopg cannot use the 'ProactorEventLoop'" | Raw `uvicorn` uses the ProactorEventLoop on Windows; psycopg async needs a selector loop | Start the API with `python -m ddi_ai.api.main --profile dev`, not `uvicorn ...`; it runs on a SelectorEventLoop on Windows |
+| Frontend calls fail with 502/ECONNREFUSED | API not on port 8000 (Vite proxies `/api` to `127.0.0.1:8000`) | `python -m luim.api.main --profile dev` (serves on `127.0.0.1:8000`) |
+| Windows: `POST /api/auth/register` (or any DB endpoint) returns 500; traceback ends in the SQLAlchemy pool connect, "Psycopg cannot use the 'ProactorEventLoop'" | Raw `uvicorn` uses the ProactorEventLoop on Windows; psycopg async needs a selector loop | Start the API with `python -m luim.api.main --profile dev`, not `uvicorn ...`; it runs on a SelectorEventLoop on Windows |
 | `alembic upgrade head` fails | Postgres not up, or wrong `DATABASE_URL` | `docker compose ps`; current head revision is `0003` |

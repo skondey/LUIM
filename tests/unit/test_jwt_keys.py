@@ -11,8 +11,8 @@ import pytest
 jwt = pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
 pytest.importorskip("cryptography", reason="cryptography (requirements.txt) is required for the keyring")
 
-from ddi_ai.access.gate import TokenInvalid, TokenVerifier  # noqa: E402
-from ddi_ai.accounts.jwt_keys import (  # noqa: E402
+from luim.access.gate import TokenInvalid, TokenVerifier  # noqa: E402
+from luim.accounts.jwt_keys import (  # noqa: E402
     ENV_KID,
     JWT_KEY_CATEGORY,
     MAX_ACCESS_TTL,
@@ -23,8 +23,8 @@ from ddi_ai.accounts.jwt_keys import (  # noqa: E402
     UnknownKeyId,
     key_aad,
 )
-from ddi_ai.api.auth import AuthError, TokenService  # noqa: E402
-from ddi_ai.security.crypto import Envelope, KeyUnavailableError  # noqa: E402
+from luim.api.auth import AuthError, TokenService  # noqa: E402
+from luim.security.crypto import Envelope, KeyUnavailableError  # noqa: E402
 
 SECRET = "test-jwt-secret-0123456789-abcdefghijklmnop"
 KEK = "test-kek-0123456789-abcdefghijklmnopqrstuv"

@@ -10,10 +10,10 @@ from decimal import Decimal
 
 import pytest
 
-from ddi_ai.access.model import ANONYMOUS, Subject
-from ddi_ai.assistant.handoff import SupportForm
-from ddi_ai.assistant.response import parse
-from ddi_ai.assistant.service import (
+from luim.access.model import ANONYMOUS, Subject
+from luim.assistant.handoff import SupportForm
+from luim.assistant.response import parse
+from luim.assistant.service import (
     FALLBACK_MESSAGE,
     PROVIDER_CONFIG_MESSAGE,
     UNAVAILABLE_MESSAGE,
@@ -23,9 +23,9 @@ from ddi_ai.assistant.service import (
     Refusal,
     ServerEvent,
 )
-from ddi_ai.billing.caps import period_key
-from ddi_ai.llm.errors import LLMAccountError, LLMConfigError
-from ddi_ai.security.crypto import aad
+from luim.billing.caps import period_key
+from luim.llm.errors import LLMAccountError, LLMConfigError
+from luim.security.crypto import aad
 from tests.assistant.service_fakes import REPLY, REPLY_MESSAGE, ScriptedLLM, World, build_world
 
 IP = "203.0.113.7"

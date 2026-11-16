@@ -12,8 +12,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from ddi_ai.brand.kit import DEFAULT_KIT_PATH, contrast_ratio, load_brand_kit
-from ddi_ai.visuals.palette import (
+from luim.brand.kit import DEFAULT_KIT_PATH, contrast_ratio, load_brand_kit
+from luim.visuals.palette import (
     MIN_ACCENT_CONTRAST,
     SHAPES,
     BrandKitError,

@@ -6,14 +6,14 @@ from typing import Any
 
 import pytest
 
-from ddi_ai.agents.video_producer import RENDER_VERSION
-from ddi_ai.cache.render_cache import (
+from luim.agents.video_producer import RENDER_VERSION
+from luim.cache.render_cache import (
     RenderCache,
     mark_cache_status,
     visual_plan_cache_key,
     visual_render_cache_key,
 )
-from ddi_ai.storage.files import LocalFileStorage
+from luim.storage.files import LocalFileStorage
 
 PLAN: dict[str, Any] = {
     "beat_narrations": ["Containers share the kernel.", "Run docker ps."],

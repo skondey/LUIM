@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.access.model import ANONYMOUS, LEARNER, Scope, Subject
-from ddi_ai.assistant.context import (
+from luim.access.model import ANONYMOUS, LEARNER, Scope, Subject
+from luim.assistant.context import (
     AccountSummary,
     AssistantContext,
     ContextBuilder,
@@ -21,11 +21,11 @@ from ddi_ai.assistant.context import (
     build_context,
     has_valid_session,
 )
-from ddi_ai.assistant.kb import KnowledgeBase, build_knowledge_base, index_knowledge_base
-from ddi_ai.billing.entitlements import InMemoryEntitlementStore
-from ddi_ai.billing.ledger import InMemoryCreditLedger
-from ddi_ai.rag.chunker import HashingEmbedder, TextChunker, WordTokenCounter
-from ddi_ai.rag.store import InMemoryRAGStore
+from luim.assistant.kb import KnowledgeBase, build_knowledge_base, index_knowledge_base
+from luim.billing.entitlements import InMemoryEntitlementStore
+from luim.billing.ledger import InMemoryCreditLedger
+from luim.rag.chunker import HashingEmbedder, TextChunker, WordTokenCounter
+from luim.rag.store import InMemoryRAGStore
 
 ALICE = str(uuid.uuid4())
 BOB = str(uuid.uuid4())

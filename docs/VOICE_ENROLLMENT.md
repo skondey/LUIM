@@ -1,6 +1,6 @@
 # Voice enrollment
 
-DDI-Ai narrates lessons in a cloned lecturer voice only with that speaker's consent. The rules are enforced in the API and again in the provider layer.
+Luim narrates lessons in a cloned lecturer voice only with that speaker's consent. The rules are enforced in the API and again in the provider layer.
 
 ## 1. Consent
 
@@ -43,7 +43,7 @@ Rules, checked before anything changes:
 - Same caller rules as `/attest`: you must own the profile and be the consent's speaker. An admin linking for someone else gets 403. `live` mode returns 409.
 - The profile's consent must be signed, in force, not revoked and cover narration (403).
 - `attest_own_voice` must be true (422). The attestation is recorded exactly as `/attest` records it, with a consent audit entry and an `AUDIT voice provider voice linked` log line.
-- DDI-Ai asks ElevenLabs about the voice with `ELEVENLABS_API_KEY`, even when `voice.engine_provider` is `fake`. Only `cloned` and `professional` voices owned by that account are accepted. Premade, generated, Voice Library and unknown voices return 422. A missing key returns 503.
+- Luim asks ElevenLabs about the voice with `ELEVENLABS_API_KEY`, even when `voice.engine_provider` is `fake`. Only `cloned` and `professional` voices owned by that account are accepted. Premade, generated, Voice Library and unknown voices return 422. A missing key returns 503.
 - A voice already linked to another profile returns 409, as does a profile that already has a real provider voice. A `fake-` voice from an earlier dev enrolment is replaced.
 
 The profile becomes `active` with provider `elevenlabs` and keeps its name and version. Narration in that profile always goes through ElevenLabs, even under the `dev` profile, so `voice.elevenlabs.credit_cap` and ElevenLabs billing apply. Profiles that are still fake-backed are still refused for narration outside tests. Deleting the profile also deletes the voice at ElevenLabs when the API runs with `engine_provider: elevenlabs`. Otherwise you get a warning and delete it at ElevenLabs yourself.
@@ -65,7 +65,7 @@ Verification needs `faster-whisper` (ASR) and `resemblyzer` (speaker similarity)
 
 Limits and errors: a challenge expires after `voice.verification.challenge_ttl_seconds` (300; 410 after that). It allows `voice.verification.max_attempts` attempts (3; 429 after that) and works once (409 when reused). Attempts are counted atomically before scoring, so parallel requests cannot exceed the limit. A bad upload (wrong format 415, too long or too short 422, too large 413) does not cost an attempt. If cloning fails after a pass (502/503), the challenge is still used up and the profile stays pending; request a new phrase.
 
-Revocation purges the biometric data: `ddi_ai.storage.voice_stores.revoke_voice_profile` clears the embedding and provider voice id, deletes the enrollment samples and verification clips under `voice/profiles/<id>/`, and removes the profile's challenges. There is no HTTP revoke endpoint yet. Deleting the cloned voice at the provider is a separate step.
+Revocation purges the biometric data: `luim.storage.voice_stores.revoke_voice_profile` clears the embedding and provider voice id, deletes the enrollment samples and verification clips under `voice/profiles/<id>/`, and removes the profile's challenges. There is no HTTP revoke endpoint yet. Deleting the cloned voice at the provider is a separate step.
 
 `GET /api/voices/{id}` shows the result: `consent.status` (`verified`, `pending_verification`, `expired`, `revoked`, `not_yet_valid`), `consent.verification` (`passed`, `similarity`, `verified_at`) and `verification_required`.
 
@@ -93,7 +93,7 @@ Setup for ElevenLabs:
 
 4. Use the real provider: the `dev` and `test` profiles set `voice.engine_provider: fake`, which narrates offline with a test tone. Set `engine_provider: elevenlabs` (or use the `prod` profile) for real speech.
 
-Before narrating, DDI-Ai asks ElevenLabs for the voice's category and refuses anything that is not `premade` (cloned, generated or shared library voices need a voice profile with consent). Set `voice.stock_voice.enabled: false` to skip narration instead when no profile is given. `voice.required: true` means narration must happen; stock narration counts.
+Before narrating, Luim asks ElevenLabs for the voice's category and refuses anything that is not `premade` (cloned, generated or shared library voices need a voice profile with consent). Set `voice.stock_voice.enabled: false` to skip narration instead when no profile is given. `voice.required: true` means narration must happen; stock narration counts.
 
 Narration is billed per character. Set `voice.stock_voice.usd_per_1k_chars` to your ElevenLabs rate so narration counts against the run's cost cap (it applies to all narration through that provider). Courses narrated with a stock voice pass the `voice_fidelity` gate without a reference comparison, and the package manifest records `narrator: {"kind": "stock", "provider": ..., "voice_id": ..., "synthetic": true}` with an AI-voice disclosure.
 

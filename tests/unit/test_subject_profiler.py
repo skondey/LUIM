@@ -12,9 +12,9 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from ddi_ai.agents.domains import PROFILES, is_known
-from ddi_ai.agents.research_models import DOMAINS
-from ddi_ai.agents.subject_profiler import (
+from luim.agents.domains import PROFILES, is_known
+from luim.agents.research_models import DOMAINS
+from luim.agents.subject_profiler import (
     SubjectProfile,
     SubjectProfileDraft,
     SubjectProfiler,
@@ -23,10 +23,10 @@ from ddi_ai.agents.subject_profiler import (
     profile_from_draft,
     table_profile,
 )
-from ddi_ai.config.loader import load_config
-from ddi_ai.llm import LLMClient
-from ddi_ai.models.practice import DEMO_KINDS, PRACTICE_MODALITIES
-from ddi_ai.storage.files import LocalFileStorage
+from luim.config.loader import load_config
+from luim.llm import LLMClient
+from luim.models.practice import DEMO_KINDS, PRACTICE_MODALITIES
+from luim.storage.files import LocalFileStorage
 
 KEYS_ENV = {"ANTHROPIC_API_KEY": "sk-ant-test-0123456789abcdef", "OPENAI_API_KEY": "sk-openai-test-0123456789abcdef"}
 
@@ -206,7 +206,7 @@ def test_review_flag_follows_table_for_sensitive_domain():
 
 def test_llm_failure_falls_back_to_generic_profile(caplog):
     profiler, fake = make_profiler("not json", "still not json")
-    with caplog.at_level(logging.WARNING, logger="ddi_ai.agents.subject_profiler"):
+    with caplog.at_level(logging.WARNING, logger="luim.agents.subject_profiler"):
         p = run(profiler, "Beekeeping")
     assert len(fake.calls) == 2  # first try + one repair attempt
     assert p.source == "fallback" and p.domain == "other"

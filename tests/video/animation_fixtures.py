@@ -12,8 +12,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from ddi_ai.brand.kit import load_brand_kit
-from ddi_ai.video_pipeline.slides import (
+from luim.brand.kit import load_brand_kit
+from luim.video_pipeline.slides import (
     BackgroundSettings,
     FontSet,
     SlideRender,

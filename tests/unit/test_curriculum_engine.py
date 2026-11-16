@@ -9,14 +9,14 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.agents.research_models import Concept, TopicMap
-from ddi_ai.curriculum.engine import (
+from luim.agents.research_models import Concept, TopicMap
+from luim.curriculum.engine import (
     CurriculumConstraints,
     CurriculumEngine,
     CurriculumError,
     CurriculumPlan,
 )
-from ddi_ai.models.course import Course
+from luim.models.course import Course
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "topic_map_docker.json"
 CREATED = datetime(2025, 1, 15, 10, 5, tzinfo=UTC)

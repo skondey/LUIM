@@ -1,4 +1,4 @@
-"""Unit tests for ddi_ai.research (no network, no DNS)."""
+"""Unit tests for luim.research (no network, no DNS)."""
 
 from __future__ import annotations
 
@@ -9,10 +9,10 @@ from pathlib import Path
 import httpx
 import pytest
 
-from ddi_ai.research import search as search_mod
-from ddi_ai.research.extract import extract_html, parse_ddg_html, parse_published_date
-from ddi_ai.config.loader import load_config
-from ddi_ai.research.search import (
+from luim.research import search as search_mod
+from luim.research.extract import extract_html, parse_ddg_html, parse_published_date
+from luim.config.loader import load_config
+from luim.research.search import (
     BraveSearch,
     DuckDuckGoSearch,
     FetchError,
@@ -25,8 +25,8 @@ from ddi_ai.research.search import (
     WebResearchTool,
     default_search_provider,
 )
-from ddi_ai.research.types import Citation, PageContent, SearchResult
-from ddi_ai.storage.files import LocalFileStorage
+from luim.research.types import Citation, PageContent, SearchResult
+from luim.storage.files import LocalFileStorage
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "ddg_results.html"
 PUBLIC_HOSTS = {
@@ -321,7 +321,7 @@ def test_search_and_fetch_skips_failures_and_dedupes(caplog: pytest.LogCaptureFi
             again = await tool.search("anything", 5)
             return pages, again
 
-    with caplog.at_level("WARNING", logger="ddi_ai.research"):
+    with caplog.at_level("WARNING", logger="luim.research"):
         pages, again = run(go())
     assert [p.final_url for p in pages] == ["https://example.com/a", "https://docs.example.org/d"]
     assert "broken" in caplog.text
@@ -338,12 +338,12 @@ def test_search_and_fetch_warns_once_per_skipped_url(caplog: pytest.LogCaptureFi
             await tool.search_and_fetch("first query")
             await tool.search_and_fetch("second query")
 
-    with caplog.at_level("DEBUG", logger="ddi_ai.research"):
+    with caplog.at_level("DEBUG", logger="luim.research"):
         run(go())
     skips = [
         r
         for r in caplog.records
-        if r.name == "ddi_ai.research" and r.getMessage().startswith("Skipping")
+        if r.name == "luim.research" and r.getMessage().startswith("Skipping")
     ]
     assert [r.levelname for r in skips] == ["WARNING", "DEBUG"]
 
@@ -754,7 +754,7 @@ def test_non_pdf_bytes_with_pdf_content_type_is_fetch_error() -> None:
 
 
 def test_parse_pdf_date_variants() -> None:
-    from ddi_ai.research.extract import parse_pdf_date
+    from luim.research.extract import parse_pdf_date
 
     assert parse_pdf_date("D:20240115093000+05'30'") == datetime(2024, 1, 15, 4, 0, tzinfo=UTC)
     assert parse_pdf_date("D:20240115093000Z") == datetime(2024, 1, 15, 9, 30, tzinfo=UTC)

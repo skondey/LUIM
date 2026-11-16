@@ -47,7 +47,7 @@ import sys
 from locust import HttpUser, between, events, task
 from locust.runners import WorkerRunner
 
-from ddi_ai.config.env_names import read
+from luim.config.env_names import read
 
 logger = logging.getLogger(__name__)
 

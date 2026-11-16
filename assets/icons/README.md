@@ -2,7 +2,7 @@
 
 Icons shown in demo videos: in the terminal title bar and the side panel of the
 split layout (`video.demo.layout: split`). They are picked by
-`ddi_ai/video_pipeline/icons.py` from the demo's commands (`docker ...` ->
+`luim/video_pipeline/icons.py` from the demo's commands (`docker ...` ->
 `docker`, `kubectl ...` -> `kubernetes`, ...) or the shot's concept keyword.
 
 Known tools: `docker`, `kubernetes`, `git`, `github`, `linux`, `python`, `aws`,
@@ -25,8 +25,8 @@ lesson EDL (`videos/<lesson>.edl.json`: `icon_source`, `icon_licence`).
 To review the badges, or to start from them, write them as PNGs:
 
 ```bash
-python -m ddi_ai.video_pipeline.icons          # what each tool uses now
-python -m ddi_ai.video_pipeline.icons --write  # writes <tool>.png badges (keeps existing files)
+python -m luim.video_pipeline.icons          # what each tool uses now
+python -m luim.video_pipeline.icons --write  # writes <tool>.png badges (keeps existing files)
 ```
 
 ## Adding official icons

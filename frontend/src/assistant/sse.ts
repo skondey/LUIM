@@ -1,8 +1,8 @@
 /**
- * Streaming client for `POST /api/assistant/messages` (ddi_ai/api/routers/assistant.py).
+ * Streaming client for `POST /api/assistant/messages` (luim/api/routers/assistant.py).
  *
  * The reply is a `text/event-stream` of `meta`, `token`*, then `done` or `fallback`
- * (ddi_ai/assistant/service.py). Refusals before streaming are JSON envelopes:
+ * (luim/assistant/service.py). Refusals before streaming are JSON envelopes:
  * 422 (empty / too long), 429 (rate limit or cost cap, `Retry-After`) and 503
  * `assistant_unavailable`; they reach `onError` as an {@link ApiError}.
  *

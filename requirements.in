@@ -1,4 +1,4 @@
-# DDI-Ai runtime direct dependencies. Source for requirements.txt:
+# Luim runtime direct dependencies. Source for requirements.txt:
 #   pip-compile --generate-hashes --allow-unsafe --output-file=requirements.txt requirements.in
 # (or run scripts/compile_requirements.ps1 / scripts/compile_requirements.sh)
 
@@ -67,7 +67,7 @@ prometheus-client==0.21.1
 psutil==6.1.1
 stripe==13.0.1
 
-# IANA time zone data for zoneinfo (ddi_ai.learning.progress, luim task 5.2): Windows and slim
+# IANA time zone data for zoneinfo (luim.learning.progress, luim task 5.2): Windows and slim
 # images ship no system zone database. Unknown or empty zones fall back to UTC.
 # Pinned here because pip-compile on Linux drops packages that only apply on Windows.
 tzdata==2026.6

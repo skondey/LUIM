@@ -13,10 +13,10 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete, select
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.db.tables import Course as CourseRow
-from ddi_ai.db.tables import CourseListing as CourseListingRow
-from ddi_ai.learning.dev_seed import sync_dev_catalogue
+from luim.config.loader import load_config
+from luim.db.tables import Course as CourseRow
+from luim.db.tables import CourseListing as CourseListingRow
+from luim.learning.dev_seed import sync_dev_catalogue
 from tests.integration.luim_sql import make_envelope, new_user
 from tests.integration.sql_auth import delete_users, make_engine, make_sessionmaker
 

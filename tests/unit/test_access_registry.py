@@ -15,15 +15,15 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, WebSock
 from fastapi.testclient import TestClient
 from starlette.routing import Mount
 
-from ddi_ai.access.middleware import (
+from luim.access.middleware import (
     AUDIT_LOGGER,
     WS_POLICY_VIOLATION,
     AccessRefusal,
     DefaultDenyMiddleware,
     record_refusal,
 )
-from ddi_ai.access.model import ADMIN, AUTHOR, Deny, Policy
-from ddi_ai.access.registry import (
+from luim.access.model import ADMIN, AUTHOR, Deny, Policy
+from luim.access.registry import (
     PUBLIC,
     MissingPolicyError,
     PolicyConflictError,
@@ -160,7 +160,7 @@ def test_startup_check_fails_fast_outside_prod(profile: str) -> None:
 
 
 def test_startup_check_logs_in_prod(caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.ERROR, logger="ddi_ai.access.registry"):
+    with caplog.at_level(logging.ERROR, logger="luim.access.registry"):
         problems = enforce_route_policies(build().app, profile="prod")
     assert {p.path for p in problems} == UNGUARDED
     assert "/no-policy" in caplog.text

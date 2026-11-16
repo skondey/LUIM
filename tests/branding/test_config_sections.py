@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from ddi_ai.config.loader import PROFILES, ConfigError, load_config
+from luim.config.loader import PROFILES, ConfigError, load_config
 
 REPO = Path(__file__).resolve().parents[2]
 NEW_SECTIONS = ("branding", "learning", "research")
@@ -240,14 +240,14 @@ def test_app_name_rejects_bad_length_or_control_characters(value: object) -> Non
 
 
 def test_auth_user_agent_uses_app_name_with_hyphens() -> None:
-    from ddi_ai.accounts.breach import auth_user_agent
+    from luim.accounts.breach import auth_user_agent
 
     assert auth_user_agent("LUIM") == "LUIM-Auth-Service"
     assert auth_user_agent("Acme Learn") == "Acme-Learn-Auth-Service"
 
 
 def test_research_contact_falls_back_to_public_base_url() -> None:
-    from ddi_ai.research.search import research_contact, research_user_agent_for
+    from luim.research.search import research_contact, research_user_agent_for
 
     base = _load({"app": {"public_base_url": "https://learn.example.com"}})
     assert research_contact(base) == "https://learn.example.com"

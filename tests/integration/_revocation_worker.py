@@ -1,7 +1,7 @@
 """Second API worker process for ``test_revocation_cross_worker`` (not a test module).
 
-Serves the real app factory (:func:`ddi_ai.api.main.create_app` wrapped in
-:func:`~ddi_ai.api.main.secure_asgi`, test profile) on ``127.0.0.1:<port>``. The
+Serves the real app factory (:func:`luim.api.main.create_app` wrapped in
+:func:`~luim.api.main.secure_asgi`, test profile) on ``127.0.0.1:<port>``. The
 Access_Gate it builds reads Postgres (``DATABASE_URL``) and the shared Redis
 revocation keys (``REDIS_URL``) and verifies access tokens signed with
 ``JWT_SECRET``; the parent test sets all three in the environment.
@@ -22,10 +22,10 @@ from typing import Any
 
 from fastapi import Depends
 
-from ddi_ai.access.gate import require
-from ddi_ai.access.model import Policy, Subject
-from ddi_ai.api.main import create_app, secure_asgi
-from ddi_ai.config.loader import load_config
+from luim.access.gate import require
+from luim.access.model import Policy, Subject
+from luim.api.main import create_app, secure_asgi
+from luim.config.loader import load_config
 
 PROBE_PATH = "/api/test-probe/subject"
 # Signed in is all that matters here; e-mail, terms and MFA state are not under test.
@@ -41,7 +41,7 @@ def _use_test_branding() -> None:
     import tempfile
     from pathlib import Path
 
-    from ddi_ai.branding import defaults, fonts
+    from luim.branding import defaults, fonts
     from tests.fixtures.branding.default_tree import write_default_branding_tree
 
     tree = write_default_branding_tree(Path(tempfile.mkdtemp(prefix="ddi-test-branding-")))
@@ -70,8 +70,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     import uvicorn
 
-    if sys.platform == "win32":  # psycopg async needs a selector loop (see ddi_ai.api.main)
-        from ddi_ai.utils.proactor import install_selector_event_loop_policy
+    if sys.platform == "win32":  # psycopg async needs a selector loop (see luim.api.main)
+        from luim.utils.proactor import install_selector_event_loop_policy
 
         install_selector_event_loop_policy()
     # loop="none": uvicorn keeps the policy above. asyncio.run(loop_factory=...) would need

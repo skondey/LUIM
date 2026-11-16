@@ -27,10 +27,10 @@ from fastapi.testclient import TestClient
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.access.decide import decide
-from ddi_ai.access.middleware import WS_POLICY_VIOLATION, AccessRefusal, DefaultDenyMiddleware
-from ddi_ai.access.model import ADMIN, ALL_ROLES, AUTHOR, Policy, ResourceFacts, Subject
-from ddi_ai.access.registry import (
+from luim.access.decide import decide
+from luim.access.middleware import WS_POLICY_VIOLATION, AccessRefusal, DefaultDenyMiddleware
+from luim.access.model import ADMIN, ALL_ROLES, AUTHOR, Policy, ResourceFacts, Subject
+from luim.access.registry import (
     PUBLIC,
     MissingPolicyError,
     attach_policy,

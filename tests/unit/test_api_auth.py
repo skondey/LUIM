@@ -19,16 +19,16 @@ pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from ddi_ai.api.auth import (  # noqa: E402
+from luim.api.auth import (  # noqa: E402
     AuthConfigError,
     AuthError,
     SlidingWindowRateLimiter,
     TokenService,
 )
-from ddi_ai.api.main import create_app  # noqa: E402
-from ddi_ai.api.routers.auth import REFRESH_COOKIE, AuthRateLimits  # noqa: E402
-from ddi_ai.api.routers.courses import safe_slug  # noqa: E402
-from ddi_ai.models.voice import VoiceProfile  # noqa: E402
+from luim.api.main import create_app  # noqa: E402
+from luim.api.routers.auth import REFRESH_COOKIE, AuthRateLimits  # noqa: E402
+from luim.api.routers.courses import safe_slug  # noqa: E402
+from luim.models.voice import VoiceProfile  # noqa: E402
 from tests.unit.api_helpers import PASSWORD, SECRET, build_env, make_config  # noqa: E402
 from tests.unit.voice_helpers import make_consent  # noqa: E402
 
@@ -230,8 +230,8 @@ def test_voice_endpoints_require_auth_and_scope_to_owner(env):
 
 def test_enrollment_refuses_another_users_consent(env):
     pytest.importorskip("python_multipart", reason="python-multipart is required for uploads")
-    from ddi_ai.api.deps import get_provider
-    from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider, wav_bytes
+    from luim.api.deps import get_provider
+    from luim.voice_engine.providers.fake import FakeVoiceProvider, wav_bytes
 
     a = env.add_user("a@example.com", "lecturer")
     b = env.add_user("b@example.com", "lecturer")

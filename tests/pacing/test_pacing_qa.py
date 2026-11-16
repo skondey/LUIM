@@ -8,11 +8,11 @@ import json
 
 import pytest
 
-from ddi_ai.agents.qa_critic import QACritic, render_markdown, report_keys
-from ddi_ai.config.schema import PacingSection
-from ddi_ai.pacing.formulas import pace_adjusted_target
-from ddi_ai.pacing.profile import resolve_pace
-from ddi_ai.qa.pacing import (
+from luim.agents.qa_critic import QACritic, render_markdown, report_keys
+from luim.config.schema import PacingSection
+from luim.pacing.formulas import pace_adjusted_target
+from luim.pacing.profile import resolve_pace
+from luim.qa.pacing import (
     DURATION_GATE,
     PACING_GATE,
     PacingQA,
@@ -23,8 +23,8 @@ from ddi_ai.qa.pacing import (
     refresh_report,
     validate_max_lesson_minutes,
 )
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.voice_engine.narration import NarrationTimeline, PauseTiming, SectionTiming, SentenceTiming
+from luim.storage.files import LocalFileStorage
+from luim.voice_engine.narration import NarrationTimeline, PauseTiming, SectionTiming, SentenceTiming
 
 SLUG = "docker"
 SLOW = resolve_pace().to_dict()

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from ddi_ai.db.tables import Base
-from ddi_ai.security.egress import (
+from luim.db.tables import Base
+from luim.security.egress import (
     ASSISTANT_CONVERSATIONS,
     CONSENT_RECORDS,
     EMAIL_ADDRESSES,

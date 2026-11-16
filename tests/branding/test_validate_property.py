@@ -19,10 +19,10 @@ from typing import Any
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.branding.contrast import NON_TEXT_MIN, TEXT_MIN, ratio, ratio_2dp
-from ddi_ai.branding.resolve import pair_fields
-from ddi_ai.branding.validate import LEVEL_ORG, LEVEL_USER, ValidationContext, validate_submission
-from ddi_ai.security.errors import DEFAULT_MESSAGES, INVALID_INPUT
+from luim.branding.contrast import NON_TEXT_MIN, TEXT_MIN, ratio, ratio_2dp
+from luim.branding.resolve import pair_fields
+from luim.branding.validate import LEVEL_ORG, LEVEL_USER, ValidationContext, validate_submission
+from luim.security.errors import DEFAULT_MESSAGES, INVALID_INPUT
 from tests.branding.strategies import (
     ASSETS,
     OTHER_USER_ID,

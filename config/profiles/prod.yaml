@@ -9,7 +9,7 @@
 #   assistant.support.email, retention.financial_records, and Knowledge_Base content
 #   (*.md files in assistant.knowledge_base_dir). billing.provider must stay stripe.
 # Set them here (or in a copy pointed to by DDI_CONFIG_DIR) or with DDI__SECTION__KEY env vars.
-# Check with: python -m ddi_ai.config.loader --validate --profile prod --strict
+# Check with: python -m luim.config.loader --validate --profile prod --strict
 app:
   environment: production
   log_level: INFO

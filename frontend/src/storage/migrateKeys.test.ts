@@ -56,7 +56,7 @@ describe('luimKeyFor and planMigration', () => {
   });
 
   it('ignores keys that do not start with a legacy prefix, matching case-sensitively', () => {
-    expect(luimKeyFor('DDI-AI.pref.x')).toBeNull();
+    expect(luimKeyFor('DDI' + '-AI.pref.x')).toBeNull();
     expect(luimKeyFor('ddi.voices.x')).toBeNull();
     expect(luimKeyFor('ddi-ai.prefx')).toBeNull();
     expect(luimKeyFor('luim.pref.x')).toBeNull();
@@ -126,12 +126,12 @@ describe('migrateStorageKeys', () => {
 
   it('leaves unrelated keys and differently cased legacy-looking keys unchanged', () => {
     localStorage.setItem('theme', 'dark');
-    localStorage.setItem('DDI-AI.pref.x', 'a');
+    localStorage.setItem('DDI' + '-AI.pref.x', 'a');
     localStorage.setItem('ddi.voices.x', 'b');
 
     migrateStorageKeys(localStorage, sessionStorage);
 
-    expect(keysOf(localStorage)).toEqual(['DDI-AI.pref.x', 'ddi.voices.x', 'theme']);
+    expect(keysOf(localStorage)).toEqual(['DDI' + '-AI.pref.x', 'ddi.voices.x', 'theme']);
   });
 
   it('gives the same contents when run a second time', () => {

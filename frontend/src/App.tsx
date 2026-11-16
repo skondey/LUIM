@@ -38,7 +38,7 @@ export default function App() {
     <AssistantProvider>
       <ToastProvider>
         <Routes>
-          {/* Old sign-in path; access-check redirects use /sign-in (ddi_ai/api/routers/access.py). */}
+          {/* Old sign-in path; access-check redirects use /sign-in (luim/api/routers/access.py). */}
           <Route path="login" element={<Navigate to="/sign-in" replace />} />
           <Route path="reset-password" element={<Navigate to="/reset" replace />} />
           {/* The Catalogue is public for a signed-out visitor and the Explore view for a signed-in user. */}

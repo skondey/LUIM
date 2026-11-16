@@ -4,13 +4,13 @@
 Writes two files that the Python and TypeScript contrast modules are tested against:
 
 * ``config/branding/srgb_linear.json``: the 256 sRGB-to-linear values, 17 significant digits
-  each, computed with ``ddi_ai.branding.contrast.srgb_to_linear``. A 17-digit decimal converts
+  each, computed with ``luim.branding.contrast.srgb_to_linear``. A 17-digit decimal converts
   back to the exact double it was printed from, so both languages read identical values.
 * ``tests/fixtures/branding/contrast_vectors.json``: colour pairs with unrounded and rounded
   ratios, ``adjust_to_pass``, ``dim``, ``mix`` and HSL cases, the reference colours of design
   Table B, the derived palettes and Contrast_Pair results of the Default_Branding and a
   test Org_Branding, and ``logo_plate`` cases (design Part C, Property 56: ``rep``, ``surface``,
-  ``candidates`` and the ``result`` of ``ddi_ai.branding.plate.logo_plate``, ``null`` for no
+  ``candidates`` and the ``result`` of ``luim.branding.plate.logo_plate``, ``null`` for no
   plate). Inputs are fixed or drawn from a seeded generator, so the output is the same on every
   run.
 
@@ -118,8 +118,8 @@ def srgb_text(table: Sequence[float]) -> str:
 
 
 def _palette_entry(tokens: dict[str, str], tints: Sequence[str]) -> dict[str, Any]:
-    from ddi_ai.branding.derive import derive_palette
-    from ddi_ai.branding.pairs import evaluate_pairs
+    from luim.branding.derive import derive_palette
+    from luim.branding.pairs import evaluate_pairs
 
     palette = derive_palette(tokens, list(tints))
     return {
@@ -147,8 +147,8 @@ def _palette_entry(tokens: dict[str, str], tints: Sequence[str]) -> dict[str, An
 
 def build_vectors(default_fields: dict[str, Any]) -> dict[str, Any]:
     """The vectors file content, computed with the contrast module's current table."""
-    from ddi_ai.branding import contrast as c
-    from ddi_ai.branding import plate as p
+    from luim.branding import contrast as c
+    from luim.branding import plate as p
 
     rng = random.Random(SEED)
 
@@ -260,7 +260,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
 
-    from ddi_ai.branding import contrast
+    from luim.branding import contrast
 
     default_path = root / DEFAULT_BRANDING_RELPATH
     try:

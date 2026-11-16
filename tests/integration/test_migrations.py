@@ -1,7 +1,7 @@
 """Migration round trip against a throwaway Postgres database.
 
-Creates ``ddi_ai_test_<random>``, runs ``upgrade head`` -> ``downgrade base`` ->
-``upgrade head`` and drops the database afterwards. The real ``ddi_ai`` database
+Creates ``luim_test_<random>``, runs ``upgrade head`` -> ``downgrade base`` ->
+``upgrade head`` and drops the database afterwards. The real ``luim`` database
 is never touched. Skips if Postgres is unreachable.
 
 ``test_revisions_0005_to_0011_step_with_existing_accounts`` uses a database of
@@ -26,8 +26,8 @@ from alembic.script import ScriptDirectory
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 
-from ddi_ai.config.settings import get_settings
-from ddi_ai.db.tables import AUDIT_GENESIS_HASH
+from luim.config.settings import get_settings
+from luim.db.tables import AUDIT_GENESIS_HASH
 
 pytestmark = pytest.mark.integration
 
@@ -52,7 +52,7 @@ def _plain(url) -> str:
 
 @contextmanager
 def _scratch_database() -> Iterator[str]:
-    """Create an empty ``ddi_ai_test_<random>`` database, yield its DSN, drop it. Skips if unreachable."""
+    """Create an empty ``luim_test_<random>`` database, yield its DSN, drop it. Skips if unreachable."""
     base = make_url(get_settings().database_url)
     admin_dsn = _plain(base)
     try:
@@ -60,7 +60,7 @@ def _scratch_database() -> Iterator[str]:
     except psycopg.OperationalError as exc:
         pytest.skip(f"Postgres not reachable at {base.host}:{base.port} ({type(exc).__name__})")
 
-    name = f"ddi_ai_test_{uuid.uuid4().hex[:12]}"
+    name = f"luim_test_{uuid.uuid4().hex[:12]}"
     with admin:
         admin.execute(f'CREATE DATABASE "{name}"')
         try:
@@ -178,7 +178,7 @@ def test_upgrade_downgrade_round_trip(test_db_url):
 
 
 def _append_audit(conn, seq: int, prev_hash: str, ts: str) -> str:
-    """Append one entry the way ddi_ai.security.audit does: lock head, insert, advance head."""
+    """Append one entry the way luim.security.audit does: lock head, insert, advance head."""
     entry_hash = hashlib.sha256(f"{prev_hash}|{seq}".encode()).hexdigest()  # content hash is the app's job
     conn.execute("SELECT seq, hash FROM audit_head WHERE id = 1 FOR UPDATE")
     conn.execute(
@@ -411,7 +411,7 @@ def test_revisions_0005_to_0011_step_with_existing_accounts(fresh_db_url, capsys
     with _connect(fresh_db_url) as conn:
         assert _version(conn) == "0010"
         assert "email" in _columns(conn, "users")
-        # What ``ddi-ai security migrate-pii`` would write (values are opaque to the migration).
+        # What ``luim security migrate-pii`` would write (values are opaque to the migration).
         conn.execute(
             "UPDATE users SET email_ct = convert_to(email, 'UTF8'), "
             "email_hmac = encode(sha256(convert_to(lower(email), 'UTF8')), 'hex')"

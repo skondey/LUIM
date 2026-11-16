@@ -28,7 +28,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.visuals.spec import (
+from luim.visuals.spec import (
     ARROWS,
     STEP_ACTIONS,
     VISUAL_TYPES,
@@ -42,8 +42,8 @@ from ddi_ai.visuals.spec import (
     parse,
     print_spec,
 )
-from ddi_ai.visuals.spec.model import IDENT_PATTERN, is_ident
-from ddi_ai.visuals.spec.validate import (
+from luim.visuals.spec.model import IDENT_PATTERN, is_ident
+from luim.visuals.spec.validate import (
     DEFAULT_ICONS,
     ensure_valid,
     parse_and_validate,

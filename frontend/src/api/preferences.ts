@@ -1,5 +1,5 @@
 /**
- * The caller's Video_Player preferences (ddi_ai/api/routers/me.py):
+ * The caller's Video_Player preferences (luim/api/routers/me.py):
  * `GET /api/me/preferences` and `PUT /api/me/preferences`, body
  * `{"playback_speed": 0.75 | 1 | 1.25}`. Nothing saved reads as 1x (Req 4.1, 4.5).
  */

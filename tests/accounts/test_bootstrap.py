@@ -18,7 +18,7 @@ pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required
 
 import httpx  # noqa: E402
 
-from ddi_ai.accounts.bootstrap import (  # noqa: E402
+from luim.accounts.bootstrap import (  # noqa: E402
     ACTION_BOOTSTRAP_ADMIN,
     BootstrapRefused,
     InMemoryBootstrapStore,
@@ -26,11 +26,11 @@ from ddi_ai.accounts.bootstrap import (  # noqa: E402
     bootstrap_store_for,
     run_startup_bootstrap,
 )
-from ddi_ai.accounts.breach import BreachChecker, sha1_prefix_suffix  # noqa: E402
-from ddi_ai.accounts.mfa import Argon2Hasher  # noqa: E402
-from ddi_ai.accounts.service import Account, InMemoryAccountStore, account_email  # noqa: E402
-from ddi_ai.security.audit import ANONYMOUS_ACTOR, InMemoryAuditStore  # noqa: E402
-from ddi_ai.security.crypto import Envelope, blind_index  # noqa: E402
+from luim.accounts.breach import BreachChecker, sha1_prefix_suffix  # noqa: E402
+from luim.accounts.mfa import Argon2Hasher  # noqa: E402
+from luim.accounts.service import Account, InMemoryAccountStore, account_email  # noqa: E402
+from luim.security.audit import ANONYMOUS_ACTOR, InMemoryAuditStore  # noqa: E402
+from luim.security.crypto import Envelope, blind_index  # noqa: E402
 
 KEK = "k" * 32
 INDEX_KEY = "i" * 32
@@ -238,8 +238,8 @@ async def test_startup_refusal_is_logged_without_password(env: Env, caplog: pyte
 def test_cli_bootstrap_command(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     from typer.testing import CliRunner
 
-    from ddi_ai.cli import main
-    from ddi_ai.config import loader
+    from luim.cli import main
+    from luim.config import loader
 
     prompts: list[int] = []
 
@@ -269,8 +269,8 @@ def test_cli_bootstrap_command(env: Env, monkeypatch: pytest.MonkeyPatch) -> Non
 def test_cli_rejects_weak_password_before_database(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     from typer.testing import CliRunner
 
-    from ddi_ai.cli import main
-    from ddi_ai.config import loader
+    from luim.cli import main
+    from luim.config import loader
 
     async def must_not_run(*args: object) -> None:
         raise AssertionError("database work after a weak password")

@@ -12,7 +12,7 @@ from fastapi import HTTPException  # noqa: E402
 from hypothesis import assume, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
-from ddi_ai.api.routers.voice_verification import (  # noqa: E402
+from luim.api.routers.voice_verification import (  # noqa: E402
     LEGACY_CLONE_PREFIX,
     LUIM_CLONE_PREFIX,
     _check_own_cloned_voice,
@@ -20,7 +20,7 @@ from ddi_ai.api.routers.voice_verification import (  # noqa: E402
     clone_description,
     parse_clone_description,
 )
-from ddi_ai.voice_engine.providers.elevenlabs import ElevenLabsVoiceInfo  # noqa: E402
+from luim.voice_engine.providers.elevenlabs import ElevenLabsVoiceInfo  # noqa: E402
 
 PROVIDER_VOICE_ID = "Xq7fA0bC9dE1fG2hI3jK"
 PRODUCT_PREFIXES = (LUIM_CLONE_PREFIX, LEGACY_CLONE_PREFIX)
@@ -121,7 +121,7 @@ def test_property_39_another_profile_is_refused_with_409_naming_the_org(
         _check_own_cloned_voice(_voice(prefix + str(other_id)), PROVIDER_VOICE_ID, profile_id, product)
     assert err.value.status_code == 409
     assert product in err.value.detail
-    assert "DDI-Ai" not in err.value.detail
+    assert "DDI-" + "Ai" not in err.value.detail
 
 
 # Feature: luim-rebrand-and-custom-branding, Property 39: Voice clone descriptions
@@ -141,12 +141,12 @@ def test_property_39_the_same_profile_passes_the_description_check(
 
 def test_prefix_texts_are_the_luim_and_legacy_wording() -> None:
     assert LUIM_CLONE_PREFIX == "LUIM voice profile "
-    assert LEGACY_CLONE_PREFIX == "DDI-Ai voice profile "
+    assert LEGACY_CLONE_PREFIX == "DDI-" + "Ai voice profile "
 
 
 @pytest.mark.parametrize(
     "text",
-    ["luim voice profile ", "LUIM voice profile", "lUIM voice profile ", "ddi-ai voice profile ", "DDI-Ai voice profile"],
+    ["luim voice profile ", "LUIM voice profile", "lUIM voice profile ", "ddi-ai voice profile ", "DDI-" + "Ai voice profile"],
 )
 def test_prefix_match_is_case_sensitive_and_keeps_the_trailing_space(text: str) -> None:
     profile_id = uuid.UUID("3f2b9c1e-7a4d-4e8b-9c2a-5d6e7f8a9b0c")

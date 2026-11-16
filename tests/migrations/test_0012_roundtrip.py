@@ -1,7 +1,7 @@
 """Migration 0012 on PostgreSQL: Property 47 and the Req 32 data guarantees (luim task 5.8).
 
-A module-scoped throwaway database ``ddi_ai_test_<random>`` is migrated to ``0011``; the real
-``ddi_ai`` database is never touched, and everything skips when Postgres is unreachable.
+A module-scoped throwaway database ``luim_test_<random>`` is migrated to ``0011``; the real
+``luim`` database is never touched, and everything skips when Postgres is unreachable.
 
 * Property 47: each Hypothesis example inserts generated rows into pre-existing tables
   (``users``, ``user_preferences``, ``legal_acceptances``, ``courses``, ``generation_runs``),
@@ -41,8 +41,8 @@ from psycopg.types.json import Jsonb
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 
-from ddi_ai.config.settings import get_settings
-from ddi_ai.db.tables import COURSE_STATUSES, PLAYBACK_SPEEDS, RUN_MODES, RUN_PHASES, RUN_STATUSES, USER_ROLES
+from luim.config.settings import get_settings
+from luim.db.tables import COURSE_STATUSES, PLAYBACK_SPEEDS, RUN_MODES, RUN_PHASES, RUN_STATUSES, USER_ROLES
 
 pytestmark = pytest.mark.integration
 
@@ -82,7 +82,7 @@ def db_at_0011() -> Iterator[str]:
         admin = psycopg.connect(_plain(base), autocommit=True, connect_timeout=5)
     except psycopg.OperationalError as exc:
         pytest.skip(f"Postgres not reachable at {base.host}:{base.port} ({type(exc).__name__})")
-    name = f"ddi_ai_test_{uuid.uuid4().hex[:12]}"
+    name = f"luim_test_{uuid.uuid4().hex[:12]}"
     with admin:
         admin.execute(f'CREATE DATABASE "{name}"')
         try:

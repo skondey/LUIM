@@ -12,7 +12,7 @@ import copy
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.accounts.role_migration import VALID_ROLES, migrate_roles
+from luim.accounts.role_migration import VALID_ROLES, migrate_roles
 
 # --- strategies ---------------------------------------------------------------------------
 

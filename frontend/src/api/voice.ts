@@ -34,7 +34,7 @@ export interface SelfAttestationSummary {
 /** voice.verification.mode: how a self-enrolled voice is activated. */
 export type VerificationMode = 'attestation' | 'live';
 
-/** Exact statement the speaker ticks (backend: ddi_ai.models.voice.ATTESTATION_TEXT). */
+/** Exact statement the speaker ticks (backend: luim.models.voice.ATTESTATION_TEXT). */
 export const ATTESTATION_TEXT = 'This is my own voice and I have the right to clone it.';
 
 /** Consent summary as returned by GET /api/voices/{id}. */

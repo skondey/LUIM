@@ -30,8 +30,8 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.visuals.framecheck import CHECKED_KINDS, FrameCheck
-from ddi_ai.visuals.gate import (
+from luim.visuals.framecheck import CHECKED_KINDS, FrameCheck
+from luim.visuals.gate import (
     CARD_SPAN,
     DESCRIPTION,
     LABEL_MISMATCH,
@@ -44,7 +44,7 @@ from ddi_ai.visuals.gate import (
     VISUAL_ON_SCREEN,
     evaluate,
 )
-from ddi_ai.visuals.labels import format_timestamp
+from luim.visuals.labels import format_timestamp
 
 STRIDE_S = 12.0  # beat i starts at STRIDE_S * i
 BEAT_S = 8.0  # narration length of every beat

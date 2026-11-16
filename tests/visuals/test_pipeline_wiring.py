@@ -18,29 +18,29 @@ from uuid import uuid4
 
 import pytest
 
-import ddi_ai.llm.client as llm_client
-from ddi_ai.agents.scriptwriter import LessonScriptDocument
-from ddi_ai.agents.video_producer import VideoProducer, video_keys
-from ddi_ai.agents.voice_producer import VoiceProducer
-from ddi_ai.billing.run_meter import BillingPaused, BillingStopped, MeteredUsageTracker
-from ddi_ai.brand.kit import load_brand_kit
-from ddi_ai.cache.reuse import narrated_sections
-from ddi_ai.config.loader import load_config
-from ddi_ai.llm.usage import UsageTracker
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.orchestrator import stages
-from ddi_ai.orchestrator.agent import PhaseContext
-from ddi_ai.orchestrator.stages import StageContext, videos_stage, visual_rerender_hooks
-from ddi_ai.pacing.profile import resolve_pace
-from ddi_ai.publisher.packager import mark_lesson_quality_failed, read_lesson_status
-from ddi_ai.qa.pacing import evaluate_lesson, pacing_qa_key
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.video_pipeline.compositor import held_time, insert_holds
-from ddi_ai.video_pipeline.ffmpeg import FFmpegRunner
-from ddi_ai.visuals.beats import narrated_sentences
-from ddi_ai.visuals.framecheck import CHECKED_KINDS, FrameCheck
-from ddi_ai.visuals.gate import plan_key, timeline_key
-from ddi_ai.visuals.pipeline import (
+import luim.llm.client as llm_client
+from luim.agents.scriptwriter import LessonScriptDocument
+from luim.agents.video_producer import VideoProducer, video_keys
+from luim.agents.voice_producer import VoiceProducer
+from luim.billing.run_meter import BillingPaused, BillingStopped, MeteredUsageTracker
+from luim.brand.kit import load_brand_kit
+from luim.cache.reuse import narrated_sections
+from luim.config.loader import load_config
+from luim.llm.usage import UsageTracker
+from luim.models.run import GenerationRun
+from luim.orchestrator import stages
+from luim.orchestrator.agent import PhaseContext
+from luim.orchestrator.stages import StageContext, videos_stage, visual_rerender_hooks
+from luim.pacing.profile import resolve_pace
+from luim.publisher.packager import mark_lesson_quality_failed, read_lesson_status
+from luim.qa.pacing import evaluate_lesson, pacing_qa_key
+from luim.storage.files import LocalFileStorage
+from luim.video_pipeline.compositor import held_time, insert_holds
+from luim.video_pipeline.ffmpeg import FFmpegRunner
+from luim.visuals.beats import narrated_sentences
+from luim.visuals.framecheck import CHECKED_KINDS, FrameCheck
+from luim.visuals.gate import plan_key, timeline_key
+from luim.visuals.pipeline import (
     VisualLessonHooks,
     alt_text_key,
     lesson_narration,
@@ -49,8 +49,8 @@ from ddi_ai.visuals.pipeline import (
     visual_cost_gate,
     visuals_enabled,
 )
-from ddi_ai.visuals.planner import DemoRef, PlanVisual, VisualPlan
-from ddi_ai.visuals.rerender import (
+from luim.visuals.planner import DemoRef, PlanVisual, VisualPlan
+from luim.visuals.rerender import (
     RERENDERED,
     DefaultLessonPipeline,
     LessonHooks,
@@ -59,9 +59,9 @@ from ddi_ai.visuals.rerender import (
     rerender_lesson,
     stored_gate,
 )
-from ddi_ai.visuals.revise import RESERVATION_LIMIT, RUN_BUDGET_LIMIT
-from ddi_ai.voice_engine.providers.base import StockVoice
-from ddi_ai.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID, FakeVoiceProvider
+from luim.visuals.revise import RESERVATION_LIMIT, RUN_BUDGET_LIMIT
+from luim.voice_engine.providers.base import StockVoice
+from luim.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID, FakeVoiceProvider
 
 SLUG, LESSON = "docker", "s01e01"
 API_KEY = "sk-ant-test-0123456789abcdef"
@@ -373,7 +373,7 @@ def test_disabled_visuals_keep_the_slide_video_producer(storage, monkeypatch):
     def no_hooks(*_a):
         raise AssertionError("the visual pipeline must not run when visuals.enabled is false")
 
-    monkeypatch.setattr("ddi_ai.agents.video_producer.VideoProducer", FakeProducer)
+    monkeypatch.setattr("luim.agents.video_producer.VideoProducer", FakeProducer)
     ctx = PhaseContext(run=GenerationRun(program_name="Docker", phase="execute"), state={}, config=config)
     out = videos_stage(config, ffmpeg_check=lambda c: None, visual_hooks=no_hooks)(ctx)(stage_context(ctx, storage))
 

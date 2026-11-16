@@ -11,13 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.agents.curriculum_architect import ArchitectError, ArchitectResult
-from ddi_ai.agents.research_models import TopicMap
-from ddi_ai.config.loader import load_config
-from ddi_ai.curriculum.engine import CurriculumConstraints, CurriculumEngine
-from ddi_ai.orchestrator.agent import OrchestratorAgent, PhaseContext, main
-from ddi_ai.orchestrator.phases import CostCapExceededError, CurriculumSpecHandler, SpecPhaseError
-from ddi_ai.storage.files import LocalFileStorage
+from luim.agents.curriculum_architect import ArchitectError, ArchitectResult
+from luim.agents.research_models import TopicMap
+from luim.config.loader import load_config
+from luim.curriculum.engine import CurriculumConstraints, CurriculumEngine
+from luim.orchestrator.agent import OrchestratorAgent, PhaseContext, main
+from luim.orchestrator.phases import CostCapExceededError, CurriculumSpecHandler, SpecPhaseError
+from luim.storage.files import LocalFileStorage
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "topic_map_docker.json"
 SPEC_KEYS = [

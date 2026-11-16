@@ -1,9 +1,9 @@
 """``GET /api/me/shell`` and ``PUT /api/me/display-name`` (luim task 4.2; design Part D).
 
 Over the app of ``tests/api/branding_stack.py``: the in-memory auth stack, an
-:class:`~ddi_ai.accounts.display_name.InMemoryDisplayNameStore` on
+:class:`~luim.accounts.display_name.InMemoryDisplayNameStore` on
 ``app.state.display_name_store``, the branding service, the test config (with a chosen
-``app.environment``) and an :class:`~ddi_ai.orchestrator.state_manager.InMemoryStateManager`
+``app.environment``) and an :class:`~luim.orchestrator.state_manager.InMemoryStateManager`
 in place of ``deps.get_state_manager``.
 
 Requirements: 6.7, 7.10, 7.11, 8.3, 8.5, 20.2, 20.3, 20.8.
@@ -23,11 +23,11 @@ pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required")
 pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 
-from ddi_ai.access.model import LEARNER  # noqa: E402
-from ddi_ai.accounts.display_name import RULE_CONTROL_CHARS, RULE_TOO_LONG, RULE_TOO_SHORT  # noqa: E402
-from ddi_ai.api.routers.me import ADMIN_NAV_ITEMS, STUDIO_NAV_ITEMS  # noqa: E402
-from ddi_ai.models.run import GenerationRun  # noqa: E402
-from ddi_ai.security.csrf import CSRF_ERROR_CODE  # noqa: E402
+from luim.access.model import LEARNER  # noqa: E402
+from luim.accounts.display_name import RULE_CONTROL_CHARS, RULE_TOO_LONG, RULE_TOO_SHORT  # noqa: E402
+from luim.api.routers.me import ADMIN_NAV_ITEMS, STUDIO_NAV_ITEMS  # noqa: E402
+from luim.models.run import GenerationRun  # noqa: E402
+from luim.security.csrf import CSRF_ERROR_CODE  # noqa: E402
 from tests.api.branding_stack import BrandingWorld, build_branding_world  # noqa: E402
 
 SHELL = "/api/me/shell"

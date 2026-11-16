@@ -1,7 +1,7 @@
 /**
  * Shared contrast algorithm (design Part B; Req 22.4, 22.8, 22.9, 29.2).
  *
- * Port of `ddi_ai/branding/contrast.py` with the same order of operations, so both produce the
+ * Port of `luim/branding/contrast.py` with the same order of operations, so both produce the
  * same IEEE-754 doubles. The sRGB-to-linear table is read from `config/branding/srgb_linear.json`
  * because `Math.pow` is not guaranteed to round like the Python `**` operator.
  *

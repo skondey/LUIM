@@ -11,12 +11,12 @@ import asyncio
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.config.schema import PACE_PROFILES, PacingSection
-from ddi_ai.pacing.profile import PRESETS, resolve_pace
-from ddi_ai.visuals.beats import narrated_sentences
-from ddi_ai.voice_engine.narration import narrate, pause_samples
-from ddi_ai.voice_engine.providers.base import StockVoice
-from ddi_ai.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID, FakeVoiceProvider
+from luim.config.schema import PACE_PROFILES, PacingSection
+from luim.pacing.profile import PRESETS, resolve_pace
+from luim.visuals.beats import narrated_sentences
+from luim.voice_engine.narration import narrate, pause_samples
+from luim.voice_engine.providers.base import StockVoice
+from luim.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID, FakeVoiceProvider
 
 RATE = 16_000
 TOLERANCE_S = 0.05  # Req 2.2: ±50 ms

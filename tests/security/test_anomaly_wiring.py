@@ -12,18 +12,18 @@ pytest.importorskip("argon2", reason="argon2-cffi (requirements.txt) is required
 pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required")
 pytest.importorskip("pyotp", reason="pyotp (requirements.txt) is required")
 
-from ddi_ai.accounts.service import AdminActionRejected, SignInFailed  # noqa: E402
-from ddi_ai.accounts.sessions import RefreshRejected, SessionManager  # noqa: E402
-from ddi_ai.admin import AdminService, CapLimitsCache, InMemoryAdminStore  # noqa: E402
-from ddi_ai.billing.caps import CapLimits  # noqa: E402
-from ddi_ai.billing.webhooks import InMemoryWebhookStore, WebhookService, signature_header  # noqa: E402
-from ddi_ai.security.alerts import (  # noqa: E402
+from luim.accounts.service import AdminActionRejected, SignInFailed  # noqa: E402
+from luim.accounts.sessions import RefreshRejected, SessionManager  # noqa: E402
+from luim.admin import AdminService, CapLimitsCache, InMemoryAdminStore  # noqa: E402
+from luim.billing.caps import CapLimits  # noqa: E402
+from luim.billing.webhooks import InMemoryWebhookStore, WebhookService, signature_header  # noqa: E402
+from luim.security.alerts import (  # noqa: E402
     KIND_AUDIT_WRITE_FAILED,
     AlertDispatcher,
     InMemoryAlertStore,
     InMemoryOutOfBandQueue,
 )
-from ddi_ai.security.anomaly import (  # noqa: E402
+from luim.security.anomaly import (  # noqa: E402
     FAILED_SIGNINS_ACCOUNT,
     FAILED_SIGNINS_PLATFORM,
     PLATFORM_SUBJECT,
@@ -32,7 +32,7 @@ from ddi_ai.security.anomaly import (  # noqa: E402
     AnomalyDetector,
     InMemoryAnomalyStore,
 )
-from ddi_ai.security.crypto import Envelope  # noqa: E402
+from luim.security.crypto import Envelope  # noqa: E402
 from tests.api.auth_stack import INDEX_KEY, KEK, PASSWORD, AuthStack, build_auth_stack  # noqa: E402
 
 LEARNER = "learner@example.com"
@@ -174,8 +174,8 @@ async def test_admin_audit_write_failure_goes_out_of_band(stack: AuthStack) -> N
 
 def test_one_detector_is_built_and_kept_on_state() -> None:
     pytest.importorskip("redis", reason="redis (requirements.txt) is required")
-    from ddi_ai.api.wiring import anomaly_detector
-    from ddi_ai.security.anomaly import RedisAnomalyStore
+    from luim.api.wiring import anomaly_detector
+    from luim.security.anomaly import RedisAnomalyStore
     from tests.unit.api_helpers import make_config
 
     config = make_config()

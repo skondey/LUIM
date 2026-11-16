@@ -8,12 +8,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from ddi_ai.config.schema import VisualsSection
-from ddi_ai.pacing.profile import resolve_pace
-from ddi_ai.visuals.beats import Beat
-from ddi_ai.visuals.labels import check_labels, diagram_labels
-from ddi_ai.visuals.spec.model import BuildStep, Category, DiagramModel, Element
-from ddi_ai.visuals.timeline import (
+from luim.config.schema import VisualsSection
+from luim.pacing.profile import resolve_pace
+from luim.visuals.beats import Beat
+from luim.visuals.labels import check_labels, diagram_labels
+from luim.visuals.spec.model import BuildStep, Category, DiagramModel, Element
+from luim.visuals.timeline import (
     PlannedBeat,
     PlannedVisual,
     RenderEvent,
@@ -26,7 +26,7 @@ from ddi_ai.visuals.timeline import (
     static_intervals,
     static_violations,
 )
-from ddi_ai.voice_engine.narration import NarrationTimeline, SentenceTiming, WordStart
+from luim.voice_engine.narration import NarrationTimeline, SentenceTiming, WordStart
 
 SR = 1000  # samples per second: sample counts read as milliseconds
 PACE = resolve_pace()  # slow: min_slide_dwell_s 4.0, reading_s_per_word 0.3
@@ -262,11 +262,11 @@ def test_out_of_range_static_limit_is_rejected() -> None:
 
 
 def test_rendered_visuals_give_areas_and_transitions(tmp_path: Path) -> None:
-    from ddi_ai.brand.kit import load_brand_kit
-    from ddi_ai.video_pipeline.slides import SlideStyle
-    from ddi_ai.visuals.layout import LayoutSettings, TextMeasurer
-    from ddi_ai.visuals.palette import lesson_palette
-    from ddi_ai.visuals.renderer import render_visual
+    from luim.brand.kit import load_brand_kit
+    from luim.video_pipeline.slides import SlideStyle
+    from luim.visuals.layout import LayoutSettings, TextMeasurer
+    from luim.visuals.palette import lesson_palette
+    from luim.visuals.renderer import render_visual
 
     kit = load_brand_kit()
     style = SlideStyle.from_kit(kit)

@@ -1,6 +1,6 @@
 """Env name canonicalisation: Property 48 (Requirements 32.10, 34.5, 34.6, 34.7, 34.8).
 
-The rules are stated in design I.1 and implemented in ``ddi_ai/config/env_names.py``. The
+The rules are stated in design I.1 and implemented in ``luim/config/env_names.py``. The
 helpers in this module restate the rules from the design and do not call the code under test.
 """
 
@@ -13,8 +13,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-import ddi_ai.config.env_names as env_names
-from ddi_ai.config.env_names import canonicalise, log_notices, luim_name, read
+import luim.config.env_names as env_names
+from luim.config.env_names import canonicalise, log_notices, luim_name, read
 
 DDI = "DDI_"
 LUIM = "LUIM_"

@@ -1,4 +1,4 @@
-"""Dispatch tests for ddi_ai.utils.proactor and PlaywrightBrowserRunner.run. No browser is launched."""
+"""Dispatch tests for luim.utils.proactor and PlaywrightBrowserRunner.run. No browser is launched."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ import types
 
 import pytest
 
-from ddi_ai.demo import browser as browser_mod
-from ddi_ai.utils import proactor
+from luim.demo import browser as browser_mod
+from luim.utils import proactor
 
 IS_WINDOWS = sys.platform == "win32"
 

@@ -44,15 +44,15 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.billing.caps import (
+from luim.billing.caps import (
     CapLimits,
     CapService,
     InMemoryAlertSink,
     InMemoryCostUsageStore,
     reset_time,
 )
-from ddi_ai.billing.ledger import InMemoryCreditLedger, InsufficientCredits
-from ddi_ai.billing.metering import OUTCOMES, BillingMeter, InMemoryRunBillingStore, RunSettled
+from luim.billing.ledger import InMemoryCreditLedger, InsufficientCredits
+from luim.billing.metering import OUTCOMES, BillingMeter, InMemoryRunBillingStore, RunSettled
 
 USD_Q = Decimal("0.000001")
 ALERT_80 = Decimal("0.8")

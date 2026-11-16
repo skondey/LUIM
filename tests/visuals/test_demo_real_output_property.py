@@ -5,7 +5,7 @@
 every text line visible in rendered demo frames is a line or a contiguous slice
 of a line present in the recorded cast.
 
-Casts have the shape :class:`~ddi_ai.demo.executor.DemoExecutor` writes
+Casts have the shape :class:`~luim.demo.executor.DemoExecutor` writes
 (prompt, one event per typed character, Enter, the real output, the next
 prompt). Overlay settings vary the zoom (minimum font, layout, terminal width,
 hence re-wrapping), the crop (visible rows and columns), the pan (frame window
@@ -24,8 +24,8 @@ import json
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.brand.kit import load_brand_kit
-from ddi_ai.video_pipeline.demo_render import (
+from luim.brand.kit import load_brand_kit
+from luim.video_pipeline.demo_render import (
     CAST_PROMPT,
     DEFAULT_PROMPT,
     DemoClipOptions,
@@ -36,7 +36,7 @@ from ddi_ai.video_pipeline.demo_render import (
     terminal_lines,
     unrecorded_lines,
 )
-from ddi_ai.video_pipeline.slides import SlideStyle
+from luim.video_pipeline.slides import SlideStyle
 
 WORDS = ("ls", "-la", "echo", "hello", "cat", "notes.txt", "docker", "ps", "git", "status", "kubectl", "get", "pods")
 # Output text: no "$", "#" or "@", so an output line can never look like a drawn prompt.

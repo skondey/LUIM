@@ -13,9 +13,9 @@ from typing import Any
 
 import pytest
 
-from ddi_ai.branding import fields as f
-from ddi_ai.branding.derive import DerivedPalette
-from ddi_ai.branding.resolve import (
+from luim.branding import fields as f
+from luim.branding.derive import DerivedPalette
+from luim.branding.resolve import (
     CERTIFICATE_FIELDS,
     PUBLIC_FIELDS,
     RENDER_FIELDS,
@@ -29,14 +29,14 @@ from ddi_ai.branding.resolve import (
     resolve_effective,
     resolve_org,
 )
-from ddi_ai.branding.validate import (
+from luim.branding.validate import (
     LEVEL_ORG,
     LEVEL_USER,
     AssetInfo,
     ValidationContext,
     validate_submission,
 )
-from ddi_ai.config.schema import BrandingSection
+from luim.config.schema import BrandingSection
 
 REPO = Path(__file__).resolve().parents[2]
 _DOC = json.loads((REPO / "config" / "branding" / "default.json").read_text("utf-8"))

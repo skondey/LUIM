@@ -1,4 +1,4 @@
-# Self-hosted XTTS-v2 server for DDI-Ai (task 31.3). See docs/voice_xtts.md.
+# Self-hosted XTTS-v2 server for Luim (task 31.3). See docs/voice_xtts.md.
 #
 #   docker compose -f docker-compose.xtts.yml up -d
 #

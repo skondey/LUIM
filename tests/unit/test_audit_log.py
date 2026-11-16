@@ -15,9 +15,9 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from ddi_ai.access.middleware import AccessRefusal
-from ddi_ai.db.tables import AUDIT_GENESIS_HASH
-from ddi_ai.security.audit import (
+from luim.access.middleware import AccessRefusal
+from luim.db.tables import AUDIT_GENESIS_HASH
+from luim.security.audit import (
     ACTION_ACCESS_REFUSED,
     ANONYMOUS_ACTOR,
     AuditEntry,

@@ -14,17 +14,17 @@ pytest.importorskip("python_multipart", reason="python-multipart (requirements.t
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from ddi_ai.api.auth import AuthUser  # noqa: E402
-from ddi_ai.api.deps import VoiceRepos, get_provider, get_repos, get_storage  # noqa: E402
-from ddi_ai.api.main import create_app  # noqa: E402
-from ddi_ai.config.loader import load_config  # noqa: E402
-from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
-from ddi_ai.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
-from ddi_ai.voice_engine import upload as up  # noqa: E402
-from ddi_ai.voice_engine.encryption import VoiceVault  # noqa: E402
-from ddi_ai.voice_engine.errors import VoiceProviderRequestError  # noqa: E402
-from ddi_ai.voice_engine.preprocessing import encode_wav  # noqa: E402
-from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider  # noqa: E402
+from luim.api.auth import AuthUser  # noqa: E402
+from luim.api.deps import VoiceRepos, get_provider, get_repos, get_storage  # noqa: E402
+from luim.api.main import create_app  # noqa: E402
+from luim.config.loader import load_config  # noqa: E402
+from luim.storage.files import LocalFileStorage  # noqa: E402
+from luim.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
+from luim.voice_engine import upload as up  # noqa: E402
+from luim.voice_engine.encryption import VoiceVault  # noqa: E402
+from luim.voice_engine.errors import VoiceProviderRequestError  # noqa: E402
+from luim.voice_engine.preprocessing import encode_wav  # noqa: E402
+from luim.voice_engine.providers.fake import FakeVoiceProvider  # noqa: E402
 from tests.unit.api_helpers import act_as  # noqa: E402
 from tests.unit.voice_helpers import make_consent, voice_envelope  # noqa: E402
 
@@ -261,8 +261,8 @@ def expand_upload(storage, vault: VoiceVault, uid: str, count: int) -> list[str]
 
 
 def test_approving_30_clips_sends_at_most_25_samples_with_all_audio(env):
-    from ddi_ai.voice_engine.sample_merge import GAP_SECONDS
-    from ddi_ai.voice_engine.wav import wav_info
+    from luim.voice_engine.sample_merge import GAP_SECONDS
+    from luim.voice_engine.wav import wav_info
 
     app, client, storage, repos, _ = env
     provider = RecordingProvider()

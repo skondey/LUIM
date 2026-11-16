@@ -8,12 +8,12 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from ddi_ai.agents.sandbox_builder import INSTALL_BASE_IMAGE, install_sandbox_spec, uses_install_sandbox
-from ddi_ai.agents.scriptwriter import LessonScriptDocument
-from ddi_ai.agents.video_producer import build_edl
-from ddi_ai.config.schema import SandboxSection
-from ddi_ai.models.course import DemoPlan
-from ddi_ai.visuals.demo_share import demo_presence_gate
+from luim.agents.sandbox_builder import INSTALL_BASE_IMAGE, install_sandbox_spec, uses_install_sandbox
+from luim.agents.scriptwriter import LessonScriptDocument
+from luim.agents.video_producer import build_edl
+from luim.config.schema import SandboxSection
+from luim.models.course import DemoPlan
+from luim.visuals.demo_share import demo_presence_gate
 from tests.unit.author_fix_helpers import fixture_json, install_lesson
 
 INSTALL_DEMO = {

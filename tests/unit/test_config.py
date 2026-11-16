@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from ddi_ai.config.loader import (
+from luim.config.loader import (
     PROFILES,
     ConfigError,
     deep_merge,
@@ -20,12 +20,12 @@ from ddi_ai.config.loader import (
     masked_dump,
     render_masked,
 )
-from ddi_ai.config.settings import Settings
+from luim.config.settings import Settings
 
 REPO_CONFIG = Path(__file__).resolve().parents[2] / "config"
 FIXTURE_KB = Path(__file__).resolve().parents[1] / "fixtures" / "knowledge_base"
 STRONG_KEY = "k" * 40
-PROD_DB = "postgresql://ddi_ai:Str0ng-prod-pw@db.internal:5432/ddi_ai"
+PROD_DB = "postgresql://luim:Str0ng-prod-pw@db.internal:5432/luim"
 # OPERATOR settings have no defaults; the prod profile refuses to start without them.
 PROD_OPERATOR_ENV = {
     "DDI__APP__PUBLIC_BASE_URL": "https://learn.example.com",
@@ -198,7 +198,7 @@ def test_secrets_masked_in_repr_and_show():
     env = {
         "ANTHROPIC_API_KEY": "sk-ant-supersecret",
         "SECRET_KEY": STRONG_KEY,
-        "DATABASE_URL": "postgresql://ddi_ai:db-pass-123@127.0.0.1:15432/ddi_ai",
+        "DATABASE_URL": "postgresql://luim:db-pass-123@127.0.0.1:15432/luim",
     }
     cfg = load_config("dev", env=env)
     assert cfg.secrets.anthropic_api_key.get_secret_value() == "sk-ant-supersecret"
@@ -207,7 +207,7 @@ def test_secrets_masked_in_repr_and_show():
         assert STRONG_KEY not in text
         assert "db-pass-123" not in text
     dumped = masked_dump(cfg)
-    assert dumped["database"]["url"] == "postgresql://ddi_ai:***@127.0.0.1:15432/ddi_ai"
+    assert dumped["database"]["url"] == "postgresql://luim:***@127.0.0.1:15432/luim"
     assert dumped["secrets"]["anthropic_api_key"] == "**********"
 
 

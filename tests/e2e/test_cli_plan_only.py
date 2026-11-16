@@ -1,6 +1,6 @@
 """E2E: orchestrator CLI plan-only run with no network, no Redis (task 32.3).
 
-Runs the real ``python -m ddi_ai.orchestrator.agent`` process with the free
+Runs the real ``python -m luim.orchestrator.agent`` process with the free
 placeholder research and the in-memory checkpoint store.
 """
 
@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 CMD = [
-    sys.executable, "-m", "ddi_ai.orchestrator.agent",
+    sys.executable, "-m", "luim.orchestrator.agent",
     "--program", "Git",
     "--mode", "plan-only",
     "--research", "placeholder",

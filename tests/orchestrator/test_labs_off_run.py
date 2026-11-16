@@ -9,12 +9,12 @@ from __future__ import annotations
 
 import json
 
-from ddi_ai.agents.voice_producer import narration_keys
-from ddi_ai.config.loader import load_config
-from ddi_ai.config.schema import EXECUTE_STAGES
-from ddi_ai.orchestrator.agent import CourseGenerationResult, OrchestratorAgent, PhaseContext
-from ddi_ai.orchestrator.phases import ExecuteHandler
-from ddi_ai.orchestrator.stages import LAB_STAGES, LABS_OFF_REASON, LessonStageRunner
+from luim.agents.voice_producer import narration_keys
+from luim.config.loader import load_config
+from luim.config.schema import EXECUTE_STAGES
+from luim.orchestrator.agent import CourseGenerationResult, OrchestratorAgent, PhaseContext
+from luim.orchestrator.phases import ExecuteHandler
+from luim.orchestrator.stages import LAB_STAGES, LABS_OFF_REASON, LessonStageRunner
 from tests.unit.test_execute_stages import LESSONS, SLUG, make_course, recorder, storage  # noqa: F401
 
 PROGRAM = "Docker"

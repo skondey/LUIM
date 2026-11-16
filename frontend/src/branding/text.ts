@@ -1,5 +1,5 @@
 /**
- * Text rules for Branding_Field values (Req 22.3). Port of `ddi_ai/branding/text.py`.
+ * Text rules for Branding_Field values (Req 22.3). Port of `luim/branding/text.py`.
  *
  * Text is NFC-normalised before it is checked. Length counts code points of the normalised text.
  * Control characters are U+0000-U+001F and U+007F-U+009F. In a greeting `{name}` is the only

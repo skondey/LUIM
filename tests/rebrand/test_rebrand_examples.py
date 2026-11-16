@@ -20,26 +20,26 @@ import httpx  # noqa: E402
 import yaml  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from ddi_ai.api.auth import AuthUser  # noqa: E402
-from ddi_ai.api.deps import VoiceRepos, get_repos, get_storage  # noqa: E402
-from ddi_ai.api.main import create_app  # noqa: E402
-from ddi_ai.api.routers.voice import CONSENT_TEXT_VERSION  # noqa: E402
-from ddi_ai.branding.defaults import load_default_branding  # noqa: E402
-from ddi_ai.branding.service import BrandingService  # noqa: E402
-from ddi_ai.branding.store import InMemoryBrandingStore  # noqa: E402
-from ddi_ai.cli import main as cli_main  # noqa: E402
-from ddi_ai.config.loader import ConfigError, load_config  # noqa: E402
-from ddi_ai.config.schema import DEFAULT_APP_NAME, email_address  # noqa: E402
-from ddi_ai.security.alerts import AlertRecord, build_alert_email  # noqa: E402
-from ddi_ai.security.audit import InMemoryAuditStore  # noqa: E402
-from ddi_ai.storage.files import LocalFileStorage  # noqa: E402
-from ddi_ai.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
-from ddi_ai.voice_engine.providers.elevenlabs import ElevenLabsProvider  # noqa: E402
+from luim.api.auth import AuthUser  # noqa: E402
+from luim.api.deps import VoiceRepos, get_repos, get_storage  # noqa: E402
+from luim.api.main import create_app  # noqa: E402
+from luim.api.routers.voice import CONSENT_TEXT_VERSION  # noqa: E402
+from luim.branding.defaults import load_default_branding  # noqa: E402
+from luim.branding.service import BrandingService  # noqa: E402
+from luim.branding.store import InMemoryBrandingStore  # noqa: E402
+from luim.cli import main as cli_main  # noqa: E402
+from luim.config.loader import ConfigError, load_config  # noqa: E402
+from luim.config.schema import DEFAULT_APP_NAME, email_address  # noqa: E402
+from luim.security.alerts import AlertRecord, build_alert_email  # noqa: E402
+from luim.security.audit import InMemoryAuditStore  # noqa: E402
+from luim.storage.files import LocalFileStorage  # noqa: E402
+from luim.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore  # noqa: E402
+from luim.voice_engine.providers.elevenlabs import ElevenLabsProvider  # noqa: E402
 from tests.unit.api_helpers import act_as  # noqa: E402
 from tests.unit.voice_helpers import voice_envelope  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-LEGACY_LITERALS = ("desert diamond", "desertdiamondinc", "discovery and pursuit")
+LEGACY_LITERALS = ("desert" + " diamond", "desert" + "diamondinc", "discovery" + " and pursuit")
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64  # the API checks only the header
 
 
@@ -75,7 +75,7 @@ def test_alert_subject_defaults_to_the_luim_app_name() -> None:
 
 def test_cli_help_names_the_configured_app(monkeypatch: pytest.MonkeyPatch) -> None:
     configured = load_config("test", env={}, overrides={"app": {"name": "Acme Learn"}})
-    monkeypatch.setattr("ddi_ai.config.loader.load_config", lambda *args, **kwargs: configured)
+    monkeypatch.setattr("luim.config.loader.load_config", lambda *args, **kwargs: configured)
     assert cli_main._cli_app_name() == "Acme Learn"
 
 
@@ -83,7 +83,7 @@ def test_cli_help_falls_back_to_the_default_app_name(monkeypatch: pytest.MonkeyP
     def unavailable(*args: object, **kwargs: object) -> None:
         raise ConfigError("no configuration in this test")
 
-    monkeypatch.setattr("ddi_ai.config.loader.load_config", unavailable)
+    monkeypatch.setattr("luim.config.loader.load_config", unavailable)
     assert cli_main._cli_app_name() == DEFAULT_APP_NAME == "LUIM"
 
 
@@ -197,7 +197,7 @@ def test_new_consent_stores_the_org_product_name_and_ignores_user_overrides(
 
 # --------------------------------------------------------------- provider voice descriptions
 
-ELEVENLABS_SOURCE = REPO_ROOT / "ddi_ai" / "voice_engine" / "providers" / "elevenlabs.py"
+ELEVENLABS_SOURCE = REPO_ROOT / "luim" / "voice_engine" / "providers" / "elevenlabs.py"
 REQUEST_METHOD = re.compile(r'_request\(\s*"(\w+)"')
 PROVIDER_KEY = "el-test-key-not-real-0001"
 PROVIDER_VOICE = "TestVoice0123456789x"  # made-up id

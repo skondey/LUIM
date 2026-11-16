@@ -14,11 +14,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from ddi_ai.assistant.context import ContextBuilder
-from ddi_ai.assistant.guard import AssistantGuard
-from ddi_ai.assistant.handoff import SUPPORT_CATEGORY, InMemorySupportStore, SupportHandoff
-from ddi_ai.assistant.kb import KBEntry, KnowledgeBase
-from ddi_ai.assistant.service import (
+from luim.assistant.context import ContextBuilder
+from luim.assistant.guard import AssistantGuard
+from luim.assistant.handoff import SUPPORT_CATEGORY, InMemorySupportStore, SupportHandoff
+from luim.assistant.kb import KBEntry, KnowledgeBase
+from luim.assistant.service import (
     ASSISTANT_CATEGORY,
     AssistantService,
     ConversationLog,
@@ -27,11 +27,11 @@ from ddi_ai.assistant.service import (
     RateLimits,
     ip_blind_indexer,
 )
-from ddi_ai.billing.caps import CapLimits, CapService, InMemoryCostUsageStore
-from ddi_ai.billing.entitlements import InMemoryEntitlementStore
-from ddi_ai.billing.ledger import InMemoryCreditLedger
-from ddi_ai.security.crypto import Envelope
-from ddi_ai.security.ratelimit import InMemoryRateLimiter
+from luim.billing.caps import CapLimits, CapService, InMemoryCostUsageStore
+from luim.billing.entitlements import InMemoryEntitlementStore
+from luim.billing.ledger import InMemoryCreditLedger
+from luim.security.crypto import Envelope
+from luim.security.ratelimit import InMemoryRateLimiter
 
 KEK = "k" * 32
 INDEX_KEY = "i" * 32

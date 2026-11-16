@@ -72,7 +72,7 @@ const BOX_CLASS = 'mt-4 rounded border border-line bg-panel p-4 text-fg';
 
 /**
  * Hosted checkout return page: `/billing/return?purchase=<id>[&cancelled=1]`
- * (success and cancel URLs from ddi_ai/billing/checkout.py). Shows "pending" and polls
+ * (success and cancel URLs from luim/billing/checkout.py). Shows "pending" and polls
  * every 2 s until the purchase is confirmed by a verified webhook; after 10 minutes it
  * stops and offers support (Req 8.6, 8.7).
  */

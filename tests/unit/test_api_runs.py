@@ -138,8 +138,8 @@ def test_websocket_rejects_bad_token_and_foreign_run(env):
 
 
 def test_courses_list_detail_and_traversal(env, tmp_path):
-    from ddi_ai.agents.research_models import TopicMap
-    from ddi_ai.curriculum.engine import CurriculumEngine
+    from luim.agents.research_models import TopicMap
+    from luim.curriculum.engine import CurriculumEngine
 
     # The course list and status are studio pages (Authors/Admins, Req 7.9); the course
     # document needs an Entitlement, which Authors bypass by role. Students used to pass here.

@@ -21,12 +21,12 @@ from unittest.mock import patch
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.visuals.beats import Beat
-from ddi_ai.visuals.gate import BeatFailure, VisualGateResult
-from ddi_ai.visuals.planner import PlanBeat, PlanVisual, VisualPlan
-from ddi_ai.visuals.revise import ATTEMPTS_EXHAUSTED, PASSED, ReplanRequest, ReplanResult, revise_lesson
-from ddi_ai.voice_engine import quality_gate
-from ddi_ai.voice_engine.providers.base import VoiceProvider
+from luim.visuals.beats import Beat
+from luim.visuals.gate import BeatFailure, VisualGateResult
+from luim.visuals.planner import PlanBeat, PlanVisual, VisualPlan
+from luim.visuals.revise import ATTEMPTS_EXHAUSTED, PASSED, ReplanRequest, ReplanResult, revise_lesson
+from luim.voice_engine import quality_gate
+from luim.voice_engine.providers.base import VoiceProvider
 
 LID = "s01e01"
 

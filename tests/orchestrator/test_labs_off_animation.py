@@ -15,18 +15,18 @@ from typing import Any
 
 import pytest
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.config.schema import EXECUTE_STAGES
-from ddi_ai.models.course import Capstone, Course, LearningOutcome, Lesson, Project, Quiz, Season
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.orchestrator.agent import PhaseContext
-from ddi_ai.orchestrator.stages import (
+from luim.config.loader import load_config
+from luim.config.schema import EXECUTE_STAGES
+from luim.models.course import Capstone, Course, LearningOutcome, Lesson, Project, Quiz, Season
+from luim.models.run import GenerationRun
+from luim.orchestrator.agent import PhaseContext
+from luim.orchestrator.stages import (
     LABS_OFF_REASON,
     LessonStageRunner,
     _animation_note,
     _animation_of,
 )
-from ddi_ai.storage.files import LocalFileStorage
+from luim.storage.files import LocalFileStorage
 
 SLUG = "kids-docker"
 T0 = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)

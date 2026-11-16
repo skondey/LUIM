@@ -7,19 +7,19 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.agents.scriptwriter import LexicalResearchRetriever, ResearchRetriever
-from ddi_ai.config.loader import load_config
-from ddi_ai.llm import LLMClient
-from ddi_ai.rag.chunker import (
+from luim.agents.scriptwriter import LexicalResearchRetriever, ResearchRetriever
+from luim.config.loader import load_config
+from luim.llm import LLMClient
+from luim.rag.chunker import (
     ApproxTokenCounter,
     HashingEmbedder,
     SourceDocument,
     TextChunker,
     WordTokenCounter,
 )
-from ddi_ai.rag.retriever import VectorResearchRetriever, index_research, make_research_retriever
-from ddi_ai.rag.store import InMemoryRAGStore, RRFReranker, SearchHit, reciprocal_rank_fusion
-from ddi_ai.storage.files import LocalFileStorage
+from luim.rag.retriever import VectorResearchRetriever, index_research, make_research_retriever
+from luim.rag.store import InMemoryRAGStore, RRFReranker, SearchHit, reciprocal_rank_fusion
+from luim.storage.files import LocalFileStorage
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "topic_map_docker.json"
 KEYS_ENV = {"OPENAI_API_KEY": "sk-openai-test-0123456789abcdef"}

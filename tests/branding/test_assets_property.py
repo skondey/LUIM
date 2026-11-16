@@ -31,10 +31,10 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from PIL import Image
 
-from ddi_ai.branding import assets as a
-from ddi_ai.branding.fields import ASSET_FIELDS
-from ddi_ai.branding.validate import ASSET_REF_KEY
-from ddi_ai.storage.files import LocalFileStorage
+from luim.branding import assets as a
+from luim.branding.fields import ASSET_FIELDS
+from luim.branding.validate import ASSET_REF_KEY
+from luim.storage.files import LocalFileStorage
 from tests.fixtures.branding.images import (
     KIND_ANIMATED,
     KIND_FOREIGN,

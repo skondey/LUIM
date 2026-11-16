@@ -8,7 +8,7 @@ These tests encode the EXPECTED behaviour. On the unfixed code they FAIL; the fa
 the counterexample that confirms the defect. Do not weaken them to make them pass.
 
 The KB store under test is the one the real wiring builds: ``_wire_assistant``
-(ddi_ai/api/wiring.py) runs with only its infrastructure replaced (no Postgres session
+(luim/api/wiring.py) runs with only its infrastructure replaced (no Postgres session
 maker, a local Envelope instead of the stored data keys). Redis clients are created but
 never contacted. The rest of the service is the shared offline test world
 (tests/assistant/service_fakes.py). No embedding key is configured and nothing calls a
@@ -26,14 +26,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from ddi_ai.access.model import ANONYMOUS
-from ddi_ai.assistant.context import ContextBuilder
-from ddi_ai.assistant.kb import KB_FILTERS
-from ddi_ai.assistant.service import PreparedMessage
-from ddi_ai.billing.entitlements import InMemoryEntitlementStore
-from ddi_ai.billing.ledger import InMemoryCreditLedger
-from ddi_ai.config.loader import load_config
-from ddi_ai.security.crypto import Envelope
+from luim.access.model import ANONYMOUS
+from luim.assistant.context import ContextBuilder
+from luim.assistant.kb import KB_FILTERS
+from luim.assistant.service import PreparedMessage
+from luim.billing.entitlements import InMemoryEntitlementStore
+from luim.billing.ledger import InMemoryCreditLedger
+from luim.config.loader import load_config
+from luim.security.crypto import Envelope
 from tests.assistant.service_fakes import build_world
 
 KEK = "k" * 40
@@ -81,8 +81,8 @@ def no_embedding_key_config(tmp_path):
 
 @pytest.fixture
 async def wired_context(no_embedding_key_config, monkeypatch) -> ContextBuilder:
-    import ddi_ai.api.wiring as wiring
-    import ddi_ai.db.session as db_session
+    import luim.api.wiring as wiring
+    import luim.db.session as db_session
 
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setattr(db_session, "get_async_sessionmaker", lambda *a, **k: _NoDatabase())

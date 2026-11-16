@@ -1,6 +1,6 @@
 /**
  * Video_Player playback speeds (Req 4.1, 4.5).
- * Mirrors PLAYBACK_SPEEDS in ddi_ai/accounts/preferences.py.
+ * Mirrors PLAYBACK_SPEEDS in luim/accounts/preferences.py.
  */
 
 export const SPEEDS = [0.75, 1, 1.25] as const;

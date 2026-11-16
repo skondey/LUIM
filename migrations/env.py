@@ -16,10 +16,10 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-import ddi_ai.db.tables  # noqa: F401  (registers tables on Base.metadata)
-from ddi_ai.config.settings import get_settings
-from ddi_ai.db.base import Base
-from ddi_ai.db.session import CONNECT_ARGS, to_sqlalchemy_url
+import luim.db.tables  # noqa: F401  (registers tables on Base.metadata)
+from luim.config.settings import get_settings
+from luim.db.base import Base
+from luim.db.session import CONNECT_ARGS, to_sqlalchemy_url
 
 config = context.config
 

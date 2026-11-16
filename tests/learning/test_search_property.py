@@ -24,7 +24,7 @@ from collections.abc import Callable
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.learning.search import SearchCourse, search
+from luim.learning.search import SearchCourse, search
 
 QUERY_LIMIT = 200
 RESULT_LIMIT = 50

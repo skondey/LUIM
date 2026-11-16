@@ -8,10 +8,10 @@ import math
 
 import pytest
 
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.voice_engine.preprocessing import AudioBuffer
-from ddi_ai.voice_engine.quality import AutocorrelationSpeakerEncoder, QualityThresholds, VoiceQualityChecker
-from ddi_ai.voice_engine.quality_gate import QualityReport, synthesize_with_quality
+from luim.storage.files import LocalFileStorage
+from luim.voice_engine.preprocessing import AudioBuffer
+from luim.voice_engine.quality import AutocorrelationSpeakerEncoder, QualityThresholds, VoiceQualityChecker
+from luim.voice_engine.quality_gate import QualityReport, synthesize_with_quality
 
 SR = 16_000
 

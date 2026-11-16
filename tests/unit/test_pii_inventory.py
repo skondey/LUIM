@@ -2,7 +2,7 @@
 
 The inventory must cover every Glossary category, every column declared with
 ``info={"pii": ...}``, every storage location and egress client registered in
-``ddi_ai.security``, and point at retention keys that exist in the config schema.
+``luim.security``, and point at retention keys that exist in the config schema.
 """
 
 from __future__ import annotations
@@ -13,11 +13,11 @@ from typing import Any
 import pytest
 import yaml
 
-from ddi_ai.config.schema import RetentionSection
-from ddi_ai.db.base import Base
-from ddi_ai.db.tables import USER_ROLES  # importing tables registers them on Base.metadata
-from ddi_ai.security.egress import PII_CATEGORIES, clients_by_id, recipients_by_category
-from ddi_ai.security.locations import locations_by_category
+from luim.config.schema import RetentionSection
+from luim.db.base import Base
+from luim.db.tables import USER_ROLES  # importing tables registers them on Base.metadata
+from luim.security.egress import PII_CATEGORIES, clients_by_id, recipients_by_category
+from luim.security.locations import locations_by_category
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 INVENTORY_PATH = REPO_ROOT / "docs" / "privacy" / "pii_inventory.yaml"

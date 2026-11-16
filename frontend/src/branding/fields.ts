@@ -1,5 +1,5 @@
 /**
- * Branding_Field registry (Req 21.1). Port of `ddi_ai/branding/fields.py`.
+ * Branding_Field registry (Req 21.1). Port of `luim/branding/fields.py`.
  *
  * Names, kinds, levels and limits must match the Python registry. Both sides check the same
  * Default_Branding file and the same submissions, so a difference here would show up as a

@@ -10,16 +10,16 @@ from datetime import timedelta
 
 import pytest
 
-from ddi_ai.agents.scriptwriter import LessonScriptDocument, ScriptSection
-from ddi_ai.agents.voice_producer import VoiceProducer, chunk_text, narration_keys, split_sentences
-from ddi_ai.config.loader import load_config
-from ddi_ai.models.run import GenerationRun
-from ddi_ai.models.voice import VoiceProfile
-from ddi_ai.orchestrator.agent import PhaseContext
-from ddi_ai.orchestrator.phases import VoiceHandler, VoicePhaseError
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.voice_engine.errors import ConsentRequiredError
-from ddi_ai.voice_engine.providers.fake import FakeVoiceProvider
+from luim.agents.scriptwriter import LessonScriptDocument, ScriptSection
+from luim.agents.voice_producer import VoiceProducer, chunk_text, narration_keys, split_sentences
+from luim.config.loader import load_config
+from luim.models.run import GenerationRun
+from luim.models.voice import VoiceProfile
+from luim.orchestrator.agent import PhaseContext
+from luim.orchestrator.phases import VoiceHandler, VoicePhaseError
+from luim.storage.files import LocalFileStorage
+from luim.voice_engine.errors import ConsentRequiredError
+from luim.voice_engine.providers.fake import FakeVoiceProvider
 from tests.unit.voice_helpers import make_consent
 
 SLUG = "docker"
@@ -180,9 +180,9 @@ def _scripted(storage: LocalFileStorage) -> dict:
 
 
 def test_handler_narrates_with_stock_voice_without_profile(tmp_path):
-    from ddi_ai.agents.qa_critic import check_voice_fidelity
-    from ddi_ai.publisher.packager import narrator_block
-    from ddi_ai.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID
+    from luim.agents.qa_critic import check_voice_fidelity
+    from luim.publisher.packager import narrator_block
+    from luim.voice_engine.providers.fake import FAKE_STOCK_VOICE_ID
 
     storage = LocalFileStorage(tmp_path)
     provider = FakeVoiceProvider()
@@ -221,7 +221,7 @@ def test_profile_with_failed_consent_stops_the_run_not_replaced_by_stock(tmp_pat
     """Bugfix 2.21 (was: skipped with a warning, then silent videos): an unusable named voice fails EXECUTE."""
     import asyncio
 
-    from ddi_ai.models.base import utc_now
+    from luim.models.base import utc_now
 
     storage = LocalFileStorage(tmp_path)
     provider = FakeVoiceProvider()
@@ -250,7 +250,7 @@ def test_profile_with_failed_consent_stops_the_run_not_replaced_by_stock(tmp_pat
 
 
 def test_fingerprint_changes_with_stock_voice_id(tmp_path):
-    from ddi_ai.voice_engine.providers.base import StockVoice
+    from luim.voice_engine.providers.base import StockVoice
 
     producer = VoiceProducer(FakeVoiceProvider(), LocalFileStorage(tmp_path))
     doc = make_document()
@@ -261,7 +261,7 @@ def test_fingerprint_changes_with_stock_voice_id(tmp_path):
 
 
 async def test_cloned_voice_id_is_refused_as_stock_voice(tmp_path):
-    from ddi_ai.voice_engine.providers.base import StockVoice
+    from luim.voice_engine.providers.base import StockVoice
 
     provider = FakeVoiceProvider()
     cloned = await provider.clone_voice([b"RIFF....WAVEfmt sample"], "Jane", make_consent())
@@ -272,7 +272,7 @@ async def test_cloned_voice_id_is_refused_as_stock_voice(tmp_path):
 
 
 def test_missing_elevenlabs_key_skips_stock_narration_with_clear_message():
-    from ddi_ai.orchestrator.phases import config_stock_voice_provider_factory
+    from luim.orchestrator.phases import config_stock_voice_provider_factory
 
     execute = {"placeholder": False, "course_slug": SLUG, "scripts": {"s01e01": {"json": "x"}}}
     voice = {"engine_provider": "elevenlabs", "stock_voice": {"voice_id": "premade123"}}
@@ -351,12 +351,12 @@ def test_warning_run_log_entries_reach_python_logging(caplog):
     import logging
 
     run = GenerationRun(program_name="Docker", phase="execute")
-    with caplog.at_level(logging.INFO, logger="ddi_ai.orchestrator"):
+    with caplog.at_level(logging.INFO, logger="luim.orchestrator"):
         run.log("stage videos skipped: ffmpeg unavailable", level="WARNING")
         run.log("narration s01e01 failed: boom", level="ERROR")
         run.log("routine progress")
         run.log("already logged by the caller", level="WARNING", echo=False)
-    echoed = [(r.levelno, r.getMessage()) for r in caplog.records if r.name == "ddi_ai.orchestrator"]
+    echoed = [(r.levelno, r.getMessage()) for r in caplog.records if r.name == "luim.orchestrator"]
     assert echoed == [
         (logging.WARNING, "[execute] stage videos skipped: ffmpeg unavailable"),
         (logging.ERROR, "[execute] narration s01e01 failed: boom"),

@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.video_pipeline import slides
-from ddi_ai.video_pipeline.slides import find_fonts
+from luim.video_pipeline import slides
+from luim.video_pipeline.slides import find_fonts
 
 
 def test_variable_google_fonts_are_found_by_glob(tmp_path: Path) -> None:

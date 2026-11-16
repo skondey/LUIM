@@ -18,8 +18,8 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from pydantic import SecretStr
 
-from ddi_ai.config.schema import DEV_DEFAULT_DB_PASSWORD, SECRET_KEY_PLACEHOLDER_PREFIX
-from ddi_ai.security.secrets_check import (
+from luim.config.schema import DEV_DEFAULT_DB_PASSWORD, SECRET_KEY_PLACEHOLDER_PREFIX
+from luim.security.secrets_check import (
     DATABASE_PASSWORD_SETTING,
     check_production_secrets,
     format_problems,
@@ -109,9 +109,9 @@ def _build_config(billing: str, llm: str, voice: str, assignment: dict) -> Simpl
     )
     db_value = assignment[DB][1]
     url = (
-        "postgresql://ddi_ai@db:5432/ddi_ai"
+        "postgresql://luim@db:5432/luim"
         if db_value is None
-        else f"postgresql://ddi_ai:{quote(db_value, safe='')}@db:5432/ddi_ai"
+        else f"postgresql://luim:{quote(db_value, safe='')}@db:5432/luim"
     )
     return SimpleNamespace(
         profile="prod",

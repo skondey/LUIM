@@ -1,0 +1,41 @@
+"""Interactive widget specifications for the frontend (task 22.2; Req 5.10)."""
+
+from luim.interactive.widget_specs import (
+    Accessibility,
+    CaseBriefWidget,
+    CodeEditorWidget,
+    DocumentEditorWidget,
+    DragDropWidget,
+    FillInBlankWidget,
+    LessonWidgets,
+    ProblemWidget,
+    ScenarioChatWidget,
+    TerminalEmulatorWidget,
+    Widget,
+    WidgetDesigner,
+    export_schema,
+    load_widgets,
+    plan_widget_types,
+    save_widgets,
+    widgets_json_schema,
+)
+
+__all__ = [
+    "Accessibility",
+    "CaseBriefWidget",
+    "CodeEditorWidget",
+    "DocumentEditorWidget",
+    "DragDropWidget",
+    "FillInBlankWidget",
+    "LessonWidgets",
+    "ProblemWidget",
+    "ScenarioChatWidget",
+    "TerminalEmulatorWidget",
+    "Widget",
+    "WidgetDesigner",
+    "export_schema",
+    "load_widgets",
+    "plan_widget_types",
+    "save_widgets",
+    "widgets_json_schema",
+]

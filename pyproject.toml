@@ -5,34 +5,34 @@ build-backend = "setuptools.build_meta"
 # The lock files (requirements*.txt, generated with hashes) are the single source of dependency pins.
 # This package declares no dependencies and installs without them. CI and the Dockerfile install from the locks.
 [project]
-name = "ddi-ai"
+name = "luim"
 version = "0.1.0"
-description = "DDI-Ai: autonomous course creator that turns a program name into a narrated video course series"
+description = "Luim: autonomous course creator that turns a program name into a narrated video course series"
 readme = "README.md"
 requires-python = ">=3.11"
 
 [project.scripts]
 # Task 27: `luim make "Docker"`. `ddi` is the deprecated alias of `luim` (Req 34.3, 34.4).
-luim = "ddi_ai.cli.main:main"
-ddi = "ddi_ai.cli.legacy_alias:main"
+luim = "luim.cli.main:main"
+ddi = "luim.cli.legacy_alias:main"
 
 [tool.setuptools.packages.find]
-include = ["ddi_ai*"]
+include = ["luim*"]
 
 [tool.setuptools.package-data]
 # Lesson script templates (task 9.1) are read from the package directory at runtime.
-"ddi_ai.templates.lesson_scripts" = ["*.md", "sections/*.md"]
+"luim.templates.lesson_scripts" = ["*.md", "sections/*.md"]
 # Auth_Service email templates (paid-access task 7.13).
-"ddi_ai.templates" = ["email/*.txt"]
+"luim.templates" = ["email/*.txt"]
 # Global pronunciation dictionary (task 13.2).
-"ddi_ai.voice_engine" = ["data/*.json"]
+"luim.voice_engine" = ["data/*.json"]
 # Sandbox starter files and validator scripts (task 16.2), copied into containers at runtime.
-"ddi_ai.sandbox" = ["templates/**/*", "validators/*"]
-# Widget JSON Schema for the frontend (task 22.2; `python -m ddi_ai.interactive.widget_specs --export-schema`).
-"ddi_ai.interactive" = ["schema/*.json"]
+"luim.sandbox" = ["templates/**/*", "validators/*"]
+# Widget JSON Schema for the frontend (task 22.2; `python -m luim.interactive.widget_specs --export-schema`).
+"luim.interactive" = ["schema/*.json"]
 
 [tool.bandit]
-# Task 33.4: bandit -c pyproject.toml -r ddi_ai
+# Task 33.4: bandit -c pyproject.toml -r luim
 exclude_dirs = ["tests", ".venv", "node_modules", "migrations"]
 # B101 (assert) is used for internal invariants only, never for auth/validation decisions.
 skips = ["B101"]
@@ -51,11 +51,11 @@ markers = [
 
 [tool.coverage.run]
 # Task 32.1: pytest --cov --cov-report=term-missing
-source = ["ddi_ai"]
+source = ["luim"]
 branch = true
 omit = [
-    "ddi_ai/prompts/*",
-    "ddi_ai/templates/*",
+    "luim/prompts/*",
+    "luim/templates/*",
     "*/__pycache__/*",
 ]
 

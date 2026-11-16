@@ -13,10 +13,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from ddi_ai.access.gate import AccountState, Gate, InMemoryRevocationCache, SessionState, TokenInvalid
-from ddi_ai.accounts.device import GeoLocator, describe_device, device_family
-from ddi_ai.accounts.jwt_keys import JwtKeyring
-from ddi_ai.accounts.sessions import (
+from luim.access.gate import AccountState, Gate, InMemoryRevocationCache, SessionState, TokenInvalid
+from luim.accounts.device import GeoLocator, describe_device, device_family
+from luim.accounts.jwt_keys import JwtKeyring
+from luim.accounts.sessions import (
     SIGNIN_REQUIRED,
     CacheRevocationPublisher,
     InMemorySessionStore,
@@ -24,7 +24,7 @@ from ddi_ai.accounts.sessions import (
     SessionAccessDenied,
     SessionManager,
 )
-from ddi_ai.accounts.tokens import hash_token
+from luim.accounts.tokens import hash_token
 
 SECRET = "unit-test-jwt-secret-" + "k" * 32
 T0 = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)

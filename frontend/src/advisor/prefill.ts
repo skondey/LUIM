@@ -15,7 +15,7 @@ export interface AdvisorStatedOptions {
   labs?: boolean;
 }
 
-/** A Course_Brief as the browser holds it. Mirrors `CourseBrief` in `ddi_ai/advisor/brief.py`. */
+/** A Course_Brief as the browser holds it. Mirrors `CourseBrief` in `luim/advisor/brief.py`. */
 export interface AdvisorBrief {
   learning_topic: string;
   learning_reason: string | null;

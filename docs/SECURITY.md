@@ -21,10 +21,10 @@ Docker lessons run a privileged `docker:dind` sidecar, which can take over the D
 
 ```bash
 pip install bandit==1.8.0 pip-audit==2.7.3        # unverified pins; dev tools only
-bandit -c pyproject.toml -r ddi_ai                # config in [tool.bandit]
+bandit -c pyproject.toml -r luim                # config in [tool.bandit]
 pip-audit -r requirements-prod.txt
-docker build -t ddi-ai:scan .
-trivy image --severity HIGH,CRITICAL --ignore-unfixed ddi-ai:scan
+docker build -t luim:scan .
+trivy image --severity HIGH,CRITICAL --ignore-unfixed luim:scan
 trivy fs --scanners secret,misconfig .            # leaked secrets, Dockerfile/compose issues
 cd frontend && npm audit --omit=dev
 ```

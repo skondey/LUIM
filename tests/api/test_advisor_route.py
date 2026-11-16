@@ -16,15 +16,15 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.requests import HTTPConnection
 
-from ddi_ai.access.gate import AccessDenied, Gate, access_denied_handler, bearer_token
-from ddi_ai.access.model import ANONYMOUS, Subject
-from ddi_ai.access.registry import check_route_policies
-from ddi_ai.api.routers import ROUTERS
-from ddi_ai.api.routers import assistant as assistant_routes
-from ddi_ai.advisor.brief import CourseBrief
-from ddi_ai.advisor.service import AdvisorTurn
-from ddi_ai.assistant.service import RateLimits
-from ddi_ai.security.errors import install_error_handlers
+from luim.access.gate import AccessDenied, Gate, access_denied_handler, bearer_token
+from luim.access.model import ANONYMOUS, Subject
+from luim.access.registry import check_route_policies
+from luim.api.routers import ROUTERS
+from luim.api.routers import assistant as assistant_routes
+from luim.advisor.brief import CourseBrief
+from luim.advisor.service import AdvisorTurn
+from luim.assistant.service import RateLimits
+from luim.security.errors import install_error_handlers
 from tests.assistant.service_fakes import World, build_world
 
 MESSAGES = assistant_routes.MESSAGES_PATH

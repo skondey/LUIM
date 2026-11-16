@@ -1,6 +1,6 @@
 """Property 26: Label grounding (task 17.17).
 
-Exercises :mod:`ddi_ai.visuals.labels`.
+Exercises :mod:`luim.visuals.labels`.
 
 Checked guarantees (Req 31.10, 31.11):
 
@@ -32,7 +32,7 @@ from fractions import Fraction
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.visuals.labels import (
+from luim.visuals.labels import (
     LabelMismatch,
     LabelSite,
     check_labels,

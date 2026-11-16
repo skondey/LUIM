@@ -15,13 +15,13 @@ import pytest
 import yaml
 from PIL import Image, ImageChops
 
-from ddi_ai.agents.scriptwriter import LessonScriptDocument
-from ddi_ai.agents.video_producer import VideoProducer, video_keys
-from ddi_ai.brand.kit import REPO_ROOT, load_brand_kit
-from ddi_ai.config.schema import VideoAnimation, VideoSection
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.video_pipeline import slides as sl
-from ddi_ai.video_pipeline.animation import (
+from luim.agents.scriptwriter import LessonScriptDocument
+from luim.agents.video_producer import VideoProducer, video_keys
+from luim.brand.kit import REPO_ROOT, load_brand_kit
+from luim.config.schema import VideoAnimation, VideoSection
+from luim.storage.files import LocalFileStorage
+from luim.video_pipeline import slides as sl
+from luim.video_pipeline.animation import (
     CHILDREN_STYLE,
     SlideAnimation,
     build_plan,
@@ -29,7 +29,7 @@ from ddi_ai.video_pipeline.animation import (
     load_logo_gif,
     logo_needs_plate,
 )
-from ddi_ai.video_pipeline.ffmpeg import FFmpegRunner
+from luim.video_pipeline.ffmpeg import FFmpegRunner
 from tests.video.animation_fixtures import GIF_COLOURS, GIF_DURATION_MS, kit_style, make_gif, png_sha256, static_slides
 
 SLUG, LESSON = "docker", "s01e01"
@@ -383,7 +383,7 @@ def test_animated_and_static_renders_do_not_share_stored_outputs(tmp_path: Path)
 
 
 def test_unknown_animation_style_is_refused(tmp_path: Path) -> None:
-    from ddi_ai.agents.video_producer import VideoProducerError
+    from luim.agents.video_producer import VideoProducerError
 
     storage = _lesson_storage(tmp_path / "store", _script_for())
     producer = VideoProducer(storage, VideoSection(), kit=load_brand_kit(), dry_run=True)

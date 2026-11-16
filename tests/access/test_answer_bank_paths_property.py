@@ -32,7 +32,7 @@ pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API 
 from hypothesis import given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
-from ddi_ai.api.routers.courses import _canonical_asset, is_restricted_asset  # noqa: E402
+from luim.api.routers.courses import _canonical_asset, is_restricted_asset  # noqa: E402
 from tests.api.test_course_files_answer_keys import (  # noqa: E402
     ANSWER_KEYS,
     ANSWER_MARKER,

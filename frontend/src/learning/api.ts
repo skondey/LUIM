@@ -2,7 +2,7 @@
  * Typed client for the learning routes (design Part D and E): `/api/learning/*`,
  * `/api/search/courses` and `/api/me/notifications`.
  *
- * Types follow `ddi_ai/api/routers/learning.py`, `search.py` and `me.py` and the services they
+ * Types follow `luim/api/routers/learning.py`, `search.py` and `me.py` and the services they
  * call. Reads time out after 5 s and writes after 10 s (`api/timeout.ts`). A timeout rejects with
  * `ApiError` code `request_timeout`. Other failures reject with the `ApiError` from `api/client.ts`.
  */

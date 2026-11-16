@@ -2,7 +2,7 @@
 
 The registries feed the PII inventory checker (task 25.3), so these tests pin
 their shape: only Glossary categories, unique ids, no empty fields, and every
-outbound client module in ``ddi_ai/`` registered.
+outbound client module in ``luim/`` registered.
 """
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.security import egress, locations
-from ddi_ai.security.egress import (
+from luim.security import egress, locations
+from luim.security.egress import (
     EGRESS_CLIENTS,
     IP_ADDRESSES,
     PII_CATEGORIES,
@@ -22,7 +22,7 @@ from ddi_ai.security.egress import (
     clients_by_id,
     recipients_by_category,
 )
-from ddi_ai.security.locations import (
+from luim.security.locations import (
     LOCATION_KINDS,
     STORAGE_LOCATIONS,
     locations_by_category,
@@ -76,7 +76,7 @@ def test_egress_client_uses_known_categories_and_has_no_empty_fields(client: egr
     assert client.categories <= GLOSSARY_CATEGORIES, client.categories - GLOSSARY_CATEGORIES
     for field in ("id", "recipient", "destination", "purpose"):
         assert getattr(client, field).strip(), f"{client.id}: empty {field}"
-    assert client.modules and all(m.startswith("ddi_ai.") for m in client.modules)
+    assert client.modules and all(m.startswith("luim.") for m in client.modules)
 
 
 @pytest.mark.parametrize("location", STORAGE_LOCATIONS, ids=lambda loc: loc.id)
@@ -128,7 +128,7 @@ def test_backups_and_exports_hold_every_category() -> None:
 
 def test_every_outbound_client_module_is_registered() -> None:
     registered = {m for c in EGRESS_CLIENTS for m in c.modules}
-    package = REPO_ROOT / "ddi_ai"
+    package = REPO_ROOT / "luim"
     unregistered = []
     for path in sorted(package.rglob("*.py")):
         if "__pycache__" in path.parts:

@@ -5,7 +5,7 @@ Demoable_Beats have real recorded demos, that one beat keeps mapping to a diagra
 Visual and gets exactly one ``DemoFallback`` record naming the failure. Nothing is fabricated:
 every demo Visual references a recorded, usable segment (parent Req 30.6).
 
-Observed on the unfixed code (read, not run): ``_resolve`` (``ddi_ai/visuals/planner.py``)
+Observed on the unfixed code (read, not run): ``_resolve`` (``luim/visuals/planner.py``)
 matches each demoable beat with ``match_demo``. A usable segment gives a ``demo`` Visual with
 ``(segment_id, start, start + duration)``. Otherwise the beat is a diagram and a
 ``DemoFallback(beat_id, command, failure)`` is recorded with ``timeout``,
@@ -21,10 +21,10 @@ from __future__ import annotations
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.visuals.beats import Beat
-from ddi_ai.visuals.planner import BeatDraft, RecordedDemo, _resolve
-from ddi_ai.visuals.spec.model import VISUAL_TYPES
-from ddi_ai.visuals.timeline import DEMO_TYPE
+from luim.visuals.beats import Beat
+from luim.visuals.planner import BeatDraft, RecordedDemo, _resolve
+from luim.visuals.spec.model import VISUAL_TYPES
+from luim.visuals.timeline import DEMO_TYPE
 
 COMMANDS = ("docker ps", "ls -la", "git status", "kubectl get pods")
 WORDS = ("Docker", "lists", "every", "running", "container", "for", "you", "now")

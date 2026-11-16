@@ -34,8 +34,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.brand.kit import AA_GRAPHICS, AA_TEXT, contrast_ratio, load_brand_kit
-from ddi_ai.visuals.layout import (
+from luim.brand.kit import AA_GRAPHICS, AA_TEXT, contrast_ratio, load_brand_kit
+from luim.visuals.layout import (
     Layout,
     LayoutError,
     LayoutSettings,
@@ -44,8 +44,8 @@ from ddi_ai.visuals.layout import (
     layout,
     plan_colours,
 )
-from ddi_ai.visuals.palette import LEGEND_MIN_CATEGORIES, BrandKitError, LessonPalette, kit_colours, lesson_palette
-from ddi_ai.visuals.spec.model import ARROWS, VISUAL_TYPES, Category, CodeBlock, Connection, DiagramModel, Element
+from luim.visuals.palette import LEGEND_MIN_CATEGORIES, BrandKitError, LessonPalette, kit_colours, lesson_palette
+from luim.visuals.spec.model import ARROWS, VISUAL_TYPES, Category, CodeBlock, Connection, DiagramModel, Element
 
 KIT = load_brand_kit()
 KIT_COLOURS = kit_colours(KIT)

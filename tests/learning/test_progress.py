@@ -1,4 +1,4 @@
-"""Task 5.2: example tests for ``ddi_ai.learning.progress`` (design Part E).
+"""Task 5.2: example tests for ``luim.learning.progress`` (design Part E).
 
 Property 21 (streak and weekly count over generated inputs) is task 5.3's
 ``tests/learning/test_progress_property.py``. These tests pin the documented examples and edges:
@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from ddi_ai.learning.progress import (
+from luim.learning.progress import (
     DEFAULT_WEEKLY_GOAL,
     course_progress,
     learning_days,

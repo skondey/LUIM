@@ -25,12 +25,12 @@ from typing import Any
 import pytest
 from sqlalchemy import text
 
-from ddi_ai.branding.assets import BrandAssetRecord
-from ddi_ai.branding.store import BrandingVersionConflict, SqlBrandingStore
-from ddi_ai.branding.validate import ASSET_REF_KEY
-from ddi_ai.privacy.deletion import SqlAccountData
-from ddi_ai.security.audit import AuditEntry, AuditLog
-from ddi_ai.storage.files import LocalFileStorage
+from luim.branding.assets import BrandAssetRecord
+from luim.branding.store import BrandingVersionConflict, SqlBrandingStore
+from luim.branding.validate import ASSET_REF_KEY
+from luim.privacy.deletion import SqlAccountData
+from luim.security.audit import AuditEntry, AuditLog
+from luim.storage.files import LocalFileStorage
 from tests.integration.luim_sql import export_files, json_file, make_envelope, new_user, run, store_sessionmaker
 from tests.integration.sql_auth import delete_users
 

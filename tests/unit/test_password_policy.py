@@ -13,15 +13,15 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from ddi_ai.accounts import password_policy
-from ddi_ai.accounts.breach import (
+from luim.accounts import password_policy
+from luim.accounts.breach import (
     BREACH_CHECK_SKIPPED,
     BREACHED_MESSAGE,
     BreachChecker,
     BreachStatus,
     sha1_prefix_suffix,
 )
-from ddi_ai.config.schema import AuthSection, BreachCheckSection
+from luim.config.schema import AuthSection, BreachCheckSection
 
 PASSWORD = "correct horse battery staple"
 FULL_HASH = hashlib.sha1(PASSWORD.encode()).hexdigest().upper()
@@ -149,7 +149,7 @@ async def test_disabled_sends_no_request():
 async def test_server_error_fails_open_and_records_skip(caplog):
     reasons: list[str] = []
     checker = BreachChecker(transport=range_server("oops", status=503), on_skipped=reasons.append)
-    with caplog.at_level(logging.WARNING, logger="ddi_ai.accounts.breach"):
+    with caplog.at_level(logging.WARNING, logger="luim.accounts.breach"):
         result = await checker.check(PASSWORD)
     assert result.skipped and result.skip_reason == "http_503"
     assert not result.breached
@@ -182,7 +182,7 @@ async def test_slow_response_times_out_and_fails_open(caplog):
     checker = BreachChecker(timeout_s=0.05, transport=httpx.MockTransport(handler), on_skipped=reasons.append)
     loop = asyncio.get_running_loop()
     started = loop.time()
-    with caplog.at_level(logging.WARNING, logger="ddi_ai.accounts.breach"):
+    with caplog.at_level(logging.WARNING, logger="luim.accounts.breach"):
         result = await checker.check(PASSWORD)
     assert loop.time() - started < 1.0
     assert result.skipped and result.skip_reason == "timeout"

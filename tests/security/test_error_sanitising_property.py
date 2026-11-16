@@ -25,7 +25,7 @@ from fastapi.testclient import TestClient
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.security.errors import (
+from luim.security.errors import (
     DEFAULT_CODES,
     DEFAULT_MESSAGES,
     ApiError,

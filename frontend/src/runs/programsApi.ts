@@ -1,5 +1,5 @@
 /**
- * Program_Builder calls (ddi_ai/api/routers/programs.py).
+ * Program_Builder calls (luim/api/routers/programs.py).
  *
  * - `POST /api/programs/estimate` prices a request; nothing is reserved (Req 11.1).
  * - `POST /api/programs` starts it with `confirm_estimate_id` (Req 11.2, 11.3).

@@ -38,7 +38,7 @@ from hypothesis import HealthCheck, settings
 from hypothesis import strategies as st
 from hypothesis.stateful import Bundle, RuleBasedStateMachine, invariant, multiple, rule
 
-from ddi_ai.billing.ledger import (
+from luim.billing.ledger import (
     InMemoryCreditLedger,
     InsufficientCredits,
     LedgerChange,

@@ -17,9 +17,9 @@ from __future__ import annotations
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.voice_engine.providers.base import SynthesisOptions
-from ddi_ai.voice_engine.providers.elevenlabs import ElevenLabsProvider
+from luim.config.loader import load_config
+from luim.voice_engine.providers.base import SynthesisOptions
+from luim.voice_engine.providers.elevenlabs import ElevenLabsProvider
 from tests.unit.test_elevenlabs_provider import KEY  # reuse the provider test key
 
 TEXT = "Welcome to the lesson."

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from ddi_ai.demo.setup import (
+from luim.demo.setup import (
     DemoSetupDraft,
     SetupRejected,
     apply_substitutions,
@@ -154,7 +154,7 @@ def test_pinned_images():
 
 
 def test_builtin_curl_shim_only_for_curl_on_busybox_images():
-    from ddi_ai.demo.setup import (
+    from luim.demo.setup import (
         CURL_SHIM,
         CURL_SHIM_PATH,
         CURL_SHIM_SETUP,

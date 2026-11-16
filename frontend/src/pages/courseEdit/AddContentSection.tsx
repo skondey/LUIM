@@ -35,7 +35,7 @@ export type AddLessonErrors = Partial<Record<'section' | 'sectionTitle' | 'lesso
 
 const emptyRow = (): LessonRow => ({ title: '', type: 'theory', summary: '' });
 
-/** Client-side checks that mirror the server's rules (ddi_ai/api/course_edits.py::add_lessons). */
+/** Client-side checks that mirror the server's rules (luim/api/course_edits.py::add_lessons). */
 export function validateAddLessons(v: AddLessonValues, seasons: Season[]): AddLessonErrors {
   const errors: AddLessonErrors = {};
   const rows: Record<number, string> = {};

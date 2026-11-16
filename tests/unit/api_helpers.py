@@ -6,7 +6,7 @@ orchestrator inline (no LLM, no network).
 
 Authentication goes through the real Access_Gate (paid-access task 7.17):
 
-* :func:`env_gate` - a :class:`~ddi_ai.access.gate.Gate` that accepts the
+* :func:`env_gate` - a :class:`~luim.access.gate.Gate` that accepts the
   env's access tokens (:meth:`ApiEnv.token`) and reads role and active flag
   from the env's user store. Accounts count as verified and MFA-enrolled.
 * :func:`act_as` - make every request of an app act as one user
@@ -23,10 +23,10 @@ from uuid import UUID
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from ddi_ai.access.gate import AccessClaims, AccountState, Gate, SessionState, TokenInvalid, get_gate
-from ddi_ai.access.model import Subject
-from ddi_ai.api.auth import AuthError, AuthUser, InMemoryUserStore, PasswordHasher, Role, TokenService
-from ddi_ai.api.deps import (
+from luim.access.gate import AccessClaims, AccountState, Gate, SessionState, TokenInvalid, get_gate
+from luim.access.model import Subject
+from luim.api.auth import AuthError, AuthUser, InMemoryUserStore, PasswordHasher, Role, TokenService
+from luim.api.deps import (
     VoiceRepos,
     get_repos,
     get_run_launcher,
@@ -34,15 +34,15 @@ from ddi_ai.api.deps import (
     get_storage,
     get_user_store,
 )
-from ddi_ai.api.launcher import RunRequest
-from ddi_ai.api.main import create_app
-from ddi_ai.api.routers.auth import get_password_hasher
-from ddi_ai.config.loader import load_config
-from ddi_ai.config.schema import AppConfig
-from ddi_ai.orchestrator.agent import OrchestratorAgent
-from ddi_ai.orchestrator.state_manager import InMemoryStateManager
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore
+from luim.api.launcher import RunRequest
+from luim.api.main import create_app
+from luim.api.routers.auth import get_password_hasher
+from luim.config.loader import load_config
+from luim.config.schema import AppConfig
+from luim.orchestrator.agent import OrchestratorAgent
+from luim.orchestrator.state_manager import InMemoryStateManager
+from luim.storage.files import LocalFileStorage
+from luim.storage.voice_stores import FileConsentStore, InMemoryVoiceProfileStore
 
 SECRET = "test-jwt-secret-0123456789-abcdefghijklmnop"
 PASSWORD = "correct horse battery"

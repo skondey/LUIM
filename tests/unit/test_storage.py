@@ -4,8 +4,8 @@ import io
 
 import pytest
 
-from ddi_ai.config.settings import Settings
-from ddi_ai.storage.files import LocalFileStorage, StorageError, get_storage
+from luim.config.settings import Settings
+from luim.storage.files import LocalFileStorage, StorageError, get_storage
 
 
 @pytest.fixture

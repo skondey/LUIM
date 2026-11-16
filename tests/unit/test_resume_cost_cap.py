@@ -9,9 +9,9 @@ from decimal import Decimal
 
 import pytest
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.orchestrator.agent import OrchestratorAgent, OrchestratorError, main
-from ddi_ai.orchestrator.state_manager import InMemoryStateManager
+from luim.config.loader import load_config
+from luim.orchestrator.agent import OrchestratorAgent, OrchestratorError, main
+from luim.orchestrator.state_manager import InMemoryStateManager
 
 
 def test_resume_with_cost_cap_replaces_and_persists_it():

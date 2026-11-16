@@ -1,8 +1,8 @@
 """Session revocation reaches a second API worker process within 1 s (Req 18.5; task 27.1).
 
-Worker A is this test process: a :class:`~ddi_ai.accounts.sessions.SessionManager`
+Worker A is this test process: a :class:`~luim.accounts.sessions.SessionManager`
 over the SQL Session store and the Redis revocation publisher, signing with a
-``JWT_SECRET`` keyring, i.e. the objects :func:`ddi_ai.api.wiring.startup` builds.
+``JWT_SECRET`` keyring, i.e. the objects :func:`luim.api.wiring.startup` builds.
 Worker B is a separate process (``_revocation_worker.py`` under uvicorn) running
 the real app factory against the same throwaway Postgres database and Redis.
 A Session created on A is accepted by B; after A signs it out (or raises a
@@ -34,12 +34,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from ddi_ai.access.gate import sid_revoked_key, user_epoch_key
-from ddi_ai.accounts.jwt_keys import JwtKeyring
-from ddi_ai.accounts.sessions import RedisRevocationPublisher, SessionManager, SqlSessionStore
-from ddi_ai.config.settings import get_settings
-from ddi_ai.db.session import CONNECT_ARGS, to_sqlalchemy_url
-from ddi_ai.utils.urls import mask_url
+from luim.access.gate import sid_revoked_key, user_epoch_key
+from luim.accounts.jwt_keys import JwtKeyring
+from luim.accounts.sessions import RedisRevocationPublisher, SessionManager, SqlSessionStore
+from luim.config.settings import get_settings
+from luim.db.session import CONNECT_ARGS, to_sqlalchemy_url
+from luim.utils.urls import mask_url
 
 pytestmark = pytest.mark.integration
 

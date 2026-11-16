@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.agents.curriculum_architect import (
+from luim.agents.curriculum_architect import (
     REVIEW_WARNING,
     ArchitectDraft,
     ArchitectError,
@@ -23,19 +23,19 @@ from ddi_ai.agents.curriculum_architect import (
     deterministic_season_titles,
     hours_note,
 )
-from ddi_ai.agents.gap_research import GapResearcher, make_research_more
-from ddi_ai.agents.research_models import Concept, TopicMap
-from ddi_ai.agents.researcher import Researcher
-from ddi_ai.research.types import PageContent
-from ddi_ai.config.loader import load_config
-from ddi_ai.curriculum.engine import (
+from luim.agents.gap_research import GapResearcher, make_research_more
+from luim.agents.research_models import Concept, TopicMap
+from luim.agents.researcher import Researcher
+from luim.research.types import PageContent
+from luim.config.loader import load_config
+from luim.curriculum.engine import (
     PHYSICAL_SAFE_MODALITIES,
     CurriculumConstraints,
     CurriculumEngine,
     CurriculumPlan,
 )
-from ddi_ai.llm import LLMClient
-from ddi_ai.models.course import Course
+from luim.llm import LLMClient
+from luim.models.course import Course
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "topic_map_docker.json"
 KEYS_ENV = {"ANTHROPIC_API_KEY": "sk-ant-test-0123456789abcdef", "OPENAI_API_KEY": "sk-openai-test-0123456789abcdef"}

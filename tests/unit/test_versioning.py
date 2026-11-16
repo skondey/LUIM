@@ -9,9 +9,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from ddi_ai.models.course import Capstone, Course, LearningOutcome, Lesson, Project, Quiz, Season
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.versioning.versions import (
+from luim.models.course import Capstone, Course, LearningOutcome, Lesson, Project, Quiz, Season
+from luim.storage.files import LocalFileStorage
+from luim.versioning.versions import (
     SourceMonitor,
     changelog_key,
     course_content_hash,

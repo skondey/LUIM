@@ -69,7 +69,7 @@ export type RunAction =
 /** Keep the in-memory log bounded so long runs do not grow without limit. */
 export const MAX_LOGS = 1000;
 
-/** Mirrors ddi_ai.models.run RunStatus / TERMINAL_STATUSES. */
+/** Mirrors luim.models.run RunStatus / TERMINAL_STATUSES. */
 export type RunStatus = 'queued' | 'running' | 'paused' | 'completed' | 'failed' | 'cancelled';
 export const TERMINAL_STATUSES: ReadonlySet<string> = new Set<string>([
   'completed',

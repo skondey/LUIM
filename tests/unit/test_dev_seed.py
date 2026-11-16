@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.config.loader import load_config
-from ddi_ai.learning.dev_seed import DevSeedRefused, course_files, sync_dev_catalogue
+from luim.config.loader import load_config
+from luim.learning.dev_seed import DevSeedRefused, course_files, sync_dev_catalogue
 
 
 def _write_course(root: Path, slug: str) -> None:

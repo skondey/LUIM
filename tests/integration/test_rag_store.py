@@ -12,8 +12,8 @@ from contextlib import asynccontextmanager
 import pytest
 from sqlalchemy import text
 
-from ddi_ai.rag.chunker import HashingEmbedder, SourceDocument, TextChunker, WordTokenCounter
-from ddi_ai.rag.store import PgVectorRAGStore, RRFReranker
+from luim.rag.chunker import HashingEmbedder, SourceDocument, TextChunker, WordTokenCounter
+from luim.rag.store import PgVectorRAGStore, RRFReranker
 
 pytestmark = pytest.mark.integration
 

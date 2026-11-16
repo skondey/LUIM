@@ -2,7 +2,7 @@
 
 For any multi-user population held in a real in-memory Credit_Ledger,
 Entitlement store and owned-courses store, and any caller,
-:func:`ddi_ai.assistant.context.build_context`:
+:func:`luim.assistant.context.build_context`:
 
 - for a caller with a valid Session, returns exactly the caller's own account
   summary, and the account sources are asked about the caller only;
@@ -27,13 +27,13 @@ from dataclasses import dataclass, field
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.access.model import ADMIN, ANONYMOUS, AUTHOR, LEARNER, Scope, Subject
-from ddi_ai.assistant.context import AccountSummary, AssistantContext, EntitlementSummary, build_context
-from ddi_ai.assistant.kb import KBEntry, KnowledgeBase, index_knowledge_base
-from ddi_ai.billing.entitlements import InMemoryEntitlementStore
-from ddi_ai.billing.ledger import InMemoryCreditLedger
-from ddi_ai.rag.chunker import HashingEmbedder, TextChunker, WordTokenCounter
-from ddi_ai.rag.store import InMemoryRAGStore
+from luim.access.model import ADMIN, ANONYMOUS, AUTHOR, LEARNER, Scope, Subject
+from luim.assistant.context import AccountSummary, AssistantContext, EntitlementSummary, build_context
+from luim.assistant.kb import KBEntry, KnowledgeBase, index_knowledge_base
+from luim.billing.entitlements import InMemoryEntitlementStore
+from luim.billing.ledger import InMemoryCreditLedger
+from luim.rag.chunker import HashingEmbedder, TextChunker, WordTokenCounter
+from luim.rag.store import InMemoryRAGStore
 
 # Same Knowledge_Base content as tests/unit/test_assistant_context.py, built without files.
 KB = KnowledgeBase(

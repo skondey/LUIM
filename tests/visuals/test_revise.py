@@ -14,17 +14,17 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.billing.caps import CapLimits, CapService, InMemoryCostUsageStore
-from ddi_ai.billing.ledger import InMemoryCreditLedger
-from ddi_ai.billing.metering import BillingMeter, InMemoryRunBillingStore
-from ddi_ai.cache.render_cache import RenderCache
-from ddi_ai.llm.usage import UsageTracker
-from ddi_ai.publisher.packager import QUALITY_FAILED, lesson_status_key, read_lesson_status
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.visuals.beats import Beat
-from ddi_ai.visuals.gate import BeatFailure, VisualGateResult
-from ddi_ai.visuals.planner import PlanBeat, PlanVisual, VisualPlan
-from ddi_ai.visuals.revise import (
+from luim.billing.caps import CapLimits, CapService, InMemoryCostUsageStore
+from luim.billing.ledger import InMemoryCreditLedger
+from luim.billing.metering import BillingMeter, InMemoryRunBillingStore
+from luim.cache.render_cache import RenderCache
+from luim.llm.usage import UsageTracker
+from luim.publisher.packager import QUALITY_FAILED, lesson_status_key, read_lesson_status
+from luim.storage.files import LocalFileStorage
+from luim.visuals.beats import Beat
+from luim.visuals.gate import BeatFailure, VisualGateResult
+from luim.visuals.planner import PlanBeat, PlanVisual, VisualPlan
+from luim.visuals.revise import (
     ATTEMPTS_EXHAUSTED,
     PASSED,
     CostGate,
@@ -271,8 +271,8 @@ async def test_caps_are_checked_for_runs_without_a_reservation():
 
 
 async def test_revision_makes_no_voice_synthesis_call(monkeypatch, tmp_path):
-    from ddi_ai.voice_engine import quality_gate
-    from ddi_ai.voice_engine.providers.base import VoiceProvider
+    from luim.voice_engine import quality_gate
+    from luim.voice_engine.providers.base import VoiceProvider
 
     calls: list[str] = []
 
@@ -356,10 +356,10 @@ FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "topic_map_docker.j
 
 def test_courses_route_shows_quality_failed_lesson_as_unavailable(tmp_path):
     pytest.importorskip("jwt", reason="PyJWT (requirements.txt) is required for API auth")
-    from ddi_ai.access.model import Entitlement, Scope
-    from ddi_ai.agents.research_models import TopicMap
-    from ddi_ai.curriculum.engine import CurriculumEngine
-    from ddi_ai.publisher.packager import mark_lesson_quality_failed
+    from luim.access.model import Entitlement, Scope
+    from luim.agents.research_models import TopicMap
+    from luim.curriculum.engine import CurriculumEngine
+    from luim.publisher.packager import mark_lesson_quality_failed
     from tests.unit.api_helpers import build_env
 
     env = build_env(tmp_path)

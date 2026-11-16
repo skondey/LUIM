@@ -24,7 +24,7 @@ import {
 } from './adminApi';
 
 /**
- * Admin_Console users page (Req 13.1, 13.3, 13.5, 13.7; ddi_ai/api/routers/admin.py).
+ * Admin_Console users page (Req 13.1, 13.3, 13.5, 13.7; luim/api/routers/admin.py).
  *
  * Search is an exact address match and shows the address masked; the full address
  * appears only after "Reveal email", which the server audits first. Every change

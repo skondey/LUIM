@@ -26,8 +26,8 @@ from typing import Any
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.billing.plans import from_minor, load_plans
-from ddi_ai.billing.stripe_client import FakeStripe, checkout_params
+from luim.billing.plans import from_minor, load_plans
+from luim.billing.stripe_client import FakeStripe, checkout_params
 
 PLAN_TYPES = ("course", "subscription", "credit_pack")
 

@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.branding import fields as f
-from ddi_ai.branding.fields import FieldKind
-from ddi_ai.branding.text import text_problem
+from luim.branding import fields as f
+from luim.branding.fields import FieldKind
+from luim.branding.text import text_problem
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_FILE = REPO / "config" / "branding" / "default.json"

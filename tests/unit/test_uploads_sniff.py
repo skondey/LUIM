@@ -16,8 +16,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from ddi_ai.security import uploads
-from ddi_ai.security.uploads import (
+from luim.security import uploads
+from luim.security.uploads import (
     MB,
     SNIFF_BYTES,
     UploadRejected,

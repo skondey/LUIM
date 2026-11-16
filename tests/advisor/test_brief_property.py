@@ -14,7 +14,7 @@ from __future__ import annotations
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.advisor.brief import (
+from luim.advisor.brief import (
     AUDIENCE_MAX,
     GOAL_ITEM_MAX,
     GOAL_MAX,
@@ -27,7 +27,7 @@ from ddi_ai.advisor.brief import (
     StatedOptions,
     next_slot,
 )
-from ddi_ai.branding.text import normalise
+from luim.branding.text import normalise
 
 _SLUG = st.from_regex(r"[a-z0-9]{1,12}(?:-[a-z0-9]{1,12}){0,3}", fullmatch=True)
 

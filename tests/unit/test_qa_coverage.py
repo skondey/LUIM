@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.agents.research_models import TopicMap
-from ddi_ai.curriculum.engine import CurriculumEngine
-from ddi_ai.models.course import Course
-from ddi_ai.qa.coverage import assessed_outcome_ids, check_coverage, sandbox_lessons
-from ddi_ai.qa.findings import Finding, GateResult
-from ddi_ai.storage.files import LocalFileStorage
+from luim.agents.research_models import TopicMap
+from luim.curriculum.engine import CurriculumEngine
+from luim.models.course import Course
+from luim.qa.coverage import assessed_outcome_ids, check_coverage, sandbox_lessons
+from luim.qa.findings import Finding, GateResult
+from luim.storage.files import LocalFileStorage
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "topic_map_docker.json"
 

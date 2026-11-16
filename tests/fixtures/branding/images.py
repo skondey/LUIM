@@ -15,7 +15,7 @@ Each strategy returns an :class:`ImageCase` that says what the bytes are, so a t
 the expected outcome without asking the code under test. WebP cases are left out when Pillow is
 built without WebP (:data:`HAS_WEBP`).
 
-The upload checks (``ddi_ai.branding.assets``) never see a file name or a declared type, so these
+The upload checks (``luim.branding.assets``) never see a file name or a declared type, so these
 generators produce bytes only; tests pair them with any name or type they like.
 """
 

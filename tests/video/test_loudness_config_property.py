@@ -25,10 +25,10 @@ import yaml
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ddi_ai.config.loader import DEFAULT_CONFIG_DIR, deep_merge
-from ddi_ai.config.schema import AppConfig
-from ddi_ai.video_pipeline.ffmpeg import EncodeSettings, final_command
-from ddi_ai.voice_engine.preprocessing import PreprocessConfig
+from luim.config.loader import DEFAULT_CONFIG_DIR, deep_merge
+from luim.config.schema import AppConfig
+from luim.video_pipeline.ffmpeg import EncodeSettings, final_command
+from luim.voice_engine.preprocessing import PreprocessConfig
 
 LOUDNESS_MIN = -70.0
 LOUDNESS_MAX = 0.0

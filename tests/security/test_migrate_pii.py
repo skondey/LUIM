@@ -14,8 +14,8 @@ from typing import Any
 
 import pytest
 
-from ddi_ai.security.crypto import Envelope, aad, blind_index
-from ddi_ai.security.migrate_pii import (
+from luim.security.crypto import Envelope, aad, blind_index
+from luim.security.migrate_pii import (
     COL_DISPLAY_NAME,
     COL_EMAIL,
     COL_EMBEDDING,
@@ -28,8 +28,8 @@ from ddi_ai.security.migrate_pii import (
     format_report,
     migrate_pii,
 )
-from ddi_ai.storage.files import LocalFileStorage
-from ddi_ai.voice_engine.encryption import VoiceCipher, VoiceVault
+from luim.storage.files import LocalFileStorage
+from luim.voice_engine.encryption import VoiceCipher, VoiceVault
 
 KEK = "k" * 40
 INDEX_KEY = "i" * 40

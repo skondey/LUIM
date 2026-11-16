@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from ddi_ai.accounts.service import InMemoryAccountStore
-from ddi_ai.config.schema import LegalDocument, RetentionSection
-from ddi_ai.privacy.legal import (
+from luim.accounts.service import InMemoryAccountStore
+from luim.config.schema import LegalDocument, RetentionSection
+from luim.privacy.legal import (
     ACTION_COOKIE_CONSENT,
     ACTION_LEGAL_ACCEPTED,
     InMemoryLegalAcceptanceStore,
@@ -25,8 +25,8 @@ from ddi_ai.privacy.legal import (
     LegalVersionNotCurrent,
     privacy_categories,
 )
-from ddi_ai.security.audit import ANONYMOUS_ACTOR, InMemoryAuditStore
-from ddi_ai.security.egress import PII_CATEGORIES
+from luim.security.audit import ANONYMOUS_ACTOR, InMemoryAuditStore
+from luim.security.egress import PII_CATEGORIES
 
 T0 = datetime(2026, 3, 2, 9, 0, tzinfo=UTC)
 IP = "203.0.113.7"

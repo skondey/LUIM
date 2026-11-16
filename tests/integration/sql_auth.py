@@ -16,15 +16,15 @@ from sqlalchemy import delete, text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from ddi_ai.accounts.jwt_keys import JwtKeyring
-from ddi_ai.accounts.lockout import InMemoryLockout
-from ddi_ai.accounts.mfa import Argon2Hasher, InMemoryMfaChallengeStore, InMemoryMfaStore, MfaService
-from ddi_ai.accounts.service import AuthService, InMemoryMailQueue, LegalVersions
-from ddi_ai.accounts.sessions import InMemorySessionStore, SessionManager
-from ddi_ai.accounts.tokens import AuthTokens, InMemoryAuthTokenStore
-from ddi_ai.db.session import CONNECT_ARGS, to_sqlalchemy_url
-from ddi_ai.security.audit import InMemoryAuditStore
-from ddi_ai.security.crypto import Envelope
+from luim.accounts.jwt_keys import JwtKeyring
+from luim.accounts.lockout import InMemoryLockout
+from luim.accounts.mfa import Argon2Hasher, InMemoryMfaChallengeStore, InMemoryMfaStore, MfaService
+from luim.accounts.service import AuthService, InMemoryMailQueue, LegalVersions
+from luim.accounts.sessions import InMemorySessionStore, SessionManager
+from luim.accounts.tokens import AuthTokens, InMemoryAuthTokenStore
+from luim.db.session import CONNECT_ARGS, to_sqlalchemy_url
+from luim.security.audit import InMemoryAuditStore
+from luim.security.crypto import Envelope
 
 KEK = "k" * 32
 INDEX_KEY = "i" * 32
@@ -90,7 +90,7 @@ def build_auth_service(
 
 async def delete_users(sessionmaker: async_sessionmaker, user_ids: Iterable[uuid.UUID]) -> None:
     """Remove test users; ON DELETE CASCADE clears their ledger rows under ``ddi.ledger_erase``."""
-    from ddi_ai.db.tables import LEDGER_ERASE_SETTING, User
+    from luim.db.tables import LEDGER_ERASE_SETTING, User
 
     ids = list(user_ids)
     if not ids:

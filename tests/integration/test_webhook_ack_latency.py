@@ -1,8 +1,8 @@
 """Webhook acknowledgement latency and processing after acknowledgement (task 27.2; Req 28.4, 28.10).
 
 A validly signed ``checkout.session.completed`` event (header from
-:func:`~ddi_ai.billing.webhooks.signature_header`) is posted to the real app
-(:func:`ddi_ai.api.main.create_app` wrapped in :func:`~ddi_ai.api.main.secure_asgi`,
+:func:`~luim.billing.webhooks.signature_header`) is posted to the real app
+(:func:`luim.api.main.create_app` wrapped in :func:`~luim.api.main.secure_asgi`,
 test profile) whose ``app.state.webhook_service`` is a :class:`WebhookService` over
 :class:`SqlWebhookStore` on the throwaway migrated database.
 
@@ -38,9 +38,9 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import select, text
 
-from ddi_ai.api.main import create_app, secure_asgi
-from ddi_ai.api.routers.billing import WEBHOOK_PATH
-from ddi_ai.billing.webhooks import (
+from luim.api.main import create_app, secure_asgi
+from luim.api.routers.billing import WEBHOOK_PATH
+from luim.billing.webhooks import (
     ACTION_EVENT_FAILED,
     ACTION_UNMATCHED,
     MAX_RETRIES,
@@ -53,9 +53,9 @@ from ddi_ai.billing.webhooks import (
     WebhookService,
     signature_header,
 )
-from ddi_ai.config.loader import load_config
-from ddi_ai.db.tables import BillingReviewItem, WebhookEvent
-from ddi_ai.security.crypto import Envelope
+from luim.config.loader import load_config
+from luim.db.tables import BillingReviewItem, WebhookEvent
+from luim.security.crypto import Envelope
 from tests.integration.sql_auth import INDEX_KEY, KEK, make_engine, make_sessionmaker
 
 pytestmark = pytest.mark.integration
