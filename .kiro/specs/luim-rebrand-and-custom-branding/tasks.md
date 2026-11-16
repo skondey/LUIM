@@ -314,7 +314,7 @@ All test sub-tasks are required. Each property test implements one design Correc
     - In `config/profiles/dev.yaml`, set `no-reply@luim.localhost` and `support@luim.localhost`.
     - Use the Org-resolved names in the account, privacy and consent emails (`workers/auth_mail.py`, privacy mails), and as JSON-quoted context data in the Assistant prompt (`assistant/service.py`) and fixed replies (`assistant/guard.py`).
     - _Requirements: 1.4, 1.7, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 18.3, 18.4_
-  - [-] 10.6 Remove the remaining legacy literals and fix the discovery scripts
+  - [ ] 10.6 Remove the remaining legacy literals and fix the discovery scripts
     - Sweep the files in design Part H "Clean-up sweep": frontend strings and alt text, the `api/client.ts` comment, the `MfaEnrolPage.test.tsx` fixture, `privacy/deletion.py`, `privacy/export.py`, `cli/main.py`, `orchestrator/agent.py`, `demo/executor.py`, module docstrings and comments, `Caddyfile` and Dockerfile comments, and the `.github/workflows/ci.yml` header.
     - Make `discovery/discover_brand.py` and `discover_brand.js` take the URL only from `argv[1]`, validate it as absolute http(s), and print usage and exit 2 before importing Playwright.
     - Delete the text files `discovery/brand.json` and `discovery/programs.json`. Add `design/**` and `!design/luim/assets/**` to `.dockerignore`.
@@ -323,7 +323,7 @@ All test sub-tasks are required. Each property test implements one design Correc
     - In `README.md`, put the Logo `<p align="center"><img src="design/luim/assets/logo.png" alt="Luim, LEARN • EXPLORE • MASTER" width="420"></p>` first. Rewrite the prose of `README.md`, `frontend/README.md`, `DEPLOYMENT_GUIDE.md`, `discovery/README.md` and `assets/backgrounds/README.md` with "Luim", the `luim` package, the `luim` command and `LUIM_` names. In `DEPLOYMENT_GUIDE.md`, add the backup, restore and data-loss text of Req 32.5 and the note on rebuilding both images after replacing Default files.
     - In `.github/workflows/ci.yml`, add these `checks` steps: `check_brand_literals.py`, `check-tailwind-legacy.mjs`, `python -m ddi_ai.branding.check_images`, `python -m ddi_ai.branding.build_kit --check`, `gen_contrast_vectors.py --check`. Add the frontend `check-built-origins.mjs` and `cdn-cgi` grep steps after `vite build`, and the new `migrations` job (Postgres 16, `alembic upgrade head`, integration tests).
     - _Requirements: 1.6, 1.10, 2.1, 3.7, 3.10, 31.6, 32.5, 33.1, 33.2_
-  - [x] 10.8 Write rebrand tests in `tests/rebrand/`
+  - [-] 10.8 Write rebrand tests in `tests/rebrand/`
     - **Property 39: Voice clone descriptions**. **Validates: Requirements 5.1, 5.2, 5.3, 5.5, 5.6**
     - **Property 40: MFA issuer and legacy verification**. **Validates: Requirements 4.1, 4.2**
     - **Property 41: app.name validation and derived User-Agents**. **Validates: Requirements 1.4, 4.4, 4.8, 4.9**
@@ -398,7 +398,7 @@ All test sub-tasks are required. Each property test implements one design Correc
     - Create `tests/rename/test_legacy_compat.py`. It verifies the manifest hashes first, then checks the session refresh, CSRF, JWT issuer `ddi-ai`, decryption, the Celery message on an in-memory worker, checkpoint list/load/resume, the LLM cache hit and that `env.ddi` resolves to `env_resolved.json`. A missing fixture fails with the generator command in the message.
     - Add `legacy_fixture` entries to the allowlist.
     - _Requirements: 1.5, 34.12, 34.13, 34.14, 34.19_
-  - [x] 12.9 Write tooling tests in `scripts/tests/` and `tests/rename/`
+  - [-] 12.9 Write tooling tests in `scripts/tests/` and `tests/rename/`
     - **Property 53: Package_Rename_Check detection**. **Validates: Requirements 34.15, 34.20**
     - **Property 54: Rename script is safe and idempotent** (temporary trees in `tmp_path`, git and plain, a snapshot of files outside the root). **Validates: Requirements 34.1, 34.15**
     - Add the Req 34.20 fixture cases, and example tests that parse the compose files with PyYAML (images, containers, networks, interpolation strings, volume keys and bind sources equal to the pre-rename list) and check that the upgrade section contains every Req 34.11 item.

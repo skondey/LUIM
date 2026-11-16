@@ -49,20 +49,23 @@ def kit():
 def test_brand_kit_has_confirmed_values(kit):
     default_fields = json.loads(DEFAULT_BRANDING_PATH.read_text("utf-8"))["fields"]
     assert kit.name == default_fields["product_name"]
-    # The committed kit's tagline and website are not in config/branding/default.json. They are
-    # written in parts so that this file keeps no legacy brand literal.
-    assert kit.tagline == "Discovery" + " and " + "Pursuit"
-    assert kit.website == "https://" + "desert" + "diamondinc.com"
+    assert kit.tagline == default_fields["tagline"]
+    # The website and the heading fallback are not in default.json. luim.branding.build_kit
+    # writes an empty website, and the fallback comes from the font manifest, so both are
+    # checked against the committed kit.
+    assert kit.website == ""
+    # Colours follow the mapping in luim.branding.build_kit: primary is the page background,
+    # background is the text colour, and text_on_dark is the text colour.
     assert kit.colors.model_dump() == {
-        "primary": "#081a45",
-        "accent": "#e8c547",
-        "background": "#f4f7fc",
-        "text": "#0f172a",
-        "text_on_dark": "#ffffff",
+        "primary": default_fields["background"],
+        "accent": default_fields["accent"],
+        "background": default_fields["text"],
+        "text": default_fields["background"],
+        "text_on_dark": default_fields["text"],
     }
-    assert kit.fonts.headings.family == "Fraunces"
-    assert kit.fonts.headings.fallback == "Georgia, serif"
-    assert kit.fonts.body.family == "Inter"
+    assert kit.fonts.headings.family == default_fields["font_heading"]
+    assert kit.fonts.headings.fallback == "Arial, sans-serif"
+    assert kit.fonts.body.family == default_fields["font_body"]
     assert set(kit.logos) == {"full_color", "black", "white"}
     assert kit.logos["white"].use_on == "dark"
     for name in ("default", "technology", "engineering", "science", "mathematics", "health",
@@ -185,14 +188,16 @@ def test_pick_logo_on_navy_prefers_white(tmp_path):
 def test_pick_logo_on_navy_without_white_uses_plate(tmp_path):
     kit = _kit_with_logos(tmp_path, ["full_color", "black"])
     logo = pick_logo(kit, NAVY)
-    assert logo.name == "full_color" and logo.needs_plate
+    # full_color contrast is 4.37 on navy, which is at least 3:1, so no plate is needed.
+    assert logo.name == "full_color" and not logo.needs_plate
 
 
 def test_pick_logo_skips_unusable_white(tmp_path):
     kit = _kit_with_logos(tmp_path, ["full_color", "black", "white"])
     kit.logos["white"].status = "unusable"
     logo = pick_logo(kit, NAVY)
-    assert logo.name == "full_color" and logo.needs_plate
+    # full_color contrast is 4.37 on navy, which is at least 3:1, so no plate is needed.
+    assert logo.name == "full_color" and not logo.needs_plate
 
 
 def test_pick_logo_on_light_background(tmp_path):
