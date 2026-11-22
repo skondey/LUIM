@@ -160,30 +160,9 @@ def test_heuristic_matches_whole_name_parts_only(
     assert cpi.heuristic_match("_".join([*prefix, "x" + word, *suffix])) is None
 
 
-# Real gaps in the repository today (by offender prefix). Fix the code or the
-# inventory, then drop the entry here.
-KNOWN_REAL_GAPS = {
-    # Heuristic-matching columns without info={"pii": ...}.
-    "column voice_profiles.name",
-    "column voice_profiles.provider_voice_id",
-    "column voice_profiles.consent",
-    "column users.password_hash",
-    "column users.mfa_secret_ct",
-    "column auth_sessions.approx_location",
-    "column refresh_tokens.token_hash",
-    "column auth_tokens.token_hash",
-    # retention_key: null (no configured Retention_Policy).
-    "category payment_provider_ids",
-    "category voice_embeddings",
-    "category support_messages",
-}
-
-
-def test_real_repo_reports_known_gaps(capsys: pytest.CaptureFixture[str]) -> None:
-    assert cpi.main(["--root", str(REPO_ROOT)]) == 1
-    lines = [line[4:] for line in capsys.readouterr().out.splitlines() if line.startswith("  - ")]
-    assert {line.split(":", 1)[0] for line in lines} == KNOWN_REAL_GAPS, lines
-
+def test_real_repo_passes_the_inventory_check(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cpi.main(["--root", str(REPO_ROOT)]) == 0
+    assert "PII inventory check passed" in capsys.readouterr().out
 
 def test_missing_inventory_file_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert cpi.main(["--root", str(tmp_path)]) == 1

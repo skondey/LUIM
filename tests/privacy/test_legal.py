@@ -197,4 +197,5 @@ def test_privacy_categories_list_every_pii_category_with_purpose_and_retention()
     by_id = {c["id"]: c for c in view}
     assert by_id["assistant_conversations"]["retention_key"] == "retention.assistant_conversations"
     assert by_id["assistant_conversations"]["retention_hours"] == 720
-    assert by_id["support_messages"]["retention_key"] is None and by_id["support_messages"]["retention_hours"] is None
+    assert by_id["support_messages"]["retention_key"] == "retention.support_messages"
+    assert by_id["support_messages"]["retention_hours"] == 8760

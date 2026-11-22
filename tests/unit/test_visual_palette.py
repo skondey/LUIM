@@ -45,22 +45,20 @@ def kit_data():
 def test_default_theme_accents_order_contrast_and_dedup(kit):
     accents = brand_accents(kit, "default")
     bg = visual_background(kit, "default")
-    assert bg == "#081a45"
-    # Theme accent and accent_2 first; colors.accent duplicates the theme accent.
-    assert accents[:2] == ("#e8c547", "#cc9f5f")
-    # logo gold #cc9f5e is a near-duplicate of #cc9f5f; logo blue fails 3:1 on navy.
-    assert "#cc9f5e" not in accents
-    assert "#0423ba" not in accents
+    assert bg == "#070a10"  # Default_Branding background (Req 3.3)
+    # Theme accent and accent_2 first; colors.accent duplicates the theme accent and is dropped.
+    # Then the logo gold and logo blue, which both reach 3:1 on the dark background.
+    assert accents[:4] == ("#edcf8b", "#b88b44", "#fce17f", "#5787a9")
     assert len(set(accents)) == len(accents)
     assert all(contrast_ratio(a, bg) >= MIN_ACCENT_CONTRAST for a in accents)
     assert set(accents) <= kit_colours(kit)
 
 
 def test_light_theme_drops_low_contrast_accents(kit):
-    # Business uses the light background: gold accents fail 3:1, accent_2 and logo blue pass.
+    # Business uses the light background: the gold accent (#e8c547) fails 3:1; accent_2 and logo blue pass.
     accents = brand_accents(kit, "business")
     assert visual_background(kit, "business") == "#f4f7fc"
-    assert accents[:2] == ("#0369a1", "#0423ba")
+    assert accents[:2] == ("#0369a1", "#5787a9")
     assert "#e8c547" not in accents
 
 

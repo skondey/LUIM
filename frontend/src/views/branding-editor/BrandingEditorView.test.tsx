@@ -108,7 +108,7 @@ describe('BrandingEditorView', () => {
 
   it('keeps Save disabled until the edits are valid, and names a failing Contrast_Pair', async () => {
     await renderUser();
-    const save = screen.getByRole('button', { name: 'Save' });
+    const save = await screen.findByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
 
     const productName = screen.getByLabelText('Product name');

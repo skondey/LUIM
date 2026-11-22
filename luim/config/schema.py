@@ -1192,6 +1192,13 @@ class RetentionSection(StrictModel):
     raw_voice_uploads: Annotated[
         Literal["after_model_built"] | int, BeforeValidator(_raw_voice_retention)
     ] = RAW_VOICE_AFTER_MODEL
+    # Payment_Provider webhook payloads (customer and subscription ids), whole hours from receipt.
+    # Proposed default; the operator confirms it.
+    webhook_events: Annotated[int, _hours("webhook_events")] = 2160  # 90 days
+    # Support_Handoff messages, whole hours from the last update. Proposed default; the operator confirms it.
+    support_messages: Annotated[int, _hours("support_messages")] = 8760  # 1 year
+    # Voice embeddings last until the voice profile is revoked or the account is deleted (Req 21.2).
+    voice_embeddings: Literal["until_revoked"] = "until_revoked"
 
 
 # ----------------------------------------------------------------------- legal

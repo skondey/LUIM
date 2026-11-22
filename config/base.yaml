@@ -452,6 +452,9 @@ retention:                         # whole hours, 1..87600
   ratelimit_ip: 24
   audit_log: 8760                  # 1 year
   financial_records: null          # OPERATOR: legal retention period
+  webhook_events: 2160             # 90 days from receipt (proposed; OPERATOR confirms)
+  support_messages: 8760           # 1 year from the last update (proposed; OPERATOR confirms)
+  voice_embeddings: until_revoked  # until the voice profile is revoked or the account is deleted (Req 21.2)
   raw_voice_uploads: after_model_built   # parent Req 11.15 (or whole hours)
 
 legal:

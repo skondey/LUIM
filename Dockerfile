@@ -28,7 +28,7 @@ RUN pip install --no-deps .
 
 # ---------- docker CLI only (sandboxes talk to a Docker daemon; no daemon in this image) ----------
 # Pinned to a specific version, not the floating major tag (scripts/check_pins.py; Req 23.6).
-FROM docker:29.9.3-cli AS dockercli
+FROM docker:29.10.0-cli AS dockercli
 
 # ---------- runtime stage ----------
 FROM python:3.12-slim AS runtime

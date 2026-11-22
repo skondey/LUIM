@@ -122,18 +122,18 @@ class VoiceProfile(Base):
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     owner_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)  # auth comes later
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False, info=_pii(NAMES))
     language: Mapped[str] = mapped_column(String(16), nullable=False, server_default="en")
     style: Mapped[str | None] = mapped_column(String(64))
     provider: Mapped[str] = mapped_column(String(32), nullable=False)
-    provider_voice_id: Mapped[str | None] = mapped_column(String(255))
+    provider_voice_id: Mapped[str | None] = mapped_column(String(255), info=_pii(VOICE_EMBEDDINGS))
     status: Mapped[str] = mapped_column(
         String(32), nullable=False, server_default="pending_consent"
     )
     version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     quality_score: Mapped[float | None] = mapped_column(Float)
     # Consent snapshot: who / when / scope / expiry. A full consent audit table comes later.
-    consent: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    consent: Mapped[dict[str, Any] | None] = mapped_column(JSONB, info=_pii(CONSENT_RECORDS))
     # Plaintext speaker embedding. Still declared: the voice repository reads and
     # writes it until the Voice_Engine moves to ``embedding_ct`` (task 3.10).
     # Migration 0010 keeps the DB column unless every stored embedding already has
@@ -310,10 +310,10 @@ class User(Base):
         CHAR(64), unique=True, info=_pii(EMAIL_ADDRESSES)
     )
     display_name_ct: Mapped[bytes | None] = mapped_column(LargeBinary, info=_pii(NAMES))
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)  # argon2id PHC string
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False, info={"pii": None})  # argon2id PHC string; credential, reviewed as not PII
     role: Mapped[str | None] = mapped_column(String(16), nullable=True, server_default="student")
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    mfa_secret_ct: Mapped[bytes | None] = mapped_column(LargeBinary)  # TOTP secret, "mfa" DEK
+    mfa_secret_ct: Mapped[bytes | None] = mapped_column(LargeBinary, info={"pii": None})  # TOTP secret, "mfa" DEK; credential, reviewed as not PII
     mfa_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
@@ -362,7 +362,7 @@ class AuthSession(Base):
     revoke_reason: Mapped[str | None] = mapped_column(String(64))
     device: Mapped[str | None] = mapped_column(String(80))  # browser + OS family
     # Country and city from an offline lookup at sign-in (Req 18.7); never the IP.
-    approx_location: Mapped[str | None] = mapped_column(String(120))
+    approx_location: Mapped[str | None] = mapped_column(String(120), info=_pii(IP_ADDRESSES))
 
 
 class RefreshToken(Base):
@@ -374,7 +374,7 @@ class RefreshToken(Base):
     session_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("auth_sessions.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    token_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False, unique=True)
+    token_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False, unique=True, info={"pii": None})  # SHA-256 of a token; reviewed as not PII
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created_at()
@@ -389,7 +389,7 @@ class AuthToken(Base):
     id: Mapped[uuid.UUID] = _uuid_pk()
     user_id: Mapped[uuid.UUID] = _user_fk()
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
-    token_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False, unique=True)
+    token_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False, unique=True, info={"pii": None})  # SHA-256 of a token; reviewed as not PII
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

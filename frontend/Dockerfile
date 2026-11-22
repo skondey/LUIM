@@ -19,6 +19,10 @@ COPY assets/fonts /src/assets/fonts
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+# Patch Alpine packages (Trivy CRITICAL openssl and brotli fixes); the base image runs as uid 101.
+USER root
+RUN apk upgrade --no-cache
+USER 101
 COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/frontend/dist /usr/share/nginx/html
 EXPOSE 8080

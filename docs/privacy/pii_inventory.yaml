@@ -138,6 +138,7 @@ categories:
       Audit_Log and rate-limit state that Req 15.4 allows; confirm or remove.
     locations:
       - audit_log.source_ip
+      - auth_sessions.approx_location  # IP-derived country and city (Req 18.7; proposed category)
       - cost_usage.scope_id  # per_ip scope of the Assistant cost cap
       - log_api_access       # the Log_Redactor must mask IPs here (Req 15.7)
       - log_caddy_access
@@ -170,9 +171,9 @@ categories:
     legal_basis: contract
     operator_confirm: true
     operator_notes: >-
-      No retention.* key covers these ids. Confirm the period for purchases and
-      webhook_events rows while the account exists; pseudonym_financial copies
-      no provider id (retention.financial_records).
+      retention.webhook_events bounds webhook payloads (proposed 90 days). Purchases
+      and subscriptions last while the account exists; pseudonym_financial copies no
+      provider id (retention.financial_records). No purge job uses these keys yet.
     locations:
       - users.stripe_customer_ct
       - purchases.customer_ct
@@ -193,11 +194,11 @@ categories:
       student: own billing portal session only (Req 9.8)
       lecturer: own billing portal session only (Req 9.8)
       admin: billing review items and user billing state in the Admin_Console
-    retention_key: null
+    retention_key: retention.webhook_events
     retention: >-
+      Webhook payloads: retention.webhook_events from receipt (proposed 90 days).
       Until account deletion: the deletion steps cancel subscriptions and move
       purchases to pseudonym_financial without provider ids (Req 21.2, 21.3).
-      No configured period for webhook_events yet.
 
   voice_recordings:
     label: Voice recordings
@@ -240,11 +241,12 @@ categories:
     legal_basis: consent
     operator_confirm: true
     operator_notes: >-
-      Biometric data. Confirm the consent basis and the retention period; no
-      retention.* key exists for embeddings.
+      Biometric data. Confirm the consent basis. retention.voice_embeddings ties the
+      data to revocation or account deletion (no time limit). No purge job uses it yet.
     locations:
       - voice_profiles.embedding     # plaintext legacy column until migration 0010 drops it
       - voice_profiles.embedding_ct
+      - voice_profiles.provider_voice_id   # provider voice model id (proposed category)
       - store_xtts_latents
       - store_privacy_exports
       - backup_staging
@@ -259,7 +261,7 @@ categories:
     roles:
       lecturer: own voice profiles only
       admin: all functions (Req 12.1)
-    retention_key: null
+    retention_key: retention.voice_embeddings
     retention: Until the voice profile is revoked or the account is deleted (Req 21.2).
 
   consent_records:
@@ -333,7 +335,7 @@ categories:
     required_for: Support_Handoff contact form
     legal_basis: legitimate interests
     operator_confirm: true
-    operator_notes: Confirm the basis and a retention period; no retention.* key exists for support messages.
+    operator_notes: Confirm the basis and the retention period (proposed 1 year). No purge job uses retention.support_messages yet.
     locations:
       - support_requests.message_ct
       - store_privacy_exports
@@ -348,8 +350,8 @@ categories:
       student: own requests
       lecturer: own requests
       admin: all functions (Req 12.1)
-    retention_key: null
-    retention: Until the account is deleted (Req 21.2); anonymous requests have no configured period.
+    retention_key: retention.support_messages
+    retention: retention.support_messages from the last update (proposed 1 year); deleted with the account (Req 21.2).
 
   # --- luim-rebrand-and-custom-branding (migration 0012, Req 24.12, 15.9, 17.8) ---------
 
