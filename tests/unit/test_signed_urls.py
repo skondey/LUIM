@@ -162,7 +162,7 @@ def test_signer_from_config_uses_signing_key_and_ttl_minutes() -> None:
     assert first.ttl_seconds == 300
     signed = first.sign(VIDEO, "user-1", now=T0)
     assert second.verify(VIDEO, "user-1", signed.exp, signed.sig, now=T0 + 299).path == VIDEO
-    # Same key as MediaSigner built directly from DDI_SIGNING_KEY.
+    # Same key as MediaSigner built directly from LUIM_SIGNING_KEY.
     direct = MediaSigner(b"s" * 32, ttl_seconds=300)
     assert direct.sign(VIDEO, "user-1", now=T0) == signed
 

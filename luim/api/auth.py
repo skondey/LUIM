@@ -162,9 +162,9 @@ class SqlUserStore:
     """``users`` table (migrations 0003, 0005, 0011); one session and commit per call.
 
     The address is only stored encrypted: lookups use ``email_hmac``
-    (:func:`~luim.security.crypto.blind_index`, ``DDI_INDEX_KEY`` unless
+    (:func:`~luim.security.crypto.blind_index`, ``LUIM_INDEX_KEY`` unless
     ``index_key`` is given) and ``email`` is decrypted from ``email_ct`` (``email``
-    DEK, AAD ``users.email_ct.<id>``). Without ``envelope`` the ``DDI_DATA_KEK``
+    DEK, AAD ``users.email_ct.<id>``). Without ``envelope`` the ``LUIM_DATA_KEK``
     envelope with the stored ``email`` DEK is loaded on first use.
     """
 

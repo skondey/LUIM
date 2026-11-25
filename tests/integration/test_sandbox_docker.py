@@ -4,7 +4,7 @@ Skipped when the ``docker`` package is missing or no Docker Engine answers
 (start Docker Desktop first). The first run pulls ``python:3.12-slim``.
 
 The Docker-in-Docker test starts a PRIVILEGED container, so it also needs
-``LUIM_TEST_DIND=1`` (the deprecated ``DDI_TEST_DIND=1`` still works).
+``LUIM_TEST_DIND=1`` (the deprecated ``LUIM_TEST_DIND=1`` still works).
 
     pytest tests/integration/test_sandbox_docker.py -m integration -v
 """

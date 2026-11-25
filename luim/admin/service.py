@@ -438,7 +438,7 @@ class AdminService:
     ``auth`` performs role changes and deactivations (an ``AuthService``).
     ``accounts`` is the same :class:`AccountStore` the ``AuthService`` uses;
     it reads the acting Admin, the target user and search matches.
-    ``index_key`` defaults to ``DDI_INDEX_KEY``. ``alerts`` receives the Admin
+    ``index_key`` defaults to ``LUIM_INDEX_KEY``. ``alerts`` receives the Admin
     alert when an audit entry cannot be written (Req 20.8).
     """
 

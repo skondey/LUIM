@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
 
-// Dev proxy target for /api. Override with DDI_API_PROXY_TARGET when port 8000 is unavailable
+// Dev proxy target for /api. Override with LUIM_API_PROXY_TARGET when port 8000 is unavailable
 // (e.g. a Windows reserved port range). Deliberately not VITE_-prefixed so it never reaches client code.
 const DEFAULT_API_PROXY_TARGET = 'http://127.0.0.1:8000';
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
@@ -53,7 +53,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    // Set DDI_ALLOWED_HOST only when using a temporary public tunnel.
+    // Set LUIM_ALLOWED_HOST only when using a temporary public tunnel.
     allowedHosts: process.env.DDI_ALLOWED_HOST ? [process.env.DDI_ALLOWED_HOST] : [],
     // Only expose the frontend itself, the brand folder and the brand kit file; never the repo root (.env lives there).
     fs: {

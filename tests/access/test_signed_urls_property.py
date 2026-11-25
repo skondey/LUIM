@@ -172,7 +172,7 @@ def test_tampered_signed_url_is_rejected(key, ttl, base, frac, path, uid, field,
 @settings(max_examples=100)
 @given(key=keys, other_key=keys, ttl=ttls, base=bases, frac=fractions, path=paths, uid=uids)
 def test_signed_url_from_another_key_is_rejected(key, other_key, ttl, base, frac, path, uid):
-    """A signature forged without ``DDI_SIGNING_KEY`` does not verify.
+    """A signature forged without ``LUIM_SIGNING_KEY`` does not verify.
 
     **Validates: Requirements 7.6, 7.7**
     """

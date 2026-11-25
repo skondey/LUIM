@@ -128,7 +128,7 @@
     - _Preservation: 3.7–3.10_
     - _Requirements: 1.7–1.11, 2.10–2.16, 3.7, 3.8, 3.9, 3.10_
 
-  - [~] 3.7 Verify bug condition exploration tests now pass
+  - [ ] 3.7 Verify bug condition exploration tests now pass
     - **Property 1: Expected Behavior** - Voice, demos, Assistant controls and course editing behave as specified
     - **IMPORTANT**: Re-run the SAME tests from task 1. Do NOT write new tests.
     - The tests from task 1 encode the expected behaviour. When they pass, the expected behaviour is satisfied.
@@ -136,7 +136,7 @@
     - **EXPECTED OUTCOME**: Tests PASS (confirms the bugs are fixed)
     - _Requirements: 2.1–2.34_
 
-  - [~] 3.8 Verify preservation tests still pass
+  - [ ] 3.8 Verify preservation tests still pass
     - **Property 2: Preservation** - Behaviour outside the bug conditions is unchanged
     - **IMPORTANT**: Re-run the SAME tests from task 2. Do NOT write new tests.
     - Run the preservation property tests from task 2
@@ -144,7 +144,7 @@
     - Confirm all tests still pass after the fix (no regressions)
     - _Requirements: 3.1–3.25_
 
-- [~] 4. Checkpoint - Ensure all tests pass
+- [ ] 4. Checkpoint - Ensure all tests pass
   - Run the full backend suite (`pytest`), the frontend unit suite (`npm test` in `frontend`) and the Playwright suite (`npm run test:e2e`); all must pass
   - Then the operator (not the task) runs, in order:
     - `ddi voice-apply --voice kondeysvoice@1 --course docker --course devops` (review the credit estimate and the stale hands-on script list before confirming)

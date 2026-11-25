@@ -5,7 +5,7 @@ Envelope encryption
 :class:`Envelope` holds one random 256-bit data key (DEK) per category
 (``email``, ``voice``, ``mfa`` ...). Each DEK is stored only in wrapped form
 (``encryption_keys.wrapped_dek``), encrypted under the key-encryption key (KEK)
-that comes from ``LUIM_DATA_KEK`` in the environment (``DDI_DATA_KEK`` is still read) and never from Postgres,
+that comes from ``LUIM_DATA_KEK`` in the environment (``LUIM_DATA_KEK`` is still read) and never from Postgres,
 storage or backups (Req 16.3).
 
 Both layers use AES-256-GCM with a fresh 96-bit random nonce per message:
@@ -177,7 +177,7 @@ class Envelope:
     def from_env(
         cls, wrapped_keys: Mapping[str, bytes] | None = None, *, kek_version: int = 1
     ) -> Envelope:
-        """Build from ``LUIM_DATA_KEK`` (or ``DDI_DATA_KEK``).
+        """Build from ``LUIM_DATA_KEK`` (or ``LUIM_DATA_KEK``).
 
         Raises :class:`KeyUnavailableError` if it is unset or too short.
         """
@@ -260,7 +260,7 @@ def normalise_email(email: str) -> str:
 def blind_index(email: str, key: bytes | str | object | None = None) -> str:
     """HMAC-SHA256(index key, normalised email) as 64 lowercase hex chars.
 
-    ``key`` defaults to ``LUIM_INDEX_KEY`` (or ``DDI_INDEX_KEY``) from the environment
+    ``key`` defaults to ``LUIM_INDEX_KEY`` (or ``LUIM_INDEX_KEY``) from the environment
     and is used as the HMAC key as-is (UTF-8 bytes); a missing or short key raises
     :class:`KeyUnavailableError`.
     """

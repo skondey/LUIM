@@ -102,11 +102,11 @@ class CourseBrief(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    learning_topic: str = ""
-    learning_reason: str | None = None
-    professional_goal: str | None = None
-    audience: str | None = None
-    goals: list[str] = Field(default_factory=list, max_length=GOALS_MAX)
+    learning_topic: str = Field(default="", max_length=TOPIC_MAX)
+    learning_reason: str | None = Field(default=None, max_length=REASON_MAX)
+    professional_goal: str | None = Field(default=None, max_length=GOAL_MAX)
+    audience: str | None = Field(default=None, max_length=AUDIENCE_MAX)
+    goals: list[Annotated[str, Field(max_length=GOAL_MAX)]] = Field(default_factory=list, max_length=GOALS_MAX)
     stated_options: StatedOptions = Field(default_factory=StatedOptions)
     offered_slugs: list[Slug] = Field(default_factory=list, max_length=OFFERED_SLUGS_MAX)
 

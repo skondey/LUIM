@@ -76,7 +76,7 @@ from dataclasses import dataclass, field
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Path, status
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -224,7 +224,7 @@ class VoiceChoice(BaseModel):
     mode: VoiceMode = "luim"
     profile_id: str | None = Field(default=None, max_length=64)
     provider: Literal["elevenlabs"] | None = None
-    provider_voice_id: str | None = Field(default=None, pattern=PROVIDER_VOICE_ID_PATTERN)
+    provider_voice_id: str | None = Field(default=None, pattern=PROVIDER_VOICE_ID_PATTERN, max_length=128)
 
     @model_validator(mode="after")
     def _fields_match_mode(self) -> VoiceChoice:
@@ -279,11 +279,11 @@ class GenerateRequest(BaseModel):
 
     program: str = Field(min_length=1, max_length=200)
     level: Literal["beginner", "intermediate", "advanced"] = "beginner"
-    language: str = Field(default="en", pattern=r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")
+    language: str = Field(default="en", pattern=r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$", max_length=35)
     hours: float | None = Field(default=None, gt=0, le=500)
     mode: Literal["plan", "plan-only", "auto", "review"] = "review"
-    voice_profile_id: UUID | None = None
-    cost_cap: float | None = Field(default=None, gt=0)
+    voice_profile_id: Annotated[UUID, Field(json_schema_extra={"maxLength": 36})] | None = None
+    cost_cap: float | None = Field(default=None, gt=0, le=100000)
     # -- program options (all optional; read by the researcher/architect from run.params)
     audience: str | None = Field(default=None, max_length=200)
     goals: list[GoalText] = Field(default_factory=list, max_length=MAX_GOALS)
@@ -569,7 +569,7 @@ def course_current_run(state_manager: StateManager, slug: str) -> GenerationRun 
 
 @router.get("/{slug}")
 async def get_course(
-    slug: str,
+    slug: Annotated[str, Path(max_length=255)],
     user: AuthUser = Depends(require_user(COURSE_CONTENT)),
     storage: FileStorage = Depends(get_storage),
     state_manager: StateManager = Depends(get_state_manager),
@@ -621,7 +621,7 @@ def lesson_availability(course: Course, failed: Mapping[str, Mapping[str, Any]])
 
 @router.get("/{slug}/status")
 async def course_status(
-    slug: str,
+    slug: Annotated[str, Path(max_length=255)],
     user: AuthUser = Depends(require_user(STUDIO)),
     storage: FileStorage = Depends(get_storage),
     state_manager: StateManager = Depends(get_state_manager),
@@ -750,7 +750,7 @@ def _get_editable(storage: FileStorage, slug: str) -> dict[str, Any] | None:
 
 @router.get("/{slug}/meta")
 async def get_course_meta(
-    slug: str,
+    slug: Annotated[str, Path(max_length=255)],
     user: AuthUser = Depends(require_user(STUDIO)),
     storage: FileStorage = Depends(get_storage),
 ) -> dict[str, Any]:
@@ -769,7 +769,7 @@ async def get_course_meta(
 
 @router.patch("/{slug}")
 async def update_course(
-    slug: str,
+    slug: Annotated[str, Path(max_length=255)],
     body: CourseUpdateRequest,
     request: Request,
     user: AuthUser = Depends(require_user(STUDIO)),
@@ -889,11 +889,11 @@ class VoiceChangeRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    voice_profile_id: UUID | None = None
+    voice_profile_id: Annotated[UUID, Field(json_schema_extra={"maxLength": 36})] | None = None
     voice_name: VoiceNameText | None = None
     voice_version: int | None = Field(default=None, ge=1, le=10000)
     confirm: bool = False
-    estimate_id: UUID | None = None
+    estimate_id: Annotated[UUID, Field(json_schema_extra={"maxLength": 36})] | None = None
     # C6: typing the phrase shown in the estimate rewrites talk-only hands-on scripts first.
     rewrite_talk_only_phrase: str | None = Field(default=None, max_length=600)
 
@@ -1003,7 +1003,7 @@ def _voice_estimate(
 
 @router.get("/{slug}/voice")
 async def get_course_voice(
-    slug: str,
+    slug: Annotated[str, Path(max_length=255)],
     user: AuthUser = Depends(require_user(STUDIO)),
     storage: FileStorage = Depends(get_storage),
     state_manager: StateManager = Depends(get_state_manager),
@@ -1034,7 +1034,7 @@ async def get_course_voice(
 
 @router.post("/{slug}/voice")
 async def change_course_voice(
-    slug: str,
+    slug: Annotated[str, Path(max_length=255)],
     body: VoiceChangeRequest,
     request: Request,
     response: Response,
@@ -1210,7 +1210,7 @@ def _first_error(exc: ValidationError) -> str:
 
 @router.post("/{slug}/lessons", status_code=status.HTTP_202_ACCEPTED)
 async def add_course_lessons(
-    slug: str,
+    slug: Annotated[str, Path(max_length=255)],
     body: AddLessonsRequest,
     request: Request,
     user: AuthUser = Depends(require_user(STUDIO)),
@@ -1267,8 +1267,8 @@ class LessonContentRequest(BaseModel):
 
 @router.post("/{slug}/lessons/{lesson_id}/content", status_code=status.HTTP_202_ACCEPTED)
 async def extend_course_lesson(
-    slug: str,
-    lesson_id: str,
+    slug: Annotated[str, Path(max_length=255)],
+    lesson_id: Annotated[str, Path(max_length=64)],
     body: LessonContentRequest,
     request: Request,
     user: AuthUser = Depends(require_user(STUDIO)),
@@ -1508,8 +1508,8 @@ def strip_answer_document(data: bytes, path: str) -> bytes:
 
 @router.get("/{slug}/files/{path:path}")
 async def get_course_file(
-    slug: str,
-    path: str,
+    slug: Annotated[str, Path(max_length=255)],
+    path: Annotated[str, Path(max_length=512)],
     user: AuthUser = Depends(require_user(COURSE_CONTENT)),
     config: AppConfig = Depends(get_config),
     storage: FileStorage = Depends(get_storage),

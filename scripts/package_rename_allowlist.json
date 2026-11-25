@@ -103,7 +103,6 @@
     {"path": "DEPLOYMENT_GUIDE.md", "text": "`python -m ddi_ai.<module>`", "kind": "legacy_alias", "reason": "previous-name column of the upgrade table"},
     {"path": "DEPLOYMENT_GUIDE.md", "text": "`celery -A ddi_ai.workers.celery_app ...`", "kind": "legacy_alias", "reason": "previous-name column of the upgrade table"},
     {"path": "DEPLOYMENT_GUIDE.md", "text": "`from ddi_ai.<module> import ...`", "kind": "legacy_alias", "reason": "previous-name column of the upgrade table"},
-    {"path": "DEPLOYMENT_GUIDE.md", "text": "Replace `ddi_ai` module paths", "kind": "legacy_alias", "reason": "upgrade step describes the old module paths"},
-    {"path": "LOCAL_SETUP.md", "text": "ddi-ai-autonomous-course-creator", "kind": "stable_legacy_name", "reason": "link to the spec folder, which keeps its name"}
+    {"path": "DEPLOYMENT_GUIDE.md", "text": "Replace `ddi_ai` module paths", "kind": "legacy_alias", "reason": "upgrade step describes the old module paths"}
   ]
 }

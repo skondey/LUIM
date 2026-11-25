@@ -8,7 +8,7 @@ endpoint under the same load.
 Each simulated user alternates, with equal weight, between:
 
 * ``gated``: ``GET /api/access/check?route=/courses`` with the Bearer token
-  from ``LUIM_PERF_TOKEN`` (the deprecated ``DDI_PERF_TOKEN`` also works); it
+  from ``LUIM_PERF_TOKEN`` (the deprecated ``LUIM_PERF_TOKEN`` also works); it
   exercises token verification, Subject load and the full ``decide`` path.
   Anything other than ``200`` with ``{"allow": true}`` is counted as a failure,
   so the token must belong to a user who may open
@@ -51,7 +51,7 @@ from luim.config.env_names import read
 
 logger = logging.getLogger(__name__)
 
-TOKEN_ENV = "LUIM_PERF_TOKEN"  # read through env_names.read, which also accepts DDI_PERF_TOKEN
+TOKEN_ENV = "LUIM_PERF_TOKEN"  # read through env_names.read, which also accepts LUIM_PERF_TOKEN
 GATED_NAME = "gated"
 BASELINE_NAME = "baseline"
 GATED_PATH = "/api/access/check?route=/courses"

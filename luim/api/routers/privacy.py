@@ -42,9 +42,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Path, Request, Response
 from fastapi.responses import JSONResponse
 
 from luim.access.gate import AccessClaims, require
@@ -202,7 +202,7 @@ async def list_exports(request: Request, subject: Subject = Depends(require(PRIV
 
 @router.get("/exports/{export_id}/download")
 async def download_export(
-    export_id: str, request: Request, subject: Subject = Depends(require(PRIVACY_SIGNED_IN))
+    export_id: Annotated[str, Path(max_length=64)], request: Request, subject: Subject = Depends(require(PRIVACY_SIGNED_IN))
 ) -> Response:
     """The archive, for its owner only, within 7 days of completion (Req 21.7)."""
     service = _state_service(request, EXPORT_SERVICE_STATE_ATTR, ExportService)

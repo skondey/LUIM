@@ -23,7 +23,7 @@ budget:
   per_run_ceiling_usd: 10.0
 
 # ---- Paid access platform: development stubs for the OPERATOR settings ----
-# Never copy these into prod. Production values go in your prod overlay or DDI__ env vars.
+# Never copy these into prod. Production values go in your prod overlay or LUIM__ env vars.
 # (app.public_base_url is set in the app section at the top.)
 email:                     # local mail catcher (e.g. Mailpit / MailHog: SMTP 1025, web UI 8025)
   smtp_host: 127.0.0.1

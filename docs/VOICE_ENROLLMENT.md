@@ -79,7 +79,7 @@ Setup for ElevenLabs:
 
 1. Put `ELEVENLABS_API_KEY` in `.env` (never in YAML). Without it narration is skipped with a message naming the variable.
 2. Pick a voice in the ElevenLabs app under Voices -> Default voices and copy its voice id.
-3. Set it in `config/base.yaml` (or a profile, or `DDI__VOICE__STOCK_VOICE__VOICE_ID=<id>`):
+3. Set it in `config/base.yaml` (or a profile, or `LUIM__VOICE__STOCK_VOICE__VOICE_ID=<id>`):
 
    ```yaml
    voice:

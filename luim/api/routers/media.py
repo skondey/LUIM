@@ -34,7 +34,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated, BinaryIO, Protocol
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
@@ -350,10 +350,10 @@ async def _stream(storage: FileStorage, key: str, request: Request, media_type: 
 @policy(FILE_POLICY)
 async def get_media_file(
     request: Request,
-    path: str,
-    u: str = "",
-    exp: str = "",
-    sig: str = "",
+    path: Annotated[str, Path(max_length=512)],
+    u: Annotated[str, Query(max_length=512)] = "",
+    exp: Annotated[str, Query(max_length=32)] = "",
+    sig: Annotated[str, Query(max_length=256)] = "",
     signer: MediaSigner = Depends(get_media_signer),
     storage: FileStorage = Depends(get_storage),
 ) -> Response:

@@ -226,7 +226,7 @@ async def load_envelope(
     """Envelope with the KEK and the stored wrapped data keys of ``categories``.
 
     ``kek`` (str or ``SecretStr``, e.g. ``config.secrets.ddi_data_kek``, which
-    includes ``.env``) wins; without it ``DDI_DATA_KEK`` is read from
+    includes ``.env``) wins; without it ``LUIM_DATA_KEK`` is read from
     ``os.environ`` (:meth:`Envelope.from_env`).
     """
     from sqlalchemy import select

@@ -1,7 +1,7 @@
 """End-to-end test gate (task 32.3).
 
 Every test under ``tests/e2e`` is marked ``e2e`` and skipped unless the
-environment variable ``LUIM_E2E=1`` (or the deprecated ``DDI_E2E=1``) is set. See
+environment variable ``LUIM_E2E=1`` (or the deprecated ``LUIM_E2E=1``) is set. See
 ``tests/e2e/README.md``.
 """
 

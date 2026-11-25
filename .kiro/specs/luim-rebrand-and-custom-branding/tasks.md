@@ -314,7 +314,7 @@ All test sub-tasks are required. Each property test implements one design Correc
     - In `config/profiles/dev.yaml`, set `no-reply@luim.localhost` and `support@luim.localhost`.
     - Use the Org-resolved names in the account, privacy and consent emails (`workers/auth_mail.py`, privacy mails), and as JSON-quoted context data in the Assistant prompt (`assistant/service.py`) and fixed replies (`assistant/guard.py`).
     - _Requirements: 1.4, 1.7, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 18.3, 18.4_
-  - [ ] 10.6 Remove the remaining legacy literals and fix the discovery scripts
+  - [-] 10.6 Remove the remaining legacy literals and fix the discovery scripts
     - Sweep the files in design Part H "Clean-up sweep": frontend strings and alt text, the `api/client.ts` comment, the `MfaEnrolPage.test.tsx` fixture, `privacy/deletion.py`, `privacy/export.py`, `cli/main.py`, `orchestrator/agent.py`, `demo/executor.py`, module docstrings and comments, `Caddyfile` and Dockerfile comments, and the `.github/workflows/ci.yml` header.
     - Make `discovery/discover_brand.py` and `discover_brand.js` take the URL only from `argv[1]`, validate it as absolute http(s), and print usage and exit 2 before importing Playwright.
     - Delete the text files `discovery/brand.json` and `discovery/programs.json`. Add `design/**` and `!design/luim/assets/**` to `.dockerignore`.
@@ -335,7 +335,7 @@ All test sub-tasks are required. Each property test implements one design Correc
   - Operator steps (binary deletions and file moves the agents cannot do):
     - `git rm "discovery/desert diamond logo1.png" "discovery/desert diamond logo2.png" "discovery/desert diamond logo3.png" discovery/homepage.png`
     - `git rm -r discovery/output`
-    - `git mv "DDI-Ai Prompt.txt" ".kiro/DDI-Ai Prompt.txt"`
+    - `git mv "Luim Prompt.txt" ".kiro/Luim Prompt.txt"`
   - Commands:
     - `.\.venv\Scripts\python.exe scripts\check_brand_literals.py` (matches in `assets/brand/*.png` and `discovery/brand_kit.json` are expected until `build_kit` runs at the final checkpoint; report any other match)
     - `node scripts\check-menu-icons.mjs`
@@ -373,7 +373,7 @@ All test sub-tasks are required. Each property test implements one design Correc
     - _Requirements: 1.5, 32.10, 34.2, 34.3, 34.5–34.8, 34.12, 34.13, 34.14, 34.18_
   - [x] 12.5 Rename the operations files, write the changelog and the upgrade section
     - `docker-compose.yml`: rename the containers to `luim-postgres` and `luim-redis`, keeping the `ddi_ai` DB, user and password.
-    - `docker-compose.prod.yml`: `luim`/`luim-frontend` images, `luim-edge`/`luim-backend` network names, `${LUIM_X:-${DDI_X:-…}}` interpolation, unchanged volume keys and bind sources.
+    - `docker-compose.prod.yml`: `luim`/`luim-frontend` images, `luim-edge`/`luim-backend` network names, `${LUIM_X:-${LUIM_X:-…}}` interpolation, unchanged volume keys and bind sources.
     - `docker-compose.monitoring.yml`: `luim-edge`/`luim-monitoring` networks and the `luim.json` mount.
     - `Dockerfile`: `ENV LUIM_DEFAULT_PROFILE=prod` and `COPY design/luim/assets`. Also update the `frontend/Dockerfile` comments.
     - `Caddyfile`: `{$LUIM_DOMAIN}`.
@@ -398,7 +398,7 @@ All test sub-tasks are required. Each property test implements one design Correc
     - Create `tests/rename/test_legacy_compat.py`. It verifies the manifest hashes first, then checks the session refresh, CSRF, JWT issuer `ddi-ai`, decryption, the Celery message on an in-memory worker, checkpoint list/load/resume, the LLM cache hit and that `env.ddi` resolves to `env_resolved.json`. A missing fixture fails with the generator command in the message.
     - Add `legacy_fixture` entries to the allowlist.
     - _Requirements: 1.5, 34.12, 34.13, 34.14, 34.19_
-  - [-] 12.9 Write tooling tests in `scripts/tests/` and `tests/rename/`
+  - [ ] 12.9 Write tooling tests in `scripts/tests/` and `tests/rename/`
     - **Property 53: Package_Rename_Check detection**. **Validates: Requirements 34.15, 34.20**
     - **Property 54: Rename script is safe and idempotent** (temporary trees in `tmp_path`, git and plain, a snapshot of files outside the root). **Validates: Requirements 34.1, 34.15**
     - Add the Req 34.20 fixture cases, and example tests that parse the compose files with PyYAML (images, containers, networks, interpolation strings, volume keys and bind sources equal to the pre-rename list) and check that the upgrade section contains every Req 34.11 item.

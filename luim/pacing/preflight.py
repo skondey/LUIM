@@ -5,7 +5,7 @@ Config load already range-checks every pacing key (``config.schema.PacingSection
 render step starts, because a value can still reach the step without passing
 config load: a ``ResolvedPace`` snapshot read back from lesson QA data, a pace
 built in code, or a ``LUIM__PACING__*`` / ``LUIM__VIDEO__DEMO__*`` environment
-override set at run time (the ``DDI__`` form is still read).
+override set at run time (the ``LUIM__`` form is still read).
 
 The check is pure. It reads nothing from disk and writes nothing, so a refused
 step leaves every earlier lesson output unchanged. Call it before creating any
@@ -197,7 +197,7 @@ def render_input_problems(
     Both steps check every top-level pacing value (pauses, Slide_Dwell, reading
     allowance, speaking rate and engine values). ``render`` also checks the demo
     typing and hold values (``pace.demo``). ``env`` (e.g. ``os.environ``) adds the
-    ``LUIM__PACING__*`` and ``LUIM__VIDEO__DEMO__*`` overrides set at run time; ``DDI__``
+    ``LUIM__PACING__*`` and ``LUIM__VIDEO__DEMO__*`` overrides set at run time; ``LUIM__``
     names in ``env`` are read as their LUIM names.
     """
     if step not in _STEPS:

@@ -40,10 +40,10 @@ Program_Builder runs run in ``auto`` mode and narrate with the stock voice.
 from __future__ import annotations
 
 import logging
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import Field
 from starlette.concurrency import run_in_threadpool
@@ -350,7 +350,7 @@ async def start_program(
 
 @router.get("/{run_id}")
 async def get_program(
-    run_id: UUID,
+    run_id: Annotated[UUID, Path(json_schema_extra={"maxLength": 36})],
     request: Request,
     user: AuthUser = Depends(require_user(PROGRAM_VIEW)),
     state_manager: StateManager = Depends(get_state_manager),
@@ -364,7 +364,7 @@ async def get_program(
 
 @router.post("/{run_id}/approve", status_code=status.HTTP_202_ACCEPTED)
 async def approve_program(
-    run_id: UUID,
+    run_id: Annotated[UUID, Path(json_schema_extra={"maxLength": 36})],
     request: Request,
     user: AuthUser = Depends(require_user(PROGRAM_BUILDER)),
     config: AppConfig = Depends(get_config),
@@ -417,7 +417,7 @@ async def approve_program(
 
 @router.post("/{run_id}/decline")
 async def decline_program(
-    run_id: UUID,
+    run_id: Annotated[UUID, Path(json_schema_extra={"maxLength": 36})],
     request: Request,
     user: AuthUser = Depends(require_user(PROGRAM_VIEW)),
     state_manager: StateManager = Depends(get_state_manager),

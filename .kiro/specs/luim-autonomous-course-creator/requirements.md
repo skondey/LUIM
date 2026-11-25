@@ -2,7 +2,7 @@
 
 ## Introduction
 
-DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates complete, publishable course series from a single program name input. The system employs an agentic operating loop (understand → scope → voice → spec → execute → verify → deliver) to autonomously produce curriculum, scripts, real rendered videos with cloned lecturer voices, thumbnails, interactive lessons, sandboxes, and assessments. The system must work across any domain (technical, trades, finance, health, language) with no code changes, ensuring every output meets quality gates for technical accuracy, accessibility, voice fidelity, and brand consistency.
+Luim is a fully autonomous AI agent system for Desert Diamond Inc that creates complete, publishable course series from a single program name input. The system employs an agentic operating loop (understand → scope → voice → spec → execute → verify → deliver) to autonomously produce curriculum, scripts, real rendered videos with cloned lecturer voices, thumbnails, interactive lessons, sandboxes, and assessments. The system must work across any domain (technical, trades, finance, health, language) with no code changes, ensuring every output meets quality gates for technical accuracy, accessibility, voice fidelity, and brand consistency.
 
 ## Glossary
 
@@ -31,7 +31,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 1: Single-Input Course Generation
 
-**User Story:** As a course administrator, I want to provide only a program name (e.g., "Docker"), so that DDI-Ai autonomously produces a complete publishable course series without further prompting.
+**User Story:** As a course administrator, I want to provide only a program name (e.g., "Docker"), so that Luim autonomously produces a complete publishable course series without further prompting.
 
 #### Acceptance Criteria
 
@@ -43,7 +43,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 2: Agentic Operating Loop
 
-**User Story:** As a system operator, I want DDI-Ai to follow a structured agent workflow, so that course creation is methodical, verifiable, and aligned with specifications.
+**User Story:** As a system operator, I want Luim to follow a structured agent workflow, so that course creation is methodical, verifiable, and aligned with specifications.
 
 #### Acceptance Criteria
 
@@ -60,7 +60,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 3: Topic Decomposition and Curriculum Planning
 
-**User Story:** As a curriculum designer, I want DDI-Ai to generate a prerequisite-ordered curriculum for any domain, so that learners progress logically from fundamentals to advanced topics.
+**User Story:** As a curriculum designer, I want Luim to generate a prerequisite-ordered curriculum for any domain, so that learners progress logically from fundamentals to advanced topics.
 
 #### Acceptance Criteria
 
@@ -72,7 +72,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 4: Tool Belt and Capabilities
 
-**User Story:** As a developer, I want DDI-Ai to have a comprehensive tool belt exposed via MCP, so that the agent can autonomously perform research, coding, testing, rendering, and verification tasks.
+**User Story:** As a developer, I want Luim to have a comprehensive tool belt exposed via MCP, so that the agent can autonomously perform research, coding, testing, rendering, and verification tasks.
 
 #### Acceptance Criteria
 
@@ -95,7 +95,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 5: Specialist Sub-Agent Architecture
 
-**User Story:** As a system architect, I want DDI-Ai to delegate specialized work to focused sub-agents, so that complex tasks are handled by experts with appropriate context isolation.
+**User Story:** As a system architect, I want Luim to delegate specialized work to focused sub-agents, so that complex tasks are handled by experts with appropriate context isolation.
 
 #### Acceptance Criteria
 
@@ -163,7 +163,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 9: Voice Cloning and Synthesis
 
-**User Story:** As a system developer, I want a pluggable voice provider architecture, so that DDI-Ai can use hosted or self-hosted TTS engines based on cost, quality, and privacy requirements.
+**User Story:** As a system developer, I want a pluggable voice provider architecture, so that Luim can use hosted or self-hosted TTS engines based on cost, quality, and privacy requirements.
 
 #### Acceptance Criteria
 
@@ -181,7 +181,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 10: Voice Quality Verification
 
-**User Story:** As a quality assurance manager, I want DDI-Ai to automatically verify synthesized narration quality, so that only authentic-sounding, accurate audio is published.
+**User Story:** As a quality assurance manager, I want Luim to automatically verify synthesized narration quality, so that only authentic-sounding, accurate audio is published.
 
 #### Acceptance Criteria
 
@@ -196,7 +196,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 11: Voice Consent and Security
 
-**User Story:** As a compliance officer, I want voice cloning to require explicit consent and verification, so that DDI-Ai cannot misuse voices or violate speaker rights.
+**User Story:** As a compliance officer, I want voice cloning to require explicit consent and verification, so that Luim cannot misuse voices or violate speaker rights.
 
 #### Acceptance Criteria
 
@@ -315,7 +315,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 17: Memory, Steering, and Extensibility
 
-**User Story:** As a system administrator, I want DDI-Ai to be configurable and extensible without code changes, so that I can adapt behavior, add capabilities, and enforce organizational standards.
+**User Story:** As a system administrator, I want Luim to be configurable and extensible without code changes, so that I can adapt behavior, add capabilities, and enforce organizational standards.
 
 #### Acceptance Criteria
 
@@ -325,7 +325,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 4. THE DDI_Ai_System SHALL provide a hook for running accessibility checks on publish
 5. THE DDI_Ai_System SHALL discover and load skills or plugins from drop-in capability folders at startup
 6. THE DDI_Ai_System SHALL function as an MCP client to consume external tools
-7. THE DDI_Ai_System SHALL function as an MCP server to expose DDI-Ai capabilities as tools
+7. THE DDI_Ai_System SHALL function as an MCP server to expose Luim capabilities as tools
 8. THE DDI_Ai_System SHALL maintain long-term memory of past courses, user preferences, and content that scored well
 9. THE DDI_Ai_System SHALL support auto mode for hands-off operation, review mode for approval at gates, and plan-only mode for specification generation without execution
 10. THE DDI_Ai_System SHALL provide interfaces via CLI, web chat, and API
@@ -334,7 +334,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 18: Quality Gates for Objective Coverage
 
-**User Story:** As a quality assurance manager, I want DDI-Ai to verify that every learning outcome is properly addressed, so that courses are complete and aligned with stated objectives.
+**User Story:** As a quality assurance manager, I want Luim to verify that every learning outcome is properly addressed, so that courses are complete and aligned with stated objectives.
 
 #### Acceptance Criteria
 
@@ -345,7 +345,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 19: Quality Gates for Technical Accuracy
 
-**User Story:** As a technical instructor, I want DDI-Ai to verify that all commands and code snippets actually work, so that students receive accurate, tested information.
+**User Story:** As a technical instructor, I want Luim to verify that all commands and code snippets actually work, so that students receive accurate, tested information.
 
 #### Acceptance Criteria
 
@@ -356,7 +356,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 20: Quality Gates for Voice Fidelity
 
-**User Story:** As a lecturer, I want DDI-Ai to ensure synthesized narration meets quality standards, so that my voice is represented authentically and clearly.
+**User Story:** As a lecturer, I want Luim to ensure synthesized narration meets quality standards, so that my voice is represented authentically and clearly.
 
 #### Acceptance Criteria
 
@@ -368,7 +368,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 21: Quality Gates for Video and Thumbnail
 
-**User Story:** As a media producer, I want DDI-Ai to verify that videos and thumbnails meet production standards, so that published content is professional and accessible.
+**User Story:** As a media producer, I want Luim to verify that videos and thumbnails meet production standards, so that published content is professional and accessible.
 
 #### Acceptance Criteria
 
@@ -382,7 +382,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 22: Quality Gates for Accessibility
 
-**User Story:** As an accessibility coordinator, I want DDI-Ai to ensure all content meets WCAG 2.1 AA standards, so that courses are accessible to students with disabilities.
+**User Story:** As an accessibility coordinator, I want Luim to ensure all content meets WCAG 2.1 AA standards, so that courses are accessible to students with disabilities.
 
 #### Acceptance Criteria
 
@@ -395,7 +395,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 23: Quality Gates for Originality and Freshness
 
-**User Story:** As a legal and compliance officer, I want DDI-Ai to ensure content is original and current, so that we avoid copyright issues and provide up-to-date information.
+**User Story:** As a legal and compliance officer, I want Luim to ensure content is original and current, so that we avoid copyright issues and provide up-to-date information.
 
 #### Acceptance Criteria
 
@@ -407,7 +407,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 24: Safety and Governance for Code Execution
 
-**User Story:** As a security engineer, I want DDI-Ai to isolate untrusted code execution, so that the system and infrastructure remain secure.
+**User Story:** As a security engineer, I want Luim to isolate untrusted code execution, so that the system and infrastructure remain secure.
 
 #### Acceptance Criteria
 
@@ -422,11 +422,11 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 25: Brand Discovery and Application
 
-**User Story:** As a brand manager, I want DDI-Ai to automatically extract and apply Desert Diamond Inc's brand identity, so that all generated content is visually consistent with company standards.
+**User Story:** As a brand manager, I want Luim to automatically extract and apply Desert Diamond Inc's brand identity, so that all generated content is visually consistent with company standards.
 
 #### Acceptance Criteria
 
-1. WHEN DDI-Ai starts for the first time, THE DDI_Ai_System SHALL render https://desertdiamondinc.com using a headless browser (Playwright)
+1. WHEN Luim starts for the first time, THE DDI_Ai_System SHALL render https://desertdiamondinc.com using a headless browser (Playwright)
 2. THE DDI_Ai_System SHALL extract brand colors, logo, fonts, and tone from the rendered site
 3. THE DDI_Ai_System SHALL extract the existing program list from the rendered site
 4. THE DDI_Ai_System SHALL save the extracted brand information to brand.json
@@ -437,7 +437,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 26: Configuration Parser and Pretty Printer with Round-Trip Testing
 
-**User Story:** As a developer, I want DDI-Ai to parse and serialize configuration files correctly, so that settings are preserved accurately through read-write cycles.
+**User Story:** As a developer, I want Luim to parse and serialize configuration files correctly, so that settings are preserved accurately through read-write cycles.
 
 #### Acceptance Criteria
 
@@ -448,7 +448,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 27: Script Parser and Pretty Printer with Round-Trip Testing
 
-**User Story:** As a content developer, I want DDI-Ai to parse and format lesson scripts reliably, so that script edits and regenerations preserve structure and content.
+**User Story:** As a content developer, I want Luim to parse and format lesson scripts reliably, so that script edits and regenerations preserve structure and content.
 
 #### Acceptance Criteria
 
@@ -459,7 +459,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 28: Course JSON Schema Parser and Pretty Printer with Round-Trip Testing
 
-**User Story:** As a course administrator, I want DDI-Ai to handle course.json files correctly, so that course structure is maintained accurately.
+**User Story:** As a course administrator, I want Luim to handle course.json files correctly, so that course structure is maintained accurately.
 
 #### Acceptance Criteria
 
@@ -470,7 +470,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ### Requirement 29: Resumable Execution and Cost Tracking
 
-**User Story:** As a system operator, I want DDI-Ai to resume work after failures and track costs, so that long-running course generation is reliable and budget-controlled.
+**User Story:** As a system operator, I want Luim to resume work after failures and track costs, so that long-running course generation is reliable and budget-controlled.
 
 #### Acceptance Criteria
 
@@ -496,7 +496,7 @@ DDI-Ai is a fully autonomous AI agent system for Desert Diamond Inc that creates
 
 ## Summary
 
-This requirements document defines DDI-Ai as a comprehensive autonomous course creation system with 30 major requirements covering:
+This requirements document defines Luim as a comprehensive autonomous course creation system with 30 major requirements covering:
 
 1. **Core Workflow**: Single-input generation, agentic loop, curriculum planning
 2. **Architecture**: Tool belt, sub-agents, extensibility

@@ -6,7 +6,7 @@ When to run
    ``email_hmac`` / ``display_name_ct`` and ``voice_profiles.embedding_ct``).
    Alembic never sees the KEK, so it encrypts nothing.
 2. ``ddi security migrate-pii`` (spec name ``luim security migrate-pii``;
-   ``--dry-run`` only counts). Needs ``DDI_DATA_KEK`` and ``DDI_INDEX_KEY``.
+   ``--dry-run`` only counts). Needs ``LUIM_DATA_KEK`` and ``LUIM_INDEX_KEY``.
 3. Verify: the summary's ``remaining`` counts are 0 (or run the command again
    with ``--dry-run``: every ``pending`` count is 0), and spot-check sign-in
    and voice playback.
@@ -480,7 +480,7 @@ async def migrate_pii(
 
     ``envelope`` must hold the data keys of :func:`required_categories`
     (unused, may be None, in a dry run). ``index_key`` is the blind index key
-    (default ``DDI_INDEX_KEY``). ``storage=None`` skips voice files. Errors
+    (default ``LUIM_INDEX_KEY``). ``storage=None`` skips voice files. Errors
     propagate; everything committed before them stays and a re-run resumes.
     """
     if batch_size < 1:

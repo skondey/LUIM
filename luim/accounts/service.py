@@ -786,7 +786,7 @@ class AuthService:
 
     ``hasher`` is the argon2 password hasher (``luim.api.auth.PasswordHasher``
     or :class:`luim.accounts.mfa.Argon2Hasher`); hashing runs in a worker
-    thread. ``index_key`` defaults to ``DDI_INDEX_KEY``. ``legal_versions`` is
+    thread. ``index_key`` defaults to ``LUIM_INDEX_KEY``. ``legal_versions`` is
     the current terms / privacy versions (a value or a callable); when None,
     any non-empty accepted versions are recorded (development without
     ``legal.documents``). ``breach`` is optional (Req 17.2 "where enabled").

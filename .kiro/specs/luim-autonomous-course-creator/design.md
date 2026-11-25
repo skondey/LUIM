@@ -1,8 +1,8 @@
-# Design Document: DDI-Ai Autonomous Course Creator
+# Design Document: Luim Autonomous Course Creator
 
 ## Overview
 
-DDI-Ai is a fully autonomous agent system that transforms a single program name (e.g., "Docker") into a complete, production-ready course series with video lessons narrated in cloned lecturer voices, interactive exercises, hands-on sandboxes, and quality-verified content.
+Luim is a fully autonomous agent system that transforms a single program name (e.g., "Docker") into a complete, production-ready course series with video lessons narrated in cloned lecturer voices, interactive exercises, hands-on sandboxes, and quality-verified content.
 
 **Core Innovation:** An orchestrator agent delegates to specialist sub-agents (researcher, curriculum architect, scriptwriter, voice producer, video renderer, sandbox builder) that work in parallel, following specifications and passing quality gates before delivery.
 
@@ -2305,7 +2305,7 @@ alerts:
 
 ## Summary
 
-DDI-Ai is a production-ready autonomous agent system that transforms a program name into a complete course with real videos, cloned voices, and hands-on sandboxes. The architecture is modular, scalable, and testable, with clear deployment paths for both local development and production Kubernetes clusters.
+Luim is a production-ready autonomous agent system that transforms a program name into a complete course with real videos, cloned voices, and hands-on sandboxes. The architecture is modular, scalable, and testable, with clear deployment paths for both local development and production Kubernetes clusters.
 
 **Key Strengths:**
 - Zero-prompt automation (program name → published course)

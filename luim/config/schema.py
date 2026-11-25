@@ -1,6 +1,6 @@
 """Pydantic schemas for the merged LUIM configuration.
 
-Every model forbids unknown keys so a typo in YAML (or in a ``DDI__`` env
+Every model forbids unknown keys so a typo in YAML (or in a ``LUIM__`` env
 override) fails loudly instead of being silently ignored.
 
 Secrets live only in :class:`SecretsSection`. The loader refuses a
@@ -467,7 +467,7 @@ class VoiceSection(StrictModel):
     @field_validator("default_profile_id", mode="before")
     @classmethod
     def _default_profile(cls, v: object) -> object:
-        # DDI__VOICE__DEFAULT_PROFILE_ID is parsed as YAML: keep ids as strings; "" / "stock" = none.
+        # LUIM__VOICE__DEFAULT_PROFILE_ID is parsed as YAML: keep ids as strings; "" / "stock" = none.
         if v is None:
             return None
         text = str(v).strip()
@@ -880,7 +880,7 @@ class RagSection(StrictModel):
 
 
 class PublishSection(StrictModel):
-    """DELIVER phase (task 26). Secrets: DDI_SIGNING_KEY, DDI_WEBHOOK_SECRET, SLACK_WEBHOOK_URL."""
+    """DELIVER phase (task 26). Secrets: LUIM_SIGNING_KEY, LUIM_WEBHOOK_SECRET, SLACK_WEBHOOK_URL."""
 
     prefix: str = Field(default="published", min_length=1)  # published/<slug>/<version>/
     signed_url_base: str = "/files"  # local signed URLs: <base>/<key>?expires=..&sig=..

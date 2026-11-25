@@ -1,10 +1,10 @@
-﻿# Luim Local Setup on Windows (Docker Desktop)
+# Luim Local Setup on Windows (Docker Desktop)
 
 This guide covers running Luim on your own Windows PC: the infrastructure we already set up (Postgres + Redis), how to check it, and the steps to run the agent once its code exists.
 
 Status legend:
 - **Done**: set up and verified on this machine
-- **Planned**: depends on agent code that hasn't been written yet. Commands follow the plan in `.kiro/specs/ddi-ai-autonomous-course-creator/tasks.md` and will be updated as the code lands.
+- **Planned**: depends on agent code that hasn't been written yet. Commands follow the plan in `.kiro/specs/luim-autonomous-course-creator/tasks.md` and will be updated as the code lands.
 
 ---
 
@@ -161,7 +161,7 @@ You can also connect with a desktop tool like DBeaver or pgAdmin: host `127.0.0.
 
 ### Configuration
 
-Non-secret settings live in `config/base.yaml` with per-profile overlays in `config/profiles/{dev,test,prod}.yaml`. Secrets (API keys, `SECRET_KEY`) come only from `.env` / environment. Pick the profile with `DDI_PROFILE` (default `dev`); override any YAML key with `DDI__SECTION__KEY=value`. Details in `config/README.md`.
+Non-secret settings live in `config/base.yaml` with per-profile overlays in `config/profiles/{dev,test,prod}.yaml`. Secrets (API keys, `SECRET_KEY`) come only from `.env` / environment. Pick the profile with `LUIM_PROFILE` (default `dev`); override any YAML key with `LUIM__SECTION__KEY=value`. Details in `config/README.md`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m luim.config.loader --validate           # all profiles
@@ -330,8 +330,8 @@ Replace `<id>` with the real profile id (no angle brackets; PowerShell rejects `
 Without a voice profile, lessons are narrated with a premade ElevenLabs **stock voice** (no consent needed: it is not a cloned likeness). Set up once:
 
 1. `ELEVENLABS_API_KEY=...` in `.env`.
-2. A premade voice id (ElevenLabs app: Voices -> Default voices) in `config/base.yaml` under `voice.stock_voice.voice_id`, or in `.env` as `DDI__VOICE__STOCK_VOICE__VOICE_ID=<id>`.
-3. The `dev` profile uses the offline `fake` voice engine (a test tone). For real speech set `DDI__VOICE__ENGINE_PROVIDER=elevenlabs`.
+2. A premade voice id (ElevenLabs app: Voices -> Default voices) in `config/base.yaml` under `voice.stock_voice.voice_id`, or in `.env` as `LUIM__VOICE__STOCK_VOICE__VOICE_ID=<id>`.
+3. The `dev` profile uses the offline `fake` voice engine (a test tone). For real speech set `LUIM__VOICE__ENGINE_PROVIDER=elevenlabs`.
 4. Optional: `voice.stock_voice.usd_per_1k_chars` with your ElevenLabs rate, so narration counts against the run's cost cap.
 
 ```powershell
@@ -361,7 +361,7 @@ python -m luim.agents.demo_engineer --slug docker --lesson s01e01 --allow-domain
 
 Files land in `./storage/courses/<slug>/demos/<lesson_id>/` (`terminal.cast`, `browser.webm`, `screenshots/`, `shotlist.json`). A failed command is kept as it happened and the shot list says `review_required: true`. Docker-topic demos need `sandbox.allow_dind: true` (privileged daemon container; see `luim/sandbox/manager.py`). Commands that download images also need `sandbox.network_enabled: true` and egress in the lesson's sandbox spec.
 
-Docker-in-Docker on this PC: the `dev` profile (`config/profiles/dev.yaml`) sets `sandbox.allow_dind: true`, so Docker-course demos record against Docker Desktop. The privileged daemon stays inside Docker Desktop's VM. `test` and `prod` keep it off. The first Docker demo pulls `docker:27-dind` and `registry:2` (a few hundred MB), so the first run is slow. A sandbox is only handed out once the inner daemon answers `docker version` (up to `sandbox.dind_ready_timeout_seconds`, default 30). The sandbox network is internal by default, so lessons that run `docker pull` / `docker run <image>` inside the sandbox need `DDI__SANDBOX__NETWORK_ENABLED=true` plus egress in the lesson's spec.
+Docker-in-Docker on this PC: the `dev` profile (`config/profiles/dev.yaml`) sets `sandbox.allow_dind: true`, so Docker-course demos record against Docker Desktop. The privileged daemon stays inside Docker Desktop's VM. `test` and `prod` keep it off. The first Docker demo pulls `docker:27-dind` and `registry:2` (a few hundred MB), so the first run is slow. A sandbox is only handed out once the inner daemon answers `docker version` (up to `sandbox.dind_ready_timeout_seconds`, default 30). The sandbox network is internal by default, so lessons that run `docker pull` / `docker run <image>` inside the sandbox need `LUIM__SANDBOX__NETWORK_ENABLED=true` plus egress in the lesson's spec.
 
 ---
 

@@ -4,7 +4,7 @@ Builds the app like ``luim.api.app`` does (no database: test config, in-memory
 stores, no readiness checks), then checks that every route declares exactly one
 access Policy and that the method/path/policy table matches the committed
 snapshot. Record or refresh the snapshot with ``LUIM_UPDATE_SNAPSHOT=1`` (the
-deprecated ``DDI_UPDATE_SNAPSHOT=1`` still works).
+deprecated ``LUIM_UPDATE_SNAPSHOT=1`` still works).
 """
 
 from __future__ import annotations

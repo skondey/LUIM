@@ -4,7 +4,7 @@ Keys
 ----
 * Signing keys live in ``jwt_keys(kid, key_ct, created_at, retired_at)``. ``key_ct``
   is the HS256 key encrypted with the Envelope category :data:`JWT_KEY_CATEGORY`
-  (a data key wrapped by the KEK ``DDI_DATA_KEK``), bound to the row with
+  (a data key wrapped by the KEK ``LUIM_DATA_KEK``), bound to the row with
   AAD ``jwt_keys.key_ct.<kid>``. Key values are never logged, returned or shown
   in ``repr``; only ``kid`` values are.
 * ``JWT_SECRET`` from the environment seeds kid :data:`ENV_KID` (``env-1``) when the

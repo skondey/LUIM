@@ -348,7 +348,7 @@ async def load_billing_envelope(
 ) -> Envelope:
     """KEK envelope with the billing data keys; missing ones are created and stored.
 
-    ``kek`` (e.g. ``config.secrets.ddi_data_kek``) wins over ``DDI_DATA_KEK`` in ``os.environ``.
+    ``kek`` (e.g. ``config.secrets.ddi_data_kek``) wins over ``LUIM_DATA_KEK`` in ``os.environ``.
     """
     from sqlalchemy.dialects.postgresql import insert as pg_insert
 

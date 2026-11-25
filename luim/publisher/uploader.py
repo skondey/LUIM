@@ -6,9 +6,9 @@ Files go to ``<prefix>/<slug>/<version>/<path>`` on any :class:`FileStorage`
 path, and a file whose hash is unchanged (and still exists) is skipped.
 
 Signed URLs (local backend): ``<base>/<key>?expires=<unix>&sig=<hex>`` where
-``sig = HMAC-SHA256(DDI_SIGNING_KEY, "<key>\\n<expires>")``. :func:`SignedUrlSigner.verify`
+``sig = HMAC-SHA256(LUIM_SIGNING_KEY, "<key>\\n<expires>")``. :func:`SignedUrlSigner.verify`
 checks signature (constant time) and expiry; a file server mounted at ``base``
-calls it before serving. Without ``DDI_SIGNING_KEY`` the prod profile refuses to
+calls it before serving. Without ``LUIM_SIGNING_KEY`` the prod profile refuses to
 sign; other profiles use a random per-process key (URLs die with the process).
 
 The S3 backend in ``luim.storage.files`` is still a stub, so only local
@@ -105,7 +105,7 @@ class SignedUrlSigner:
 
 
 def signer_from_config(config: Any) -> SignedUrlSigner:
-    """Signer from ``DDI_SIGNING_KEY`` + ``publish`` settings. Prod refuses without a key."""
+    """Signer from ``LUIM_SIGNING_KEY`` + ``publish`` settings. Prod refuses without a key."""
     secret = config.secrets.ddi_signing_key
     raw = secret.get_secret_value().encode("utf-8") if secret is not None else b""
     publish = config.publish

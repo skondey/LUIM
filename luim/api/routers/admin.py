@@ -68,7 +68,7 @@ from typing import Annotated, Any, Literal, Protocol, TypeVar
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
-from pydantic import AllowInfNan, Strict
+from pydantic import AllowInfNan, Field, Strict
 
 from luim.access.gate import AccessClaims, require
 from luim.access.model import Scope, Subject
@@ -260,10 +260,10 @@ ScopeRef = bounded_str(1000)
 CapText = bounded_str(32, min_length=1)
 StrictInt = Annotated[int, Strict()]
 StrictFloat = Annotated[float, Strict(), AllowInfNan(False)]
-ListLimit = bounded_int(ge=1, le=500)
+ListLimit = Annotated[int, Query(ge=1, le=500)]
 SeqNumber = bounded_int(ge=1, le=2**62)
 PathId = Annotated[str, Path(min_length=1, max_length=64)]
-Month = Annotated[str, Path(pattern=MONTH_PATTERN)]
+Month = Annotated[str, Path(pattern=MONTH_PATTERN, max_length=7)]
 
 
 class RoleChangeRequest(StrictModel):
@@ -284,8 +284,8 @@ class EntitlementGrantRequest(StrictModel):
     user_id: UserId
     scope: ScopeIn
     reason: Reason
-    valid_from: datetime | None = None
-    valid_until: datetime | None = None
+    valid_from: Annotated[datetime, Field(json_schema_extra={"maxLength": 64})] | None = None
+    valid_until: Annotated[datetime, Field(json_schema_extra={"maxLength": 64})] | None = None
 
 
 class EntitlementRevokeRequest(StrictModel):
@@ -295,12 +295,12 @@ class EntitlementRevokeRequest(StrictModel):
 
 class CreditAdjustRequest(StrictModel):
     user_id: UserId
-    amount: StrictInt
+    amount: Annotated[int, Strict(), Field(ge=-1000000, le=1000000)]
     reason: Reason
 
 
 class CapUpdateRequest(StrictModel):
-    value: StrictInt | StrictFloat | CapText
+    value: Annotated[int, Strict(), Field(ge=0, le=100000)] | Annotated[float, Strict(), AllowInfNan(False), Field(ge=0, le=100000)] | CapText
     reason: Reason
 
 
@@ -605,7 +605,7 @@ async def adjust_credits(
 async def billing_review(
     request: Request,
     include_resolved: bool = Query(False),
-    limit: ListLimit = Query(100),
+    limit: ListLimit = 100,
     subject: Subject = Depends(require(ADMIN_ONLY)),
     admin: AdminService = Depends(get_admin_service),
 ) -> Response:
@@ -623,7 +623,7 @@ async def billing_review(
 async def list_alerts(
     request: Request,
     include_acknowledged: bool = Query(False),
-    limit: ListLimit = Query(100),
+    limit: ListLimit = 100,
     subject: Subject = Depends(require(ADMIN_ONLY)),
     admin: AdminService = Depends(get_admin_service),
     store: AlertStore = Depends(get_alert_store),
@@ -734,11 +734,11 @@ async def rotate_jwt_key(
 @router.get("/audit")
 async def list_audit(
     request: Request,
-    limit: ListLimit = Query(100),
+    limit: ListLimit = 100,
     before_seq: SeqNumber | None = Query(None),
-    action: str | None = Query(None, pattern=FILTER_PATTERN),
-    actor_id: str | None = Query(None, pattern=FILTER_PATTERN),
-    target_id: str | None = Query(None, pattern=FILTER_PATTERN),
+    action: str | None = Query(None, pattern=FILTER_PATTERN, max_length=64),
+    actor_id: str | None = Query(None, pattern=FILTER_PATTERN, max_length=64),
+    target_id: str | None = Query(None, pattern=FILTER_PATTERN, max_length=64),
     subject: Subject = Depends(require(ADMIN_ONLY)),
     admin: AdminService = Depends(get_admin_service),
     reader: AuditReader = Depends(get_audit_reader),

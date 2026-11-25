@@ -10,7 +10,7 @@ alias dc='docker compose --env-file .env.production -f docker-compose.prod.yml'
 
 ```bash
 dc ps                                  # status + health of every service
-curl -fsS https://$DDI_DOMAIN/ready    # which dependency is failing
+curl -fsS https://$LUIM_DOMAIN/ready    # which dependency is failing
 dc logs --tail=200 -f api worker       # each response carries X-Request-ID; grep logs for it
 docker stats --no-stream               # CPU/memory against the compose limits
 df -h /var/lib/docker                  # disk (videos and backups grow fast)

@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This feature turns DDI-Ai from an internal course-creation tool into a paid learning platform. It covers five areas:
+This feature turns Luim from an internal course-creation tool into a paid learning platform. It covers five areas:
 
 1. **Lecture pacing and visual-rich lectures.** Slower narration, longer pauses and slide dwell, slower demos, and a playback-speed control, so learners can follow along. Every explanation also gets its own on-screen illustration (real demo, colourful diagram or icon composition) so the screen is never static for long, for visual learners (Part A2, Requirements 29–32).
 2. **Paid access.** Public self sign-up with email verification and a paywall. Learners buy pre-built catalogue courses or a credit/subscription plan to build their own custom programs. Payments go through a hosted payment provider.
@@ -10,7 +10,7 @@ This feature turns DDI-Ai from an internal course-creation tool into a paid lear
 4. **PII security.** Tight protection of personal data: authentication hardening, session revocation, encryption, redaction, data-subject rights and retention.
 5. **Platform assistant.** A grounded, cost-capped chat assistant on every page that answers platform questions and points users to the right page.
 
-This spec extends the parent spec `.kiro/specs/ddi-ai-autonomous-course-creator/requirements.md`. It does not replace that spec's voice consent rules (Req 11), quality gates (Req 18–23), brand rules (Req 25) or cost tracking (Req 29). Demo typing and hold pacing (`video.demo.*`) and ElevenLabs credit caps are defined in `.kiro/specs/author-voice-and-video-quality-fix/bugfix.md` (2.14, 2.15, 2.19). This spec references those clauses rather than restating them.
+This spec extends the parent spec `.kiro/specs/luim-autonomous-course-creator/requirements.md`. It does not replace that spec's voice consent rules (Req 11), quality gates (Req 18–23), brand rules (Req 25) or cost tracking (Req 29). Demo typing and hold pacing (`video.demo.*`) and ElevenLabs credit caps are defined in `.kiro/specs/author-voice-and-video-quality-fix/bugfix.md` (2.14, 2.15, 2.19). This spec references those clauses rather than restating them.
 
 The brand kit (`discovery/brand_kit.json`) remains the only source of colours, logos, fonts and brand facts. Plan names, prices and credit rates come only from configuration and are never invented.
 
@@ -19,7 +19,7 @@ The brand kit (`discovery/brand_kit.json`) remains the only source of colours, l
 Terms defined in the parent spec glossary (DDI_Ai_System, Voice_Engine, Video_Pipeline, Brand_Kit, Consent_Record, Quality_Gate, Lesson, Sandbox_Environment, RAG_Store) keep their meaning here.
 
 - **QA_Critic**: The VERIFY-phase agent that runs the Quality_Gates and writes the QA report.
-- **Platform**: The DDI-Ai web application (FastAPI backend, React dashboard, storage) as deployed behind the HTTPS reverse proxy.
+- **Platform**: The Luim web application (FastAPI backend, React dashboard, storage) as deployed behind the HTTPS reverse proxy.
 - **Public_Page**: A page reachable without signing in: landing, pricing (including catalogue summaries), sign-up, sign-in, email verification, password reset, privacy policy, terms of service and cookie policy.
 - **Learner**: A user who buys and takes courses. Stored as the existing `student` role.
 - **Author**: A user who enrols a voice and produces or edits courses. Stored as the existing `lecturer` role.

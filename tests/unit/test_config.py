@@ -104,7 +104,7 @@ def test_profile_selection_from_env():
     assert load_config(env={"DDI_PROFILE": "test"}).profile == "test"
     assert load_config(env={"ENVIRONMENT": "testing"}).profile == "test"
     assert load_config(env={}).profile == "dev"
-    # DDI_PROFILE wins over ENVIRONMENT
+    # LUIM_PROFILE wins over ENVIRONMENT
     assert load_config(env={"DDI_PROFILE": "test", "ENVIRONMENT": "development"}).profile == "test"
     with pytest.raises(ConfigError, match="unknown profile"):
         load_config(env={"DDI_PROFILE": "staging"})

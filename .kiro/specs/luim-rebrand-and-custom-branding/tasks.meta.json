@@ -924,11 +924,6 @@
     ],
     "10.6 Remove the remaining legacy literals and fix the discovery scripts": [
       {
-        "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
-        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
-        "timestamp": 1794234353154
-      },
-      {
         "executionId": "4ffac1df-035f-4287-a30c-e722b2726e99",
         "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
         "timestamp": 1794659352415
@@ -972,6 +967,11 @@
         "executionId": "2c826341-fd6f-4888-8aa6-3d48ddd07f56",
         "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
         "timestamp": 1794866100094
+      },
+      {
+        "executionId": "d5082c99-f446-4d49-bd5d-620b6ba37014",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795636850159
       }
     ],
     "10.7 Update the documentation, the README header and the CI checks job": [
@@ -1236,6 +1236,11 @@
         "executionId": "2c826341-fd6f-4888-8aa6-3d48ddd07f56",
         "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
         "timestamp": 1794866100396
+      },
+      {
+        "executionId": "d5082c99-f446-4d49-bd5d-620b6ba37014",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795636850062
       }
     ],
     "13. Final checkpoint: package rename (operator)": [

@@ -908,7 +908,7 @@ class PreparedMessage:
 
 
 def ip_blind_indexer(index_key: object) -> Callable[[str], str]:
-    """HMAC-SHA256 of an IP address with ``DDI_INDEX_KEY`` (no raw IP outside rate-limit state)."""
+    """HMAC-SHA256 of an IP address with ``LUIM_INDEX_KEY`` (no raw IP outside rate-limit state)."""
 
     def index(ip: str) -> str:
         return blind_index(ip, index_key)

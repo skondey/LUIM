@@ -82,7 +82,7 @@ UPLOAD_ID_PATTERN = r"^[0-9a-f]{32}$"
 CLIP_ID_PATTERN = r"^c[0-9]{3}$"
 _CLIP_ID = re.compile(CLIP_ID_PATTERN)
 
-UploadId = Annotated[str, Path(pattern=UPLOAD_ID_PATTERN)]
+UploadId = Annotated[str, Path(pattern=UPLOAD_ID_PATTERN, max_length=32)]
 
 
 RETRY_HINT = "Your clips and consent were kept; you can approve again"
@@ -168,7 +168,7 @@ class UploadResponse(BaseModel):
 class ApproveRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    clip_ids: list[str] = Field(min_length=1, max_length=500)
+    clip_ids: list[Annotated[str, Field(max_length=64)]] = Field(min_length=1, max_length=500)
     include_flagged: bool = False
     # The speaker ticked "This is my own voice and I have the right to clone it" (attestation mode only).
     attest_own_voice: bool = False
@@ -311,7 +311,7 @@ async def list_upload_clips(
 @router.get("/voice/uploads/{upload_id}/clips/{clip_id}/audio")
 async def get_upload_clip_audio(
     upload_id: UploadId,
-    clip_id: Annotated[str, Path(pattern=CLIP_ID_PATTERN)],
+    clip_id: Annotated[str, Path(pattern=CLIP_ID_PATTERN, max_length=4)],
     storage: FileStorage = Depends(get_storage),
     vault: VoiceVault = Depends(get_voice_vault),
     user: AuthUser = Depends(studio_user),

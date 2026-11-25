@@ -1,4 +1,4 @@
-﻿<p align="center"><img src="design/luim/assets/Luim-moving-logo.gif" alt="Luim, LEARN • EXPLORE • MASTER" width="420"></p>
+<p align="center"><img src="design/luim/assets/Luim-moving-logo.gif" alt="Luim, LEARN • EXPLORE • MASTER" width="420"></p>
 
 # Luim: Autonomous Course Creator
 
@@ -71,7 +71,7 @@ Other flags: `-SkipTests`, `-Mode review` (stops at the review gates for approva
 | Orchestrator, live research (paid) | `python -m luim.orchestrator.agent --program "Docker" --mode plan-only` |
 | API | `uvicorn luim.api.app:app --port 8000` (docs at http://127.0.0.1:8000/docs) |
 | Frontend | `cd frontend; npm run dev` (http://localhost:5173, proxies `/api` to port 8000) |
-| Frontend, port 8000 blocked | Run the API with `--port 18000`, then `cd frontend; $env:DDI_API_PROXY_TARGET="http://127.0.0.1:18000"; npm run dev` (loopback hosts only) |
+| Frontend, port 8000 blocked | Run the API with `--port 18000`, then `cd frontend; $env:LUIM_API_PROXY_TARGET="http://127.0.0.1:18000"; npm run dev` (loopback hosts only) |
 | Celery worker | `celery -A luim.workers.celery_app worker --loglevel=info --pool=solo` |
 
 Endpoint reference: [docs/API.md](docs/API.md). Voice: [docs/VOICE_ENROLLMENT.md](docs/VOICE_ENROLLMENT.md).
@@ -96,7 +96,7 @@ Non-secret settings live in `config/base.yaml` plus `config/profiles/{dev,test,p
 pytest tests/unit -q                                  # offline unit + property tests
 pytest tests/integration -m integration -v            # needs Docker services; skips if unreachable
 pytest --cov --cov-report=term-missing                # coverage (pytest-cov, target 80%)
-$env:DDI_E2E = "1"; pytest tests/e2e -m e2e -v        # opt-in end-to-end, see tests/e2e/README.md
+$env:LUIM_E2E = "1"; pytest tests/e2e -m e2e -v        # opt-in end-to-end, see tests/e2e/README.md
 cd frontend; npm test                                 # frontend tests
 ```
 

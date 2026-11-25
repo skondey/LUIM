@@ -19,7 +19,7 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
   - [x] 1.2 Add platform configuration sections and new secrets
     - In `ddi_ai/config/schema.py` add `auth`, `access`, `email`, `billing`, `assistant`, `retention`, `legal`, `analytics`, `alerts` and `security` sections exactly as in the design "Configuration schema additions" block, with bounds (e.g. `lockout_threshold` 3..20, `mail_rate_limit_per_hour` 1..20, `signed_url_ttl_minutes` 1..60, `webhook_tolerance_s` 60..600, `max_message_chars` 100..10000, retention values whole hours 1..87600, cap values 0.00..100000.00)
     - Values marked OPERATOR (SMTP, `usd_per_credit`, monthly caps, plans, legal documents, CORS origins, support email, financial retention, KB content) have no default; the production profile refuses to start when they are missing and names the setting
-    - Extend `SecretsSection` with `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `DDI_DATA_KEK`, `DDI_INDEX_KEY`, optional `BOOTSTRAP_ADMIN_PASSWORD`, optional `ASSISTANT_EVAL_API_KEY`
+    - Extend `SecretsSection` with `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `LUIM_DATA_KEK`, `LUIM_INDEX_KEY`, optional `BOOTSTRAP_ADMIN_PASSWORD`, optional `ASSISTANT_EVAL_API_KEY`
     - Add `config/base.yaml` entries, dev stubs in `config/profiles/dev.yaml` (create if absent; `fake` Stripe client, local SMTP), and placeholders in `.env.example` and `.env.production.example`
     - _Requirements: 6.5, 7.6, 8.1, 9.1, 11.6, 11.10, 16.4, 17.6, 17.7, 22.1, 23.1, 26.5, 27.1, 27.2_
 
@@ -82,7 +82,7 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
 
 - [x] 3. Security primitives
   - [x] 3.1 Envelope encryption and blind index
-    - `ddi_ai/security/crypto.py`: `Envelope(kek)` with per-category data keys wrapped by the KEK, AES-256-GCM, 96-bit random nonce, AAD `table.column.row_id`; `encrypt/decrypt` raise `DecryptionError` without returning data; `blind_index(email)` = HMAC-SHA256(`DDI_INDEX_KEY`, trimmed casefolded email)
+    - `ddi_ai/security/crypto.py`: `Envelope(kek)` with per-category data keys wrapped by the KEK, AES-256-GCM, 96-bit random nonce, AAD `table.column.row_id`; `encrypt/decrypt` raise `DecryptionError` without returning data; `blind_index(email)` = HMAC-SHA256(`LUIM_INDEX_KEY`, trimmed casefolded email)
     - _Requirements: 13.3, 16.3, 16.9_
 
   - [x]* 3.2 Write property test for envelope encryption
@@ -217,7 +217,7 @@ Sub-agents only edit files. Where a command must be run (migrations, `pip-compil
     - File: `tests/access/test_ownership_property.py`
 
   - [x] 6.7 Signed media URLs
-    - `ddi_ai/access/signed_urls.py`: HMAC-SHA256 over `path|uid|exp` with `DDI_SIGNING_KEY`, constant-time verify, TTL from `access.signed_url_ttl_minutes`
+    - `ddi_ai/access/signed_urls.py`: HMAC-SHA256 over `path|uid|exp` with `LUIM_SIGNING_KEY`, constant-time verify, TTL from `access.signed_url_ttl_minutes`
     - `ddi_ai/api/routers/media.py`: `GET /api/media/sign?path=` (authorises via `decide`, refuses for expired/revoked Entitlements) and `GET /api/media/f/{path}` streaming with Range support
     - _Requirements: 7.6, 7.7, 7.12_
 

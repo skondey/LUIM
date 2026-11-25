@@ -22,12 +22,12 @@ Branding and learning records add three sections:
 2. `profiles/<profile>.yaml`
 3. Environment (`os.environ` beats `.env`):
    - flat variables: `DATABASE_URL`, `REDIS_URL`, `STORAGE_BACKEND`, `STORAGE_PATH`, `S3_ENDPOINT`, `S3_BUCKET`, `LOG_LEVEL`, `ENVIRONMENT`, plus the secrets below
-   - nested overrides `DDI__SECTION__KEY=value`, which beat the flat ones. Example: `DDI__VOICE__QUALITY__MAX_WER=0.02`, `DDI__MODES__DEFAULT=plan-only`. Values are parsed as YAML scalars/lists (`true`, `0.9`, `[a, b]`).
+   - nested overrides `LUIM__SECTION__KEY=value`, which beat the flat ones. Example: `LUIM__VOICE__QUALITY__MAX_WER=0.02`, `LUIM__MODES__DEFAULT=plan-only`. Values are parsed as YAML scalars/lists (`true`, `0.9`, `[a, b]`).
 4. Explicit `overrides` passed to `load_config()`
 
 Dicts deep-merge; lists and scalars replace. Empty env values are ignored.
 
-Profile: `DDI_PROFILE` (dev/test/prod), else `ENVIRONMENT` (`development`, `testing`, `production` also accepted), else `dev`.
+Profile: `LUIM_PROFILE` (dev/test/prod), else `ENVIRONMENT` (`development`, `testing`, `production` also accepted), else `dev`.
 
 ## Secrets
 

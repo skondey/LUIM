@@ -75,7 +75,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Request, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -273,7 +273,7 @@ def _load_references(vault: VoiceVault, keys: list[str]) -> list[AudioBuffer]:
     response_model=ChallengeResponse,
 )
 async def create_verification_challenge(
-    profile_id: uuid.UUID,
+    profile_id: Annotated[uuid.UUID, Path(json_schema_extra={"maxLength": 36})],
     config: AppConfig = Depends(get_config),
     repos: VoiceRepos = Depends(get_repos),
     vault: VoiceVault = Depends(get_voice_vault),
@@ -316,8 +316,8 @@ async def create_verification_challenge(
 
 @router.post("/voice/profiles/{profile_id}/verification", response_model=VerificationResponse)
 async def verify_profile(
-    profile_id: uuid.UUID,
-    challenge_id: Annotated[uuid.UUID, Form()],
+    profile_id: Annotated[uuid.UUID, Path(json_schema_extra={"maxLength": 36})],
+    challenge_id: Annotated[uuid.UUID, Form(json_schema_extra={"maxLength": 36})],
     audio: Annotated[UploadFile, File()],
     config: AppConfig = Depends(get_config),
     repos: VoiceRepos = Depends(get_repos),
@@ -427,7 +427,7 @@ async def verify_profile(
 
 @router.post("/voice/profiles/{profile_id}/attest", response_model=AttestResponse)
 async def attest_own_voice(
-    profile_id: uuid.UUID,
+    profile_id: Annotated[uuid.UUID, Path(json_schema_extra={"maxLength": 36})],
     body: AttestRequest,
     config: AppConfig = Depends(get_config),
     repos: VoiceRepos = Depends(get_repos),
@@ -522,7 +522,7 @@ class LinkProviderVoiceRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     provider: Literal["elevenlabs"]
-    provider_voice_id: str = Field(pattern=PROVIDER_VOICE_ID_PATTERN)
+    provider_voice_id: str = Field(pattern=PROVIDER_VOICE_ID_PATTERN, max_length=128)
     attest_own_voice: bool  # the speaker ticked the (unticked by default) attestation checkbox
 
 
@@ -686,7 +686,7 @@ async def link_provider_voice(
 
 @router.post("/voice/profiles/{profile_id}/link-provider-voice", response_model=LinkProviderVoiceResponse)
 async def link_existing_provider_voice(
-    profile_id: uuid.UUID,
+    profile_id: Annotated[uuid.UUID, Path(json_schema_extra={"maxLength": 36})],
     body: LinkProviderVoiceRequest,
     request: Request,
     config: AppConfig = Depends(get_config),

@@ -2,8 +2,8 @@
 
 ## Built in
 
-- **Auth**: JWT (HS256) for the web UI; `create_app` refuses the prod profile without a strong `JWT_SECRET`. Optional `X-API-Key` gateway keys (`DDI_API_KEYS` holds sha256 digests only; `DDI_API_KEY_REQUIRED=true` makes a key or Bearer token mandatory on `/api/*`).
-- **Rate limits**: 100 requests/min per client IP (`DDI_RATE_LIMIT_PER_MINUTE`, per gunicorn worker), plus the stricter login limiter.
+- **Auth**: JWT (HS256) for the web UI; `create_app` refuses the prod profile without a strong `JWT_SECRET`. Optional `X-API-Key` gateway keys (`LUIM_API_KEYS` holds sha256 digests only; `LUIM_API_KEY_REQUIRED=true` makes a key or Bearer token mandatory on `/api/*`).
+- **Rate limits**: 100 requests/min per client IP (`LUIM_RATE_LIMIT_PER_MINUTE`, per gunicorn worker), plus the stricter login limiter.
 - **Headers**: nosniff, `X-Frame-Options: DENY`, `Referrer-Policy`, `CSP default-src 'none'` on the API, HSTS on HTTPS. The SPA's nginx sends its own CSP.
 - **Network**: only Caddy publishes ports (80/443, automatic Let's Encrypt). Postgres/Redis sit on an internal network; Redis requires a password; `/metrics` is blocked at Caddy.
 - **Containers**: non-root uid 10001, `no-new-privileges`, resource limits, log rotation.
@@ -36,7 +36,7 @@ Release gate: no HIGH/CRITICAL findings without a written exception.
 - Never commit `.env` or `.env.production` (both gitignored and excluded by `.dockerignore`, so they never enter an image).
 - `.env.production`: `chmod 600`, owned by the deploy user; keep a copy in a password manager.
 - Generate secrets with `openssl rand -hex 32`; rotate `JWT_SECRET` (logs everyone out), DB/Redis passwords and provider keys at least yearly and after any suspected leak.
-- Give API keys only as raw values to clients; store only their sha256 in `DDI_API_KEYS`.
+- Give API keys only as raw values to clients; store only their sha256 in `LUIM_API_KEYS`.
 - Logs: the gunicorn access log omits query strings; never log request bodies (voice data, consents).
 
 ## Server hardening checklist

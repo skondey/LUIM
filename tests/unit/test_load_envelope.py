@@ -1,5 +1,5 @@
 """``load_envelope(..., kek=...)``: the config KEK (which includes ``.env``) is used when
-``DDI_DATA_KEK`` is absent from ``os.environ``. No database: a fake sessionmaker
+``LUIM_DATA_KEK`` is absent from ``os.environ``. No database: a fake sessionmaker
 returns the stored ``encryption_keys`` rows.
 """
 

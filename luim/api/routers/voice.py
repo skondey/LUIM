@@ -64,7 +64,7 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Query, Request, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -148,14 +148,14 @@ class ConsentRequest(BaseModel):
     course_ids: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
         default_factory=list, max_length=MAX_COURSE_IDS
     )
-    expires_on: date
+    expires_on: Annotated[date, Field(json_schema_extra={"maxLength": 10})]
     revocation_acknowledged: bool
     agreed: bool
     # Hard cap on the encoded string; the decoded size is checked against config.
     signature_png: str = Field(min_length=len(PNG_DATA_URL_PREFIX) + 1, max_length=8 * MB)
     signature_method: Literal["drawn", "typed"]
-    signed_at: datetime | None = None  # client clock; informational only
-    consent_text_version: str = Field(pattern=CONSENT_TEXT_VERSION_PATTERN)
+    signed_at: Annotated[datetime, Field(json_schema_extra={"maxLength": 64})] | None = None  # client clock; informational only
+    consent_text_version: str = Field(pattern=CONSENT_TEXT_VERSION_PATTERN, max_length=64)
 
 
 class ConsentResponse(BaseModel):
@@ -526,9 +526,9 @@ def record_self_attestation(consents: FileConsentStore, consent: ConsentRecord, 
 async def enroll_microphone(
     profile_name: Annotated[str, Form(min_length=1, max_length=255)],
     consent_id: Annotated[str, Form(min_length=1, max_length=64)],
-    files: Annotated[list[UploadFile], File()],
-    prompt_ids: Annotated[list[str], Form()],
-    durations: Annotated[list[float], Form()],
+    files: Annotated[list[UploadFile], File(max_length=200)],
+    prompt_ids: Annotated[list[Annotated[str, Field(max_length=64)]], Form(max_length=200)],
+    durations: Annotated[list[Annotated[float, Field(ge=0, le=3600)]], Form(max_length=200)],
     attest_own_voice: Annotated[bool, Form()] = False,
     config: AppConfig = Depends(get_config),
     repos: VoiceRepos = Depends(get_repos),
@@ -778,7 +778,7 @@ def _detail(p: VoiceProfile, mode: Literal["attestation", "live"]) -> VoiceDetai
 
 @router.get("/voices/{profile_id}", response_model=VoiceDetail)
 async def get_voice(
-    profile_id: uuid.UUID,
+    profile_id: Annotated[uuid.UUID, Path(json_schema_extra={"maxLength": 36})],
     config: AppConfig = Depends(get_config),
     repos: VoiceRepos = Depends(get_repos),
     user: AuthUser = Depends(studio_user),
@@ -823,7 +823,7 @@ async def _delete_provider_voice(
 
 @router.delete("/voices/{profile_id}", response_model=DeleteVoiceResponse)
 async def delete_voice(
-    profile_id: uuid.UUID,
+    profile_id: Annotated[uuid.UUID, Path(json_schema_extra={"maxLength": 36})],
     repos: VoiceRepos = Depends(get_repos),
     storage: FileStorage = Depends(get_storage),
     provider: VoiceProvider | None = Depends(get_optional_provider),

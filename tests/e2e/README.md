@@ -1,6 +1,6 @@
 # End-to-end tests
 
-Opt-in. Without `DDI_E2E=1` every test here is skipped (marker `e2e`).
+Opt-in. Without `LUIM_E2E=1` every test here is skipped (marker `e2e`).
 
 | Test | Needs |
 |---|---|
@@ -11,9 +11,9 @@ Opt-in. Without `DDI_E2E=1` every test here is skipped (marker `e2e`).
 ## Run (PowerShell, venv active)
 
 ```powershell
-$env:DDI_E2E = "1"
+$env:LUIM_E2E = "1"
 pytest tests/e2e -m e2e -v
-Remove-Item Env:DDI_E2E
+Remove-Item Env:LUIM_E2E
 ```
 
 For the UI test, start the frontend first in another terminal:
@@ -24,4 +24,4 @@ npm run dev
 ```
 
 and install the browser once: `python -m playwright install chromium`.
-Point at another URL with `$env:DDI_E2E_UI_URL = "http://127.0.0.1:4173"`.
+Point at another URL with `$env:LUIM_E2E_UI_URL = "http://127.0.0.1:4173"`.

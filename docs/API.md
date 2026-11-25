@@ -12,7 +12,7 @@ Auth: `Authorization: Bearer <access token>` unless noted. Roles: `admin`, `lect
 | GET | `/ready` | Postgres, Redis, storage checks; 503 if any fail |
 | GET | `/metrics` | Prometheus, only with `prometheus-client`; unauthenticated, block at the proxy |
 
-Every response carries `X-Request-ID` and security headers. Global rate limit per IP (`DDI_RATE_LIMIT_PER_MINUTE`, default 100). Optional `X-API-Key` (`DDI_API_KEYS` holds sha256 digests; `DDI_API_KEY_REQUIRED=true` requires a key or Bearer token on `/api/*`).
+Every response carries `X-Request-ID` and security headers. Global rate limit per IP (`LUIM_RATE_LIMIT_PER_MINUTE`, default 100). Optional `X-API-Key` (`LUIM_API_KEYS` holds sha256 digests; `LUIM_API_KEY_REQUIRED=true` requires a key or Bearer token on `/api/*`).
 
 ## Auth (`routers/auth.py`)
 

@@ -9,7 +9,7 @@
   renderer's QA data), not over pixels or pixel coordinates. Golden values
   live in ``tests/visuals/golden/visual_render_hashes.json``; a missing entry
   is recorded and the test is skipped once (commit the file), and
-  ``LUIM_UPDATE_GOLDEN=1`` (or the deprecated ``DDI_UPDATE_GOLDEN=1``) re-records
+  ``LUIM_UPDATE_GOLDEN=1`` (or the deprecated ``LUIM_UPDATE_GOLDEN=1``) re-records
   after an intended change.
 * Missing-icon fallback, Brand_Kit failure, frame-diff on a 3-second synthetic
   MP4 (skipped when ffmpeg is not on PATH), an offline visual re-render over

@@ -315,7 +315,7 @@ async def bootstrap_admin(
 async def load_bootstrap_envelope(store: SqlBootstrapStore, *, kek: object | None = None) -> Envelope:
     """KEK envelope with the stored ``email`` DEK, created and stored if absent.
 
-    ``kek`` (e.g. ``config.secrets.ddi_data_kek``) wins over ``DDI_DATA_KEK`` in ``os.environ``.
+    ``kek`` (e.g. ``config.secrets.ddi_data_kek``) wins over ``LUIM_DATA_KEK`` in ``os.environ``.
     """
     from sqlalchemy.dialects.postgresql import insert as pg_insert
 
@@ -359,8 +359,8 @@ async def run_startup_bootstrap(
     No-op (returns None) when either is unset or an active Admin exists. A
     refused bootstrap (bad address or password, address taken) is logged by
     its code and returns None; startup continues. Never logs the password.
-    Defaults: SQL store, argon2id, ``DDI_DATA_KEK`` envelope, breach check
-    from ``auth.breach_check``, index key ``DDI_INDEX_KEY``.
+    Defaults: SQL store, argon2id, ``LUIM_DATA_KEK`` envelope, breach check
+    from ``auth.breach_check``, index key ``LUIM_INDEX_KEY``.
     """
     email = config.auth.bootstrap_admin_email
     env = os.environ if environ is None else environ

@@ -30,9 +30,9 @@ the platform database). Without a store, acceptance answers 503.
 from __future__ import annotations
 
 import logging
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Path, Request
 from fastapi.responses import JSONResponse, Response
 
 from luim.access.gate import require
@@ -125,7 +125,7 @@ async def pending_documents(request: Request, subject: Subject = Depends(require
 
 @router.get("/{doc_type}")
 @policy(PUBLIC)
-async def read_document(doc_type: str, request: Request) -> Response:
+async def read_document(doc_type: Annotated[str, Path(max_length=32)], request: Request) -> Response:
     """The version in effect of one document with its text (Req 22.10)."""
     service = _service(request)
     if service is None:

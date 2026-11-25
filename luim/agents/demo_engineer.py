@@ -48,7 +48,7 @@ recording match (flagged for review when that is not possible).
 * **Egress.** Pulls, builds from remote base images, ``compose up`` and
   package installs need outbound network: the sandbox gets ``allow_egress``
   when ``sandbox.network_enabled`` is true; otherwise nothing is recorded and
-  the demo is flagged "needs outbound network: set DDI__SANDBOX__NETWORK_ENABLED=true".
+  the demo is flagged "needs outbound network: set LUIM__SANDBOX__NETWORK_ENABLED=true".
 * **Retry once.** A failed setup or on-camera command triggers one more
   derivation with the failure output, a fresh sandbox and one more recording.
   Every attempt is listed in the shot list.

@@ -1,7 +1,7 @@
 """Application-level encryption of voice recordings and embeddings (Req 16.3, 16.9).
 
 Both use the ``voice`` data key of :class:`~luim.security.crypto.Envelope`
-(AES-256-GCM, a DEK wrapped by the KEK ``DDI_DATA_KEK``; the KEK never sits in
+(AES-256-GCM, a DEK wrapped by the KEK ``LUIM_DATA_KEK``; the KEK never sits in
 Postgres, storage or backups).
 
 Recordings (file storage)

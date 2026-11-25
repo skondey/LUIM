@@ -1,14 +1,14 @@
 # MISSION
-Build "DDI-Ai", a fully autonomous AI agent for Desert Diamond Inc
+Build "Luim", a fully autonomous AI agent for Desert Diamond Inc
 (desertdiamondinc.com). The user gives ONE input, the name of a program or
-topic (e.g. "Docker"), and DDI-Ai delivers a complete, publishable course
+topic (e.g. "Docker"), and Luim delivers a complete, publishable course
 series: curriculum, scripts, real rendered videos narrated in the enrolled
 lecturer's own voice, thumbnails, interactive lessons, hands-on sandboxes,
 quizzes, and a capstone, with no further prompting.
 It must work like a modern agentic engineer (Codex / Kiro / Claude Code class):
 plan, use tools, write and run code, verify its own work, and iterate.
 
-You are the builder. Design, implement, test, and document DDI-Ai.
+You are the builder. Design, implement, test, and document Luim.
 
 # PHASE 0: DISCOVERY (do first)
 1. Render https://desertdiamondinc.com with a headless browser (Playwright).
@@ -33,7 +33,7 @@ The user can interrupt at any time, review the outline, and edit or
 regenerate any single asset.
 
 # AGENT OPERATING LOOP (Kiro-style spec-driven + Codex-style execution)
-For every request DDI-Ai runs:
+For every request Luim runs:
   1. UNDERSTAND: resolve the program name; research the topic using web
      search + official docs; build a topic map.
   2. SCOPE CHECK: detect mismatches or ambiguity (e.g. concepts that belong
@@ -53,7 +53,7 @@ For every request DDI-Ai runs:
 Keep a persistent run log, resumable after crashes.
 
 # TOPIC DECOMPOSITION ENGINE
-Given any program, DDI-Ai builds a prerequisite-ordered curriculum using
+Given any program, Luim builds a prerequisite-ordered curriculum using
 backward design. For "Docker" it should produce something like:
   Season 1  Foundations: containers vs VMs, architecture, Docker Engine
   Season 2  Images: layers, Dockerfile, build, tagging, multi-stage builds
@@ -157,9 +157,9 @@ Build a pluggable VoiceProvider interface:
      line" regenerates only that segment and stores the correction as feedback
 
 ## 4. Two ways to use the voice per lecture
-   a) AI-NARRATED: DDI-Ai writes the script and narrates it in the cloned voice
+   a) AI-NARRATED: Luim writes the script and narrates it in the cloned voice
    b) LIVE-RECORD: the lecturer records with a teleprompter view (scrolling
-      script, speed control) and DDI-Ai edits it: removes fillers and long
+      script, speed control) and Luim edits it: removes fillers and long
       pauses, aligns audio to screen-capture scenes, and patches mistakes by
       synthesizing only the corrected words ("overdub") in the same voice
    - Hybrid allowed: record some segments, synthesize the rest
@@ -252,7 +252,7 @@ Implementation:
     re-synthesize only the changed lines, then re-render the affected scenes
     and thumbnail"; "on publish, run accessibility check".
   - Skills/plugins: drop-in capability folders discovered at startup.
-  - MCP client + server: consume external tools and expose DDI-Ai as a tool.
+  - MCP client + server: consume external tools and expose Luim as a tool.
   - Long-term memory of past courses, user preferences, and what scored well.
   - Modes: `auto` (hands-off), `review` (approve at gates), `plan-only`.
   - Interfaces: CLI, web chat, and API. The user can say "redo lesson 4.3

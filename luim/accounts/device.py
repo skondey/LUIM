@@ -7,7 +7,7 @@
   country) with an offline MaxMind GeoLite2-City database read through the
   optional ``geoip2`` package. The operator supplies the ``.mmdb`` file; its path
   is a constructor argument, or the ``LUIM_GEOIP_CITY_DB`` environment variable
-  (the deprecated ``DDI_GEOIP_CITY_DB`` is still read) for :meth:`GeoLocator.from_env`.
+  (the deprecated ``LUIM_GEOIP_CITY_DB`` is still read) for :meth:`GeoLocator.from_env`.
   Without the package, without the file, for private/loopback addresses or for an address not in the database the result is
   ``None``. ``auth_sessions.approx_location`` is ``VARCHAR(120)``.
 * :func:`describe_device` combines both into :class:`DeviceInfo`. The IP address
@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 DEVICE_MAX_LENGTH = 80  # auth_sessions.device
 LOCATION_MAX_LENGTH = 120  # auth_sessions.approx_location
-GEOIP_DB_ENV = "LUIM_GEOIP_CITY_DB"  # read through env_names.read, which also accepts DDI_GEOIP_CITY_DB
+GEOIP_DB_ENV = "LUIM_GEOIP_CITY_DB"  # read through env_names.read, which also accepts LUIM_GEOIP_CITY_DB
 _MAX_UA_LENGTH = 1024  # longer headers are truncated before matching
 
 # First match wins, so more specific tokens come first (Edge and Opera also say "Chrome").

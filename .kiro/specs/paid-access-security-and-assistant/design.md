@@ -2,7 +2,7 @@
 
 ## Overview
 
-This design turns DDI-Ai into a paid learning platform while extending the course pipeline with slower pacing and visual-rich lectures. It builds on the existing modules (`ddi_ai/api`, `ddi_ai/voice_engine`, `ddi_ai/video_pipeline`, `ddi_ai/agents`, `ddi_ai/qa`, `ddi_ai/cache`, `ddi_ai/rag`, `ddi_ai/config`) and the React dashboard in `frontend/`. It adds six new backend packages and changes the auth model from stateless JWT pairs to server-tracked Sessions.
+This design turns Luim into a paid learning platform while extending the course pipeline with slower pacing and visual-rich lectures. It builds on the existing modules (`ddi_ai/api`, `ddi_ai/voice_engine`, `ddi_ai/video_pipeline`, `ddi_ai/agents`, `ddi_ai/qa`, `ddi_ai/cache`, `ddi_ai/rag`, `ddi_ai/config`) and the React dashboard in `frontend/`. It adds six new backend packages and changes the auth model from stateless JWT pairs to server-tracked Sessions.
 
 | Part | New / changed code | Requirements |
 |---|---|---|
@@ -197,7 +197,7 @@ def resolve_pace(cfg: PacingSection) -> ResolvedPace  # preset ⊕ overrides (Re
 | rate_tolerance_pct | 10 | 10 |
 | demo typing_cps / pause_after_output_s | 10 / 2.0 | 14 / 1.5 (current `video.demo` defaults) |
 
-Validation happens in the pydantic `PacingSection` (range-bounded fields, `Literal` profile name). Invalid values fail config load with a message naming the setting and range (Req 1.8, 2.6). Range errors are also re-checked by `assert_render_inputs()` before narration and render steps start, so a value injected through `DDI__PACING__*` env overrides at run time is refused without touching existing outputs.
+Validation happens in the pydantic `PacingSection` (range-bounded fields, `Literal` profile name). Invalid values fail config load with a message naming the setting and range (Req 1.8, 2.6). Range errors are also re-checked by `assert_render_inputs()` before narration and render steps start, so a value injected through `LUIM__PACING__*` env overrides at run time is refused without touching existing outputs.
 
 **`pacing/formulas.py`** (pure)
 
@@ -357,7 +357,7 @@ Evaluation order inside `decide`:
 
 The route registry builds the policy table at startup and fails fast in dev/test when a route lacks a policy. In prod, the middleware returns 403 for such routes. Unauthenticated page navigations are handled in the SPA router: `RequireAccess` calls `GET /api/access/check?route=` before rendering, then redirects to `/sign-in`, `/verify-pending`, `/pricing?plan=` or `/terms` (Req 6.3, 7.5, 7.11, 22.7).
 
-**Media (Req 7.6, 7.7, 7.12).** Stored files are no longer served directly. `GET /api/media/sign?path=` authorises the request and returns `/api/media/f/{path}?u={uid}&exp={ts}&sig={hmac}`, signed with HMAC-SHA256 under `DDI_SIGNING_KEY` over `path|uid|exp` with a TTL of `access.signed_url_ttl_minutes`. The file route checks the signature in constant time, the expiry and the path match, then streams with Range support. Caddy has no direct storage route.
+**Media (Req 7.6, 7.7, 7.12).** Stored files are no longer served directly. `GET /api/media/sign?path=` authorises the request and returns `/api/media/f/{path}?u={uid}&exp={ts}&sig={hmac}`, signed with HMAC-SHA256 under `LUIM_SIGNING_KEY` over `path|uid|exp` with a TTL of `access.signed_url_ttl_minutes`. The file route checks the signature in constant time, the expiry and the path match, then streams with Range support. Caddy has no direct storage route.
 
 #### `ddi_ai/billing/` (Billing_Service)
 
@@ -414,7 +414,7 @@ Pydantic models enforce reason length (10–500), whole Credit amounts in ±100,
 
 | Module | Responsibility |
 |---|---|
-| `crypto.py` | `Envelope(kek)`: `encrypt(category, plaintext, aad) / decrypt`. Data keys per category, wrapped by the KEK (AES-256-GCM, 96-bit random nonce, AAD = table.column.row_id). `blind_index(email)` = HMAC-SHA256(`DDI_INDEX_KEY`, normalised). |
+| `crypto.py` | `Envelope(kek)`: `encrypt(category, plaintext, aad) / decrypt`. Data keys per category, wrapped by the KEK (AES-256-GCM, 96-bit random nonce, AAD = table.column.row_id). `blind_index(email)` = HMAC-SHA256(`LUIM_INDEX_KEY`, normalised). |
 | `redactor.py` | `redact(record) -> record` (pure) + `RedactingFilter` installed on the root logger, Celery logger, Sentry-style error reporter and Assistant logs. Failure path writes a replacement record (Req 20.9). |
 | `audit.py` | `AuditLog.append(session, entry)` in the caller's transaction; `verify()`; `purge(before)` |
 | `headers.py` | ASGI middleware adding CSP, nosniff, Referrer-Policy, Permissions-Policy and HSTS on every response, including errors |
@@ -428,7 +428,7 @@ Pydantic models enforce reason length (10–500), whole Credit amounts in ±100,
 
 **Permissions-Policy:** `microphone=(self), camera=(), geolocation=()`.
 
-**Encryption at rest (Req 16.2–16.3).** The Postgres data directory, `storage/` and the backup staging directory sit on a LUKS2 volume (a loop-file device if the Hostinger plan has no extra disk). Backups use `restic` with repository encryption before off-host copy. Voice recordings in storage are envelope-encrypted files (`*.enc`). `voice_profiles.embedding` moves to `embedding_ct BYTEA` and similarity is computed in-app after decryption. The KEK (`DDI_DATA_KEK`) and index key (`DDI_INDEX_KEY`) come only from the environment or the secret store and are never in Postgres, storage or backups. If decryption fails, the operation is refused with `voice_data_unavailable` and audited (Req 16.9).
+**Encryption at rest (Req 16.2–16.3).** The Postgres data directory, `storage/` and the backup staging directory sit on a LUKS2 volume (a loop-file device if the Hostinger plan has no extra disk). Backups use `restic` with repository encryption before off-host copy. Voice recordings in storage are envelope-encrypted files (`*.enc`). `voice_profiles.embedding` moves to `embedding_ct BYTEA` and similarity is computed in-app after decryption. The KEK (`LUIM_DATA_KEK`) and index key (`LUIM_INDEX_KEY`) come only from the environment or the secret store and are never in Postgres, storage or backups. If decryption fails, the operation is refused with `voice_data_unavailable` and audited (Req 16.9).
 
 **Caddy (Req 16.1, 16.7):** `tls { protocols tls1.2 tls1.3 }` plus `header Strict-Transport-Security "max-age=31536000; includeSubDomains"`. HTTP→HTTPS is automatic (308 with path and query kept).
 
@@ -713,7 +713,7 @@ security:
   voice_upload_max_mb: 200
 ```
 
-New secrets (environment only; `SecretsSection`): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `DDI_DATA_KEK`, `DDI_INDEX_KEY`, `BOOTSTRAP_ADMIN_PASSWORD` (optional), `ASSISTANT_EVAL_API_KEY` (CI, optional). `JWT_SECRET`, `DDI_SIGNING_KEY` and the LLM/voice keys stay. `.env.production.example` gets placeholders, and `secrets_check.py` treats those placeholders as invalid.
+New secrets (environment only; `SecretsSection`): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `LUIM_DATA_KEK`, `LUIM_INDEX_KEY`, `BOOTSTRAP_ADMIN_PASSWORD` (optional), `ASSISTANT_EVAL_API_KEY` (CI, optional). `JWT_SECRET`, `LUIM_SIGNING_KEY` and the LLM/voice keys stay. `.env.production.example` gets placeholders, and `secrets_check.py` treats those placeholders as invalid.
 
 ## Correctness Properties
 

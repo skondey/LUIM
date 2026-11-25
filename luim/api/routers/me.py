@@ -45,7 +45,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response, status
 from fastapi.responses import JSONResponse
-from pydantic import AllowInfNan, BaseModel, Strict
+from pydantic import AllowInfNan, BaseModel, Field, Strict
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection
 
@@ -183,7 +183,7 @@ ALLOWED_SPEEDS_TEXT = ", ".join(f"{s:g}" for s in PLAYBACK_SPEEDS)  # "0.75, 1, 
 PREFERENCES_UNAVAILABLE_MESSAGE = "Preferences are temporarily unavailable. Try again shortly."
 
 # JSON numbers only (no strings or booleans), finite; membership is checked in the route.
-SpeedValue = Annotated[float, Strict(), AllowInfNan(False)]
+SpeedValue = Annotated[float, Strict(), AllowInfNan(False), Field(ge=0.25, le=4.0)]
 
 
 class PreferencesIn(StrictModel):

@@ -8,7 +8,7 @@ The full LUIM Logo (`design/luim/assets/logo.png`) becomes the `logo` Branding_F
 
 The code package is renamed from `ddi_ai` to `luim` (Requirement 34), with the `luim` CLI, `LUIM_` env names that fall back to the `DDI_` names, `luim`-based Docker names and unchanged Internal_Identifiers and Stable_Legacy_Names. Implementation agents can edit and create files but cannot run commands or move directories, so the directory move and the bulk import rewrite are done by one deterministic script, `scripts/rename_package.py`, that the operator runs once at the end (Part I).
 
-It extends `.kiro/specs/paid-access-security-and-assistant` (Access_Gate, Audit_Log, CSRF, envelope encryption, PII_Inventory, CI) and `.kiro/specs/ddi-ai-autonomous-course-creator` (Brand_Kit, Video_Pipeline). Their guarantees stay in force.
+It extends `.kiro/specs/paid-access-security-and-assistant` (Access_Gate, Audit_Log, CSRF, envelope encryption, PII_Inventory, CI) and `.kiro/specs/luim-autonomous-course-creator` (Brand_Kit, Video_Pipeline). Their guarantees stay in force.
 
 **Paths in this document.** Module paths are written as `ddi_ai/…` because every part except the final rename script is implemented under the current package directory. The script moves them to `luim/…` with the same relative paths (Req 34.1).
 
@@ -49,16 +49,16 @@ It extends `.kiro/specs/paid-access-security-and-assistant` (Access_Gate, Audit_
 - **Current CSPs.** `frontend/nginx.conf` sends `default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`. `ddi_ai/security/headers.py` sends `style-src 'self'` (no `'unsafe-inline'`) and `img-src 'self' data:`. Fonts fall under `default-src 'self'` in both, so self-hosted fonts need no new directive. The design leaves both policies unchanged.
 - **WCAG 2.1 relative luminance and contrast** use the sRGB linearisation with the 0.04045 threshold and the coefficients 0.2126, 0.7152, 0.0722. This is the formula already in `ddi_ai/brand/kit.py` and `frontend/src/components/layout/menuIcons/contrast.ts`. [W3C: relative luminance](https://www.w3.org/TR/WCAG21/#dfn-relative-luminance)
 - **TOTP issuer.** In `ddi_ai/accounts/mfa.py`, `ISSUER` is used only by `provisioning_uri()` and stored on `MfaService.issuer` for enrolment. `verify()` computes codes from the decrypted secret and the time step (`VALID_WINDOW = 1`, `mfa_last_step` replay guard) and never reads the issuer. Changing the issuer therefore cannot invalidate existing enrolments (Req 4.2).
-- **Voice clone recognition** lives in `voice_verification.py`: `APP_CLONE_DESCRIPTION_PREFIX = "DDI-Ai voice profile "` and two `clone_verified_voice(..., description=f"DDI-Ai voice profile {profile_id}")` calls.
+- **Voice clone recognition** lives in `voice_verification.py`: `APP_CLONE_DESCRIPTION_PREFIX = "Luim voice profile "` and two `clone_verified_voice(..., description=f"Luim voice profile {profile_id}")` calls.
 - **Runs** are persisted as JSON in the Redis checkpoint store (`RedisStateManager`, one key per run). `ddi_ai/storage/run_repository.py` maps the same model to `generation_runs`.
 - **Fonts.** `assets/fonts/` already holds `Fraunces[SOFT,WONK,opsz,wght].ttf`, `Inter[opsz,wght].ttf`, their italics and `*-OFL.txt`. `find_fonts()` looks there by glob. DM Sans and Manrope are published under the SIL Open Font License in the `google/fonts` repository as variable TTF files.
 - **Logo preparation and contrast.** `ddi_ai/brand/prepare_logos.py` keys out an opaque background (sampled from the four corners) and trims to the content box. That changes pixels and dimensions, so it cannot produce the Req 3.6 variants, and a starfield has no uniform corner colour to key out. Its `has_real_alpha` (minimum alpha below 250), `recolor_white` (RGB set to white, alpha kept) and `sample_logo_colors` (most frequent warm and cool colour after a 32-colour quantize) are reusable. `pick_logo` in `ddi_ai/brand/kit.py` scores each variant by one representative colour (`logo_colors.blue` for `full_color`, `#000000` for `black`, `text_on_dark` for `white`) against the background and returns `full_color` with `needs_plate=True` when no variant reaches 3:1.
-- **Environment loading.** `ddi_ai/config/loader.py` reads `DDI__SECTION__KEY` overrides (`ENV_PREFIX = "DDI__"`), a `FLAT_ENV_MAP` with `DDI_SIGNING_KEY`, `DDI_WEBHOOK_SECRET`, `DDI_DATA_KEK` and `DDI_INDEX_KEY`, `DDI_PROFILE` in `resolve_profile`, and `DDI_CONFIG_DIR`. Keys are upper-cased and blank values are skipped. Outside the loader, `api/app.py` reads `DDI_RATE_LIMIT_PER_MINUTE`, `DDI_API_KEYS` and `DDI_API_KEY_REQUIRED`, `accounts/device.py` reads `DDI_GEOIP_CITY_DB`, and `pacing/preflight.py` matches the prefixes `DDI__PACING__` and `DDI__VIDEO__DEMO__`. Tests read `DDI_E2E`, `DDI_E2E_UI_URL`, `DDI_UPDATE_SNAPSHOT`, `DDI_UPDATE_GOLDEN` and `DDI_TEST_DIND`. The Dockerfile sets `ENV DDI_PROFILE=prod`.
+- **Environment loading.** `ddi_ai/config/loader.py` reads `LUIM__SECTION__KEY` overrides (`ENV_PREFIX = "LUIM__"`), a `FLAT_ENV_MAP` with `LUIM_SIGNING_KEY`, `LUIM_WEBHOOK_SECRET`, `LUIM_DATA_KEK` and `LUIM_INDEX_KEY`, `LUIM_PROFILE` in `resolve_profile`, and `LUIM_CONFIG_DIR`. Keys are upper-cased and blank values are skipped. Outside the loader, `api/app.py` reads `LUIM_RATE_LIMIT_PER_MINUTE`, `LUIM_API_KEYS` and `LUIM_API_KEY_REQUIRED`, `accounts/device.py` reads `LUIM_GEOIP_CITY_DB`, and `pacing/preflight.py` matches the prefixes `LUIM__PACING__` and `LUIM__VIDEO__DEMO__`. Tests read `LUIM_E2E`, `LUIM_E2E_UI_URL`, `LUIM_UPDATE_SNAPSHOT`, `LUIM_UPDATE_GOLDEN` and `LUIM_TEST_DIND`. The Dockerfile sets `ENV LUIM_PROFILE=prod`.
 - **Celery.** `workers/celery_app.py` uses the JSON serializer for tasks and results, so a queued message carries only the task name and JSON arguments. Every task is registered with an explicit `name=`: `ddi_ai.scripts.generate_lesson_script` and names under `auth.`, `billing.`, `privacy.` and `security.`. The Celery app main name is `"ddi_ai"`; it only affects tasks without an explicit name.
 - **Stored module paths.** The only module path written into stored data is the LLM cache key: `CachedLLMClient.complete_json` hashes `schema_name=f"{schema.__module__}.{schema.__qualname__}"`. Run checkpoints are `GenerationRun.to_json()` under `ddi:run:<id>` and carry no module paths.
-- **Other names containing "ddi".** `AUDIT_GENESIS_SEED = "ddi-ai-audit-genesis"` (`db/tables.py`, frozen in migration 0006) seeds the audit hash chain, and `ddi-ai:dek:<category>` is the wrapped-DEK AAD (`security/crypto.py`). `X-DDI-Timestamp` accompanies `X-DDI-Signature` (`agents/publisher.py`). The Prometheus metrics are `ddi_http_requests_total`, `ddi_http_request_duration_seconds`, `ddi_run_phase_duration_seconds`, `ddi_run_failures_total` and `ddi_llm_cost_usd_total` (`api/metrics.py`), scraped as job `ddi-api`. Trigger guards read the Postgres settings `ddi.audit_purge` and `ddi.ledger_erase`. Privacy exports carry `"format": "ddi-ai-export"`. `scripts/backup.sh` writes `ddi-ai-db-<stamp>.dump`, `ddi-ai-storage-<stamp>.tar.gz` and `ddi-ai-<stamp>.sha256`, prunes `ddi-ai-*` and `restore.sh` reads the same names. Sandboxes use the resource prefix `ddi-sbx-` and pass `DDI_REGISTRY` into lab containers. The dev database password default is `ddi_ai_dev_password` (`config/base.yaml`, `.env.example`, `docker-compose.yml`, `config/schema.py`), and existing dev volumes were initialised with it.
+- **Other names containing "ddi".** `AUDIT_GENESIS_SEED = "ddi-ai-audit-genesis"` (`db/tables.py`, frozen in migration 0006) seeds the audit hash chain, and `ddi-ai:dek:<category>` is the wrapped-DEK AAD (`security/crypto.py`). `X-DDI-Timestamp` accompanies `X-DDI-Signature` (`agents/publisher.py`). The Prometheus metrics are `ddi_http_requests_total`, `ddi_http_request_duration_seconds`, `ddi_run_phase_duration_seconds`, `ddi_run_failures_total` and `ddi_llm_cost_usd_total` (`api/metrics.py`), scraped as job `ddi-api`. Trigger guards read the Postgres settings `ddi.audit_purge` and `ddi.ledger_erase`. Privacy exports carry `"format": "ddi-ai-export"`. `scripts/backup.sh` writes `ddi-ai-db-<stamp>.dump`, `ddi-ai-storage-<stamp>.tar.gz` and `ddi-ai-<stamp>.sha256`, prunes `ddi-ai-*` and `restore.sh` reads the same names. Sandboxes use the resource prefix `ddi-sbx-` and pass `LUIM_REGISTRY` into lab containers. The dev database password default is `ddi_ai_dev_password` (`config/base.yaml`, `.env.example`, `docker-compose.yml`, `config/schema.py`), and existing dev volumes were initialised with it.
 - **Compose interpolation.** Docker Compose supports nested defaults such as `${VARIABLE:-${FOO:-default}}`, so each compose variable can read its `LUIM_` name, then its `DDI_` name, then the old default. [Docker: Compose interpolation](https://docs.docker.com/reference/compose-file/interpolation/)
-- **Monitoring.** `docker-compose.monitoring.yml` joins the external network `ddi-edge` and names its own network `ddi-monitoring`; the Grafana dashboard has uid `ddi-ai-api`, title "DDI-Ai API" and tag `ddi-ai`, and its provisioning file is `monitoring/grafana/provisioning/dashboards/ddi-ai.yml`.
+- **Monitoring.** `docker-compose.monitoring.yml` joins the external network `ddi-edge` and names its own network `ddi-monitoring`; the Grafana dashboard has uid `ddi-ai-api`, title "Luim API" and tag `ddi-ai`, and its provisioning file is `monitoring/grafana/provisioning/dashboards/ddi-ai.yml`.
 
 Content from these sources was rephrased for compliance with licensing restrictions.
 
@@ -87,11 +87,11 @@ The requirements stay unchanged. The table states how this design resolves each 
 | q | Course progress reaching 100% by lesson removal (Req 17.1, 17.3) | 17.3 records a date only when a Lesson_Completion brings progress to 100%. A course that reaches 100% because lessons were removed has no date yet. The Certificates endpoint then stores, once, the date of the latest current-lesson completion in the user's time zone. | No. |
 | r | Lab and quiz events are client-reported | Lab validators and quiz scoring run in the browser today. `POST /api/learning/courses/{slug}/events` records the event with server time after checking that the course is viewable and the lab or quiz exists. This only affects the caller's own streak. | No. |
 | s | Values that contain `ddi_ai`/`ddi-ai` and protect existing data but are not named in the Internal_Identifier list (Req 1.5, 34.15) | The audit-chain seed `ddi-ai-audit-genesis` is treated as a kind (1) cryptographic context string: changing it breaks verification of the existing audit chain. The dev database password default `ddi_ai_dev_password` is treated as part of kind (4): existing dev volumes were initialised with it, and Postgres ignores a changed `POSTGRES_PASSWORD` after initialisation. Both keep their values and get allowlist entries. | Yes: name both in the Internal_Identifier glossary entry. |
-| t | Names kept for stored data or outside systems that the Stable_Legacy_Name list does not name (Req 34.12–34.18) | Kept unchanged and listed in Table I-2: `X-DDI-Timestamp` (verified together with `X-DDI-Signature`), the Prometheus job `ddi-api` (a label of every stored series), the Postgres settings `ddi.audit_purge` and `ddi.ledger_erase` (read by existing trigger bodies), the export manifest format `ddi-ai-export` (inside archives users already downloaded), the backup file prefix `ddi-ai-` (restore and retention must find pre-rename backups), and the sandbox prefix `ddi-sbx-` and lab variable `DDI_REGISTRY` (the reaper must find pre-rename sandboxes; stored lab text may name the variable). Only `ddi-ai-export` and `ddi-ai-` match the Package_Rename_Check, so only they need allowlist entries. | Yes: add them to the Stable_Legacy_Name glossary list. |
+| t | Names kept for stored data or outside systems that the Stable_Legacy_Name list does not name (Req 34.12–34.18) | Kept unchanged and listed in Table I-2: `X-DDI-Timestamp` (verified together with `X-DDI-Signature`), the Prometheus job `ddi-api` (a label of every stored series), the Postgres settings `ddi.audit_purge` and `ddi.ledger_erase` (read by existing trigger bodies), the export manifest format `ddi-ai-export` (inside archives users already downloaded), the backup file prefix `ddi-ai-` (restore and retention must find pre-rename backups), and the sandbox prefix `ddi-sbx-` and lab variable `LUIM_REGISTRY` (the reaper must find pre-rename sandboxes; stored lab text may name the variable). Only `ddi-ai-export` and `ddi-ai-` match the Package_Rename_Check, so only they need allowlist entries. | Yes: add them to the Stable_Legacy_Name glossary list. |
 | u | Package_Rename_Check scope (Req 34.15) | The check also reports a tracked file path that contains `ddi_ai` or `ddi-ai`, as the Brand_Literal_Check does for literals, so a file left under `ddi_ai/` or the Grafana file `ddi-ai.yml` fails. | Optional: say "in the content or path of a tracked file". |
 | v | Package_Rename_Check before the move (Req 33.1, 34.15) | Before the rename script runs, every import still names `ddi_ai`, so the check cannot pass. Its CI step, and the step that runs `rename_package.py --check`, carry the guard `if: hashFiles('luim/__init__.py') != ''` until the script removes the guard as its last edit. The check's fixture tests (Req 34.20) run unguarded from the start. | No: this is a transition inside one change set. |
-| w | Profile chosen by the image (Req 32.10, 34.5) | The Dockerfile's `ENV DDI_PROFILE=prod` becomes `ENV LUIM_DEFAULT_PROFILE=prod`, read after `LUIM_PROFILE` and `DDI_PROFILE` and before `ENVIRONMENT`. An image-level `LUIM_PROFILE=prod` would otherwise beat an operator's `DDI_PROFILE` in an existing env file, which today overrides the image value. The resulting profile is the same as before for every combination. | No. |
-| x | Test-harness switches (Req 34.5) | `DDI_E2E`, `DDI_E2E_UI_URL`, `DDI_UPDATE_SNAPSHOT`, `DDI_UPDATE_GOLDEN` and `DDI_TEST_DIND` are not Platform settings, but they are renamed to `LUIM_` with the same fallback so contributors' scripts keep working. | No. |
+| w | Profile chosen by the image (Req 32.10, 34.5) | The Dockerfile's `ENV LUIM_PROFILE=prod` becomes `ENV LUIM_DEFAULT_PROFILE=prod`, read after `LUIM_PROFILE` and `LUIM_PROFILE` and before `ENVIRONMENT`. An image-level `LUIM_PROFILE=prod` would otherwise beat an operator's `LUIM_PROFILE` in an existing env file, which today overrides the image value. The resulting profile is the same as before for every combination. | No. |
+| x | Test-harness switches (Req 34.5) | `LUIM_E2E`, `LUIM_E2E_UI_URL`, `LUIM_UPDATE_SNAPSHOT`, `LUIM_UPDATE_GOLDEN` and `LUIM_TEST_DIND` are not Platform settings, but they are renamed to `LUIM_` with the same fallback so contributors' scripts keep working. | No. |
 | y | Grafana dashboard identity (Req 34.18) | The dashboard uid `ddi-ai-api`, its title, tag and provisioning provider are renamed to `luim-api`, "LUIM API", `luim` and `luim`. Metric history is unaffected because metric names and the job label stay. Bookmarked dashboard URLs change; the deployment guide says so. | No. |
 | z | Celery app main name | `APP_NAME = "ddi_ai"` becomes `"luim"` through the rewrite. This is safe because every task has an explicit name, which a test enforces (Property 50). | No. |
 | aa | Logger names | Loggers named from `__name__` and the hard-coded `ddi_ai.*` logger names become `luim.*`; only the audit logger keeps `ddi_ai.access.audit` (Req 34.18). The upgrade section tells operators who route logs by the `ddi_ai` prefix to add `luim`. | No. |
@@ -117,7 +117,7 @@ The requirements stay unchanged. The table states how this design resolves each 
 | 12 Research client contact | New optional `research.user_agent_contact`. When unset, `app.public_base_url` is used; when both are unset the User-Agent carries no contact and startup logs a warning. | Part H |
 | 13 My learning pagination | No pagination. The endpoint returns every accessible course. | Part E |
 | 14 Timings and limits | As written: 300 ms preview, 1 s apply, 10 s save timeout, 5 s loads, 2,097,152 bytes. | Parts A, C, F |
-| 15 Flat `DDI_` env variables | Renamed with fallback, like the `DDI__` prefix: every flat variable in the Findings, plus the compose variables and the test-harness switches of decision (x). | Part I |
+| 15 Flat `DDI_` env variables | Renamed with fallback, like the `LUIM__` prefix: every flat variable in the Findings, plus the compose variables and the test-harness switches of decision (x). | Part I |
 | 16 Monitoring and webhook names | Unchanged: metric names `ddi_*`, job `ddi-api`, `X-DDI-Signature`, `X-DDI-Timestamp` and the audit logger `ddi_ai.access.audit`. Grafana dashboard identity is renamed (decision y). | Part I |
 | 17 Logo file | Alpha-aware variants (decision 11). Until the owner adds `design/luim/assets/logo.png`, startup, `build_kit` and CI fail on purpose, naming the path; tests use generated synthetic Logos. With an opaque dark Logo the light plate appears on dark backgrounds (decision ab). A transparent version is recommended. | Parts A, F, G, H |
 | 18 Compatibility_Shim | Not kept. `rename_package.py --with-shim` can add it later as described in Part I. | Part I |
@@ -441,7 +441,7 @@ All bodies are `StrictModel` (`extra="forbid"`) with bounded strings and lists. 
 
 **SPA route table changes** (`ddi_ai/api/routers/access.py`): `/` becomes `SIGNED_IN_PAGE`; new `SIGNED_IN_PAGE` entries for `/certificates`, `/saved`, `/settings`, `/settings/branding`, `/assistant`, `/search`; `COURSE_PAGE` for `/courses/:slug/lessons/:lessonId` and `/courses/:slug/capstone`; `ADMIN_PAGE` for `/organisation/branding`. `/catalogue` stays `PUBLIC_PAGE`.
 
-**Route policy snapshot.** `tests/access/route_policies.snapshot.json` is regenerated with `LUIM_UPDATE_SNAPSHOT=1` (the deprecated `DDI_UPDATE_SNAPSHOT=1` also works, decision x) and reviewed. The diff must contain exactly the rows of the table above and no change to existing rows.
+**Route policy snapshot.** `tests/access/route_policies.snapshot.json` is regenerated with `LUIM_UPDATE_SNAPSHOT=1` (the deprecated `LUIM_UPDATE_SNAPSHOT=1` also works, decision x) and reviewed. The diff must contain exactly the rows of the table above and no change to existing rows.
 
 ### Part E: Learning records (`ddi_ai/learning/`)
 
@@ -601,7 +601,7 @@ The same function makes the marks from the Brand_Mark. `kit._logo_contrast` scor
 - Allowlist `scripts/brand_literals_allowlist.json`: `{"directories": [".kiro/"], "entries": [{"path": "…", "literal": "…", "reason": "…"}]}`. A match in an allowlisted file passes only when it lies inside an occurrence of that entry's exact string. Expected entries: the legacy voice prefix in `voice_verification.py` (Req 5.2). The legacy storage keys and the internal identifiers are lower-case and never match. No legacy MFA issuer entry is needed because verification does not read the issuer. Test fixtures build literals at run time in a temporary directory, so no committed fixture needs an entry.
 - Exit 1 with one line per match; exit 2 when it cannot run (for example, `git` missing).
 
-**Clean-up sweep** (occurrences found by reading the repository; the check confirms nothing is missed): frontend strings and alt text (`Layout.tsx` removed, `LoginPage.tsx`, `SignInPage.tsx`, `SignUpPage.tsx`, `NewCoursePage.tsx`, `ConsentForm.tsx`, `api/client.ts` comment, `MfaEnrolPage.test.tsx` fixture), backend strings (`assistant/service.py` prompt, `assistant/guard.py` decline text, `workers/auth_mail.py`, `privacy/deletion.py`, `privacy/export.py`, `accounts/breach.py`, `cli/main.py`, `orchestrator/agent.py`, `demo/executor.py`, module docstrings and comments), `config/schema.py` and `config/base.yaml` (`app.name: LUIM`), `Caddyfile` and Dockerfile comments, `.github/workflows/ci.yml` header, `README.md`, `frontend/README.md`, `DEPLOYMENT_GUIDE.md`, `discovery/README.md`, `assets/backgrounds/README.md`, menu icon credits. `DDI-Ai Prompt.txt` at the repository root matches by file name; the working default is to move it under `.kiro/` with `git mv`.
+**Clean-up sweep** (occurrences found by reading the repository; the check confirms nothing is missed): frontend strings and alt text (`Layout.tsx` removed, `LoginPage.tsx`, `SignInPage.tsx`, `SignUpPage.tsx`, `NewCoursePage.tsx`, `ConsentForm.tsx`, `api/client.ts` comment, `MfaEnrolPage.test.tsx` fixture), backend strings (`assistant/service.py` prompt, `assistant/guard.py` decline text, `workers/auth_mail.py`, `privacy/deletion.py`, `privacy/export.py`, `accounts/breach.py`, `cli/main.py`, `orchestrator/agent.py`, `demo/executor.py`, module docstrings and comments), `config/schema.py` and `config/base.yaml` (`app.name: LUIM`), `Caddyfile` and Dockerfile comments, `.github/workflows/ci.yml` header, `README.md`, `frontend/README.md`, `DEPLOYMENT_GUIDE.md`, `discovery/README.md`, `assets/backgrounds/README.md`, menu icon credits. `Luim Prompt.txt` at the repository root matches by file name; the working default is to move it under `.kiro/` with `git mv`.
 
 **Removals** (Req 2.2, 3.7): the three `discovery/desert diamond logo*.png` files, `discovery/brand.json`, `discovery/homepage.png`, `discovery/programs.json` and `discovery/output/` (outputs of the earlier run against the old site); the old `assets/brand/` images are replaced by `build_kit` (Part G). `.dockerignore` gains `design/**` followed by `!design/luim/assets/**`, and a CI step greps `frontend/dist` for `cdn-cgi/challenge-platform`.
 
@@ -611,7 +611,7 @@ The same function makes the marks from the Brand_Mark. `kit._logo_contrast` scor
 
 **MFA** (Req 4.1, 4.2). `MfaService.issuer` becomes `issuer: Callable[[], Awaitable[str]]`, wired to `BrandingService.org_names().product_name`. `enrol()` awaits it and passes it to `provisioning_uri()` for both the issuer parameter and the label prefix (pyotp percent-encodes reserved characters). `verify()` is unchanged.
 
-**Voice clones** (Req 5). `LUIM_CLONE_PREFIX = "LUIM voice profile "` and `LEGACY_CLONE_PREFIX = "DDI-Ai voice profile "` (allowlisted). `clone_description(profile_id) = LUIM_CLONE_PREFIX + str(uuid)` (canonical lower-case form). `parse_clone_description(text) -> profile_id | None` accepts either prefix, case-sensitive with the trailing space. The 409 message becomes "this ElevenLabs voice was cloned by {Org Product_Name} for another voice profile". No code edits provider voice descriptions.
+**Voice clones** (Req 5). `LUIM_CLONE_PREFIX = "LUIM voice profile "` and `LEGACY_CLONE_PREFIX = "Luim voice profile "` (allowlisted). `clone_description(profile_id) = LUIM_CLONE_PREFIX + str(uuid)` (canonical lower-case form). `parse_clone_description(text) -> profile_id | None` accepts either prefix, case-sensitive with the trailing space. The 409 message becomes "this ElevenLabs voice was cloned by {Org Product_Name} for another voice profile". No code edits provider voice descriptions.
 
 **Consent** (Req 1.7, 1.8). `ConsentForm.tsx` renders the Org-resolved Product_Name. `CONSENT_TEXT_VERSION` becomes `voice-consent-v2`. The server adds `product_name` (Org-resolved at signing) to the stored consent form, so the shown wording can be reproduced. Existing records are not touched.
 
@@ -655,14 +655,14 @@ Every Stage 1 and Stage 2 file is written so it works both before and after the 
 | Imports, `-A`, `python -m`, gunicorn app path, `pyproject.toml` package discovery, package data, coverage, bandit target | `ddi_ai…` | `luim…` | script (rewrite) |
 | Distribution name, frontend package name | `ddi-ai`, `ddi-ai-voice-studio` | `luim`, `luim-voice-studio` | script (rewrite) |
 | Console commands | `ddi` | `luim`, plus the deprecated `ddi` alias | agents write both `[project.scripts]` entries pointing at `ddi_ai.cli.*`; the script rewrites the paths |
-| Nested env prefix | `DDI__` | `LUIM__`, `DDI__` read as fallback | agents |
-| Flat env variables | `DDI_PROFILE`, `DDI_CONFIG_DIR`, `DDI_DATA_KEK`, `DDI_INDEX_KEY`, `DDI_SIGNING_KEY`, `DDI_WEBHOOK_SECRET`, `DDI_API_KEYS`, `DDI_API_KEY_REQUIRED`, `DDI_RATE_LIMIT_PER_MINUTE`, `DDI_GEOIP_CITY_DB` and the test switches of decision (x) | same names with `LUIM_`, `DDI_` read as fallback | agents |
-| Compose variables | `DDI_SECURE_ROOT`, `DDI_DOMAIN`, `DDI_IMAGE_TAG` | `${LUIM_X:-${DDI_X:-<old default>}}` (for `DOMAIN`: `${LUIM_DOMAIN:-${DDI_DOMAIN:?set LUIM_DOMAIN}}`) | agents |
-| Image profile | `ENV DDI_PROFILE=prod` | `ENV LUIM_DEFAULT_PROFILE=prod` (decision w) | agents |
+| Nested env prefix | `LUIM__` | `LUIM__`, `LUIM__` read as fallback | agents |
+| Flat env variables | `LUIM_PROFILE`, `LUIM_CONFIG_DIR`, `LUIM_DATA_KEK`, `LUIM_INDEX_KEY`, `LUIM_SIGNING_KEY`, `LUIM_WEBHOOK_SECRET`, `LUIM_API_KEYS`, `LUIM_API_KEY_REQUIRED`, `LUIM_RATE_LIMIT_PER_MINUTE`, `LUIM_GEOIP_CITY_DB` and the test switches of decision (x) | same names with `LUIM_`, `DDI_` read as fallback | agents |
+| Compose variables | `LUIM_SECURE_ROOT`, `LUIM_DOMAIN`, `LUIM_IMAGE_TAG` | `${LUIM_X:-${LUIM_X:-<old default>}}` (for `DOMAIN`: `${LUIM_DOMAIN:-${LUIM_DOMAIN:?set LUIM_DOMAIN}}`) | agents |
+| Image profile | `ENV LUIM_PROFILE=prod` | `ENV LUIM_DEFAULT_PROFILE=prod` (decision w) | agents |
 | Images | `ddi-ai`, `ddi-ai-frontend` | `luim`, `luim-frontend` | agents |
 | Containers (dev compose) | `ddi-ai-postgres`, `ddi-ai-redis` | `luim-postgres`, `luim-redis` | agents |
 | Networks | `ddi-edge`, `ddi-backend`, `ddi-monitoring` | `luim-edge`, `luim-backend`, `luim-monitoring`; the monitoring file joins external `luim-edge` | agents |
-| Caddy site address | `{$DDI_DOMAIN}` | `{$LUIM_DOMAIN}`, set by compose from either name | agents |
+| Caddy site address | `{$LUIM_DOMAIN}` | `{$LUIM_DOMAIN}`, set by compose from either name | agents |
 | Grafana dashboard | uid `ddi-ai-api`, title, tag, provider `ddi-ai`, file `…/dashboards/ddi-ai.yml`, mount `ddi-ai.json` | `luim-api`, "LUIM API", `luim`, `luim`, `luim.yml`, `luim.json` | agents for content; the script moves the provisioning file |
 | Celery app main name, hard-coded logger names | `"ddi_ai"`, `"ddi_ai.orchestrator"`, … | `"luim"`, `"luim.orchestrator"`, … (decisions z, aa) | script (rewrite) |
 
@@ -686,19 +686,19 @@ Every Stage 1 and Stage 2 file is written so it works both before and after the 
 | `ddi.audit_purge`, `ddi.ledger_erase` | Stable_Legacy_Name, decision (t) | `luim/db/tables.py`, migrations | no |
 | Export format `ddi-ai-export` | Stable_Legacy_Name, decision (t) | `legacy_names.py`, used by `privacy/export.py` | yes |
 | Backup prefix `ddi-ai-` | Stable_Legacy_Name, decision (t) | `BACKUP_PREFIX=ddi-ai` at the top of `scripts/backup.sh` and `scripts/restore.sh` | yes |
-| `ddi-sbx-`, `DDI_REGISTRY` | Stable_Legacy_Name, decision (t) | `luim/sandbox/manager.py` | no |
+| `ddi-sbx-`, `LUIM_REGISTRY` | Stable_Legacy_Name, decision (t) | `luim/sandbox/manager.py` | no |
 | Named volumes `postgres_data`, `redis_data`, `caddy_data`, `caddy_config`, `prometheus_data`, `grafana_data`; bind root `/srv/ddi-secure` and its `postgres`, `redis`, `storage`, `backups` subfolders | Stable_Legacy_Name | compose files | no |
 | Storage prefixes `ddi-ai.pref.`, `ddi.sidebar.`, `ddi.voice.` | Legacy_Alias (Storage_Key_Migrator) | `frontend/src/storage/migrateKeys.ts` | first one yes |
 
 #### I.1 Env names (`ddi_ai/config/env_names.py`, pure)
 
 ```python
-def luim_name(name: str) -> str | None        # "DDI_X" -> "LUIM_X", "DDI__A__B" -> "LUIM__A__B", else None
+def luim_name(name: str) -> str | None        # "LUIM_X" -> "LUIM_X", "LUIM__A__B" -> "LUIM__A__B", else None
 
 @dataclass(frozen=True)
 class EnvNotice:
     kind: Literal["deprecated", "ignored"]
-    legacy: str                                # e.g. "DDI_DATA_KEK"
+    legacy: str                                # e.g. "LUIM_DATA_KEK"
     current: str                               # e.g. "LUIM_DATA_KEK"
     def message(self) -> str                   # names only, never a value
 
@@ -709,11 +709,11 @@ def read(env: Mapping[str, str], suffix: str) -> str | None   # for direct reade
 
 Rules, applied to upper-cased names as the loader does. A name is set when present and its value is not blank (`value.strip() != ""`), which is how the loader already treats empty values.
 
-| `LUIM_X` | `DDI_X` | Result | Notice |
+| `LUIM_X` | `LUIM_X` | Result | Notice |
 |---|---|---|---|
 | set | unset | `LUIM_X` | none |
-| unset | set | value of `DDI_X` under `LUIM_X` | `deprecated`: "environment variable DDI_X is deprecated; use LUIM_X" |
-| set | set | `LUIM_X`, whatever the values | `ignored`: "environment variable DDI_X is ignored because LUIM_X is set" |
+| unset | set | value of `LUIM_X` under `LUIM_X` | `deprecated`: "environment variable LUIM_X is deprecated; use LUIM_X" |
+| set | set | `LUIM_X`, whatever the values | `ignored`: "environment variable LUIM_X is ignored because LUIM_X is set" |
 | unset | unset | nothing | none |
 
 Every `DDI_` key is removed from the result, and every other key passes through unchanged. Notices never contain a value (Req 34.6, 34.7).
@@ -767,11 +767,11 @@ Call sites import these constants: `workers/celery_app.TASK_NAME`, `access/middl
 #### I.4 Compose, Docker, CI and operations files (Stage 1)
 
 - `docker-compose.yml`: container names `luim-postgres` and `luim-redis`; `POSTGRES_DB`, `POSTGRES_USER`, the password default and the `pg_isready` arguments keep `ddi_ai`.
-- `docker-compose.prod.yml`: `image: luim:${LUIM_IMAGE_TAG:-${DDI_IMAGE_TAG:-latest}}` and `luim-frontend:…`; network keys `edge` and `backend` stay, with `name: luim-edge` and `name: luim-backend`; every bind mount reads `${LUIM_SECURE_ROOT:-${DDI_SECURE_ROOT:-/srv/ddi-secure}}`; Caddy gets `LUIM_DOMAIN: ${LUIM_DOMAIN:-${DDI_DOMAIN:?set LUIM_DOMAIN}}`. The `-A ddi_ai.workers.celery_app` arguments are left for the script.
+- `docker-compose.prod.yml`: `image: luim:${LUIM_IMAGE_TAG:-${LUIM_IMAGE_TAG:-latest}}` and `luim-frontend:…`; network keys `edge` and `backend` stay, with `name: luim-edge` and `name: luim-backend`; every bind mount reads `${LUIM_SECURE_ROOT:-${LUIM_SECURE_ROOT:-/srv/ddi-secure}}`; Caddy gets `LUIM_DOMAIN: ${LUIM_DOMAIN:-${LUIM_DOMAIN:?set LUIM_DOMAIN}}`. The `-A ddi_ai.workers.celery_app` arguments are left for the script.
 - `docker-compose.monitoring.yml`: external network `luim-edge`, own network `name: luim-monitoring`, dashboard mount `…/dashboards/luim.json`.
 - `Dockerfile`: `ENV LUIM_DEFAULT_PROFILE=prod`, comments with `luim:latest`, `COPY design/luim/assets ./design/luim/assets`. `frontend/Dockerfile`: comments and the same `COPY`.
 - `Caddyfile`: `{$LUIM_DOMAIN}`. `.env.example`, `.env.production.example`: LUIM names, with a comment that `DDI_` names still work but are deprecated.
-- `scripts/backup.sh`, `scripts/restore.sh`: `BACKUP_PREFIX=ddi-ai` at the top and every file name built from it; `restore.sh` prints `${LUIM_DOMAIN:-${DDI_DOMAIN:-}}`.
+- `scripts/backup.sh`, `scripts/restore.sh`: `BACKUP_PREFIX=ddi-ai` at the top and every file name built from it; `restore.sh` prints `${LUIM_DOMAIN:-${LUIM_DOMAIN:-}}`.
 - `.github/workflows/ci.yml`: image tags `luim:ci` and `luim-frontend:ci`, env names `LUIM_`, and the new steps of the Testing Strategy.
 - `CHANGELOG.md` (new if absent): the rename, the deprecated aliases and the earliest removal release (Open Question 19).
 
@@ -1314,7 +1314,7 @@ Most properties target pure functions extracted for this purpose: `branding.reso
 
 ### Property 36: Brand_Literal_Check detection
 
-*For any* file content or path containing generated variants of the legacy literals (any letter case and any of space, hyphen, underscore or nothing between words for the three phrases; exact case for `DDI-Ai` and `DDI-AI`), the check reports each occurrence with the path and the line, byte offset or "file name"; it reports nothing for lower-case `ddi-ai` or `ddi_ai`; and an allowlist entry suppresses only matches inside occurrences of its exact string in its own file.
+*For any* file content or path containing generated variants of the legacy literals (any letter case and any of space, hyphen, underscore or nothing between words for the three phrases; exact case for `Luim` and `DDI-AI`), the check reports each occurrence with the path and the line, byte offset or "file name"; it reports nothing for lower-case `ddi-ai` or `ddi_ai`; and an allowlist entry suppresses only matches inside occurrences of its exact string in its own file.
 
 **Validates: Requirements 2.6, 2.7, 2.8**
 
@@ -1422,7 +1422,7 @@ Property reflection for Requirement 34 merged the four env criteria (34.5 to 34.
 
 ### Property 53: Package_Rename_Check detection
 
-*For any* set of tracked files with generated content and paths containing `import ddi_ai`, `from ddi_ai`, `ddi_ai.` module paths in strings or commands, other `ddi_ai` or `ddi-ai` occurrences, and lookalikes (`DDI_AI`, `ddi.ai`, `ddi_api`), the check reports exactly the lowercase occurrences outside the allowlist, each with path, line (or "file name") and matched text, and exits 1 when it reports any; an allowlist entry suppresses only matches inside occurrences of its exact text in its own file, a file under `ddi_ai/` matches entries written for `luim/`, and `.kiro/` is exempt.
+*For any* set of tracked files with generated content and paths containing `import ddi_ai`, `from ddi_ai`, `ddi_ai.` module paths in strings or commands, other `ddi_ai` or `ddi-ai` occurrences, and lookalikes (`LUIM_AI`, `ddi.ai`, `ddi_api`), the check reports exactly the lowercase occurrences outside the allowlist, each with path, line (or "file name") and matched text, and exits 1 when it reports any; an allowlist entry suppresses only matches inside occurrences of its exact text in its own file, a file under `ddi_ai/` matches entries written for `luim/`, and `.kiro/` is exempt.
 
 **Validates: Requirements 34.15, 34.20**
 
@@ -1483,7 +1483,7 @@ The API keeps the paid-access envelope `{"error", "message", "fields"?, …}` fr
 
 **Logo.** A missing or invalid Default Logo stops the API and workers at startup and fails `check_images` and `build_kit` in CI, each naming `design/luim/assets/logo.png` and the failed check (Req 3.5, 3.10). An uploaded Logo whose colours cannot be sampled gets the mean border colour as `rep_color`, so the plate rule always has an input. In the browser, a Logo that fails to load is replaced once by the bundled Default Logo with the Default `logo_alt`; a Logo plate is computed from the colour data only, so it never waits for the image.
 
-**Env names.** A `DDI_` variable used as a fallback or ignored because its LUIM_Env_Name is set logs one warning per process with names only. Malformed nested names (`LUIM__` or `DDI__` with an empty part) keep the existing `ConfigError`, which now names the LUIM form. A test-only key from `tests/fixtures/legacy/keys.json` in a prod configuration fails the existing strict secrets check.
+**Env names.** A `DDI_` variable used as a fallback or ignored because its LUIM_Env_Name is set logs one warning per process with names only. Malformed nested names (`LUIM__` or `LUIM__` with an empty part) keep the existing `ConfigError`, which now names the LUIM form. A test-only key from `tests/fixtures/legacy/keys.json` in a prod configuration fails the existing strict secrets check.
 
 **CLI alias.** `ddi` prints the deprecation line to standard error before anything else, so a failure inside `luim` still follows the line; the exit status is the one `luim` produces.
 

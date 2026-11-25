@@ -5,7 +5,7 @@ the caller and returns::
 
     /api/media/f/<path>?u=<uid>&exp=<unix>&sig=<hex>
 
-``sig = HMAC-SHA256(DDI_SIGNING_KEY, "<path>|<uid>|<exp>")`` (lower-case hex).
+``sig = HMAC-SHA256(LUIM_SIGNING_KEY, "<path>|<uid>|<exp>")`` (lower-case hex).
 A URL is scoped to one file and one user and expires after
 ``access.signed_url_ttl_minutes`` (1..60, default 10). Expired or revoked
 Entitlements get no new URLs (the sign route runs ``decide()``), and URLs issued
@@ -22,7 +22,7 @@ leading ``/``, no empty segment and no segment starting with ``.`` (which rules
 out ``.`` and ``..``). Nothing is normalised, so the signed path, the verified
 path and the served storage key are the same string. Because ``|`` and newlines
 are outside the path and uid charsets, the message cannot collide with the
-publisher's ``"<key>\\n<expires>"`` format that shares ``DDI_SIGNING_KEY``.
+publisher's ``"<key>\\n<expires>"`` format that shares ``LUIM_SIGNING_KEY``.
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ class SignedUrlError(ValueError):
 
 
 class SigningKeyMissingError(RuntimeError):
-    """No usable ``DDI_SIGNING_KEY`` where one is required (prod)."""
+    """No usable ``LUIM_SIGNING_KEY`` where one is required (prod)."""
 
 
 def validate_media_path(path: object) -> str:
@@ -172,7 +172,7 @@ _ephemeral_key: bytes | None = None
 
 
 def _process_key() -> bytes:
-    """Random per-process key for dev/test without ``DDI_SIGNING_KEY`` (links die with the process)."""
+    """Random per-process key for dev/test without ``LUIM_SIGNING_KEY`` (links die with the process)."""
     global _ephemeral_key
     if _ephemeral_key is None:
         logger.warning("DDI_SIGNING_KEY not set: media URLs use a random per-process key")
@@ -181,7 +181,7 @@ def _process_key() -> bytes:
 
 
 def signer_from_config(config: Any, *, clock: Callable[[], float] = time.time) -> MediaSigner:
-    """Signer from ``DDI_SIGNING_KEY`` and ``access.signed_url_ttl_minutes``. Prod refuses without a key."""
+    """Signer from ``LUIM_SIGNING_KEY`` and ``access.signed_url_ttl_minutes``. Prod refuses without a key."""
     secret = config.secrets.ddi_signing_key
     raw = secret.get_secret_value().encode("utf-8") if secret is not None else b""
     if not raw:

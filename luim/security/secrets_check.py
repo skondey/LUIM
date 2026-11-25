@@ -24,7 +24,7 @@ records naming the setting and the reason, never the value.
 stderr and exits non-zero. Startup wiring lives in the API app (task 7.17).
 
 Settings are read with ``getattr`` and safe defaults so secrets that a given
-schema version does not define yet (e.g. ``DDI_DATA_KEK``) are reported as
+schema version does not define yet (e.g. ``LUIM_DATA_KEK``) are reported as
 missing instead of crashing the check.
 """
 
@@ -53,7 +53,7 @@ Reason = Literal["missing", "empty", "placeholder", "too_short"]
 MIN_GENERATED_SECRET_LENGTH = MIN_SECRET_KEY_LENGTH  # 32
 EXIT_CODE = 1
 # Extra directory searched for `.env*.example` (e.g. in a container image). Read as
-# LUIM_ENV_EXAMPLE_DIR, or the deprecated DDI_ENV_EXAMPLE_DIR.
+# LUIM_ENV_EXAMPLE_DIR, or the deprecated LUIM_ENV_EXAMPLE_DIR.
 EXAMPLE_DIR_ENV = "LUIM_ENV_EXAMPLE_DIR"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -174,7 +174,7 @@ def parse_example_env(text: str) -> set[str]:
 
 
 def default_example_dirs() -> list[Path]:
-    """``$LUIM_ENV_EXAMPLE_DIR`` (or ``$DDI_ENV_EXAMPLE_DIR``) if set, the working directory and the repo root."""
+    """``$LUIM_ENV_EXAMPLE_DIR`` (or ``$LUIM_ENV_EXAMPLE_DIR``) if set, the working directory and the repo root."""
     dirs: list[Path] = []
     extra = (read(os.environ, "ENV_EXAMPLE_DIR") or "").strip()
     if extra:

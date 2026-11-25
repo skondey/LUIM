@@ -29,10 +29,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, WebSocket, WebSocketDisconnect, status
 from starlette.concurrency import run_in_threadpool
 
 from luim.access.decide import decide
@@ -168,7 +168,7 @@ async def list_runs(
 
 @router.get("/runs/{run_id}")
 async def get_run(
-    run_id: UUID,
+    run_id: Annotated[UUID, Path(json_schema_extra={"maxLength": 36})],
     user: AuthUser = Depends(require_user(RUN_VIEW)),
     state_manager: StateManager = Depends(get_state_manager),
 ) -> dict[str, Any]:
@@ -183,7 +183,7 @@ async def get_run(
 
 @router.post("/runs/{run_id}/approve", status_code=status.HTTP_202_ACCEPTED)
 async def approve_run(
-    run_id: UUID,
+    run_id: Annotated[UUID, Path(json_schema_extra={"maxLength": 36})],
     user: AuthUser = Depends(require_user(STUDIO)),
     state_manager: StateManager = Depends(get_state_manager),
     launcher: RunLauncher = Depends(get_run_launcher),

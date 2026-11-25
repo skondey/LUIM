@@ -48,7 +48,7 @@ cp .env.production.example .env.production && chmod 600 .env.production
 nano .env.production
 ```
 
-Fill at least: `DDI_DOMAIN`, `ACME_EMAIL`, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET`, `SECRET_KEY` (each `openssl rand -hex 32`), `DOCKER_GID` (`stat -c %g /var/run/docker.sock`), provider keys, `GRAFANA_ADMIN_PASSWORD`.
+Fill at least: `LUIM_DOMAIN`, `ACME_EMAIL`, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET`, `SECRET_KEY` (each `openssl rand -hex 32`), `DOCKER_GID` (`stat -c %g /var/run/docker.sock`), provider keys, `GRAFANA_ADMIN_PASSWORD`.
 
 ## 5. DNS
 
@@ -58,12 +58,12 @@ At your DNS provider create an **A record** `api.example.com → <vps-ip>` (plus
 
 ```bash
 alias dc='docker compose --env-file .env.production -f docker-compose.prod.yml'
-export DDI_DOMAIN=api.example.com       # same value as in .env.production
+export LUIM_DOMAIN=api.example.com       # same value as in .env.production
 dc up -d --build
 dc ps                                   # all services healthy
 dc exec api alembic upgrade head        # database migrations
-curl -fsS https://$DDI_DOMAIN/health    # {"status":"ok"}
-curl -fsS https://$DDI_DOMAIN/ready     # postgres/redis/storage "ok"
+curl -fsS https://$LUIM_DOMAIN/health    # {"status":"ok"}
+curl -fsS https://$LUIM_DOMAIN/ready     # postgres/redis/storage "ok"
 ```
 
 Read the Docker socket risk note on the `worker` service in `docker-compose.prod.yml` before enabling sandboxes.
@@ -73,7 +73,7 @@ Read the Docker socket risk note on the `worker` service in `docker-compose.prod
 The first registration needs no token:
 
 ```bash
-curl -fsS -X POST https://$DDI_DOMAIN/api/auth/register \
+curl -fsS -X POST https://$LUIM_DOMAIN/api/auth/register \
   -H 'Content-Type: application/json' \
   -d '{"email":"admin@example.com","password":"<long passphrase>","role":"admin"}'
 ```

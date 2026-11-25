@@ -132,7 +132,7 @@ def _set_path(target: dict[str, Any], path: tuple[str, ...], value: Any) -> None
 
 
 def _parse_env_value(raw: str) -> Any:
-    """Parse ``DDI__`` values as YAML scalars/lists (``true``, ``0.9``, ``[a, b]``)."""
+    """Parse ``LUIM__`` values as YAML scalars/lists (``true``, ``0.9``, ``[a, b]``)."""
     try:
         value = yaml.safe_load(raw)
     except yaml.YAMLError:

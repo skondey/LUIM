@@ -142,7 +142,7 @@ voice:
     max_retries: 3                 # 429 (honours Retry-After) and 5xx only
     max_clone_samples: 25          # files per clone request; extra clips are merged (no audio dropped)
     # Narration stops (asks for approval) before a run sends more than this many characters
-    # (= credits) to ElevenLabs. null: no cap. Env: DDI__VOICE__ELEVENLABS__CREDIT_CAP.
+    # (= credits) to ElevenLabs. null: no cap. Env: LUIM__VOICE__ELEVENLABS__CREDIT_CAP.
     credit_cap: null
     # API key: ELEVENLABS_API_KEY in env / .env (never here)
   # Voice profile id for new runs that do not pass --voice-profile (copy it from `ddi list voices`).
@@ -150,7 +150,7 @@ voice:
   # otherwise the run stops before any lesson video with the reason and the fix; never silently
   # replaced by the stock voice and never rendered silent. Outside the test profile a voice cloned
   # by the offline fake provider is refused too (re-enrol with ElevenLabs/XTTS).
-  # Per run, --voice-profile stock forces the stock voice. Env: DDI__VOICE__DEFAULT_PROFILE_ID.
+  # Per run, --voice-profile stock forces the stock voice. Env: LUIM__VOICE__DEFAULT_PROFILE_ID.
   default_profile_id: null
   # Narration voice when a run has no --voice-profile (docs/VOICE_ENROLLMENT.md).
   # A stock voice is a premade provider voice, not a cloned likeness: no consent needed.
@@ -246,7 +246,7 @@ pacing:
 # Visual-rich lectures (Req 29-32).
 visuals:
   # true: videos stage plans, renders and gates a Visual per beat (Req 29-32). Turn it on
-  # (here or per run, DDI__VISUALS__ENABLED=true) for voice-apply / visuals rerender runs
+  # (here or per run, LUIM__VISUALS__ENABLED=true) for voice-apply / visuals rerender runs
   # that re-record hands-on demos, so Demoable_Beats are classified and Demo_Share measured.
   enabled: false
   max_sentences_per_beat: 3   # 1..5 narrated sentences per explanation beat
@@ -374,8 +374,8 @@ rag:
   cross_encoder_model: cross-encoder/ms-marco-MiniLM-L-6-v2
   candidate_multiplier: 4      # vector candidates fetched = k * this, then reranked
 
-# DELIVER phase (task 26). Secrets in env / .env only: DDI_SIGNING_KEY (signed URLs),
-# DDI_WEBHOOK_SECRET (X-DDI-Signature header), SLACK_WEBHOOK_URL.
+# DELIVER phase (task 26). Secrets in env / .env only: LUIM_SIGNING_KEY (signed URLs),
+# LUIM_WEBHOOK_SECRET (X-DDI-Signature header), SLACK_WEBHOOK_URL.
 publish:
   prefix: published            # uploads land in published/<slug>/<version>/
   signed_url_base: /files      # local signed URL path prefix
@@ -392,7 +392,7 @@ publish:
 # luim.config.loader --validate --profile prod --strict` lists them).
 # Development stubs live in config/profiles/dev.yaml.
 # Secrets (env / .env only): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
-# SMTP_USERNAME, SMTP_PASSWORD, DDI_DATA_KEK, DDI_INDEX_KEY,
+# SMTP_USERNAME, SMTP_PASSWORD, LUIM_DATA_KEK, LUIM_INDEX_KEY,
 # BOOTSTRAP_ADMIN_PASSWORD (optional), ASSISTANT_EVAL_API_KEY (CI, optional).
 # ======================================================================
 
