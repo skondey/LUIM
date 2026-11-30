@@ -14,7 +14,7 @@ A run moves through phases in this order (`luim/orchestrator/agent.py`, `PHASE_O
 
 Modes:
 
-- `plan-only` (`plan` in the API / `ddi make`): stops after SPEC.
+- `plan-only` (`plan` in the API / `luim make`): stops after SPEC.
 - `review`: pauses for approval after SPEC and after VERIFY (`POST /api/runs/{id}/approve` or the CLI prompt).
 - `auto`: runs straight through.
 
@@ -55,7 +55,7 @@ Saved scripts match their fingerprints, so a plain resume keeps the old talk-hea
 Per course run:
 
 ```
-ddi resume <RUN_ID> --from execute --force-scripts --yes
+luim resume <RUN_ID> --from execute --force-scripts --yes
 ```
 
 `ddi voice-apply --voice NAME --course SLUG --force-scripts --yes` does the same while switching voices. The param stays on the run afterwards, which is harmless: later resumes skip scripts already written under the policy.

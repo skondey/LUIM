@@ -1,8 +1,9 @@
-"""Animated GIF as the Default_Branding logo (only that field); uploads keep the PNG/JPEG/WebP rules.
+"""Animated GIF handling for synthetic Default_Branding logos.
 
-Accept: a valid animated GIF logo, the committed ``Luim-moving-logo.gif``, and a Default_Branding
-document whose logo is a GIF. Reject: each limit (bytes, frames, total pixels, pixels per side),
-cut-short or trailing data, a non-GIF, a GIF in any other image field, and a GIF upload.
+Accept a valid synthetic animated GIF logo and a Default_Branding document whose logo is a GIF.
+Reject each GIF limit (bytes, frames, total pixels, pixels per side), cut-short or trailing data,
+a non-GIF, a GIF in any other image field, and a GIF upload. The committed Default_Branding logo
+is a PNG and is covered by the general image checks.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from luim.branding.assets import (
     REASON_TRAILING,
     DefaultLogoLimits,
     inspect_default_logo_gif,
+    inspect_image,
     sanitise,
 )
 from luim.branding.defaults import DefaultBrandingError, load_default_branding
@@ -31,7 +33,7 @@ from tests.fixtures.branding.default_tree import document_for_tests, write_defau
 from tests.fixtures.branding.logos import png_bytes, starfield_logo
 
 REPO = Path(__file__).resolve().parents[2]
-COMMITTED_GIF = REPO / "design" / "luim" / "assets" / "Luim-moving-logo.gif"
+COMMITTED_PNG = REPO / "design" / "luim" / "assets" / "logo.png"
 GIF_LOGO = "design/luim/assets/logo.gif"
 SIZE = (12, 8)
 FRAMES = 3
@@ -61,10 +63,10 @@ def test_animated_gif_is_accepted_for_the_default_logo() -> None:
     assert facts.content_type == "image/gif"
 
 
-def test_committed_logo_gif_passes_the_default_limits() -> None:
-    facts = inspect_default_logo_gif(COMMITTED_GIF.read_bytes(), ROOMY)
+def test_committed_logo_png_passes_general_image_limits() -> None:
+    facts = inspect_image(COMMITTED_PNG.read_bytes())
     assert isinstance(facts, assets.ImageFacts)
-    assert (facts.width, facts.height) == (720, 480)
+    assert (facts.format, facts.width, facts.height) == ("png", 960, 640)
 
 
 def test_document_with_a_gif_logo_loads(tmp_path: Path) -> None:

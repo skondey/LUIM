@@ -24,7 +24,7 @@ from tests.fixtures.branding.default_tree import (
 )
 from tests.fixtures.branding.logos import OPAQUE, SYNTHETIC_LOGOS, png_bytes
 
-LOGO = "design/luim/assets/Luim-moving-logo.gif"  # the committed Default logo (animated GIF)
+LOGO = "design/luim/assets/logo.png"  # the committed Default logo
 LOGO_PNG = "design/luim/assets/logo.png"  # a PNG logo, for the PNG rules
 
 

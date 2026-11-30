@@ -278,7 +278,7 @@ class VoiceRepository:
         return await self._all(stmt)
 
     async def list_all(self) -> Sequence[VoiceProfile]:
-        """Every profile in any status (``ddi list voices --all``)."""
+        """Every profile in any status (``luim list voices --all``)."""
         stmt = select(VoiceProfileRow).order_by(
             VoiceProfileRow.owner_id, VoiceProfileRow.name, VoiceProfileRow.version
         )

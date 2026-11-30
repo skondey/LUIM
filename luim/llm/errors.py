@@ -22,7 +22,7 @@ class LLMAccountError(LLMError):
 
     Fatal for the whole run: every later call would fail the same way, so agents
     must re-raise it instead of degrading to fallbacks. The run fails with this
-    message and can be resumed (``ddi resume RUN_ID``) once the account is fixed.
+    message and can be resumed (``luim resume RUN_ID``) once the account is fixed.
 
     ``kind`` is ``"billing"``, ``"auth"`` or ``"permission"``.
     """

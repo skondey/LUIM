@@ -226,6 +226,41 @@ def test_same_import_in_the_allowlisted_location_alone_passes(tmp_path: Path, ca
 
 
 @pytest.mark.parametrize(
+    ("content", "kind"),
+    [
+        (f"import {LEGACY_PKG}\\n", "import"),
+        (f'command = "python -m {LEGACY_PKG}.workers.celery_app"\\n', "module_path"),
+    ],
+    ids=["import-statement", "module-path"],
+)
+def test_req_34_20_cli_fixture_fails_outside_allowlist_and_passes_inside(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], content: str, kind: str
+):
+    """Requirement 34.20: the CLI reports both required fixture forms and honors exact entries."""
+    root = tmp_path / "tree"
+    allowed_path = "luim/compat/legacy.py"
+    entry = {
+        "path": allowed_path,
+        "text": content.rstrip("\\n"),
+        "kind": "legacy_alias",
+        "reason": "Req 34.20 fixture",
+    }
+    _write_tree(root, {"docs/notes.md": content, allowed_path: content})
+    allowlist = tmp_path / "allowlist.json"
+    allowlist.write_text(
+        json.dumps({"version": 1, "directories": [".kiro/"], "entries": [entry]}), encoding="utf-8"
+    )
+
+    status = cpr.main(["--root", str(root), "--allowlist", str(allowlist)])
+
+    captured = capsys.readouterr()
+    assert status == 1
+    assert captured.out.splitlines() == [
+        f"docs/notes.md:1: {kind}: {LEGACY_PKG} | {content.rstrip()}"
+    ]
+
+
+@pytest.mark.parametrize(
     "document",
     [
         {"version": 2, "directories": [], "entries": []},

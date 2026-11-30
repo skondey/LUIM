@@ -145,7 +145,7 @@ voice:
     # (= credits) to ElevenLabs. null: no cap. Env: LUIM__VOICE__ELEVENLABS__CREDIT_CAP.
     credit_cap: null
     # API key: ELEVENLABS_API_KEY in env / .env (never here)
-  # Voice profile id for new runs that do not pass --voice-profile (copy it from `ddi list voices`).
+  # Voice profile id for new runs that do not pass --voice-profile (copy it from `luim list voices`).
   # null: the stock voice below. The profile must be active with consent covering narration,
   # otherwise the run stops before any lesson video with the reason and the fix; never silently
   # replaced by the stock voice and never rendered silent. Outside the test profile a voice cloned

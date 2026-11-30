@@ -134,7 +134,7 @@ All test sub-tasks are required. Each property test implements one design Correc
     - `tests/branding/test_store_integration.py` and `tests/learning/test_store_integration.py` (`integration`): concurrent same-version writes save exactly one, audit rollback on a forced append failure, and export and deletion of the new data.
     - _Requirements: 15.9, 17.8, 24.7, 24.11, 32.2, 32.3, 32.6, 32.7, 32.8_
 
-- [ ] 6. Checkpoint: backend Parts A–E
+- [x] 6. Checkpoint: backend Parts A–E
   - Operator steps, before any test run:
     1. Set `fields.icon_owner` in `config/branding/default.json` to the owner's name (Open Question 1).
     2. Download from `https://github.com/google/fonts`: `ofl/dmsans/DMSans[opsz,wght].ttf` saved as `assets\fonts\DMSans-VariableFont.ttf`, `ofl/dmsans/OFL.txt` saved as `assets\fonts\DMSans-OFL.txt`, `ofl/manrope/Manrope[wght].ttf` saved as `assets\fonts\Manrope-VariableFont.ttf`, and `ofl/manrope/OFL.txt` saved as `assets\fonts\Manrope-OFL.txt`. Put the commit hash into the two `upstream_commit` fields of `assets\fonts\fonts.json`.
@@ -314,7 +314,7 @@ All test sub-tasks are required. Each property test implements one design Correc
     - In `config/profiles/dev.yaml`, set `no-reply@luim.localhost` and `support@luim.localhost`.
     - Use the Org-resolved names in the account, privacy and consent emails (`workers/auth_mail.py`, privacy mails), and as JSON-quoted context data in the Assistant prompt (`assistant/service.py`) and fixed replies (`assistant/guard.py`).
     - _Requirements: 1.4, 1.7, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 18.3, 18.4_
-  - [-] 10.6 Remove the remaining legacy literals and fix the discovery scripts
+  - [x] 10.6 Remove the remaining legacy literals and fix the discovery scripts
     - Sweep the files in design Part H "Clean-up sweep": frontend strings and alt text, the `api/client.ts` comment, the `MfaEnrolPage.test.tsx` fixture, `privacy/deletion.py`, `privacy/export.py`, `cli/main.py`, `orchestrator/agent.py`, `demo/executor.py`, module docstrings and comments, `Caddyfile` and Dockerfile comments, and the `.github/workflows/ci.yml` header.
     - Make `discovery/discover_brand.py` and `discover_brand.js` take the URL only from `argv[1]`, validate it as absolute http(s), and print usage and exit 2 before importing Playwright.
     - Delete the text files `discovery/brand.json` and `discovery/programs.json`. Add `design/**` and `!design/luim/assets/**` to `.dockerignore`.
@@ -331,7 +331,7 @@ All test sub-tasks are required. Each property test implements one design Correc
     - Add unit tests for the alert subject, CLI help, API title, dev profile addresses, consent `voice-consent-v2` with the stored `product_name`, no provider description edit, the discovery scripts exiting 2 without importing a browser, the README header `src`/`alt` matching `default.json`, no user-facing document referencing `assets/brand/` or a Desert Diamond image, and `.dockerignore`.
     - _Requirements: 1.4, 1.6, 1.7, 1.8, 1.10, 2.5, 2.9, 3.7, 4.1–4.9, 5.1–5.7, 18.3, 18.4_
 
-- [ ] 11. Checkpoint: Parts G–H
+- [x] 11. Checkpoint: Parts G–H
   - Operator steps (binary deletions and file moves the agents cannot do):
     - `git rm "discovery/desert diamond logo1.png" "discovery/desert diamond logo2.png" "discovery/desert diamond logo3.png" discovery/homepage.png`
     - `git rm -r discovery/output`
@@ -383,7 +383,7 @@ All test sub-tasks are required. Each property test implements one design Correc
     - `ci.yml`: `luim:ci` and `luim-frontend:ci` image tags, `LUIM_` env names, `pip install -e .`.
     - Create `CHANGELOG.md`. Add the upgrade section of design I.9 to `DEPLOYMENT_GUIDE.md`.
     - _Requirements: 32.10, 34.4, 34.9, 34.10, 34.11, 34.18_
-  - [ ] 12.6 Implement the Package_Rename_Check, its allowlist and the guarded CI steps
+  - [x] 12.6 Implement the Package_Rename_Check, its allowlist and the guarded CI steps
     - Create `scripts/package_rename_common.py` (file listing with git and walk fallback, text detection, concatenated patterns, classification, allowlist loading with `ddi_ai/` → `luim/` path normalisation).
     - Create `scripts/check_package_rename.py`: output format and exit codes 0, 1 and 2.
     - Create `scripts/package_rename_allowlist.json`, built from a repository-wide search for `ddi_ai`/`ddi-ai` and classified against Table I-2, with one entry per file and exact string.
@@ -398,13 +398,13 @@ All test sub-tasks are required. Each property test implements one design Correc
     - Create `tests/rename/test_legacy_compat.py`. It verifies the manifest hashes first, then checks the session refresh, CSRF, JWT issuer `ddi-ai`, decryption, the Celery message on an in-memory worker, checkpoint list/load/resume, the LLM cache hit and that `env.ddi` resolves to `env_resolved.json`. A missing fixture fails with the generator command in the message.
     - Add `legacy_fixture` entries to the allowlist.
     - _Requirements: 1.5, 34.12, 34.13, 34.14, 34.19_
-  - [ ] 12.9 Write tooling tests in `scripts/tests/` and `tests/rename/`
+  - [x] 12.9 Write tooling tests in `scripts/tests/` and `tests/rename/`
     - **Property 53: Package_Rename_Check detection**. **Validates: Requirements 34.15, 34.20**
     - **Property 54: Rename script is safe and idempotent** (temporary trees in `tmp_path`, git and plain, a snapshot of files outside the root). **Validates: Requirements 34.1, 34.15**
     - Add the Req 34.20 fixture cases, and example tests that parse the compose files with PyYAML (images, containers, networks, interpolation strings, volume keys and bind sources equal to the pre-rename list) and check that the upgrade section contains every Req 34.11 item.
     - _Requirements: 34.1, 34.9, 34.10, 34.11, 34.15, 34.20_
 
-- [ ] 13. Final checkpoint: package rename (operator)
+- [x] 13. Final checkpoint: package rename (operator)
   - Run these steps in order from the repository root and report each result:
     1. Add the owner's Logo as `design\luim\assets\logo.png` (skip if done earlier), then run `git add design\luim\assets\logo.png` and `.\.venv\Scripts\python.exe -m ddi_ai.branding.check_images` (expect exit 0).
     2. `.\.venv\Scripts\python.exe scripts\gen_legacy_fixtures.py`, then `git add tests\fixtures\legacy`.

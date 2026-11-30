@@ -39,7 +39,7 @@ CLI::
         [--research live|placeholder] [--max-pages N] [--hours H] [--cost-cap USD]
     python -m luim.orchestrator.agent --resume RUN_ID [--resume-from PHASE] [--force-scripts]
 
-The user-facing ``ddi`` CLI (:mod:`luim.cli.main`, task 27) wraps :func:`main`
+The user-facing ``luim`` CLI (:mod:`luim.cli.main`, task 27) wraps :func:`main`
 and passes ``approval`` (review gates after SPEC and VERIFY) and ``progress``
 callbacks.
 
@@ -895,7 +895,7 @@ def main(
     """CLI entry point. Returns 0 when the run completes, non-zero otherwise.
 
     ``approval`` / ``progress`` are passed to :class:`OrchestratorAgent`
-    (used by the ``ddi`` CLI in :mod:`luim.cli.main`).
+    (used by the ``luim`` CLI in :mod:`luim.cli.main`).
 
     Exit codes: 0 completed, 1 failed, 2 invalid input/config/unreachable store,
     3 paused, 4 crashed (simulated), 130 interrupted.

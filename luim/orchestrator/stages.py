@@ -118,7 +118,7 @@ LESSON_FILTER_PARAM = "lesson_ids"
 
 
 def run_lesson_filter(ctx: PhaseContext) -> list[str] | None:
-    """``run.params["lesson_ids"]`` (``ddi make/resume --lessons``); None = every lesson."""
+    """``run.params["lesson_ids"]`` (``luim make/resume --lessons``); None = every lesson."""
     params = getattr(ctx.run, "params", None) or {}
     value = params.get(LESSON_FILTER_PARAM) if isinstance(params, Mapping) else None
     if not value:

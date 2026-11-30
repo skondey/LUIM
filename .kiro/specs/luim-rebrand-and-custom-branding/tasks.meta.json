@@ -14,11 +14,15 @@
     },
     "10.3 Write CI check tests in `scripts/tests/test_check_brand_literals.py` and `frontend/src/test/checkMenuIcons.property.test.ts`": {
       "status": "passed",
-      "lastRunTimestamp": 1794361458337
+      "lastRunTimestamp": 1795637023547
     },
     "9.5 Write render tests in `tests/video/test_render_snapshot_property.py` and `tests/video/test_render_branding.py`": {
       "status": "passed",
       "lastRunTimestamp": 1794369746800
+    },
+    "12.9 Write tooling tests in `scripts/tests/` and `tests/rename/`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795660867956
     }
   },
   "executionHistory": {
@@ -443,6 +447,51 @@
         "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
         "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
         "timestamp": 1794234351167
+      },
+      {
+        "executionId": "2e1a6666-ed0c-4812-9ee0-eef9f7b74cfb",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795662868049
+      },
+      {
+        "executionId": "2e1a6666-ed0c-4812-9ee0-eef9f7b74cfb",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795664096045
+      },
+      {
+        "executionId": "2e1a6666-ed0c-4812-9ee0-eef9f7b74cfb",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795664098147
+      },
+      {
+        "executionId": "b409a207-44f2-4cc7-aa26-824c69237147",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795875492561
+      },
+      {
+        "executionId": "b409a207-44f2-4cc7-aa26-824c69237147",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795875495301
+      },
+      {
+        "executionId": "b409a207-44f2-4cc7-aa26-824c69237147",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795875504094
+      },
+      {
+        "executionId": "b409a207-44f2-4cc7-aa26-824c69237147",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795875506839
+      },
+      {
+        "executionId": "b409a207-44f2-4cc7-aa26-824c69237147",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795875537104
+      },
+      {
+        "executionId": "b409a207-44f2-4cc7-aa26-824c69237147",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795875539655
       }
     ],
     "7.1 Implement the Storage_Key_Migrator and LUIM storage keys": [
@@ -820,6 +869,31 @@
         "executionId": "2f68fc44-9129-4527-bfec-78461f2c2c31",
         "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
         "timestamp": 1794396680756
+      },
+      {
+        "executionId": "3e13b51c-3768-4cb6-9efe-182880aeada5",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795875751630
+      },
+      {
+        "executionId": "3e13b51c-3768-4cb6-9efe-182880aeada5",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795875754149
+      },
+      {
+        "executionId": "3eafc32d-d510-4971-bb83-21ff7fe37a23",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795875844141
+      },
+      {
+        "executionId": "590790f8-4a73-419e-a006-8fa649584d63",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795877369212
+      },
+      {
+        "executionId": "590790f8-4a73-419e-a006-8fa649584d63",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795877371703
       }
     ],
     "10.1 Implement the Brand_Literal_Check": [
@@ -926,11 +1000,6 @@
       {
         "executionId": "4ffac1df-035f-4287-a30c-e722b2726e99",
         "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
-        "timestamp": 1794659352415
-      },
-      {
-        "executionId": "4ffac1df-035f-4287-a30c-e722b2726e99",
-        "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
         "timestamp": 1794659798889
       },
       {
@@ -972,6 +1041,11 @@
         "executionId": "d5082c99-f446-4d49-bd5d-620b6ba37014",
         "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
         "timestamp": 1795636850159
+      },
+      {
+        "executionId": "d5082c99-f446-4d49-bd5d-620b6ba37014",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795637058287
       }
     ],
     "10.7 Update the documentation, the README header and the CI checks job": [
@@ -1048,6 +1122,11 @@
         "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
         "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
         "timestamp": 1794234353370
+      },
+      {
+        "executionId": "d655dccb-b0fd-4b9e-8d7e-da5bd3b6a9da",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795877701376
       }
     ],
     "12.1 Implement env-name canonicalisation and switch every reader to LUIM names": [
@@ -1170,6 +1249,16 @@
         "executionId": "4a8d56d0-a338-40b8-a9ca-5d450f23d779",
         "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
         "timestamp": 1794739605510
+      },
+      {
+        "executionId": "d5082c99-f446-4d49-bd5d-620b6ba37014",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795637069343
+      },
+      {
+        "executionId": "d5082c99-f446-4d49-bd5d-620b6ba37014",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795660219085
       }
     ],
     "12.7 Implement the rename script": [
@@ -1241,6 +1330,16 @@
         "executionId": "d5082c99-f446-4d49-bd5d-620b6ba37014",
         "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
         "timestamp": 1795636850062
+      },
+      {
+        "executionId": "d5082c99-f446-4d49-bd5d-620b6ba37014",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795660221311
+      },
+      {
+        "executionId": "d5082c99-f446-4d49-bd5d-620b6ba37014",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795660895749
       }
     ],
     "13. Final checkpoint: package rename (operator)": [
@@ -1248,6 +1347,26 @@
         "executionId": "25b98832-17e1-45a9-b055-fc3b0d4add4f",
         "chatSessionId": "sess_4060cf32-484d-4041-98c6-09f20dc918f4",
         "timestamp": 1794234354106
+      },
+      {
+        "executionId": "8f42491f-709f-479d-93cf-3cad3f991138",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1795879001302
+      },
+      {
+        "executionId": "499a5461-d05c-47d8-8cb3-ef11f47c0e98",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1796006510478
+      },
+      {
+        "executionId": "499a5461-d05c-47d8-8cb3-ef11f47c0e98",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1796006513129
+      },
+      {
+        "executionId": "499a5461-d05c-47d8-8cb3-ef11f47c0e98",
+        "chatSessionId": "sess_c57335a0-0636-428d-bc51-949f365c4dba",
+        "timestamp": 1796006602158
       }
     ],
     "1. Parts A–B: Default_Branding data, field registry, contrast and resolution": [

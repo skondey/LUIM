@@ -1,4 +1,4 @@
-"""``ddi security migrate-pii`` (task 3.9, Req 16.2, 16.3).
+"""``luim security migrate-pii`` (task 3.9, Req 16.2, 16.3).
 
 In-memory fakes for the database side (:class:`FakePiiStore`, :class:`FakeKeyStore`);
 real :class:`Envelope` and :class:`LocalFileStorage` under ``tmp_path``.

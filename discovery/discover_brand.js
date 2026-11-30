@@ -1289,7 +1289,7 @@ function printSummary(state, out) {
   const fams = (b.fonts.families || []).filter((f) => !f.generic).slice(0, 4).map((f) => f.family);
   const bestLogo = b.logo.best ? b.logo.best.file || b.logo.best.src || b.logo.best.element : null;
   console.error('');
-  console.error('DDI brand discovery');
+  console.error('Brand discovery');
   console.error(`  status:    ${b.status} - ${b.status_detail}`);
   console.error(`  url:       ${b.final_url || b.source_url}`);
   console.error(`  title:     ${(b.content && b.content.title) || '(none)'}`);

@@ -13,7 +13,7 @@ function res(status: number, body?: unknown) {
 }
 
 const SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
-const OTPAUTH_URI = `otpauth://totp/Luim:user%40example.com?secret=${SECRET}&issuer=Luim`;
+const OTPAUTH_URI = `otpauth://totp/Acme%20Learn:user%40example.com?secret=${SECRET}&issuer=Acme%20Learn`;
 
 const fetchMock = vi.fn();
 

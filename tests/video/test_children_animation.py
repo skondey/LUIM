@@ -1,7 +1,7 @@
-"""Children animation: animated GIF logo, background motion, text fade-in, and the frame budget.
+"""Children animation: animated GIF fixtures, background motion, text fade-in, and the frame budget.
 
-Uses a synthetic three-frame GIF (tests/video/animation_fixtures.py) and the committed Default_Branding
-GIF. The static slides are compared with the bytes they had before animation was added.
+Uses a synthetic three-frame GIF (tests/video/animation_fixtures.py). The committed Default_Branding
+logo is a still PNG, so it is checked separately as a non-animated logo.
 """
 
 from __future__ import annotations
@@ -128,13 +128,10 @@ def test_gif_over_the_frame_budget_is_sampled_evenly_and_reported(tmp_path: Path
     assert len(logo.warnings) == 1 and "sampled 3 evenly" in logo.warnings[0]
 
 
-def test_committed_default_logo_is_read_as_an_animated_gif() -> None:
+def test_committed_default_logo_is_a_still_png() -> None:
     data, reason = default_logo_gif(None)
-    assert reason is None and data is not None
-    logo = load_logo_gif(data, max_frames=120)
-    assert len(logo.frames) == 60 and logo.source_frames == 60  # config/branding/default.json logo
-    assert logo.durations_ms == [50] * 60 and logo.loop_ms == 3000
-    assert logo.warnings == []
+    assert data is None
+    assert reason == "the Default_Branding logo is not an animated GIF; the still logo is drawn"
 
 
 def test_a_one_frame_gif_is_not_an_animated_logo(tmp_path: Path) -> None:

@@ -11,10 +11,10 @@
     "text_on_dark": "#f6f3ed"
   },
   "logo_colors": {
-    "gold": "#fce17f",
-    "blue": "#5787a9",
+    "gold": "#683007",
+    "blue": "#25659b",
     "sampled": true,
-    "note": "sampled by luim.branding.build_kit from design/luim/assets/Luim-moving-logo.gif (Pillow quantize, 32 colors; most frequent warm and cool colors)"
+    "note": "sampled by luim.branding.build_kit from design/luim/assets/logo.png (Pillow quantize, 32 colors; most frequent warm and cool colors)"
   },
   "fonts": {
     "headings": {
@@ -30,17 +30,17 @@
   },
   "logos": {
     "full_color": {
-      "source": "design/luim/assets/Luim-moving-logo.gif",
+      "source": "design/luim/assets/logo.png",
       "prepared": "assets/brand/logo_full_color.png",
       "mark": "assets/brand/logo_full_color_mark.png",
       "mark_source": "design/luim/assets/brand.png",
-      "use_on": "dark",
+      "use_on": "light",
       "status": "ready",
       "plated": false,
       "note": "source pixels unchanged"
     },
     "black": {
-      "source": "design/luim/assets/Luim-moving-logo.gif",
+      "source": "design/luim/assets/logo.png",
       "prepared": "assets/brand/logo_black.png",
       "mark": "assets/brand/logo_black_mark.png",
       "mark_source": "design/luim/assets/brand.png",
@@ -50,7 +50,7 @@
       "note": "recoloured to a uniform colour; source alpha kept"
     },
     "white": {
-      "source": "design/luim/assets/Luim-moving-logo.gif",
+      "source": "design/luim/assets/logo.png",
       "prepared": "assets/brand/logo_white.png",
       "mark": "assets/brand/logo_white_mark.png",
       "mark_source": "design/luim/assets/brand.png",

@@ -267,7 +267,7 @@ def test_account_error_fails_run_with_message_and_is_resumable(storage):
     assert run.error == f"LLMAccountError: {NO_CREDIT}"
     assert isinstance(failed.exception, LLMAccountError)
 
-    # After topping up, `ddi resume` continues from the failed phase.
+    # After topping up, `luim resume` continues from the failed phase.
     resumed = OrchestratorAgent(config, state_manager=store).resume(run.id)
     assert resumed.run.status == "completed" and resumed.run.error is None
 

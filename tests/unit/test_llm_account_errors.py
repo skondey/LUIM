@@ -53,7 +53,7 @@ def test_cli_prints_account_error_with_resume_command() -> None:
     text = console.export_text()
     assert "LLM provider account problem" in text
     assert NO_CREDIT in text
-    assert f"ddi resume {run.id}" in text
+    assert f"luim resume {run.id}" in text
 
 
 def test_cli_ignores_other_failures() -> None:

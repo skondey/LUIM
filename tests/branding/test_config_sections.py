@@ -161,7 +161,7 @@ def test_default_branding_file_shape() -> None:
     assert data["locked_fields"] == []
     assert set(data["fields"]) == REQ_21_1_FIELDS
     assert isinstance(data["fields"]["icon_owner"], str)  # set by the operator (Open Question 1)
-    assert data["fields"]["logo"] == {"file": "design/luim/assets/Luim-moving-logo.gif"}
+    assert data["fields"]["logo"] == {"file": "design/luim/assets/logo.png"}
     assert data["fields"]["brand_mark"] == {"file": "design/luim/assets/brand.png"}
     assert data["fields"]["hero_art"] == {"file": "design/luim/assets/brand.png"}
 

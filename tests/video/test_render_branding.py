@@ -277,11 +277,34 @@ def thumbnail(kit: BrandKit, theme: SubjectTheme) -> RenderedThumbnail:
     return compose_thumbnail(background, size, title="Introduction to Docker", badge="Season 1 · Lesson 1",
                              theme=theme, kit=kit)  # fmt: skip
 
+def thumbnail_logo_box(image: Image.Image, logo_path: Path) -> tuple[int, int, int, int]:
+    width, height = image.size
+    margin = round(min(width, height) * 0.075)
+    logo_height = round(height * 0.1)
+
+    with Image.open(logo_path) as source:
+        source_width, source_height = source.size
+
+    scale = min(
+        logo_height / max(1, source_height),
+        (width * 0.3) / max(1, source_width),
+    )
+    logo_width = max(1, round(source_width * scale))
+    rendered_height = max(1, round(source_height * scale))
+
+    return (
+        width - margin - logo_width,
+        margin,
+        width - margin,
+        margin + rendered_height,
+    )
+
 
 def assert_renders_use_logo(calls: list[SlideCall], kit: BrandKit, expected: Path, other: Path) -> None:
     """Title card, outro and thumbnail draw ``expected`` as their full-colour Logo, with the plate rule."""
     title = only(calls, "title_card")
     outro = only(calls, "outro")
+
     assert_slide_logo(title, TITLE_LOGO_BOX, expected, other, "title card")
     assert_slide_logo(outro, OUTRO_LOGO_BOX, expected, other, "outro")
     assert plate_drawn(title.render, TITLE_LOGO_BOX) == plate_required(kit, title.render, TITLE_LOGO_BOX)
@@ -290,12 +313,23 @@ def assert_renders_use_logo(calls: list[SlideCall], kit: BrandKit, expected: Pat
     theme = kit.subject_themes["technology"]
     run_thumb = thumbnail(kit, theme)
     assert run_thumb.logo_variant == "full_color"
-    quadrant = (run_thumb.image.size[0] // 2, 0, run_thumb.image.size[0], run_thumb.image.size[1] // 4)
+
     expected_thumb = thumbnail(kit_with_full_colour(kit, expected), theme)
     other_thumb = thumbnail(kit_with_full_colour(kit, other), theme)
-    run_hash = dhash(run_thumb.image.crop(quadrant))
-    assert distance(run_hash, dhash(expected_thumb.image.crop(quadrant))) <= MATCH_MAX_DISTANCE, "thumbnail logo"
-    assert distance(run_hash, dhash(other_thumb.image.crop(quadrant))) >= MISMATCH_MIN_DISTANCE, "thumbnail logo"
+
+    run_box = thumbnail_logo_box(
+        run_thumb.image,
+        kit.resolve(kit.logos["full_color"].prepared),
+    )
+    expected_box = thumbnail_logo_box(expected_thumb.image, expected)
+    other_box = thumbnail_logo_box(other_thumb.image, other)
+
+    run_hash = dhash(run_thumb.image.crop(run_box))
+    expected_hash = dhash(expected_thumb.image.crop(expected_box))
+    other_hash = dhash(other_thumb.image.crop(other_box))
+
+    assert distance(run_hash, expected_hash) <= MATCH_MAX_DISTANCE, "thumbnail logo"
+    assert distance(run_hash, other_hash) >= MISMATCH_MIN_DISTANCE, "thumbnail logo"
 
 
 def snapshot_logo_file(storage: LocalFileStorage, snapshot: dict[str, Any]) -> Path:

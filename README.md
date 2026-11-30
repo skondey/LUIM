@@ -1,4 +1,4 @@
-<p align="center"><img src="design/luim/assets/Luim-moving-logo.gif" alt="Luim, LEARN • EXPLORE • MASTER" width="420"></p>
+<p align="center"><img src="design/luim/assets/logo.png" alt="Luim, LEARN • EXPLORE • MASTER" width="420"></p>
 
 # Luim: Autonomous Course Creator
 

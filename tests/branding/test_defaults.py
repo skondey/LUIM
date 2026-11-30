@@ -56,7 +56,7 @@ REFERENCE = REPO / "design" / "luim"
 APP_JS = (REFERENCE / "app.js").read_text("utf-8")
 STYLE_CSS = (REFERENCE / "style.css").read_text("utf-8")
 
-LOGO_FILE = "design/luim/assets/Luim-moving-logo.gif"  # the committed Default logo (animated GIF)
+LOGO_FILE = "design/luim/assets/logo.png"  # the committed Default logo
 BRAND_FILE = "design/luim/assets/brand.png"
 
 CHECKPOINT_LOGO_HINT = (

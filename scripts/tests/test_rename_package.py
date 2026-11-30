@@ -224,7 +224,7 @@ _TREE = st.fixed_dictionaries(
 
 # Feature: luim-rebrand-and-custom-branding, Property 54: Rename script is safe and idempotent
 @pytest.mark.parametrize("use_git", [False, pytest.param(True, marks=needs_git)], ids=["plain", "git"])
-@settings(max_examples=40, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@settings(max_examples=100, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(tree=_TREE)
 def test_rename_script_is_safe_and_idempotent(tmp_path_factory, use_git, tree):
     """Property 54: Rename script is safe and idempotent.

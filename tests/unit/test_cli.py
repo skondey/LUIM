@@ -85,7 +85,7 @@ def test_review_mode_abort_on_n_exits_3(fake: FakeOrchestrator) -> None:
     assert result.exit_code == cli.EXIT_ABORTED, result.output
     assert "Basics" in result.output
     assert "courses/docker/spec/requirements.md" in result.output
-    assert f"ddi resume {RUN_ID}" in result.output
+    assert f"luim resume {RUN_ID}" in result.output
 
 
 def test_review_mode_yes_approves_without_prompt(fake: FakeOrchestrator) -> None:

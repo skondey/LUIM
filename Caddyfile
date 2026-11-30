@@ -1,6 +1,6 @@
 # Caddy reverse proxy with automatic HTTPS (Let's Encrypt) for LUIM.
 # LUIM_DOMAIN and ACME_EMAIL come from .env.production via docker-compose.prod.yml
-# (compose sets LUIM_DOMAIN from LUIM_DOMAIN, or from the deprecated LUIM_DOMAIN).
+# (compose sets LUIM_DOMAIN from LUIM_DOMAIN, or from the deprecated DDI_DOMAIN).
 # The DNS A record for LUIM_DOMAIN must point at this server before first start.
 #
 # HTTP -> HTTPS: Caddy's automatic HTTPS answers every plain-HTTP request on :80 with a

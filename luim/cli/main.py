@@ -1,26 +1,26 @@
-"""``ddi``: one command from a program name to a course (tasks 27.1 / 27.2, Req 1.1 / 2.7).
+"""``luim``: one command from a program name to a course (tasks 27.1 / 27.2, Req 1.1 / 2.7).
 
 Usage::
 
-    ddi make "Docker" [--mode auto|review|plan] [--voice-profile ID|NAME] [--hours H]
+    luim make "Docker" [--mode auto|review|plan] [--voice-profile ID|NAME] [--hours H]
         [--level beginner|intermediate|advanced] [--language en] [--cost-cap USD]
         [--profile dev|test|prod] [--yes]
-    ddi generate --program "Docker" ...          # alias of ``make``
-    ddi resume RUN_ID [--from PHASE] [--voice-profile ID|NAME|stock] [--cost-cap USD]
+    luim generate --program "Docker" ...          # alias of ``make``
+    luim resume RUN_ID [--from PHASE] [--voice-profile ID|NAME|stock] [--cost-cap USD]
         [--force-scripts] [--yes]
-    ddi voice-apply --voice "My Voice"|NAME@VERSION [--voice-version N] --course docker --course devops
+    luim voice-apply --voice "My Voice"|NAME@VERSION [--voice-version N] --course docker --course devops
         [--lessons ...] [--cost-cap USD] [--force-scripts] [--yes]
-    ddi voice link --profile NAME[@VERSION] --elevenlabs-voice-id ID --i-attest-own-voice
+    luim voice link --profile NAME[@VERSION] --elevenlabs-voice-id ID --i-attest-own-voice
         [--config-profile dev|test|prod]   # link a voice you cloned on ElevenLabs yourself
-    ddi status RUN_ID
-    ddi list courses|voices|runs
-    ddi admin bootstrap --email ADDRESS [--profile ...]   # first Admin; hidden password prompt
-    ddi security migrate-pii [--dry-run] [--batch-size N]  # after 0005-0010, before 0011
-    ddi visuals rerender --course docker --course devops [--force-scripts]  # typed confirmation, no --yes
+    luim status RUN_ID
+    luim list courses|voices|runs
+    luim admin bootstrap --email ADDRESS [--profile ...]   # first Admin; hidden password prompt
+    luim security migrate-pii [--dry-run] [--batch-size N]  # after 0005-0010, before 0011
+    luim visuals rerender --course docker --course devops [--force-scripts]  # typed confirmation, no --yes
 
 ``--voice-profile`` / ``--voice`` take a profile id, ``stock``, or a profile
 *name* (case-insensitive): a name is looked up in the database (the same query
-as ``ddi list voices --all``) and must match exactly one active profile.
+as ``luim list voices --all``) and must match exactly one active profile.
 
 The phase loop is not reimplemented here: ``make``/``generate``/``resume``
 build an argv for :func:`luim.orchestrator.agent.main` and pass it a Rich
@@ -30,7 +30,7 @@ Modes (Req 2.7): ``auto`` runs straight through; ``review`` pauses after SPEC
 (and after VERIFY once that phase is enabled), prints a summary and asks to
 approve; ``plan`` maps to the orchestrator's ``plan-only`` and stops after
 SPEC. Rejecting (or a non-interactive prompt without ``--yes``) leaves the run
-paused and resumable with ``ddi resume RUN_ID``.
+paused and resumable with ``luim resume RUN_ID``.
 
 Exit codes: 0 ok, 1 failure, 2 usage error, 3 aborted by the user (paused).
 
@@ -97,7 +97,7 @@ app = typer.Typer(
 
 @app.callback()
 def _setup() -> None:
-    # Runs before every subcommand (``ddi`` script and ``python -m luim.cli.main``); no
+    # Runs before every subcommand (``luim`` script and ``python -m luim.cli.main``); no
     # docstring so the app help stays the one passed to ``typer.Typer``.
     # psycopg async (voice profiles, list voices) rejects Windows' default ProactorEventLoop.
     use_selector_event_loop_on_windows()
@@ -304,7 +304,7 @@ def _execute(argv: list[str], *, yes: bool) -> NoReturn:
 
 def _report_outcome(code: int, tracker: RunTracker) -> None:
     if code == EXIT_ABORTED:
-        hint = f"ddi resume {tracker.run_id}" if tracker.run_id else "ddi resume RUN_ID"
+        hint = f"luim resume {tracker.run_id}" if tracker.run_id else "luim resume RUN_ID"
         err.print("aborted by user; the run is paused and resumable with:")
         err.print(f"  {hint}", soft_wrap=True)
     elif code == EXIT_OK:
@@ -333,7 +333,7 @@ def print_account_error(console: Console, run: GenerationRun) -> bool:
     console.print("[bold red]LLM provider account problem: the run stopped.[/bold red]")
     console.print(f"[red]{escape(message)}[/red]", soft_wrap=True)
     console.print("[bold]After fixing it, continue the run with:[/bold]")
-    console.print(f"  ddi resume {run.id}", soft_wrap=True, markup=False)
+    console.print(f"  luim resume {run.id}", soft_wrap=True, markup=False)
     return True
 
 
@@ -581,7 +581,7 @@ def _require_uuid(run_id: str) -> str:
 
 @app.command()
 def resume(
-    run_id: Annotated[str, typer.Argument(help="run id printed by `ddi make`")],
+    run_id: Annotated[str, typer.Argument(help="run id printed by `luim make`")],
     from_phase: Annotated[Optional[Phase], typer.Option("--from", help="restart from this phase")] = None,  # type: ignore[valid-type]
     yes: YesOpt = False,
     profile: ProfileOpt = None,
@@ -620,7 +620,7 @@ def build_resume_argv(
     research: Research | None = None,
     force_scripts: bool = False,
 ) -> list[str]:
-    """Orchestrator argv for ``ddi resume`` (also used by ``ddi voice-apply``)."""
+    """Orchestrator argv for ``luim resume`` (also used by ``luim voice-apply``)."""
     argv = ["--resume", run_id]
     if from_phase is not None:
         argv += ["--resume-from", from_phase]
@@ -762,7 +762,7 @@ def voice_apply(
     """Re-narrate and re-render existing courses in a voice.
 
     For each ``--course``, picks the most recent run whose SPEC completed and runs
-    ``ddi resume RUN --from execute --voice-profile ID``, one course at a time.
+    ``luim resume RUN --from execute --voice-profile ID``, one course at a time.
     Every scripted lesson is narrated: lessons with no audio yet (a course rendered
     silent) get their first narration, the others are re-narrated in the new voice
     (the narration fingerprint includes the voice). Captions and transcripts are
@@ -786,7 +786,7 @@ def voice_apply(
     if missing:
         err.print(
             f"error: no run with a completed SPEC phase for: {', '.join(missing)} "
-            "(see ddi list runs; start one with ddi make PROGRAM)",
+            "(see luim list runs; start one with luim make PROGRAM)",
             markup=False, soft_wrap=True,
         )
         raise typer.Exit(EXIT_FAILURE)
@@ -906,7 +906,7 @@ def voice_link(
     attest: Annotated[bool, typer.Option(
         "--i-attest-own-voice", help="I confirm: 'This is my own voice and I have the right to clone it.'")] = False,
     config_profile: Annotated[Optional[Profile], typer.Option(
-        "--config-profile", help="config profile (default: DDI_PROFILE)")] = None,
+        "--config-profile", help="config profile (default: LUIM_PROFILE)")] = None,
 ) -> None:
     """Link a voice you cloned in your own ElevenLabs account to your voice profile.
 
@@ -955,7 +955,7 @@ def voice_link(
         markup=False, soft_wrap=True, highlight=False,
     )
     out.print(
-        f"narrate with: ddi voice-apply --voice {profile.name}@{profile.version} --course SLUG",
+        f"narrate with: luim voice-apply --voice {profile.name}@{profile.version} --course SLUG",
         markup=False, soft_wrap=True,
     )
 
@@ -1025,7 +1025,7 @@ def status(
     for entry in run.logs[-5:]:
         out.print(escape(f"  [{entry.level}] {entry.message}"), soft_wrap=True)
     if run.status in ("paused", "failed"):
-        out.print(f"resume with: ddi resume {run.id}")
+        out.print(f"resume with: luim resume {run.id}")
 
 
 def _list_courses() -> None:
@@ -1070,7 +1070,7 @@ def _list_voices(include_all: bool = False) -> None:
         if include_all:
             out.print("no voice profiles")
         else:
-            out.print("no active voice profiles (ddi list voices --all shows every status)")
+            out.print("no active voice profiles (luim list voices --all shows every status)")
         return
     # One block per profile instead of a wide table: rich shrinks/ellipsizes table columns on
     # narrow terminals, and users need to copy the full id. soft_wrap=True disables wrapping
@@ -1086,8 +1086,8 @@ def _list_voices(include_all: bool = False) -> None:
             highlight=False,
         )
     out.print(
-        "use one with: ddi make PROGRAM --voice-profile ID|NAME, "
-        "ddi voice-apply --voice NAME --course SLUG, or set voice.default_profile_id",
+        "use one with: luim make PROGRAM --voice-profile ID|NAME, "
+        "luim voice-apply --voice NAME --course SLUG, or set voice.default_profile_id",
         soft_wrap=True,
     )
     if include_all:
@@ -1372,7 +1372,7 @@ def _rewrite_scripts(slug: str, lesson_ids: Sequence[str], *, profile: Profile |
     """
     chosen = select_course_run(_load_all_runs(state, profile), slug)
     if chosen is None:
-        err.print(f"error: no run with a completed SPEC phase for {slug} (see ddi list runs)", markup=False)
+        err.print(f"error: no run with a completed SPEC phase for {slug} (see luim list runs)", markup=False)
         return EXIT_FAILURE
     err.print(f"{slug}: rewriting {len(lesson_ids)} script(s) via run {chosen.id}", markup=False, soft_wrap=True)
     argv = build_resume_argv(
@@ -1423,7 +1423,7 @@ def visuals_rerender(
         err.print(f"course storage unavailable ({type(exc).__name__})")
         raise typer.Exit(EXIT_FAILURE) from None
     if unknown:
-        err.print(f"error: no such course: {', '.join(unknown)} (see ddi list courses)", markup=False)
+        err.print(f"error: no such course: {', '.join(unknown)} (see luim list courses)", markup=False)
         raise typer.Exit(EXIT_FAILURE)
     try:
         pipeline = _rerender_pipeline(config, storage)

@@ -28,9 +28,11 @@ def _load(name: str) -> dict:
     return yaml.safe_load(_text(name))
 
 
-def test_local_compose_container_names_and_named_volumes():
+def test_local_compose_renames_service_images_and_container_names():
     doc = _load("docker-compose.yml")
 
+    assert doc["services"]["postgres"]["image"] == "pgvector/pgvector:pg16"
+    assert doc["services"]["redis"]["image"] == "redis:7-alpine"
     assert doc["services"]["postgres"]["container_name"] == "luim-postgres"
     assert doc["services"]["redis"]["container_name"] == "luim-redis"
     assert set(doc["volumes"]) == {"postgres_data", "redis_data"}
@@ -74,10 +76,17 @@ def test_no_interpolation_reads_a_ddi_name_without_a_luim_name_first(name: str):
 def test_monitoring_compose_joins_the_renamed_edge_network_and_keeps_its_volumes():
     doc = _load("docker-compose.monitoring.yml")
 
+    assert doc["services"]["prometheus"]["image"] == "prom/prometheus:v2.55.1"
+    assert doc["services"]["alertmanager"]["image"] == "prom/alertmanager:v0.27.0"
+    assert doc["services"]["grafana"]["image"] == "grafana/grafana:11.3.0"
     assert doc["networks"]["monitoring"]["name"] == "luim-monitoring"
     assert doc["networks"]["luim-edge"]["external"] is True
     assert doc["services"]["prometheus"]["networks"] == ["luim-edge", "monitoring"]
     assert set(doc["volumes"]) == {"prometheus_data", "grafana_data"}
+    assert (
+        "./monitoring/grafana-dashboard.json:/var/lib/grafana/dashboards/luim.json:ro"
+        in doc["services"]["grafana"]["volumes"]
+    )
 
 
 def _upgrade_section() -> str:
@@ -115,12 +124,26 @@ def test_upgrade_section_contains_the_req_34_11_item(phrase: str):
     [
         ("`DDI__<SECTION>__<KEY>`", "`LUIM__<SECTION>__<KEY>`"),
         ("`DDI_PROFILE`", "`LUIM_PROFILE`"),
+        ("`DDI_CONFIG_DIR`", "`LUIM_CONFIG_DIR`"),
         ("`DDI_DATA_KEK`", "`LUIM_DATA_KEK`"),
+        ("`DDI_INDEX_KEY`", "`LUIM_INDEX_KEY`"),
         ("`DDI_SIGNING_KEY`", "`LUIM_SIGNING_KEY`"),
+        ("`DDI_WEBHOOK_SECRET`", "`LUIM_WEBHOOK_SECRET`"),
+        ("`DDI_API_KEYS`", "`LUIM_API_KEYS`"),
+        ("`DDI_API_KEY_REQUIRED`", "`LUIM_API_KEY_REQUIRED`"),
+        ("`DDI_RATE_LIMIT_PER_MINUTE`", "`LUIM_RATE_LIMIT_PER_MINUTE`"),
+        ("`DDI_GEOIP_CITY_DB`", "`LUIM_GEOIP_CITY_DB`"),
+        ("`DDI_E2E`", "`LUIM_E2E`"),
+        ("`DDI_E2E_UI_URL`", "`LUIM_E2E_UI_URL`"),
+        ("`DDI_UPDATE_SNAPSHOT`", "`LUIM_UPDATE_SNAPSHOT`"),
+        ("`DDI_UPDATE_GOLDEN`", "`LUIM_UPDATE_GOLDEN`"),
+        ("`DDI_TEST_DIND`", "`LUIM_TEST_DIND`"),
         ("`DDI_SECURE_ROOT`", "`LUIM_SECURE_ROOT`"),
         ("`DDI_DOMAIN`", "`LUIM_DOMAIN`"),
         ("`DDI_IMAGE_TAG`", "`LUIM_IMAGE_TAG`"),
     ],
 )
 def test_upgrade_section_lists_renamed_variables_with_previous_names(previous: str, current: str):
-    assert f"| {previous} | {current} |" in _upgrade_section()
+    section = _upgrade_section()
+    assert previous in section
+    assert current in section

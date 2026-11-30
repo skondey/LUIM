@@ -1473,7 +1473,7 @@ class VerifyHandler:
         if lessons:
             if self.media_factory is None:
                 media["note"] = (
-                    f"{len(lessons)} lesson(s) revised; run `ddi resume {ctx.run.id} --from execute` to re-narrate"
+                    f"{len(lessons)} lesson(s) revised; run `luim resume {ctx.run.id} --from execute` to re-narrate"
                 )
                 ctx.run.log(media["note"], level="WARNING")
             else:

@@ -1,11 +1,11 @@
-"""``ddi security migrate-pii``: encrypt PII stored before encryption existed (task 3.9, Req 16.2, 16.3).
+"""``luim security migrate-pii``: encrypt PII stored before encryption existed (task 3.9, Req 16.2, 16.3).
 
 When to run
 -----------
 1. ``alembic upgrade 0010`` (migrations 0005-0010 add ``users.email_ct`` /
    ``email_hmac`` / ``display_name_ct`` and ``voice_profiles.embedding_ct``).
    Alembic never sees the KEK, so it encrypts nothing.
-2. ``ddi security migrate-pii`` (spec name ``luim security migrate-pii``;
+2. ``luim security migrate-pii`` (spec name ``luim security migrate-pii``;
    ``--dry-run`` only counts). Needs ``LUIM_DATA_KEK`` and ``LUIM_INDEX_KEY``.
 3. Verify: the summary's ``remaining`` counts are 0 (or run the command again
    with ``--dry-run``: every ``pending`` count is 0), and spot-check sign-in
@@ -703,7 +703,7 @@ async def run_from_config(
     storage: FileStorage | None = None,
     sessionmaker: Callable[[], Any] | None = None,
 ) -> MigrationReport:
-    """Run against the configured database and file storage (``ddi security migrate-pii``).
+    """Run against the configured database and file storage (``luim security migrate-pii``).
 
     KEK ``secrets.ddi_data_kek``, index key ``secrets.ddi_index_key``. A dry
     run needs neither and creates no keys.

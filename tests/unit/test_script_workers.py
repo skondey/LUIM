@@ -334,7 +334,7 @@ def test_execute_phase_fails_when_scripts_are_missing(tmp_path, docker_map, cour
 
 
 def test_run_param_lesson_filter_flows_to_script_handler(tmp_path, docker_map, course) -> None:
-    """``ddi make --lessons`` stores run.params["lesson_ids"]; ScriptHandler writes only those."""
+    """``luim make --lessons`` stores run.params["lesson_ids"]; ScriptHandler writes only those."""
     config = make_config(budget={"per_run_ceiling_usd": 50})
     storage = LocalFileStorage(tmp_path)
     fake = FakeLLM()
