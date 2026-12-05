@@ -11,6 +11,7 @@ import { apiUrl } from '../../api/origin';
 const BASE = '/api/admin';
 
 export type AdminRole = 'student' | 'lecturer' | 'admin';
+export type AdminCreateRole = 'regular' | 'admin';
 export const ROLE_LABELS: Readonly<Record<AdminRole, string>> = { student: 'Learner', lecturer: 'Author', admin: 'Admin' };
 
 export type ScopeKind = 'course' | 'all_catalogue' | 'program_builder';
@@ -84,6 +85,19 @@ export async function searchUsers(email: string): Promise<AdminUser[]> {
   return body.users;
 }
 
+/** Create a user from the Admin_Console; the new account must still complete normal verification. */
+export function createUser(
+  email: string,
+  password: string,
+  role: AdminCreateRole,
+  reason: string,
+): Promise<AdminUser> {
+  return apiFetch<AdminUser>(`${BASE}/users`, {
+    method: 'POST',
+    body: JSON.stringify({ email, password, role, reason }),
+  });
+}
+
 export function getUser(id: string): Promise<AdminUser> {
   return apiFetch<AdminUser>(user(id));
 }
@@ -129,7 +143,10 @@ const RULE_MESSAGES: Readonly<Record<string, string>> = {
   amount_invalid: 'Enter a whole number from -100,000 to +100,000, other than 0.',
   scope_invalid: 'Choose one course (with its slug), all catalogue courses or Program_Builder.',
   window_invalid: 'The end must be a valid time later than now.',
-  invalid_role: 'Choose Learner, Author or Admin.',
+  invalid_role: 'Choose Regular user or Admin.',
+  email_invalid: 'Enter a valid email address.',
+  password_breached: 'Choose a different password.',
+  email_exists: 'An account with this email address already exists.',
   not_found: 'Not found.',
 };
 

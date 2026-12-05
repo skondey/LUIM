@@ -21,11 +21,20 @@ const USER = {
   deletion_state: null,
 };
 
+const CREATED_USER = {
+  id: 'u2',
+  masked_email: 'n***@example.com',
+  role: 'admin',
+  is_active: true,
+  email_verified: false,
+  deletion_state: null,
+};
 const fetchMock = vi.fn();
 
 function mount() {
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
+    if (url === '/api/admin/users' && method === 'POST') return res(201, CREATED_USER);
     if (url === '/api/admin/users?email=ada%40example.com' && method === 'GET') return res(200, { users: [USER] });
     if (url === '/api/admin/users/u1/reveal-email' && method === 'POST') return res(200, { id: 'u1', email: 'ada@example.com' });
     if (url === '/api/admin/credits/adjust' && method === 'POST') {
@@ -45,8 +54,9 @@ function mount() {
 }
 
 async function search() {
-  fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'ada@example.com' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+  const form = screen.getByRole('form', { name: 'Find a user' });
+  fireEvent.change(within(form).getByLabelText('Email address'), { target: { value: 'ada@example.com' } });
+  fireEvent.click(within(form).getByRole('button', { name: 'Search' }));
   return screen.findByRole('list', { name: 'Search results' });
 }
 
@@ -79,6 +89,25 @@ describe('UsersPage', () => {
     expect((call?.[1] as RequestInit).method).toBe('POST');
   });
 
+  it('allows an Admin to create a user and assign the Admin permission', async () => {
+    mount();
+    const form = screen.getByRole('form', { name: 'Create user' });
+    fireEvent.change(within(form).getByLabelText('Email address'), { target: { value: 'new@example.com' } });
+    fireEvent.change(within(form).getByLabelText('Temporary password'), { target: { value: 'Temporary password 123!' } });
+    fireEvent.change(within(form).getByLabelText('Permission'), { target: { value: 'admin' } });
+    fireEvent.change(within(form).getByLabelText('Reason'), { target: { value: 'Create the admin account' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Create user' }));
+
+    expect(await screen.findByText('User created. They must verify their email before using the account.')).toBeTruthy();
+    expect((await screen.findAllByText('n***@example.com')).length).toBeGreaterThan(0);
+    const call = fetchMock.mock.calls.find(([url]) => url === '/api/admin/users');
+    expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({
+      email: 'new@example.com',
+      password: 'Temporary password 123!',
+      role: 'admin',
+      reason: 'Create the admin account',
+    });
+  });
   it('a Credit adjust field error is shown next to the field and the typed values are kept', async () => {
     mount();
     await search();

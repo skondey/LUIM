@@ -63,6 +63,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeVar, runtime_checkable
 
 from luim.access.model import Scope
+from luim.accounts import password_policy
 from luim.accounts.service import (
     ACTION_DEACTIVATE,
     ACTION_ROLE_CHANGE,
@@ -127,6 +128,7 @@ ACTION_ENTITLEMENT_GRANT = "admin.entitlement_grant"
 ACTION_ENTITLEMENT_REVOKE = "admin.entitlement_revoke"
 ACTION_CREDIT_ADJUST = "admin.credit_adjust"
 ACTION_USER_SEARCH = "admin.user_search"
+ACTION_USER_CREATE = "admin.user_create"
 ACTION_EMAIL_REVEAL = "admin.email_reveal"
 ACTION_BILLING_REVIEW = "admin.billing_review_list"
 ACTION_CAP_CHANGE = "admin.cap_change"
@@ -325,7 +327,17 @@ class AdminStore(Protocol):
 
 @runtime_checkable
 class AccountAdminActions(Protocol):
-    """Role change and deactivation (implemented by :class:`luim.accounts.service.AuthService`)."""
+    """Account-management actions implemented by :class:`luim.accounts.service.AuthService`."""
+
+    async def create_user_by_admin(
+        self,
+        admin: object,
+        email: object,
+        password: object,
+        role: object,
+        reason: object,
+        ip: str | None = None,
+    ) -> uuid.UUID: ...
 
     async def change_role(
         self, admin: object, user_id: object, role: object, reason: object = None, ip: str | None = None
@@ -713,6 +725,52 @@ class AdminService:
             deletion_state=account.deletion_state,
         )
 
+    async def create_user(
+        self,
+        admin: object,
+        email: object,
+        password: object,
+        role: object,
+        reason: object,
+        ip: str | None = None,
+    ) -> AdminUserView:
+        """Create an account for a regular user or Admin, with an audited action.
+
+        Admin-created accounts remain email-unverified until the recipient follows the
+        normal verification link. This avoids treating an address entered by an Admin as
+        proof that the new user controls it.
+        """
+        action = ACTION_USER_CREATE
+        admin_id = await self._require_admin(admin, action, None, ip)
+        problems: list[FieldProblem] = []
+        normalised = normalise_email(email) if isinstance(email, str) else ""
+        if not normalised or len(normalised) > MAX_EMAIL_LENGTH or not re.fullmatch(r"[^@\s]{1,64}@[^@\s]+\.[^@\s]+", normalised):
+            problems.append(FieldProblem("email", "email_invalid", "Enter a valid email address."))
+        password_problem = password_policy.check(password)
+        if password_problem is not None:
+            problems.append(FieldProblem("password", password_problem.code, password_problem.message))
+        role_name = {"regular": "student", "user": "student", "student": "student", "admin": "admin"}.get(role)
+        if role_name is None:
+            problems.append(FieldProblem("role", "invalid_role", "Choose Regular user or Admin."))
+        reason_text = reason.strip() if isinstance(reason, str) else ""
+        if not (REASON_MIN_LENGTH <= len(reason_text) <= REASON_MAX_LENGTH):
+            problems.append(FieldProblem("reason", "reason_invalid", REASON_MESSAGE))
+        elif _EMAIL_IN_TEXT.search(reason_text):
+            problems.append(FieldProblem("reason", "reason_contains_email", "The reason must not contain an email address."))
+        if problems:
+            raise await self._invalid(action, admin_id, None, ip, problems)
+        assert normalised and role_name and isinstance(password, str)
+        try:
+            target = await self.auth.create_user_by_admin(
+                admin_id, normalised, password, role_name, reason_text, ip
+            )
+        except AuditWriteError:
+            raise await self._not_recorded(action, admin_id, None) from None
+        account = await self._target(target)
+        if account is None:
+            raise await self._refuse(action, admin_id, target, ip, "not_found", USER_NOT_FOUND, 404)
+        return self._view(account)
+
     async def search_users_by_email(self, admin: object, query: object, ip: str | None = None) -> list[AdminUserView]:
         """Exact, case-insensitive match after trimming; at most 1 user, address masked (Req 13.3)."""
         action = ACTION_USER_SEARCH
@@ -724,7 +782,6 @@ class AdminService:
                 account = await self.accounts.get_by_email_hmac(blind_index(normalised, self.index_key))
         await self._record_read(action, admin_id, None if account is None else account.id, ip, matched=account is not None)
         return [] if account is None else [self._view(account)]
-
     async def user(self, admin: object, user_id: object, ip: str | None = None) -> AdminUserView:
         """One user by id, address masked."""
         action = ACTION_USER_SEARCH

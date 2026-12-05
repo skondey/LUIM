@@ -19,7 +19,7 @@ app:
   debug: false
 
 storage:
-  backend: local   # switch to s3 once the S3 backend lands
+  backend: local   # Use s3 with a private durable bucket for multi-instance or ephemeral hosts.
 
 video:
   preset: slow

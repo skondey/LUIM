@@ -308,14 +308,22 @@ def _cookie_max_age(pair: TokenPair, sessions: SessionManager) -> int:
     return max(1, int((pair.refresh_expires_at - issued).total_seconds()))
 
 
-def set_session_cookies(response: Response, pair: TokenPair, sessions: SessionManager, csrf_key: object | None) -> None:
-    """Set the host-only Strict refresh/CSRF cookie pair.
+def _cookie_samesite(request: Request | None) -> str:
+    value = getattr(getattr(request, "app", None), "state", None)
+    value = getattr(value, "cookie_samesite", HOST_COOKIE_SAMESITE)
+    return value if value in {"strict", "none"} else HOST_COOKIE_SAMESITE
 
-    The refresh cookie is HttpOnly; the CSRF cookie is intentionally readable
-    by the SPA. No ``domain`` is ever supplied, so the ``__Host-`` prefix keeps
-    both cookies host-only. SameSite is deliberately fixed to Strict here and
-    is not inferred from the request Origin or a Vercel deployment URL.
-    """
+
+def set_session_cookies(
+    response: Response,
+    pair: TokenPair,
+    sessions: SessionManager,
+    csrf_key: object | None,
+    *,
+    request: Request | None = None,
+) -> None:
+    """Set the host-only refresh/CSRF pair using the configured SameSite policy."""
+    samesite = _cookie_samesite(request)
     max_age = _cookie_max_age(pair, sessions)
     response.set_cookie(
         REFRESH_COOKIE,
@@ -325,27 +333,28 @@ def set_session_cookies(response: Response, pair: TokenPair, sessions: SessionMa
         domain=None,
         secure=HOST_COOKIE_SECURE,
         httponly=True,
-        samesite=HOST_COOKIE_SAMESITE,
+        samesite=samesite,
     )
     if csrf_key is not None:
         response.headers.append(
             "set-cookie",
-            csrf_cookie_header(csrf_token_for(pair.session_id, csrf_key), max_age_s=max_age),
+            csrf_cookie_header(csrf_token_for(pair.session_id, csrf_key), max_age_s=max_age, samesite=samesite),
         )
     response.headers["Cache-Control"] = "no-store"
 
 
-def clear_session_cookies(response: Response) -> None:
-    """Clear both host-only Strict cookies without changing their policy."""
+def clear_session_cookies(response: Response, *, request: Request | None = None) -> None:
+    """Clear both host-only cookies using the configured SameSite policy."""
+    samesite = _cookie_samesite(request)
     response.delete_cookie(
         REFRESH_COOKIE,
         path=HOST_COOKIE_PATH,
         domain=None,
         secure=HOST_COOKIE_SECURE,
         httponly=True,
-        samesite=HOST_COOKIE_SAMESITE,
+        samesite=samesite,
     )
-    response.headers.append("set-cookie", clear_csrf_cookie_header())
+    response.headers.append("set-cookie", clear_csrf_cookie_header(samesite=samesite))
 
 
 def _session_body(pair: TokenPair, sessions: SessionManager, status_value: str) -> dict[str, Any]:
@@ -364,12 +373,30 @@ def session_response(
     sessions: SessionManager,
     csrf_key: object | None,
     *,
+    request: Request | None = None,
     extra: dict[str, Any] | None = None,
 ) -> JSONResponse:
     status_value = "mfa_enrolment_required" if pair.session.kind == "mfa_enrolment" else "signed_in"
     response = JSONResponse({**_session_body(pair, sessions, status_value), **(extra or {})})
-    set_session_cookies(response, pair, sessions, csrf_key)
+    set_session_cookies(response, pair, sessions, csrf_key, request=request)
     return response
+
+
+def native_session_response(
+    pair: TokenPair,
+    sessions: SessionManager,
+    *,
+    extra: dict[str, Any] | None = None,
+) -> JSONResponse:
+    """Return the explicit native-client token contract without browser cookies."""
+    status_value = "mfa_enrolment_required" if pair.session.kind == "mfa_enrolment" else "signed_in"
+    body = {
+        **_session_body(pair, sessions, status_value),
+        "refresh_token": pair.refresh_token,
+        "refresh_expires_at": pair.refresh_expires_at.isoformat(),
+        **(extra or {}),
+    }
+    return JSONResponse(body, headers=NO_STORE)
 
 
 async def _audit(service: AuthService, action: str, user_id: uuid.UUID, request: Request) -> None:
@@ -442,6 +469,10 @@ class TokenRequest(AuthRequest):
 class ResetCompleteRequest(AuthRequest):
     token: LinkToken
     password: PasswordField
+
+
+class NativeRefreshRequest(AuthRequest):
+    refresh_token: LinkToken
 
 
 class SignInRequest(AuthRequest):
@@ -590,7 +621,52 @@ async def sign_in(
             headers=NO_STORE,
         )
     # SignedIn or MfaEnrolRequired (restricted ``mfa_enrolment`` Session, Req 17.9).
-    return session_response(result.tokens, service.sessions, csrf_key)
+    return session_response(result.tokens, service.sessions, csrf_key, request=request)
+
+
+
+
+@router.post("/native/sign-in")
+@policy(PUBLIC)
+async def native_sign_in(
+    body: SignInRequest,
+    request: Request,
+    service: AuthService = Depends(get_auth_service),
+    limiter: RateLimiter = Depends(get_auth_rate_limiter),
+    limits: AuthRateLimits = Depends(get_auth_limits),
+) -> Response:
+    """Native-client sign-in: return the refresh token in JSON for secure device storage."""
+    await _limit_ip(limiter, request, "sign_in", limits.endpoint_per_minute, ENDPOINT_WINDOW_S)
+    try:
+        result = await service.sign_in(body.email, body.password, client_ip(request), _user_agent(request))
+    except SignInFailed as exc:
+        return error_response(exc.status, exc.code, str(exc))
+    if isinstance(result, MfaChallengeRequired):
+        return JSONResponse(
+            {"status": "mfa_required", "challenge_id": result.challenge_id, "expires_at": result.expires_at.isoformat()},
+            headers=NO_STORE,
+        )
+    return native_session_response(result.tokens, service.sessions)
+
+
+@router.post("/native/mfa/challenge")
+@policy(PUBLIC)
+async def native_mfa_challenge(
+    body: MfaChallengeRequest,
+    request: Request,
+    service: AuthService = Depends(get_auth_service),
+    limiter: RateLimiter = Depends(get_auth_rate_limiter),
+    limits: AuthRateLimits = Depends(get_auth_limits),
+) -> Response:
+    """Complete a native MFA challenge and return the rotating refresh token in JSON."""
+    await _limit_ip(limiter, request, "mfa_verify", limits.endpoint_per_minute, ENDPOINT_WINDOW_S)
+    try:
+        pair = await service.complete_mfa(body.challenge_id, body.code, client_ip(request), _user_agent(request))
+    except MfaCodeInvalid as exc:
+        return error_response(401, exc.code, str(exc))
+    except MfaUnavailable as exc:
+        return _mfa_error(exc)
+    return native_session_response(pair, service.sessions)
 
 
 @router.post("/mfa/challenge")
@@ -611,7 +687,7 @@ async def mfa_challenge(
         return error_response(401, exc.code, str(exc))
     except MfaUnavailable as exc:
         return _mfa_error(exc)
-    return session_response(pair, service.sessions, csrf_key)
+    return session_response(pair, service.sessions, csrf_key, request=request)
 
 
 # =================================================================== MFA management (signed in)
@@ -677,7 +753,7 @@ async def mfa_enrol_confirm(
             await sessions.sign_out(current.id, user_id=uid, source_ip=safe_ip(ip))
         except SessionAccessDenied:  # pragma: no cover - the token's Session is the caller's
             pass
-        return session_response(pair, sessions, csrf_key, extra=extra)
+        return session_response(pair, sessions, csrf_key, request=request, extra=extra)
     return JSONResponse({"status": "mfa_enabled", **extra}, headers=NO_STORE)
 
 
@@ -703,7 +779,7 @@ async def mfa_disable(
     except _MFA_ERRORS as exc:
         return _mfa_error(exc)
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
-    clear_session_cookies(response)
+    clear_session_cookies(response, request=request)
     return response
 
 
@@ -737,6 +813,21 @@ async def regenerate_recovery_codes(
 # =================================================================== refresh and sign-out
 
 
+@router.post("/native/refresh")
+@policy(PUBLIC)
+async def native_refresh(
+    body: NativeRefreshRequest,
+    request: Request,
+    service: AuthService = Depends(get_auth_service),
+) -> Response:
+    """Rotate a native refresh token supplied in the HTTPS request body."""
+    try:
+        pair = await service.refresh(body.refresh_token, client_ip(request))
+    except RefreshRejected as exc:
+        return error_response(401, exc.code, str(exc))
+    return native_session_response(pair, service.sessions)
+
+
 @router.post("/refresh")
 @policy(PUBLIC)
 async def refresh(
@@ -750,9 +841,24 @@ async def refresh(
         pair = await service.refresh(token, client_ip(request))
     except RefreshRejected as exc:
         response = error_response(401, exc.code, str(exc))
-        clear_session_cookies(response)
+        clear_session_cookies(response, request=request)
         return response
-    return session_response(pair, service.sessions, csrf_key)
+    return session_response(pair, service.sessions, csrf_key, request=request)
+
+
+@router.post("/native/sign-out", status_code=status.HTTP_204_NO_CONTENT)
+async def native_sign_out(
+    request: Request,
+    subject: Subject = Depends(require(SIGNED_IN_ANY_STATE)),
+    claims: AccessClaims = Depends(get_access_claims),
+    service: AuthService = Depends(get_auth_service),
+) -> Response:
+    """Revoke the current native session without reading or clearing browser cookies."""
+    try:
+        await service.sign_out(claims.session_id, user_id=subject.user_id, ip=client_ip(request))
+    except SessionAccessDenied:  # pragma: no cover - the token's Session belongs to its user
+        pass
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/sign-out", status_code=status.HTTP_204_NO_CONTENT)
@@ -768,7 +874,7 @@ async def sign_out(
     except SessionAccessDenied:  # pragma: no cover - the token's Session belongs to its user
         pass
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
-    clear_session_cookies(response)
+    clear_session_cookies(response, request=request)
     return response
 
 

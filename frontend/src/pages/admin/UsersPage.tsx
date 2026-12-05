@@ -9,6 +9,7 @@ import {
   adminErrorMessage,
   adminFieldErrors,
   changeRole,
+  createUser,
   deactivateUser,
   getUser,
   grantEntitlement,
@@ -18,6 +19,7 @@ import {
   revokeEntitlement,
   searchUsers,
   type AdminEntitlement,
+  type AdminCreateRole,
   type AdminRole,
   type AdminUser,
   type ScopeKind,
@@ -151,6 +153,67 @@ function Alert({ message }: { message: string | null }) {
   ) : null;
 }
 
+function CreateUserForm({ onCreated }: { onCreated: (user: AdminUser) => void }) {
+  const f = useAdminForm({ email: '', password: '', role: 'regular', reason: '' });
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    void f.run(
+      (v) => {
+        const errors = reasonCheck(v.reason);
+        if (!/^\S+@\S+\.\S+$/.test(v.email.trim())) errors.email = 'Enter a valid email address.';
+        if (!v.password) errors.password = 'Enter a password.';
+        return errors;
+      },
+      async (v) => {
+        const user = await createUser(v.email.trim(), v.password, v.role as AdminCreateRole, v.reason.trim());
+        onCreated(user);
+        return 'User created. They must verify their email before using the account.';
+      },
+      { email: '', password: '', reason: '' },
+    );
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="card space-y-4" aria-label="Create user" noValidate>
+      <div>
+        <h2 className="section-title">Create a user</h2>
+        <p className="field-hint">Regular users receive the Learner permission. New Admins must enrol MFA at first sign-in.</p>
+      </div>
+      <FieldShell id="admin-create-email" label="Email address" error={f.errors.email}>
+        <input
+          type="email"
+          autoComplete="email"
+          spellCheck={false}
+          value={f.values.email}
+          onChange={(e) => f.set('email', e.target.value)}
+          {...inputProps('admin-create-email', f.errors.email)}
+        />
+      </FieldShell>
+      <FieldShell id="admin-create-password" label="Temporary password" error={f.errors.password} hint="Share it securely and ask the user to change it after signing in.">
+        <input
+          type="password"
+          autoComplete="new-password"
+          value={f.values.password}
+          onChange={(e) => f.set('password', e.target.value)}
+          {...inputProps('admin-create-password', f.errors.password, true)}
+        />
+      </FieldShell>
+      <FieldShell id="admin-create-role" label="Permission" error={f.errors.role}>
+        <select value={f.values.role} onChange={(e) => f.set('role', e.target.value)} {...inputProps('admin-create-role', f.errors.role)}>
+          <option value="regular">Regular user</option>
+          <option value="admin">Admin</option>
+        </select>
+      </FieldShell>
+      <ReasonField id="admin-create-reason" value={f.values.reason} error={f.errors.reason} onChange={(v) => f.set('reason', v)} />
+      <button type="submit" className="btn-primary" disabled={f.busy}>
+        {f.busy ? 'Creating…' : 'Create user'}
+      </button>
+      <Feedback message={f.message} done={f.done} />
+    </form>
+  );
+}
+
 // ------------------------------------------------------------ page
 
 export default function UsersPage() {
@@ -194,6 +257,12 @@ export default function UsersPage() {
         lead="Find a user by their exact email address. Addresses stay masked unless you reveal one, which is audited."
       />
       <div className="space-y-6">
+        <CreateUserForm
+          onCreated={(user) => {
+            setResults([user]);
+            setSelectedId(user.id);
+          }}
+        />
         <form onSubmit={onSearch} className="card space-y-4" aria-label="Find a user" noValidate>
           <FieldShell id="admin-search-email" label="Email address" error={undefined}>
             <input

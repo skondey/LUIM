@@ -143,6 +143,7 @@ MAX_USER_AGENT = 512
 REASON_MIN_LENGTH = 10  # Req 13.1, 13.4
 REASON_MAX_LENGTH = 500
 _EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]+$")
+_EMAIL_IN_TEXT = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 SECURITY_EVENT_PASSWORD_RESET = "password_reset"
 SECURITY_EVENT_ROLE_CHANGED = "role_changed"
@@ -160,6 +161,7 @@ ACTION_RECOVERY_CODE_USED = "auth.recovery_code_used"
 ACTION_SECURITY_EVENT = "auth.security_event"
 ACTION_ROLE_CHANGE = "auth.role_change"
 ACTION_DEACTIVATE = "auth.deactivate"
+ACTION_ADMIN_USER_CREATE = "admin.user_create"
 
 MailKind = Literal["registration", "verification", "reset", "password_changed", "lockout"]
 MAIL_KINDS: tuple[str, ...] = ("registration", "verification", "reset", "password_changed", "lockout")
@@ -1195,6 +1197,65 @@ class AuthService:
     ) -> AdminActionRejected:
         await self._audit(action, "failure", actor_id=admin_id, target_id=target, ip=ip, details={"reason": code, **details})
         return AdminActionRejected(message, code=code, status=status)
+
+    async def create_user_by_admin(
+        self,
+        admin: object,
+        email: object,
+        password: object,
+        role: object,
+        reason: object,
+        ip: str | None = None,
+    ) -> uuid.UUID:
+        """Create a regular user or Admin at an Admin's request.
+
+        The account remains unverified and receives the normal registration mail. The
+        new Admin role is therefore still subject to the existing MFA enrolment gate.
+        """
+        admin_id = await self._require_admin(admin, ACTION_ADMIN_USER_CREATE, None, ip)
+        normalised = _check_email(email)
+        new_role = ROLE_ALIASES.get(role) if isinstance(role, str) else None
+        reason_text = _check_reason(reason)
+        password_problem = password_policy.check(password)
+        if normalised is None or new_role not in (ROLE_LEARNER, ROLE_ADMIN) or reason_text is None or password_problem is not None:
+            raise await self._reject(
+                ACTION_ADMIN_USER_CREATE, admin_id, None, ip, "validation_failed", "The user details are invalid.", 422
+            )
+        if _EMAIL_IN_TEXT.search(reason_text):
+            raise await self._reject(
+                ACTION_ADMIN_USER_CREATE, admin_id, None, ip, "reason_contains_email",
+                "The reason must not contain an email address.", 422,
+            )
+        assert isinstance(password, str)
+        if self.breach is not None:
+            result = await self.breach.check(password)
+            if result.breached:
+                raise await self._reject(
+                    ACTION_ADMIN_USER_CREATE, admin_id, None, ip, "password_breached",
+                    result.message or "Choose a different password.", 422,
+                )
+        password_hash = await self._hash(password)
+        user_id = uuid.uuid4()
+        new = NewAccount(
+            id=user_id,
+            email_hmac=self._email_hmac(normalised),
+            email_ct=self.envelope.encrypt(EMAIL_CATEGORY, normalised, aad("users", "email_ct", user_id)),
+            password_hash=password_hash,
+            role=new_role,
+        )
+        legal = self._current_legal() or LegalVersions("admin-created", "admin-created")
+        target, created = await self.accounts.insert_if_absent(new, legal=legal.rows(), now=self._now())
+        if not created:
+            raise await self._reject(
+                ACTION_ADMIN_USER_CREATE, admin_id, target, ip, "email_exists",
+                "An account with this email address already exists.", 409,
+            )
+        await self._enqueue("registration", target, new_account=True, created_by_admin=True)
+        await self._audit(
+            ACTION_ADMIN_USER_CREATE, "success", actor_id=admin_id, target_id=target, ip=ip,
+            details={"role": new_role, "reason": reason_text},
+        )
+        return target
 
     async def change_role(
         self, admin: object, user_id: object, role: object, reason: object = None, ip: str | None = None

@@ -266,6 +266,13 @@ PathId = Annotated[str, Path(min_length=1, max_length=64)]
 Month = Annotated[str, Path(pattern=MONTH_PATTERN, max_length=7)]
 
 
+class UserCreateRequest(StrictModel):
+    email: bounded_str(1000, min_length=1)
+    password: bounded_str(1024, min_length=1)
+    role: ShortName
+    reason: Reason
+
+
 class RoleChangeRequest(StrictModel):
     role: ShortName
     reason: Reason
@@ -482,6 +489,22 @@ async def _require_reauth(
 
 
 # =================================================================== users
+
+
+@router.post("/users", status_code=201)
+async def create_user(
+    request: Request,
+    body: UserCreateRequest,
+    subject: Subject = Depends(require(ADMIN_ONLY)),
+    admin: AdminService = Depends(get_admin_service),
+) -> Response:
+    """Create a regular user or Admin; verification and MFA remain required by normal auth flows."""
+    view = await _run(
+        admin.create_user(
+            subject.user_id, body.email, body.password, body.role, body.reason, client_ip(request)
+        )
+    )
+    return _json(user_view(view), status_code=201)
 
 
 @router.get("/users")

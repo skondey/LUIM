@@ -12,7 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 if TYPE_CHECKING:
     from luim.config.schema import AppConfig
@@ -33,6 +33,11 @@ class Settings(BaseModel):
     redis_url: str = Field(default="redis://127.0.0.1:6380/0", repr=False)
     storage_backend: Literal["local", "s3"] = "local"
     storage_path: Path = Path("./storage")
+    s3_endpoint: str | None = None
+    s3_bucket: str | None = None
+    s3_region: str | None = None
+    s3_access_key: SecretStr | None = Field(default=None, repr=False)
+    s3_secret_key: SecretStr | None = Field(default=None, repr=False)
     log_level: str = "INFO"
     environment: str = "development"
     # Full config when built by get_settings(); None for hand-built instances.
@@ -45,6 +50,11 @@ class Settings(BaseModel):
             redis_url=config.redis.url,
             storage_backend=config.storage.backend,
             storage_path=config.storage.path,
+            s3_endpoint=config.storage.s3.endpoint,
+            s3_bucket=config.storage.s3.bucket,
+            s3_region=config.storage.s3.region,
+            s3_access_key=config.secrets.s3_access_key,
+            s3_secret_key=config.secrets.s3_secret_key,
             log_level=config.app.log_level,
             environment=config.app.environment,
             config=config,

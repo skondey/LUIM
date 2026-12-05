@@ -5,7 +5,7 @@ import io
 import pytest
 
 from luim.config.settings import Settings
-from luim.storage.files import LocalFileStorage, StorageError, get_storage
+from luim.storage.files import LocalFileStorage, S3FileStorage, StorageError, get_storage
 
 
 @pytest.fixture
@@ -84,5 +84,51 @@ def test_path_traversal_and_invalid_keys_rejected(storage, tmp_path, bad_key):
 def test_get_storage_local_and_s3(tmp_path):
     local = get_storage(Settings(storage_backend="local", storage_path=tmp_path / "s"))
     assert isinstance(local, LocalFileStorage)
-    with pytest.raises(NotImplementedError):
-        get_storage(Settings(storage_backend="s3", storage_path=tmp_path / "s"))
+    remote = get_storage(Settings(storage_backend="s3", s3_bucket="test-bucket"))
+    assert isinstance(remote, S3FileStorage)
+
+
+class FakeS3Client:
+    def __init__(self):
+        self.objects: dict[str, bytes] = {}
+
+    def upload_fileobj(self, body, bucket, key):
+        self.objects[key] = body.read()
+
+    def get_object(self, Bucket, Key):
+        if Key not in self.objects:
+            error = RuntimeError("not found")
+            error.response = {"Error": {"Code": "NoSuchKey"}}
+            raise error
+        return {"Body": io.BytesIO(self.objects[Key])}
+
+    def head_object(self, Bucket, Key):
+        if Key not in self.objects:
+            error = RuntimeError("not found")
+            error.response = {"Error": {"Code": "404"}}
+            raise error
+        return {"ETag": '"test"'}
+
+    def delete_object(self, Bucket, Key):
+        self.objects.pop(Key, None)
+
+    def get_paginator(self, name):
+        class Paginator:
+            def __init__(self, objects):
+                self.objects = objects
+
+            def paginate(self, Bucket, Prefix):
+                return [{"Contents": [{"Key": key} for key in self.objects if key.startswith(Prefix)]}]
+
+        return Paginator(self.objects)
+
+
+def test_s3_storage_round_trip_and_key_validation():
+    storage = S3FileStorage("bucket", client=FakeS3Client())
+    assert storage.save("courses\\c1\\lesson.txt", b"hello") == "courses/c1/lesson.txt"
+    assert storage.read_bytes("courses/c1/lesson.txt") == b"hello"
+    assert storage.list("courses/c1") == ["courses/c1/lesson.txt"]
+    assert storage.delete("courses/c1/lesson.txt") is True
+    assert storage.exists("courses/c1/lesson.txt") is False
+    with pytest.raises(StorageError):
+        storage.save("../escape.txt", b"nope")

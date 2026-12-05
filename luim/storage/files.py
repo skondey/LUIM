@@ -7,11 +7,13 @@ key that would resolve outside that root.
 
 from __future__ import annotations
 
+import io
 import os
 import shutil
 import stat
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO, Protocol, runtime_checkable
+from urllib.parse import quote
 
 from luim.config.settings import Settings, get_settings
 
@@ -156,6 +158,121 @@ class LocalFileStorage:
         return self._path_for(key).as_uri()
 
 
+class S3FileStorage:
+    """S3-compatible object storage for durable, shared deployment storage.
+
+    The bucket is treated as private. ``url`` returns an object URL for server-side
+    references; callers that need browser access must use an authenticated API route
+    or a separately generated presigned URL.
+    """
+
+    def __init__(
+        self,
+        bucket: str,
+        *,
+        endpoint: str | None = None,
+        region: str | None = None,
+        access_key: object | None = None,
+        secret_key: object | None = None,
+        client: object | None = None,
+    ) -> None:
+        if not isinstance(bucket, str) or not bucket.strip():
+            raise StorageError("S3 bucket is required")
+        self.bucket = bucket.strip()
+        self.endpoint = endpoint.rstrip("/") if isinstance(endpoint, str) and endpoint.strip() else None
+        self.region = region or None
+        self.client = client or self._build_client(access_key, secret_key)
+
+    def _build_client(self, access_key: object | None, secret_key: object | None) -> object:
+        try:
+            import boto3
+        except ImportError as exc:  # pragma: no cover - production dependency check
+            raise StorageError("boto3 is required for STORAGE_BACKEND=s3") from exc
+        kwargs: dict[str, object] = {}
+        if self.endpoint:
+            kwargs["endpoint_url"] = self.endpoint
+        if self.region:
+            kwargs["region_name"] = self.region
+        access = access_key.get_secret_value() if hasattr(access_key, "get_secret_value") else access_key
+        secret = secret_key.get_secret_value() if hasattr(secret_key, "get_secret_value") else secret_key
+        if access:
+            kwargs["aws_access_key_id"] = access
+        if secret:
+            kwargs["aws_secret_access_key"] = secret
+        return boto3.client("s3", **kwargs)
+
+    @staticmethod
+    def _normalize_key(key: str) -> str:
+        return LocalFileStorage._normalize_key(key)
+
+    def save(self, key: str, data: bytes | BinaryIO) -> str:
+        normalized = self._normalize_key(key)
+        body = io.BytesIO(bytes(data)) if isinstance(data, (bytes, bytearray, memoryview)) else data
+        try:
+            self.client.upload_fileobj(body, self.bucket, normalized)  # type: ignore[attr-defined]
+        except Exception as exc:  # noqa: BLE001 - provider-specific errors are normalized
+            raise StorageError("S3 object could not be saved") from exc
+        return normalized
+
+    def open(self, key: str) -> BinaryIO:
+        normalized = self._normalize_key(key)
+        try:
+            response = self.client.get_object(Bucket=self.bucket, Key=normalized)  # type: ignore[attr-defined]
+            body = response["Body"].read()
+        except Exception as exc:  # noqa: BLE001
+            if self._is_not_found(exc):
+                raise FileNotFoundError(key) from exc
+            raise StorageError("S3 object could not be opened") from exc
+        return io.BytesIO(body)
+
+    def read_bytes(self, key: str) -> bytes:
+        with self.open(key) as fh:
+            return fh.read()
+
+    def exists(self, key: str) -> bool:
+        normalized = self._normalize_key(key)
+        try:
+            self.client.head_object(Bucket=self.bucket, Key=normalized)  # type: ignore[attr-defined]
+            return True
+        except Exception as exc:  # noqa: BLE001
+            if self._is_not_found(exc):
+                return False
+            raise StorageError("S3 object existence check failed") from exc
+
+    def delete(self, key: str) -> bool:
+        normalized = self._normalize_key(key)
+        if not self.exists(normalized):
+            return False
+        try:
+            self.client.delete_object(Bucket=self.bucket, Key=normalized)  # type: ignore[attr-defined]
+        except Exception as exc:  # noqa: BLE001
+            raise StorageError("S3 object could not be deleted") from exc
+        return True
+
+    def list(self, prefix: str = "") -> list[str]:
+        normalized = "" if not prefix else self._normalize_key(prefix).rstrip("/") + "/"
+        keys: list[str] = []
+        try:
+            paginator = self.client.get_paginator("list_objects_v2")  # type: ignore[attr-defined]
+            for page in paginator.paginate(Bucket=self.bucket, Prefix=normalized):
+                keys.extend(str(item["Key"]) for item in page.get("Contents", []) if "Key" in item)
+        except Exception as exc:  # noqa: BLE001
+            raise StorageError("S3 object listing failed") from exc
+        return sorted(keys)
+
+    def url(self, key: str) -> str:
+        normalized = self._normalize_key(key)
+        if self.endpoint:
+            return f"{self.endpoint}/{quote(self.bucket)}/{quote(normalized, safe='/')}"
+        return f"s3://{self.bucket}/{quote(normalized, safe='/')}"
+
+    @staticmethod
+    def _is_not_found(exc: Exception) -> bool:
+        response = getattr(exc, "response", None)
+        return isinstance(response, dict) and response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}
+
+
+
 def get_storage(settings: Settings | None = None) -> FileStorage:
     """Build the storage backend selected by ``STORAGE_BACKEND``."""
     settings = settings or get_settings()
@@ -163,7 +280,11 @@ def get_storage(settings: Settings | None = None) -> FileStorage:
     if backend == "local":
         return LocalFileStorage(settings.storage_path)
     if backend == "s3":
-        raise NotImplementedError(
-            "STORAGE_BACKEND=s3 is not implemented yet. Use STORAGE_BACKEND=local for now."
+        return S3FileStorage(
+            settings.s3_bucket or "",
+            endpoint=settings.s3_endpoint,
+            region=settings.s3_region,
+            access_key=settings.s3_access_key,
+            secret_key=settings.s3_secret_key,
         )
     raise StorageError(f"Unknown STORAGE_BACKEND: {settings.storage_backend!r}")

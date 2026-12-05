@@ -126,25 +126,29 @@ def _cookie_token(value: object) -> str:
     return value
 
 
-def csrf_cookie_header(token: str, *, max_age_s: int | None = None) -> str:
-    """Set the host-only, readable, Strict CSRF cookie without a Domain attribute."""
+def csrf_cookie_header(token: str, *, max_age_s: int | None = None, samesite: str = HOST_COOKIE_SAMESITE) -> str:
+    """Set the host-only, readable CSRF cookie using the configured SameSite policy."""
     token = _cookie_token(token)
+    if samesite not in {"strict", "none"}:
+        raise ValueError("SameSite must be strict or none")
     parts = [
         f"{CSRF_COOKIE}={token}",
         f"Path={HOST_COOKIE_PATH}",
         "Secure",
-        "SameSite=Strict",
+        f"SameSite={samesite.title()}",
     ]
     if max_age_s is not None:
         parts.append(f"Max-Age={int(max_age_s)}")
     return "; ".join(parts)
 
 
-def clear_csrf_cookie_header() -> str:
-    """Delete the host-only, readable, Strict CSRF cookie."""
+def clear_csrf_cookie_header(*, samesite: str = HOST_COOKIE_SAMESITE) -> str:
+    """Delete the host-only, readable CSRF cookie."""
+    if samesite not in {"strict", "none"}:
+        raise ValueError("SameSite must be strict or none")
     return (
         f"{CSRF_COOKIE}=; Path={HOST_COOKIE_PATH}; Secure; "
-        "SameSite=Strict; Max-Age=0"
+        f"SameSite={samesite.title()}; Max-Age=0"
     )
 
 

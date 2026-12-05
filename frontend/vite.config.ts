@@ -88,25 +88,27 @@ export default defineConfig(({ command, mode }) => {
     validateProductionOrigins(loadEnv(mode, projectRoot, ''));
   }
 
-  const developmentServer = isDevelopmentServer
-    ? {
-        port: 5173,
-        // Set LUIM_ALLOWED_HOST only when using a temporary public tunnel.
-        allowedHosts: process.env.DDI_ALLOWED_HOST ? [process.env.DDI_ALLOWED_HOST] : [],
-        // Only expose the frontend itself, the brand folder and the brand kit file; never the repo root (.env lives there).
-        fs: {
-          allow: [projectRoot, brandDir, brandKitFile, brandingDir, luimAssetsDir, fontsDir],
-        },
-        proxy: {
-          '/api': {
-            target: resolveApiProxyTarget(process.env.LUIM_API_PROXY_TARGET),
-            changeOrigin: true,
-            // Run progress streams over WebSocket (/api/runs/{id}/events).
-            ws: true,
+  const developmentServer = {
+    fs: {
+      // Only expose the frontend itself and the explicitly referenced branding assets; never the repo root.
+      allow: [projectRoot, brandDir, brandKitFile, brandingDir, luimAssetsDir, fontsDir],
+    },
+    ...(isDevelopmentServer
+      ? {
+          port: 5173,
+          // Set LUIM_ALLOWED_HOST only when using a temporary public tunnel.
+          allowedHosts: process.env.DDI_ALLOWED_HOST ? [process.env.DDI_ALLOWED_HOST] : [],
+          proxy: {
+            '/api': {
+              target: resolveApiProxyTarget(process.env.LUIM_API_PROXY_TARGET),
+              changeOrigin: true,
+              // Run progress streams over WebSocket (/api/runs/{id}/events).
+              ws: true,
+            },
           },
-        },
-      }
-    : undefined;
+        }
+      : {}),
+  };
 
   return {
     plugins: [react()],
@@ -119,7 +121,7 @@ export default defineConfig(({ command, mode }) => {
         '@fonts': fontsDir,
       },
     },
-    ...(developmentServer ? { server: developmentServer } : {}),
+    server: developmentServer,
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],

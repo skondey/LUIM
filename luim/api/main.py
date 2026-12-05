@@ -444,6 +444,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.login_limiter = SlidingWindowRateLimiter(auth_cfg.login_rate_limit, auth_cfg.login_rate_window_seconds)
     app.state.auth_limits = AuthRateLimits.from_config(config)
     app.state.csrf_key = wiring.csrf_key_from_config(config)
+    app.state.cookie_samesite = config.security.cookie_samesite
     app.state.access_gate = wiring.build_gate(config, app.state.tokens)
     catalogue = ConfigCatalogue.from_config(config)
     app.state.catalogue = catalogue

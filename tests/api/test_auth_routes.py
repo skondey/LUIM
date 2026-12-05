@@ -130,6 +130,25 @@ def test_sign_in_sets_the_refresh_cookie_and_returns_only_the_access_token(clien
     assert not cookie_headers(bad, REFRESH_COOKIE)
 
 
+def test_native_sign_in_and_refresh_return_rotating_tokens_without_cookies(client: TestClient, stack: AuthStack) -> None:
+    stack.add_account(EMAIL, "student")
+    signed = client.post("/api/auth/native/sign-in", json={"email": EMAIL, "password": PASSWORD})
+    assert signed.status_code == 200, signed.text
+    body = signed.json()
+    assert body["access_token"] and body["refresh_token"] and body["refresh_expires_at"]
+    assert not signed.headers.get_list("set-cookie")
+
+    first_refresh = body["refresh_token"]
+    rotated = client.post("/api/auth/native/refresh", json={"refresh_token": first_refresh})
+    assert rotated.status_code == 200, rotated.text
+    second_refresh = rotated.json()["refresh_token"]
+    assert second_refresh != first_refresh
+    assert not rotated.headers.get_list("set-cookie")
+
+    reused = client.post("/api/auth/native/refresh", json={"refresh_token": first_refresh})
+    assert reused.status_code == 401 and reused.json()["error"] == "signin_required"
+
+
 # ------------------------------------------------------------------ refresh
 
 

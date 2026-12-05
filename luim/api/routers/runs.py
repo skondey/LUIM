@@ -223,10 +223,14 @@ async def approve_run(
 
 
 def _ws_origin_allowed(websocket: WebSocket, config: AppConfig) -> bool:
-    """Return whether the handshake has one exact configured frontend Origin."""
+    """Allow exact browser origins, or no Origin for native token-authenticated clients."""
     origins = config.security.cors_origins
     configured = origins if origins is not None else config.api.cors_origins
     request_origins = header_values(websocket.scope, b"origin")
+    if not request_origins:
+        # Native clients do not have a browser Origin. They still must authenticate
+        # with the first short-lived access-token message after the upgrade.
+        return True
     return len(request_origins) == 1 and OriginAllowlist(configured).allows(request_origins[0])
 
 

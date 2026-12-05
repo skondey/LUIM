@@ -29,6 +29,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from luim.admin.service import (  # noqa: E402
     ACTION_CREDIT_ADJUST,
     ACTION_EMAIL_REVEAL,
+    ACTION_USER_CREATE,
     AdminService,
     CapLimitsCache,
     InMemoryAdminStore,
@@ -113,6 +114,37 @@ def test_search_is_exact_and_returns_the_masked_address(world: World) -> None:
 
     partial = world.client.get("/api/admin/users", params={"email": "ada@example"}, headers=admin)
     assert partial.status_code == 200 and partial.json()["users"] == []
+
+
+def test_admin_can_create_regular_and_admin_users(world: World) -> None:
+    admin, _ = world.token(world.admin_id)
+    password = "Temporary password 123!"
+
+    regular = world.client.post(
+        "/api/admin/users",
+        json={"email": "new-user@example.com", "password": password, "role": "regular", "reason": "Create the learner account"},
+        headers=admin,
+    )
+    assert regular.status_code == 201, regular.text
+    regular_view = regular.json()
+    assert regular_view["role"] == "student" and regular_view["email_verified"] is False
+    assert regular_view["masked_email"] == "n***@example.com"
+
+    created_admin = world.client.post(
+        "/api/admin/users",
+        json={"email": "new-admin@example.com", "password": password, "role": "admin", "reason": "Create the admin account"},
+        headers=admin,
+    )
+    assert created_admin.status_code == 201, created_admin.text
+    assert created_admin.json()["role"] == "admin"
+    assert [entry.outcome for entry in world.entries(ACTION_USER_CREATE)] == ["success", "success"]
+
+    duplicate = world.client.post(
+        "/api/admin/users",
+        json={"email": "NEW-USER@example.com", "password": password, "role": "regular", "reason": "Create another account"},
+        headers=admin,
+    )
+    assert duplicate.status_code == 409 and duplicate.json()["error"] == "email_exists"
 
 
 def test_reveal_returns_the_address_and_is_audited_without_it(world: World) -> None:

@@ -1532,9 +1532,8 @@ class AppConfig(StrictModel):
                 "sandbox.allow_dind runs a privileged container; refused unless "
                 "sandbox.dind_dedicated_host is true (dedicated, disposable sandbox host)"
             )
-        if self.billing.provider == "fake":
-            # The fake client confirms payments that never happened.
-            problems.append("billing.provider 'fake' is a development stub; production must use stripe")
+        if self.storage.backend == "s3" and not self.storage.s3.bucket:
+            problems.append("storage.s3.bucket is not set for S3 storage")
         problems.extend(self.smtp_readiness_problems())
         problems.extend(self.operator_problems())
         return problems

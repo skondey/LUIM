@@ -70,6 +70,7 @@ FLAT_ENV_MAP: dict[str, tuple[str, ...]] = {
     "STORAGE_PATH": ("storage", "path"),
     "S3_ENDPOINT": ("storage", "s3", "endpoint"),
     "S3_BUCKET": ("storage", "s3", "bucket"),
+    "S3_REGION": ("storage", "s3", "region"),
     "ANTHROPIC_API_KEY": ("secrets", "anthropic_api_key"),
     "ANTHROPIC_WORKSPACE_ID": ("secrets", "anthropic_workspace_id"),
     "OPENAI_API_KEY": ("secrets", "openai_api_key"),
