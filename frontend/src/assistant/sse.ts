@@ -10,6 +10,7 @@
  * and `onError` gets an ApiError with code `timeout` (Req 24.7).
  */
 import { ApiError, CSRF_HEADER, getAccessToken, readCsrfToken } from '../api/client';
+import { apiUrl } from '../api/origin';
 import type { AdvisorBrief, AdvisorRecommendation } from '../advisor/prefill';
 
 export const MESSAGES_PATH = '/api/assistant/messages';
@@ -245,7 +246,7 @@ export async function sendMessage(input: SendMessageInput, handlers: SendMessage
   try {
     let response: Response;
     try {
-      response = await fetch(MESSAGES_PATH, {
+      response = await fetch(apiUrl(MESSAGES_PATH), {
         method: 'POST',
         headers,
         body: JSON.stringify(body),

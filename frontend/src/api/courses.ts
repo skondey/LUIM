@@ -1,5 +1,9 @@
 import { ApiError, apiFetch, getAccessToken } from './client';
-import { normaliseCost, type RunSnapshot } from '../runs/runEvents';
+import { apiUrl } from './origin';
+import { normaliseCost, runEventsUrl, type RunSnapshot } from '../runs/runEvents';
+
+// Keep the event URL available from the course API module for existing callers.
+export { runEventsUrl };
 
 // Voice profiles live in ./voice; re-exported here for the course form.
 export { listVoices, type VoiceProfileSummary as VoiceSummary } from './voice';
@@ -125,20 +129,6 @@ export function approveRun(runId: string): Promise<ApproveRunResponse> {
   return apiFetch<ApproveRunResponse>(`/api/runs/${encodeURIComponent(runId)}/approve`, { method: 'POST' });
 }
 
-/**
- * WS /api/runs/{id}/events. Browsers cannot set headers on WebSocket, so the
- * access token goes in the `token` query param (what the backend reads).
- * Same origin as the page; the Vite dev proxy forwards /api with ws: true.
- */
-export function runEventsUrl(
-  runId: string,
-  token?: string | null,
-  location: Pick<Location, 'protocol' | 'host'> = window.location,
-): string {
-  const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const query = token ? `?token=${encodeURIComponent(token)}` : '';
-  return `${scheme}//${location.host}/api/runs/${encodeURIComponent(runId)}/events${query}`;
-}
 
 // ------------------------------------------------------------ course catalogue
 
@@ -439,7 +429,7 @@ export async function fetchCourseFileBlob(slug: string, path: string, signal?: A
   if (token) headers.set('Authorization', `Bearer ${token}`);
   let response: Response;
   try {
-    response = await fetch(courseFileUrl(slug, path), { headers, signal });
+    response = await fetch(apiUrl(courseFileUrl(slug, path)), { headers, signal });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ApiError(0, 'Could not reach the server. Check that the backend is running.');

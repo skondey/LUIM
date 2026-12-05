@@ -17,7 +17,15 @@ from collections.abc import Callable
 from luim.config.settings import Settings, get_settings
 from luim.utils.urls import mask_url
 
-__all__ = ["mask_url", "run"]
+__all__ = [
+    "check_pgvector",
+    "check_postgres",
+    "check_postgres_connectivity",
+    "check_redis",
+    "check_storage",
+    "mask_url",
+    "run",
+]
 
 TIMEOUT_SECONDS = 5
 
@@ -28,21 +36,38 @@ def _psycopg_url(url: str) -> str:
     return f"{scheme.split('+', 1)[0]}{sep}{rest}"
 
 
-def check_postgres(settings: Settings) -> str:
+def _connect_postgres(settings: Settings):
     import psycopg
 
-    with psycopg.connect(_psycopg_url(settings.database_url), connect_timeout=TIMEOUT_SECONDS) as conn:
+    return psycopg.connect(_psycopg_url(settings.database_url), connect_timeout=TIMEOUT_SECONDS)
+
+
+def check_postgres_connectivity(settings: Settings) -> str:
+    """Check that the configured PostgreSQL endpoint accepts a trivial query."""
+    with _connect_postgres(settings) as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT 1")
             if cur.fetchone() != (1,):
                 raise RuntimeError("SELECT 1 returned an unexpected result")
+    return "ok"
+
+
+def check_pgvector(settings: Settings) -> str:
+    """Check that the connected PostgreSQL database has the pgvector extension."""
+    with _connect_postgres(settings) as conn:
+        with conn.cursor() as cur:
             cur.execute("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
             row = cur.fetchone()
             if row is None:
-                raise RuntimeError(
-                    "pgvector extension not installed (run: CREATE EXTENSION IF NOT EXISTS vector;)"
-                )
-    return f"{mask_url(settings.database_url)} (pgvector {row[0]})"
+                raise RuntimeError("pgvector extension is not installed")
+    return "ok"
+
+
+def check_postgres(settings: Settings) -> str:
+    """Check PostgreSQL connectivity and pgvector for the standalone CLI."""
+    check_postgres_connectivity(settings)
+    check_pgvector(settings)
+    return f"{mask_url(settings.database_url)} (pgvector ready)"
 
 
 def check_redis(settings: Settings) -> str:

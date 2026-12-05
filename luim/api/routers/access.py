@@ -34,17 +34,18 @@ The account-state pages waive their own gate and every later one, so redirects
 never loop: ``/verify-pending`` waives MFA, verification and terms;
 ``/mfa/enrol`` waives MFA and terms; ``/legal/accept`` waives terms.
 
-Catalogue and Program_Builder lookups run only after the caller has passed
-authentication, account state and role (steps 1-7 of ``decide``), like the
-Gate. This answer only decides what the SPA renders: every API call the page
-makes is still enforced by the Gate.
+Catalogue lookups run only after the caller has passed
+authentication and account state, like the Gate. Customized-course creation uses
+its server-side verified-account policy and does not turn this rendering hint
+into authorization. This answer only decides what the SPA renders: every API
+call the page makes is still enforced by the Gate.
 
 The endpoint is public (``require(PUBLIC)``, declared in the policy registry):
 a missing, invalid or revoked token makes the caller anonymous.
 
-Integration hook: :func:`get_access_catalogue` answers course and
-Program_Builder lookups. The default is fail-closed: every slug is a catalogue
-course that needs its own Entitlement, and no Plan refs are known.
+Integration hook: :func:`get_access_catalogue` answers course lookups. The
+Program_Builder resolver remains available for catalogue integrations that need
+it, but customized-course creation does not require that entitlement.
 :func:`luim.api.main.create_app` overrides it with
 :class:`luim.api.catalogue.ConfigCatalogue` (Plan refs from ``billing.plans``).
 """
@@ -53,13 +54,14 @@ from __future__ import annotations
 
 import logging
 import re
+import uuid
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Annotated, Any, Protocol
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
@@ -75,6 +77,7 @@ from luim.access.decide import (
 from luim.access.gate import SERVICE_UNAVAILABLE, Gate, RequiredScope, get_gate, require
 from luim.access.model import ADMIN, AUTHOR, Deny, Policy, ResourceFacts, Scope, Subject
 from luim.access.registry import PUBLIC
+from luim.api.policies import COURSE_CREATION
 from luim.api.routers.courses import course_requirement as api_course_requirement
 
 logger = logging.getLogger(__name__)
@@ -172,8 +175,8 @@ STUDIO_PAGE = Policy(roles=frozenset({AUTHOR, ADMIN}), production=True)
 ADMIN_PAGE = Policy(roles=frozenset({ADMIN}))
 # Learner viewing: Entitlement for the course (Authors are not bypassed, Req 7.2, 7.9).
 COURSE_PAGE = Policy(entitlement=course_requirement)
-# New program: Program_Builder Entitlement for Learners; Authors/Admins by role (Req 7.3, 7.9).
-PROGRAM_BUILDER_PAGE = Policy(entitlement=program_builder_requirement, production=True)
+# New program: every verified, account-eligible role may create a customized course.
+PROGRAM_BUILDER_PAGE = COURSE_CREATION
 # Unknown routes: no role may open them (Req 7.8).
 DENY_ALL = Policy(roles=frozenset())
 
@@ -439,6 +442,16 @@ def check_route(subject: Subject, path: str, catalogue: AccessCatalogue, now: da
 
 CHECK_POLICY = PUBLIC  # anyone may ask; the answer reveals only the caller's own access
 _NO_STORE = {"Cache-Control": "no-store"}
+_SAFE_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+ACCESS_UNAVAILABLE_MESSAGE = "Access checks are temporarily unavailable."
+
+
+def _correlation_id(request: Request) -> str:
+    """Return the edge-assigned request id, or a fresh opaque id in isolated apps."""
+    request_id = getattr(getattr(request, "state", None), "request_id", None)
+    if isinstance(request_id, str) and _SAFE_REQUEST_ID.fullmatch(request_id):
+        return request_id
+    return uuid.uuid4().hex
 
 
 def _json(status_code: int, body: dict[str, Any]) -> JSONResponse:
@@ -448,6 +461,7 @@ def _json(status_code: int, body: dict[str, Any]) -> JSONResponse:
 @router.get("/check")
 async def check_access(
     route: Annotated[str, Query(min_length=1, max_length=MAX_ROUTE_CHARS)],
+    request: Request,
     subject: Subject = Depends(require(CHECK_POLICY)),
     catalogue: AccessCatalogue = Depends(get_access_catalogue),
     gate: Gate | None = Depends(get_gate),
@@ -456,12 +470,20 @@ async def check_access(
         path = normalise_route(route)
     except InvalidRouteError:
         return _json(422, {"error": INVALID_ROUTE})
-    now = gate.clock() if gate is not None else datetime.now(UTC)
+    request_id = _correlation_id(request)
     try:
+        now = gate.clock() if gate is not None else datetime.now(UTC)
         result = await run_in_threadpool(check_route, subject, path, catalogue, now)
     except Exception as exc:  # noqa: BLE001 - fail closed without revealing anything
-        logger.error("access check failed (%s); refusing", type(exc).__name__)
-        return _json(503, {"error": SERVICE_UNAVAILABLE})
+        logger.error("access check failed request_id=%s (%s); refusing", request_id, type(exc).__name__)
+        return _json(
+            503,
+            {
+                "error": SERVICE_UNAVAILABLE,
+                "message": ACCESS_UNAVAILABLE_MESSAGE,
+                "request_id": request_id,
+            },
+        )
     return _json(200, result.body())
 
 

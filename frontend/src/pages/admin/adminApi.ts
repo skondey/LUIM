@@ -1,4 +1,5 @@
 import { ApiError, apiFetch, getAccessToken } from '../../api/client';
+import { apiUrl } from '../../api/origin';
 
 /**
  * Typed calls to the Admin_Console API (luim/api/routers/admin.py, prefix `/api/admin`).
@@ -360,7 +361,7 @@ export async function downloadCostReport(month: string): Promise<void> {
   if (token) headers.set('Authorization', `Bearer ${token}`);
   let response: Response;
   try {
-    response = await fetch(`${BASE}/cost-reports/${encodeURIComponent(month)}/download`, {
+    response = await fetch(apiUrl(`${BASE}/cost-reports/${encodeURIComponent(month)}/download`), {
       method: 'GET',
       headers,
       credentials: 'include',

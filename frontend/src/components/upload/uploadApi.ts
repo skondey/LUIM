@@ -1,5 +1,6 @@
 /** Upload enrollment API (task 31.2). Backend: luim/api/routers/voice_upload.py */
 import { ApiError, apiFetch, getAccessToken } from '../../api/client';
+import { apiUrl } from '../../api/origin';
 
 export const ACCEPTED_EXTENSIONS = ['.mp4', '.m4a', '.mp3', '.wav', '.flac', '.ogg'];
 /** File picker filter; MP4 video is accepted (the audio track is extracted server-side). */
@@ -71,7 +72,7 @@ export function uploadRecording(
     form.append('consent_id', consentId);
     form.append('profile_name', profileName);
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/voice/enroll/upload');
+    xhr.open('POST', apiUrl('/api/voice/enroll/upload'));
     xhr.setRequestHeader('Accept', 'application/json');
     const token = getAccessToken();
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
@@ -102,7 +103,7 @@ export async function fetchClipAudioUrl(path: string, signal?: AbortSignal): Pro
   const headers = new Headers();
   const token = getAccessToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  const res = await fetch(path, { headers, signal });
+  const res = await fetch(apiUrl(path), { headers, signal });
   if (!res.ok) throw new ApiError(res.status, `Could not load clip audio (${res.status})`);
   return URL.createObjectURL(await res.blob());
 }

@@ -119,6 +119,18 @@ class OriginAllowlist:
         parsed = origin_of_url(url)
         return parsed is not None and parsed in self._entries
 
+    def allows_origin_or_referer(self, origins: Sequence[str], referers: Sequence[str]) -> bool:
+        """Validate the CSRF fallback: one exact Origin, or one exact Referer only when Origin is absent.
+
+        A duplicated, malformed, ``null`` or unallowlisted Origin is decisive and
+        cannot be rescued by Referer. This is deliberately stricter than ordinary
+        CORS response handling because it runs before a cookie-authenticated
+        state-changing handler.
+        """
+        if origins:
+            return len(origins) == 1 and self.allows(origins[0])
+        return len(referers) == 1 and self.allows_url(referers[0])
+
 
 def allowlist_from_config(config: Any) -> OriginAllowlist:
     """Build the allowlist from ``security.cors_origins`` (unset means no cross-origin access)."""

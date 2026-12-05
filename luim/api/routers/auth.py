@@ -103,7 +103,15 @@ from luim.api.auth import (
 from luim.api.deps import get_current_user, get_login_limiter, get_user_store
 from luim.security.audit import AuditEntry
 from luim.security.crypto import blind_index, normalise_email
-from luim.security.csrf import SESSION_COOKIE, clear_csrf_cookie_header, csrf_cookie_header, csrf_token_for
+from luim.security.csrf import (
+    HOST_COOKIE_PATH,
+    HOST_COOKIE_SAMESITE,
+    HOST_COOKIE_SECURE,
+    SESSION_COOKIE,
+    clear_csrf_cookie_header,
+    csrf_cookie_header,
+    csrf_token_for,
+)
 from luim.security.errors import FieldError, error_response
 from luim.security.ratelimit import InMemoryRateLimiter, RateLimiter, RateLimiterUnavailable
 from luim.security.validation import StrictModel, bounded_str
@@ -301,18 +309,42 @@ def _cookie_max_age(pair: TokenPair, sessions: SessionManager) -> int:
 
 
 def set_session_cookies(response: Response, pair: TokenPair, sessions: SessionManager, csrf_key: object | None) -> None:
-    """Refresh cookie (HttpOnly, Secure, SameSite=Strict, Path=/) plus the Session-bound CSRF cookie."""
+    """Set the host-only Strict refresh/CSRF cookie pair.
+
+    The refresh cookie is HttpOnly; the CSRF cookie is intentionally readable
+    by the SPA. No ``domain`` is ever supplied, so the ``__Host-`` prefix keeps
+    both cookies host-only. SameSite is deliberately fixed to Strict here and
+    is not inferred from the request Origin or a Vercel deployment URL.
+    """
     max_age = _cookie_max_age(pair, sessions)
     response.set_cookie(
-        REFRESH_COOKIE, pair.refresh_token, max_age=max_age, path="/", secure=True, httponly=True, samesite="strict"
+        REFRESH_COOKIE,
+        pair.refresh_token,
+        max_age=max_age,
+        path=HOST_COOKIE_PATH,
+        domain=None,
+        secure=HOST_COOKIE_SECURE,
+        httponly=True,
+        samesite=HOST_COOKIE_SAMESITE,
     )
     if csrf_key is not None:
-        response.headers.append("set-cookie", csrf_cookie_header(csrf_token_for(pair.session_id, csrf_key), max_age_s=max_age))
+        response.headers.append(
+            "set-cookie",
+            csrf_cookie_header(csrf_token_for(pair.session_id, csrf_key), max_age_s=max_age),
+        )
     response.headers["Cache-Control"] = "no-store"
 
 
 def clear_session_cookies(response: Response) -> None:
-    response.delete_cookie(REFRESH_COOKIE, path="/", secure=True, httponly=True, samesite="strict")
+    """Clear both host-only Strict cookies without changing their policy."""
+    response.delete_cookie(
+        REFRESH_COOKIE,
+        path=HOST_COOKIE_PATH,
+        domain=None,
+        secure=HOST_COOKIE_SECURE,
+        httponly=True,
+        samesite=HOST_COOKIE_SAMESITE,
+    )
     response.headers.append("set-cookie", clear_csrf_cookie_header())
 
 
@@ -462,9 +494,16 @@ async def register(
 @router.post("/verify", status_code=status.HTTP_204_NO_CONTENT)
 @policy(PUBLIC)
 async def verify_email(
-    body: TokenRequest, request: Request, service: AuthService = Depends(get_auth_service)
+    body: TokenRequest,
+    request: Request,
+    service: AuthService = Depends(get_auth_service),
+    limiter: RateLimiter = Depends(get_auth_rate_limiter),
+    limits: AuthRateLimits = Depends(get_auth_limits),
 ) -> Response:
     """Mark the address verified (Req 6.8); every invalid link gets the same 400 (Req 6.7)."""
+    # Token guesses are throttled before token consumption while preserving the
+    # same stable link-invalid response for every invalid link.
+    await _limit_ip(limiter, request, "verify", limits.endpoint_per_minute, ENDPOINT_WINDOW_S)
     try:
         await service.verify_email(body.token, client_ip(request))
     except LinkInvalid:

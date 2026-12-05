@@ -12,9 +12,11 @@ first matching step wins:
  7. Role not in ``policy.roles`` (Req 12.1, 12.3, 13.6): 403, audited.
  8. Owned resource missing, or owned by someone else (Req 12.2): 404 with one
     body for both cases. Admins may reach other users' objects (Req 12.1).
- 9. Role bypass (Req 7.9): Admin for everything, Author for production routes.
-10. Preview_Lesson (Req 7.10): allow.
-11. Entitlement (Req 7.2, 7.3, 7.12): allow if an Entitlement active at
+ 9. Verified customized-course creation: allow when the explicit policy
+    capability is set without an Entitlement resolver.
+10. Role bypass (Req 7.9): Admin for everything, Author for production routes.
+11. Preview_Lesson (Req 7.10): allow.
+12. Entitlement (Req 7.2, 7.3, 7.12): allow if an Entitlement active at
     ``facts.now`` covers the required scope, else 402 with the Plan ref (Req 7.4).
 """
 
@@ -77,13 +79,19 @@ def decide(subject: Subject | None, policy: Policy, facts: ResourceFacts) -> Dec
         if facts.owner_id != subject.user_id and subject.role != ADMIN:
             return Deny(404, NOT_FOUND)
 
-    # 9. Role bypass instead of Entitlement.
+    # 9. Verified customized-course creation is an explicit policy capability.
+    # It must not be combined with an Entitlement resolver: entitlement-backed
+    # routes remain subject to the checks below, including the Admin safeguards.
+    if policy.verified_course_creation and policy.entitlement is None:
+        return Allow("verified_course_creation")
+
+    # 10. Role bypass instead of Entitlement.
     if subject.role == ADMIN:
         return Allow("role_bypass")
     if subject.role == AUTHOR and policy.production:
         return Allow("role_bypass")
 
-    # 10. Preview_Lesson.
+    # 11. Preview_Lesson.
     if facts.is_preview:
         return Allow("preview")
 

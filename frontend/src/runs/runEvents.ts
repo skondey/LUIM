@@ -1,8 +1,21 @@
+import { wsUrl } from '../api/origin';
+
 /**
  * Pure state model for a course-generation run's live progress (Requirement 1.1).
  * RunPage feeds REST snapshots, WebSocket messages and connection changes through
- * `runReducer`; nothing here touches the network so it is easy to test.
+ * `runReducer`; the transport helpers below only construct the validated endpoint
+ * and first authentication frame.
  */
+
+/** Resolve the run-event endpoint against the configured backend WebSocket origin. */
+export function runEventsUrl(runId: string): string {
+  return wsUrl(`/api/runs/${encodeURIComponent(runId)}/events`);
+}
+
+/** Serialize the in-memory access token as the first WebSocket frame. */
+export function runEventsAuthMessage(accessToken: string): string {
+  return JSON.stringify({ token: accessToken });
+}
 
 export const PHASES = ['understand', 'scope_check', 'spec', 'execute', 'verify', 'deliver'] as const;
 export type Phase = (typeof PHASES)[number];

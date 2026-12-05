@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { READ_TIMEOUT_MS, withTimeout } from '../api/timeout';
+import { apiUrl } from '../api/origin';
 import { bundledDefault } from './bundled';
 import { PUBLIC_BRANDING_PATH } from './PublicBrandingProvider';
 import { parsePublicFields } from './snapshot';
@@ -18,7 +19,7 @@ export function useOrgProductName(): string {
   useEffect(() => {
     let live = true;
     withTimeout(READ_TIMEOUT_MS, (signal) =>
-      fetch(PUBLIC_BRANDING_PATH, { headers: { Accept: 'application/json' }, signal }),
+      fetch(apiUrl(PUBLIC_BRANDING_PATH), { headers: { Accept: 'application/json' }, signal }),
     )
       .then(async (response) => {
         if (!response.ok) return null;

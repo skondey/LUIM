@@ -4,6 +4,9 @@
 #
 # OPERATOR settings (no defaults; startup is refused and each missing one is named):
 #   app.public_base_url, email.smtp_host, email.smtp_port, email.from_address,
+#   SMTP_USERNAME / SMTP_PASSWORD when email.smtp_auth_required is true,
+#   or an explicitly approved email.no_mail_plan_approved plus written
+#   email.no_mail_plan_documentation when auth mail is intentionally disabled,
 #   billing.usd_per_credit, billing.monthly_caps_usd.per_user / .platform, billing.plans,
 #   legal.documents (terms, privacy and cookies), security.cors_origins,
 #   assistant.support.email, retention.financial_records, and Knowledge_Base content
@@ -24,3 +27,11 @@ video:
 
 budget:
   per_run_ceiling_usd: 50.0
+
+security:
+  # Exact transition origins; schema validation removes any trailing slash.
+  cors_origins:
+    - https://ddi-agent-ai.vercel.app
+    - https://ddi-agent-ai-git-main-skondey.vercel.app
+  # Strict is the default. Set security.cookie_samesite to none explicitly only after cross-site review.
+  cookie_samesite: strict

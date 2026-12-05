@@ -21,8 +21,9 @@ deployment needs:
   one, else 401. With ``LUIM_API_KEY_REQUIRED=true`` every ``/api/*`` request
   needs a valid key or a Bearer token. API keys are a gateway credential layered
   on top of JWT; they do not log a user in.
-* ``/health`` (liveness), ``/ready`` (Postgres, Redis, storage via
-  :mod:`luim.utils.healthcheck`; 503 if any fails), ``/metrics`` (Prometheus,
+* ``/health`` (liveness), ``/ready`` (strict configuration, Postgres/pgvector,
+  authenticated Redis, catalogue/plans/legal inputs, mail, and required workers;
+  503 if any fails), ``/metrics`` (Prometheus,
   only if ``prometheus-client`` is installed; set ``PROMETHEUS_MULTIPROC_DIR``
   under gunicorn so all workers are aggregated). Block ``/metrics`` at the
   reverse proxy: it is unauthenticated. The three probes declare the PUBLIC
@@ -45,6 +46,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import inspect
 import logging
 import math
 import os
@@ -59,7 +61,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from luim.access.registry import PUBLIC, enforce_route_policies, policy
-from luim.api.main import create_app, secure_asgi
+from luim.api.main import create_app, production_readiness_checks, secure_asgi
 from luim.config.env_names import read
 from luim.config.schema import AppConfig
 from luim.security.ratelimit import InMemoryRateLimiter
@@ -116,18 +118,13 @@ def _request_id(request: Request) -> str:
     return incoming if _SAFE_REQUEST_ID.match(incoming) else uuid.uuid4().hex
 
 
-def default_readiness_checks() -> list[ReadinessCheck]:
-    from luim.config.settings import get_settings
-    from luim.utils import healthcheck
+def default_readiness_checks(config: AppConfig | None = None) -> list[ReadinessCheck]:
+    """Build readiness checks from the active AppConfig without exposing its values."""
+    if config is None:
+        from luim.config.loader import get_config
 
-    def bind(fn: Callable[[Any], str]) -> Callable[[], str]:
-        return lambda: fn(get_settings())
-
-    return [
-        ("postgres", bind(healthcheck.check_postgres)),
-        ("redis", bind(healthcheck.check_redis)),
-        ("storage", bind(healthcheck.check_storage)),
-    ]
+        config = get_config()
+    return production_readiness_checks(config)
 
 
 class _Metrics:
@@ -260,14 +257,16 @@ def build_app(
     async def ready() -> JSONResponse:
         checks = app.state.readiness_checks
         if checks is None:
-            checks = app.state.readiness_checks = default_readiness_checks()
+            checks = app.state.readiness_checks = default_readiness_checks(app.state.config)
         results: dict[str, str] = {}
         for name, check in checks:
             try:
-                await run_in_threadpool(check)
+                result = await run_in_threadpool(check)
+                if inspect.isawaitable(result):
+                    await result
                 results[name] = "ok"
-            except Exception as exc:  # noqa: BLE001 - report, never raise
-                logger.warning("Readiness check %s failed: %s", name, exc)
+            except Exception:  # noqa: BLE001 - report only a safe status to callers
+                logger.warning("Readiness check %s failed", name)
                 results[name] = "fail"  # no exception text: it may contain hostnames
         ok = all(v == "ok" for v in results.values())
         return JSONResponse({"status": "ready" if ok else "not_ready", "checks": results}, status_code=200 if ok else 503)

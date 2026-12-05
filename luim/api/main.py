@@ -237,6 +237,128 @@ def _mark_docs_public(app: FastAPI) -> None:
             attach_policy(route, PUBLIC)
 
 
+ReadinessCheck = tuple[str, Callable[[], Any]]
+
+
+def _readiness_settings(config: AppConfig) -> Any:
+    from luim.config.settings import Settings
+
+    return Settings.from_config(config)
+
+
+def _check_strict_production_config(config: AppConfig) -> None:
+    """Fail readiness without returning any configured value."""
+    if config.profile == "prod" and config.strict_problems():
+        raise RuntimeError("strict production configuration is not ready")
+
+
+def _check_postgres(config: AppConfig) -> None:
+    from luim.utils import healthcheck
+
+    healthcheck.check_postgres_connectivity(_readiness_settings(config))
+
+
+def _check_pgvector(config: AppConfig) -> None:
+    from luim.utils import healthcheck
+
+    healthcheck.check_pgvector(_readiness_settings(config))
+
+
+def _check_redis(config: AppConfig) -> None:
+    from urllib.parse import urlsplit
+
+    from luim.utils import healthcheck
+
+    if config.profile == "prod":
+        try:
+            authenticated = urlsplit(config.redis.url).password is not None
+        except ValueError:
+            authenticated = False
+        if not authenticated:
+            raise RuntimeError("production Redis authentication is not configured")
+    # Redis.from_url uses the configured URL, including its password and TLS
+    # options. The probe returns no URL or server response to the caller.
+    healthcheck.check_redis(_readiness_settings(config))
+
+
+def _check_plans(config: AppConfig) -> None:
+    from luim.billing.plans import load_plans
+
+    if config.billing.plans is None:
+        raise RuntimeError("billing plans are not configured")
+    _valid, rejected = load_plans(config)
+    if rejected:
+        raise RuntimeError("billing plan inputs are invalid")
+
+
+def _check_catalogue(config: AppConfig) -> None:
+    # Construction exercises the same configured Plan-to-catalogue wiring used
+    # by the access routes. Database-backed catalogue rows are covered by the
+    # PostgreSQL probe and are deliberately not returned from readiness.
+    ConfigCatalogue.from_config(config)
+
+
+def _check_legal(config: AppConfig) -> None:
+    from datetime import date
+
+    from luim.assistant.kb import legal_entries
+    from luim.config.schema import LEGAL_DOCUMENT_TYPES, REPO_ROOT
+
+    documents = config.legal.documents
+    if not documents:
+        raise RuntimeError("legal documents are not configured")
+    entries, errors = legal_entries(documents, root=REPO_ROOT, today=date.today())
+    if errors or {entry.id.removeprefix("legal:") for entry in entries} != set(LEGAL_DOCUMENT_TYPES):
+        raise RuntimeError("legal document inputs are not ready")
+
+
+def _check_smtp(config: AppConfig) -> None:
+    if config.profile != "prod":
+        return
+    from luim.accounts.mailer import MailerUnavailable, build_mailer
+
+    if config.smtp_readiness_problems():
+        raise RuntimeError("production mail configuration is not ready")
+    try:
+        # Construction validates the approved SMTP/no-mail mode without sending
+        # mail or exposing a recipient, message body, credential, or connection.
+        build_mailer(config)
+    except (MailerUnavailable, ValueError) as exc:
+        raise RuntimeError("production mail configuration is not ready") from exc
+
+
+def _worker_required(config: AppConfig) -> bool:
+    return config.profile == "prod" or config.scripts.executor == "celery"
+
+
+def _check_worker(config: AppConfig) -> None:
+    if not _worker_required(config):
+        return
+    from luim.workers.celery_app import make_celery_app
+
+    worker_app = make_celery_app(config)
+    replies = worker_app.control.inspect(timeout=2.0).ping()
+    if not replies or not any(isinstance(reply, dict) and reply.get("ok") == "pong" for reply in replies.values()):
+        raise RuntimeError("no healthy worker responded")
+
+
+def production_readiness_checks(config: AppConfig) -> list[ReadinessCheck]:
+    """Return the safe, server-side checks required before production traffic."""
+    checks: list[ReadinessCheck] = [
+        ("config", lambda: _check_strict_production_config(config)),
+        ("postgres", lambda: _check_postgres(config)),
+        ("pgvector", lambda: _check_pgvector(config)),
+        ("redis", lambda: _check_redis(config)),
+        ("catalogue", lambda: _check_catalogue(config)),
+        ("plans", lambda: _check_plans(config)),
+        ("legal", lambda: _check_legal(config)),
+        ("smtp", lambda: _check_smtp(config)),
+    ]
+    if _worker_required(config):
+        checks.append(("worker", lambda: _check_worker(config)))
+    return checks
+
+
 def _media_access_dependency() -> Callable[..., Awaitable[media.MediaAccess]]:
     async def gate_media_access(conn: HTTPConnection, gate: Gate | None = Depends(get_gate)) -> media.MediaAccess:
         """The media routes' caller from the Access_Gate (anonymous on a bad token; 503 if the Gate fails)."""
@@ -417,6 +539,7 @@ __all__ = [
     "cors_origins",
     "create_app",
     "main",
+    "production_readiness_checks",
     "secure_asgi",
 ]
 

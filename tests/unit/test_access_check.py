@@ -294,7 +294,12 @@ def test_catalogue_failure_is_503() -> None:
     catalogue.error = ConnectionError("db down")
     resp = check(learner(), "/courses/docker", catalogue)
     assert resp.status_code == 503
-    assert resp.json() == {"error": "service_unavailable"}
+    assert resp.headers["cache-control"] == "no-store"
+    body = resp.json()
+    assert body["error"] == "service_unavailable"
+    assert body["message"] == "Access checks are temporarily unavailable."
+    assert body["request_id"]
+    assert "db down" not in resp.text
 
 
 def test_anonymous_constant_is_what_no_gate_yields() -> None:

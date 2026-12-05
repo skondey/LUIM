@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Assistant from './assistant/Assistant';
 import { AssistantProvider } from './assistant/AssistantContext';
+import { useAuth } from './auth/AuthContext';
 import RequireAccess from './auth/RequireAccess';
 import CookieBanner from './components/CookieBanner';
 import ConsentPage from './pages/ConsentPage';
@@ -11,6 +12,7 @@ import ProfilesPage from './pages/ProfilesPage';
 import RunPage from './pages/RunPage';
 import { accountRoutes } from './pages/account/routes';
 import { adminRoutes } from './pages/admin/routes';
+import LandingPage from './pages/landing/LandingPage';
 import { billingAccountRoutes, billingCatalogueRoutes } from './pages/billing/routes';
 import { legalRoutes } from './pages/legal/routes';
 import { privacyRoutes } from './pages/privacy/routes';
@@ -34,6 +36,10 @@ import SearchView from './views/search/SearchView';
 import SettingsView from './views/settings/SettingsView';
 
 export default function App() {
+  const { user, initializing } = useAuth();
+  // `/` is the public landing page for a signed-out visitor and the Home view for a signed-in user.
+  // While the session check runs, the Home route's access gate shows its loading state.
+  const signedOut = !initializing && user === null;
   return (
     <AssistantProvider>
       <ToastProvider>
@@ -45,6 +51,7 @@ export default function App() {
           <Route path="catalogue" element={<CatalogueRoute />} />
           {/* Public_Pages: no RequireAccess, and their own branding provider (Req 26.1). */}
           <Route element={<PublicLayout />}>
+            {signedOut && <Route index element={<LandingPage />} />}
             {publicAuthRoutes}
             {legalRoutes}
             {billingCatalogueRoutes}
@@ -57,7 +64,7 @@ export default function App() {
           </Route>
           {/* Every signed-in route is a child of the Dashboard_Shell, which runs RequireAccess around the page. */}
           <Route element={<DashboardShell />}>
-            <Route index element={<HomeView />} />
+            {!signedOut && <Route index element={<HomeView />} />}
             <Route path="courses/new" element={<CreateView />} />
             <Route path="courses" element={<MyLearningView />} />
             <Route path="courses/:slug" element={<CourseOutlineView />} />

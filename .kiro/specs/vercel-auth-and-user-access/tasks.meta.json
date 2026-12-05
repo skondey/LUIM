@@ -1,0 +1,510 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create the validated frontend origin resolver in `frontend/src/api/origin.ts`": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395991816
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396000213
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396670545
+      }
+    ],
+    "1.3 Route every frontend HTTP request through the origin resolver": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395991871
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796397106569
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796398293170
+      }
+    ],
+    "1.5 Implement the configured WebSocket URL and first-message access-token flow": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395991944
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796397106705
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796398293272
+      }
+    ],
+    "1.7 Classify access-check transport failures in `frontend/src/auth/RequireAccess.tsx`": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395991985
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796398559866
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796399007585
+      }
+    ],
+    "1.9 Checkpoint: frontend transport and access-gate tests pass": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992027
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796399012177
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796400019270
+      }
+    ],
+    "2.1 Add public frontend environment declarations and Vercel build configuration": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992067
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396000294
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396670653
+      }
+    ],
+    "2.2 Add production build validation and CI wiring": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992137
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796397106767
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796398293369
+      }
+    ],
+    "2.4 Checkpoint: frontend production build is locally reproducible": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992186
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796399012275
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796400019417
+      }
+    ],
+    "3.1 Configure the two confirmed Vercel origins through the backend configuration contract": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992225
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396000406
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396670743
+      }
+    ],
+    "3.3 Preserve and explicitly validate cookie and CSRF policy in `luim/security/csrf.py`, `luim/security/origins.py`, and auth cookie helpers": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992262
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796397106824
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796398293438
+      }
+    ],
+    "3.5 Enforce backend WebSocket Origin validation and first-message authentication in `luim/api/routers/runs.py`": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992304
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796397106916
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796398293509
+      }
+    ],
+    "3.7 Harden `/api/access/check` failure diagnostics and route normalization": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992349
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796397106996
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796398557336
+      }
+    ],
+    "3.10 Checkpoint: backend origin, CSRF, WebSocket, and access-check tests pass": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992389
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796399012362
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796400019538
+      }
+    ],
+    "4.1 Make signup, verification, sign-in, refresh, sign-out, and reset readiness explicit": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992430
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396000471
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396670808
+      }
+    ],
+    "4.4 Permit every verified user to create customized courses through server-side policy": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992494
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396000531
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396670880
+      }
+    ],
+    "4.8 Add first-admin bootstrap documentation and non-secret automation": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992537
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796397107066
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796398557418
+      }
+    ],
+    "4.11 Checkpoint: auth, bootstrap, policy, and ownership tests pass": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992579
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796399012422
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796400019696
+      }
+    ],
+    "5.1 Create an external-services host stack artifact": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992617
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396000613
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396841412
+      }
+    ],
+    "5.2 Add the provider-neutral deployment contract and adapter template": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992655
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396000670
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396841509
+      }
+    ],
+    "5.3 Add static deployment-artifact validation tests": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992694
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396845835
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796397101513
+      }
+    ],
+    "5.4 Wire production readiness for required external dependencies": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992730
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796397107165
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796398557512
+      }
+    ],
+    "5.6 Checkpoint: provider-neutral artifacts validate without deployment credentials": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992766
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796399012486
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796400094583
+      }
+    ],
+    "6.1 Create a server-side Supabase verification utility": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992802
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396000728
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396841581
+      }
+    ],
+    "6.3 Create ordered migration and backup guards for the external database": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992846
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396000781
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396841662
+      }
+    ],
+    "6.5 [BLOCKED/MANUAL] Provision and validate operator-owned Supabase, Redis, and object-storage resources": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992896
+      }
+    ],
+    "6.6 Checkpoint: migration and rollback automation is ready for operator execution": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992961
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796400097528
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796401742449
+      }
+    ],
+    "7.1 Add the deployed browser verification suite in `frontend/e2e/auth-access.spec.ts`": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395992999
+      }
+    ],
+    "7.3 Add the final deployment checklist and evidence template": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395993037
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396000836
+      },
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796396841752
+      }
+    ],
+    "7.4 [BLOCKED/MANUAL] Execute the deployed auth, access, security, migration, and rollback verification matrix": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395993078
+      }
+    ],
+    "7.5 Final checkpoint: deployment evidence is complete and safe to approve": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796395993117
+      }
+    ],
+    "1. Implement the frontend production API and WebSocket origin contract": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796400019328
+      }
+    ],
+    "2. Add Vercel frontend build and runtime configuration without creating a backend proxy": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796400019459
+      }
+    ],
+    "3. Enforce exact-origin CORS, cookie, CSRF, WebSocket, and access-check behavior in FastAPI": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796400019596
+      }
+    ],
+    "4. Prepare public auth readiness, first-admin bootstrap, and verified-user course authorization": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796400019746
+      }
+    ],
+    "5. Create provider-neutral one-host deployment artifacts": [
+      {
+        "executionId": "005c1b6b-d43c-4f09-928e-eaa2fc11654f",
+        "chatSessionId": "sess_2d2238ef-4bb1-4df8-8673-0035a9f7bc75",
+        "timestamp": 1796400094634
+      }
+    ]
+  }
+}

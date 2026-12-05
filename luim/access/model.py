@@ -125,6 +125,10 @@ class Policy:
     :class:`ResourceFacts`; ``decide()`` only checks whether they are set and
     never calls them. ``production`` marks voice studio, course production and
     course editing functions, which Authors reach by role (Req 7.9).
+    ``verified_course_creation`` marks a customized-course creation policy that
+    any verified, otherwise eligible role may use. It is intentionally separate
+    from ``production`` so learner access is not widened for studio editing or
+    entitlement-backed course viewing.
     """
 
     public: bool = False
@@ -132,6 +136,7 @@ class Policy:
     entitlement: Callable[..., Any] | None = field(default=None, compare=False)
     owner: Callable[..., Any] | None = field(default=None, compare=False)
     production: bool = False
+    verified_course_creation: bool = False
     allow_unverified: bool = False
     allow_terms_pending: bool = False
     allow_mfa_pending: bool = False

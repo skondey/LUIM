@@ -11,6 +11,7 @@ import {
   initialRunState,
   parseServerMessage,
   phaseStatus,
+  runEventsAuthMessage,
   runReducer,
   type PhaseStatus,
 } from '../runs/runEvents';
@@ -86,8 +87,10 @@ export default function RunPage() {
         return;
       }
       dispatch({ type: 'connection', state: attempt === 0 ? 'connecting' : 'reconnecting' });
-      socket = new WebSocket(runEventsUrl(id, token));
+      socket = new WebSocket(runEventsUrl(id));
       socket.onopen = () => {
+        // The backend waits for this first frame within its existing auth timeout.
+        socket?.send(runEventsAuthMessage(token));
         attempt = 0;
         dispatch({ type: 'connection', state: 'open' });
       };

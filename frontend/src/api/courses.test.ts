@@ -33,20 +33,12 @@ function res(status: number, body: unknown) {
 }
 
 describe('runEventsUrl', () => {
-  it('uses ws:// on http pages and passes the token as a query param', () => {
-    expect(runEventsUrl('abc', 't/k+n', { protocol: 'http:', host: 'localhost:5173' })).toBe(
-      'ws://localhost:5173/api/runs/abc/events?token=t%2Fk%2Bn',
-    );
+  it('uses the development WebSocket scheme without token query parameters', () => {
+    expect(runEventsUrl('abc')).toBe(`ws://${window.location.host}/api/runs/abc/events`);
   });
 
-  it('uses wss:// on https pages and omits an empty token', () => {
-    expect(runEventsUrl('a b', null, { protocol: 'https:', host: 'ddi.example.com' })).toBe(
-      'wss://ddi.example.com/api/runs/a%20b/events',
-    );
-  });
-
-  it('defaults to window.location', () => {
-    expect(runEventsUrl('r1', 'x')).toBe(`ws://${window.location.host}/api/runs/r1/events?token=x`);
+  it('encodes the run id and keeps credentials out of the URL', () => {
+    expect(runEventsUrl('a b')).toBe(`ws://${window.location.host}/api/runs/a%20b/events`);
   });
 });
 

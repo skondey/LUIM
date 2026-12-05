@@ -1,6 +1,6 @@
 """Course endpoints (task 28.1, Req 1.1).
 
-* ``POST /api/courses/generate`` (admin/lecturer) - validates the request,
+* ``POST /api/courses/generate`` (verified account) - validates the request,
   records a ``queued`` run (owner = caller) in the checkpoint store, hands it to
   the :class:`~luim.api.launcher.RunLauncher` and returns 202 with the run id.
   ``mode``: ``plan`` (= ``plan-only``), ``auto`` or ``review``. ``cost_cap``
@@ -56,10 +56,11 @@
   course's other lessons are unaffected.
 
 Access (paid-access task 7.17; Req 7.2, 7.8, 7.9): every route declares a
-Policy. Generating, listing, status, metadata and editing are
-:data:`~luim.api.policies.STUDIO` (Authors and Admins). The course document
-and its files are :data:`COURSE_CONTENT`: an Entitlement for the course
-(Plan ref from the catalogue for 402), with the Author/Admin role bypass.
+Policy. Customized-course creation uses the verified-account policy; listing,
+status, metadata and editing remain :data:`~luim.api.policies.STUDIO` (Authors
+and Admins). The course document and its files are :data:`COURSE_CONTENT`: an
+Entitlement for the course (Plan ref from the catalogue for 402), with the
+Author/Admin role bypass.
 
 Slugs must match :data:`SLUG_PATTERN` (lower-case letters, digits, single
 hyphens), so a slug can never contain ``/``, ``\\`` or ``..`` and storage keys
@@ -105,7 +106,7 @@ from luim.api.deps import (
     require_user,
 )
 from luim.api.launcher import RunLauncher, RunRequest
-from luim.api.policies import STUDIO
+from luim.api.policies import COURSE_CREATION, STUDIO
 from luim.api.routers.runs import course_slug_of, run_summary, visible_runs
 from luim.api.routers.voice_verification import PROVIDER_VOICE_ID_PATTERN
 from luim.assessment.learner_view import strip_answer_fields
@@ -406,7 +407,7 @@ async def _owned_provider_profile(voice: VoiceChoice, user: AuthUser, repos: Voi
 @router.post("/generate", status_code=status.HTTP_202_ACCEPTED)
 async def generate_course(
     body: GenerateRequest,
-    user: AuthUser = Depends(require_user(STUDIO)),
+    user: AuthUser = Depends(require_user(COURSE_CREATION)),
     config: AppConfig = Depends(get_config),
     repos: VoiceRepos = Depends(get_repos),
     state_manager: StateManager = Depends(get_state_manager),

@@ -1,4 +1,5 @@
 import { ApiError, apiFetch, getAccessToken } from '../../api/client';
+import { apiUrl } from '../../api/origin';
 
 /**
  * Typed calls for the privacy routes (luim/api/routers/privacy.py, prefix `/api/privacy`).
@@ -132,7 +133,7 @@ export async function downloadExport(id: string): Promise<void> {
   if (token) headers.set('Authorization', `Bearer ${token}`);
   let response: Response;
   try {
-    response = await fetch(`${BASE}/exports/${encodeURIComponent(id)}/download`, {
+    response = await fetch(apiUrl(`${BASE}/exports/${encodeURIComponent(id)}/download`), {
       method: 'GET',
       headers,
       credentials: 'include',

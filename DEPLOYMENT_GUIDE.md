@@ -25,6 +25,8 @@ The sections below cover the single-VPS stack in `docker-compose.prod.yml`.
 | `docker-compose.monitoring.yml`, `monitoring/` | Prometheus, Alertmanager, Grafana dashboard and alerts |
 | `scripts/backup.sh`, `scripts/restore.sh`, `scripts/backup.ps1` | Database + storage backups |
 | `scripts/ops/verify_encryption.sh` | TLS/HSTS check, raw-read check of the LUKS volume, restic repository check |
+| `docs/deployment/first-admin.md` | First-admin bootstrap, audit verification, MFA enrollment, and one-time secret cleanup |
+
 
 ## Deployment order
 
@@ -54,7 +56,7 @@ cp .env.production.example .env.production && chmod 600 .env.production   # fill
 dc up -d --build
 dc exec api alembic upgrade 0010                 # not head: see "Database migrations"
 dc exec api luim security migrate-pii
-dc exec api luim admin bootstrap --email <admin-email>
+dc exec api luim admin bootstrap --email kondey@desertdiamondinc.com
 curl -fsS https://<your-domain>/health
 ```
 
@@ -296,13 +298,17 @@ The application no longer reads or writes `users.email`: accounts are looked up 
 
 ## Bootstrap the first Admin
 
+Follow the [first-admin runbook](docs/deployment/first-admin.md) for the complete procedure. The confirmed first-admin email is `kondey@desertdiamondinc.com`.
+
+Use the existing CLI from the API container:
+
 ```bash
-dc exec api luim admin bootstrap --email <admin-email>
+dc exec api luim admin bootstrap --email kondey@desertdiamondinc.com
 ```
 
-The command prompts for the password (hidden, asked twice), applies the password policy and breach check, and creates the Admin only when no active Admin exists. Enrol MFA at the first sign-in.
+The command accepts the email only. It does not accept a password argument. It prompts for the password interactively with hidden input and confirmation, applies the password policy and breach check, and creates the Admin only when no active Admin exists. The check, insert, and `auth.bootstrap_admin` audit entry are committed as one transaction. Verify the audit entry and hash chain, then enroll MFA before normal signed-in access.
 
-Alternative without a shell: set `auth.bootstrap_admin_email` in the config and `BOOTSTRAP_ADMIN_PASSWORD` in `.env.production`, start the stack once, then remove both and restart.
+Use startup configuration only for an isolated one-time start when an interactive shell is unavailable. Set `auth.bootstrap_admin_email` to the confirmed address and provide `BOOTSTRAP_ADMIN_PASSWORD` through the backend secret manager, never through a `VITE_*` variable. After successful creation and verification, remove both the startup email and password secret before the next production restart. Do not print, commit, or include either value in deployment output.
 
 ## Stripe webhook
 

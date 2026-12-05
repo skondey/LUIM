@@ -2,11 +2,11 @@
 
 * :class:`Mailer` is the one interface the mail jobs (:mod:`luim.workers.auth_mail`)
   use. :class:`SmtpMailer` sends through ``email.smtp_host`` / ``email.smtp_port``
-  as ``email.from_address`` with the optional ``SMTP_USERNAME`` / ``SMTP_PASSWORD``
-  secrets (implicit TLS on port 465, otherwise STARTTLS, which is required unless
-  ``require_tls=False``). :class:`FakeMailer` keeps messages in memory for tests.
-  :class:`ConsoleMailer` writes whole messages to a stream for local development
-  only: :func:`build_mailer` never returns it in the prod profile.
+  as ``email.from_address`` with optional server-side ``SMTP_USERNAME`` /
+  ``SMTP_PASSWORD`` secrets (implicit TLS on port 465, otherwise STARTTLS).
+  :class:`FakeMailer` keeps messages in memory for tests. :class:`ConsoleMailer`
+  reports only masked metadata in local development, and :class:`NoMailMailer`
+  is available only for an explicitly approved no-mail plan.
 * Templates are plain text files under ``luim/templates/email/``: the first line
   is ``Subject: ...``, then a blank line, then the body. Placeholders use
   :class:`string.Template` syntax (``$app_name``, ``$link`` ...); a missing value is
@@ -43,6 +43,7 @@ __all__ = [
     "MailMessage",
     "Mailer",
     "MailerUnavailable",
+    "NoMailMailer",
     "SmtpMailer",
     "build_mailer",
     "mask_address",
@@ -150,12 +151,20 @@ class FakeMailer:
             return [m for m in self.outbox if m.to == address]
 
 
-class ConsoleMailer:
-    """Writes every message to ``stream`` (default stderr). Local development only.
+class NoMailMailer:
+    """Explicit local/no-mail sink that never emits a body, link, or token."""
 
-    The written text includes links with live tokens, so this must never run in
-    production (:func:`build_mailer` refuses it there). It does not go through
-    ``logging``, so the messages do not reach log files or shippers.
+    async def send(self, _message: MailMessage) -> None:
+        # Deliberately do not log the message. Its body may contain a one-time token.
+        return None
+
+
+class ConsoleMailer:
+    """Safe development sink that reports mail metadata without message bodies.
+
+    Authentication messages contain single-use links. The old console behavior
+    printed those links, which made local logs a credential transport. This sink
+    therefore keeps only a masked recipient and a static subject.
     """
 
     def __init__(self, stream: TextIO | None = None) -> None:
@@ -165,9 +174,9 @@ class ConsoleMailer:
     async def send(self, message: MailMessage) -> None:
         out = self.stream if self.stream is not None else sys.stderr
         text = (
-            "----- email (ConsoleMailer, development only) -----\n"
-            f"To: {message.to}\nSubject: {message.subject}\n\n{message.body}\n"
-            "----- end of email -----\n"
+            "----- email metadata (development only; body suppressed) -----\n"
+            f"To: {mask_address(message.to)}\nSubject: {message.subject}\n"
+            "----- end email metadata -----\n"
         )
         with self._lock:
             out.write(text)
@@ -208,6 +217,10 @@ class SmtpMailer:
             raise MailerUnavailable("email.smtp_host, email.smtp_port and email.from_address must be set")
         username = config.secrets.smtp_username
         password = config.secrets.smtp_password
+        if (username is None) != (password is None):
+            raise MailerUnavailable("SMTP_USERNAME and SMTP_PASSWORD must be supplied together")
+        if section.smtp_auth_required and (username is None or password is None):
+            raise MailerUnavailable("SMTP credentials are required by email.smtp_auth_required")
         return cls(
             section.smtp_host,
             section.smtp_port,
@@ -260,11 +273,29 @@ class SmtpMailer:
 
 
 def build_mailer(config: AppConfig, *, stream: TextIO | None = None) -> Mailer:
-    """SMTP when ``email.*`` is configured; ConsoleMailer outside prod; otherwise refuse."""
+    """Build the configured SMTP mailer or an explicitly approved no-mail sink.
+
+    Production never falls back to a console sink. The no-mail path requires
+    both the approval flag and written plan text in ``email`` configuration.
+    """
     section = config.email
-    if section.smtp_host and section.smtp_port and section.from_address:
+    any_smtp_setting = any((section.smtp_host, section.smtp_port, section.from_address))
+    complete_smtp = all((section.smtp_host, section.smtp_port, section.from_address))
+    if section.no_mail_plan_approved:
+        if any_smtp_setting:
+            raise MailerUnavailable("email.no_mail_plan_* cannot be combined with SMTP settings")
+        if not section.no_mail_plan_documentation:
+            raise MailerUnavailable("email.no_mail_plan_documentation is required for the no-mail plan")
+        return NoMailMailer()
+    if section.no_mail_plan_documentation:
+        raise MailerUnavailable("email.no_mail_plan_documentation requires email.no_mail_plan_approved")
+    if any_smtp_setting and not complete_smtp:
+        raise MailerUnavailable("email.smtp_host, email.smtp_port and email.from_address must be set together")
+    if complete_smtp:
         return SmtpMailer.from_config(config)
     if config.profile == "prod":
-        raise MailerUnavailable("outgoing mail is not configured (email.smtp_host / smtp_port / from_address)")
-    logger.warning("email.* is not configured: auth mail is written to the console (development only)")
+        raise MailerUnavailable(
+            "production auth mail is not ready; configure SMTP or an approved no-mail plan"
+        )
+    logger.warning("email.* is not configured: auth mail metadata is written to the console (development only)")
     return ConsoleMailer(stream)

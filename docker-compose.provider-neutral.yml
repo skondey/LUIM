@@ -1,0 +1,199 @@
+# Provider-neutral one-host deployment for external managed services.
+#
+# Required operator inputs are supplied through the host environment or an operator-owned
+# env file (for example: docker compose --env-file .env.production -f
+# docker-compose.provider-neutral.yml up -d --build). This stack deliberately does not
+# create PostgreSQL or Redis containers. DATABASE_URL must target Supabase PostgreSQL and
+# REDIS_URL must target authenticated managed Redis.
+#
+# Durable application files must use the configured S3-compatible object-storage adapter.
+# /app/storage and /tmp/luim-storage are explicit tmpfs scratch space only; they are not
+# backups and must not be used as durable application storage.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: luim:${LUIM_IMAGE_TAG:-latest}
+  env_file:
+    - ${LUIM_ENV_FILE:-.env.production}
+  environment: &app-environment
+    LUIM_PROFILE: prod
+    ENVIRONMENT: production
+    DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL to the Supabase PostgreSQL connection}
+    REDIS_URL: ${REDIS_URL:?set REDIS_URL to the managed Redis connection}
+    # The application storage adapter is external and durable. Never change this to local
+    # for this stack: the local paths below are intentionally ephemeral scratch space.
+    STORAGE_BACKEND: s3
+    STORAGE_PATH: /tmp/luim-storage
+    S3_ENDPOINT: ${S3_ENDPOINT:?set S3_ENDPOINT to the durable object-storage endpoint}
+    S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET to the durable object-storage bucket}
+    S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in the operator secret scope}
+    S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in the operator secret scope}
+    PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL to the canonical HTTPS frontend origin}
+    LUIM__SECURITY__CORS_ORIGINS: ${LUIM__SECURITY__CORS_ORIGINS:?set the exact credentialed frontend origins}
+    JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+    SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
+    LUIM_SIGNING_KEY: ${LUIM_SIGNING_KEY:?set LUIM_SIGNING_KEY}
+    LUIM_DATA_KEK: ${LUIM_DATA_KEK:?set LUIM_DATA_KEK}
+    LUIM_INDEX_KEY: ${LUIM_INDEX_KEY:?set LUIM_INDEX_KEY}
+    STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?set STRIPE_SECRET_KEY}
+    STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:?set STRIPE_WEBHOOK_SECRET}
+    GUNICORN_TIMEOUT: ${GUNICORN_TIMEOUT:-300}
+    CELERY_CONCURRENCY: ${CELERY_CONCURRENCY:-2}
+    PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
+  # The image declares /app/storage as a VOLUME. Explicit tmpfs mounts override that
+  # application path so an anonymous Docker volume cannot be mistaken for durable data.
+  tmpfs:
+    - /app/storage:rw,noexec,nosuid,size=512m
+    - /tmp/luim-storage:rw,noexec,nosuid,size=512m
+  restart: unless-stopped
+  logging: *logging
+  security_opt:
+    - no-new-privileges:true
+  networks:
+    - private
+    - egress
+
+services:
+  api:
+    <<: *app
+    environment:
+      <<: *app-environment
+      FORWARDED_ALLOW_IPS: "*"
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-4}
+    networks:
+      - ingress
+      - private
+      - egress
+    healthcheck:
+      # /health is liveness; /ready gates ingress on external dependency readiness.
+      test:
+        - CMD-SHELL
+        - >-
+          python -c "import urllib.request; raise SystemExit(urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4).status != 200)"
+          && python -c "import urllib.request; raise SystemExit(urllib.request.urlopen('http://127.0.0.1:8080/ready', timeout=4).status != 200)"
+      interval: 30s
+      timeout: 10s
+      start_period: 45s
+      retries: 5
+      
+  worker:
+    <<: *app
+    command:
+      - celery
+      - -A
+      - luim.workers.celery_app
+      - worker
+      - --loglevel=INFO
+      - --concurrency=${CELERY_CONCURRENCY:-2}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - celery -A luim.workers.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10 >/dev/null
+      interval: 60s
+      timeout: 20s
+      start_period: 60s
+      retries: 3
+
+  # Exactly one active beat process is required. Do not scale this service horizontally.
+  beat:
+    <<: *app
+    command:
+      - celery
+      - -A
+      - luim.workers.celery_app
+      - beat
+      - --loglevel=INFO
+      - --schedule=/tmp/celerybeat-schedule
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 512m
+    healthcheck:
+      # The schedule database is runtime state only and is intentionally not persisted.
+      test: ["CMD-SHELL", "ls /tmp/celerybeat-schedule* >/dev/null 2>&1"]
+      interval: 60s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: luim-frontend:${LUIM_IMAGE_TAG:-latest}
+    networks:
+      - ingress
+    restart: unless-stopped
+    logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  # The only public listener. Caddy's reverse_proxy preserves HTTP Upgrade/Connection
+  # headers, so /api/runs/{id}/events remains available as a WSS upgrade over HTTPS.
+  caddy:
+    image: caddy:2.8-alpine
+    environment:
+      LUIM_DOMAIN: ${LUIM_DOMAIN:?set LUIM_DOMAIN to the public HTTPS hostname}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL for certificate operations}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # These named volumes retain TLS state across container replacement. They are
+      # ingress state, not application object storage; back them up per the provider plan.
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - ingress
+    depends_on:
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2019/config/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+networks:
+  # Only ingress has a host-published listener. API, worker, and beat have no ports.
+  ingress:
+    name: luim-provider-ingress
+  # Service-to-service traffic is isolated from the host and never published.
+  private:
+    name: luim-provider-private
+    internal: true
+  # Outbound-only attachment for Supabase, managed Redis, object storage, and providers.
+  # No service port is published from this network.
+  egress:
+    name: luim-provider-egress
+
+volumes:
+  caddy_data:
+    name: luim-provider-caddy-data
+  caddy_config:
+    name: luim-provider-caddy-config

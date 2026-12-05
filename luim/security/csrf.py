@@ -59,6 +59,9 @@ __all__ = [
     "CSRF_HEADER",
     "CSRFMiddleware",
     "DEFAULT_EXEMPT_PATHS",
+    "HOST_COOKIE_PATH",
+    "HOST_COOKIE_SAMESITE",
+    "HOST_COOKIE_SECURE",
     "SESSION_COOKIE",
     "STATE_CHANGING_METHODS",
     "clear_csrf_cookie_header",
@@ -73,6 +76,12 @@ logger = logging.getLogger(__name__)
 CSRF_COOKIE = "__Host-ddi_csrf"
 CSRF_HEADER = "X-CSRF-Token"
 SESSION_COOKIE = "__Host-ddi_rt"
+# The __Host- prefix requires Secure, Path=/ and no Domain. Keep these values
+# centralized so auth helpers cannot silently turn the default topology into a
+# cross-site cookie deployment (including for *.vercel.app origins).
+HOST_COOKIE_PATH = "/"
+HOST_COOKIE_SECURE = True
+HOST_COOKIE_SAMESITE = "strict"
 CSRF_ERROR_CODE = "csrf_failed"
 STATE_CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 DEFAULT_EXEMPT_PATHS = frozenset({"/api/billing/webhook"})
@@ -108,17 +117,35 @@ def verify_csrf_token(token: object, sid: object, key: bytes | str | object) -> 
     return hmac.compare_digest(token.encode("utf-8"), expected.encode("utf-8"))
 
 
+def _cookie_token(value: object) -> str:
+    """Validate a value before placing it in a raw Set-Cookie header."""
+    if not isinstance(value, str) or not value or any(ch in value for ch in ";,\r\n"):
+        raise ValueError("CSRF cookie value must be a non-empty cookie-safe string")
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value):
+        raise ValueError("CSRF cookie value must not contain control characters")
+    return value
+
+
 def csrf_cookie_header(token: str, *, max_age_s: int | None = None) -> str:
-    """``Set-Cookie`` value for the CSRF cookie (readable by the SPA, so not HttpOnly)."""
-    parts = [f"{CSRF_COOKIE}={token}", "Path=/", "Secure", "SameSite=Strict"]
+    """Set the host-only, readable, Strict CSRF cookie without a Domain attribute."""
+    token = _cookie_token(token)
+    parts = [
+        f"{CSRF_COOKIE}={token}",
+        f"Path={HOST_COOKIE_PATH}",
+        "Secure",
+        "SameSite=Strict",
+    ]
     if max_age_s is not None:
         parts.append(f"Max-Age={int(max_age_s)}")
     return "; ".join(parts)
 
 
 def clear_csrf_cookie_header() -> str:
-    """``Set-Cookie`` value that deletes the CSRF cookie (sign-out, Session revoked)."""
-    return f"{CSRF_COOKIE}=; Path=/; Secure; SameSite=Strict; Max-Age=0"
+    """Delete the host-only, readable, Strict CSRF cookie."""
+    return (
+        f"{CSRF_COOKIE}=; Path={HOST_COOKIE_PATH}; Secure; "
+        "SameSite=Strict; Max-Age=0"
+    )
 
 
 def parse_cookies(scope: Scope) -> dict[str, str]:
@@ -194,12 +221,13 @@ class CSRFMiddleware:
         return verify_csrf_token(header_token, sid, self._key)
 
     def _origin_ok(self, scope: Scope) -> bool:
-        origins = header_values(scope, b"origin")
-        if origins:
-            # Origin present: it alone decides ('null' or duplicates fail, no Referer fallback).
-            return len(origins) == 1 and self.allowlist.allows(origins[0])
-        referers = header_values(scope, b"referer")
-        return len(referers) == 1 and self.allowlist.allows_url(referers[0])
+        # The allowlist owns the exact Origin/Referer fallback policy. In
+        # particular, a malformed or duplicated Origin must not fall through
+        # to a trustworthy-looking Referer.
+        return self.allowlist.allows_origin_or_referer(
+            header_values(scope, b"origin"),
+            header_values(scope, b"referer"),
+        )
 
 
 async def _send_csrf_failed(send: Send) -> None:

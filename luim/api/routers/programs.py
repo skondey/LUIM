@@ -29,11 +29,12 @@ route                                    behaviour
 ``POST /api/programs/{run_id}/decline``  paused run: cancel and settle (Req 11.10).
 =======================================  ===========================================================
 
-Access: estimate, start and approve need an active Program_Builder Entitlement
-(:data:`PROGRAM_BUILDER`, 402 without, Req 7.3; Authors and Admins by role).
-Reading and declining are :data:`~luim.api.policies.SIGNED_IN`, so a Learner
-whose Entitlement lapsed can still see and stop a paused run. Runs are owner
-filtered: another user's run answers the same 404 as an unknown one (Req 11.7).
+Access: verified, account-eligible users may create customized courses through
+this router. Credit balance, metering, caps, and the server-side creation policy
+remain authoritative. Reading and declining are :data:`~luim.api.policies.SIGNED_IN`,
+so a user whose creation eligibility lapses can still see and stop a paused run.
+Runs are owner filtered: another user's run answers the same 404 as an unknown one
+(Req 11.7).
 Program_Builder runs run in ``auto`` mode and narrate with the stock voice.
 """
 
@@ -54,7 +55,7 @@ from luim.access.model import Policy, Scope
 from luim.api.auth import AuthUser
 from luim.api.deps import get_config, get_run_launcher, get_state_manager, require_user
 from luim.api.launcher import RunLauncher
-from luim.api.policies import SIGNED_IN
+from luim.api.policies import COURSE_CREATION, SIGNED_IN
 from luim.api.routers.courses import HTTP_422, GenerateRequest, ProgramRunRequest
 from luim.api.routers.runs import completed_phases, run_summary, visible_run
 from luim.billing.caps import CapRefused
@@ -98,8 +99,9 @@ def program_builder_requirement(conn: HTTPConnection) -> RequiredScope:
     return RequiredScope(Scope.program_builder())
 
 
-# Req 7.3: an active Program_Builder Entitlement; Authors and Admins by role (Req 7.9).
-PROGRAM_BUILDER = Policy(entitlement=program_builder_requirement, production=True)
+# Verified, account-eligible users may start customized courses. Credit balance,
+# metering, caps and the configured run policy remain authoritative below.
+PROGRAM_BUILDER = COURSE_CREATION
 PROGRAM_VIEW = SIGNED_IN  # owner-filtered in the route
 
 

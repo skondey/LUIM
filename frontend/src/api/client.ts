@@ -13,6 +13,7 @@
  *   it), stores the new access token and retries the request once. When refresh
  *   fails the token is cleared and `onSessionExpired` listeners are notified.
  */
+import { apiUrl } from './origin';
 
 export const CSRF_COOKIE = '__Host-ddi_csrf';
 export const CSRF_HEADER = 'X-CSRF-Token';
@@ -235,7 +236,10 @@ async function send(path: string, init: RequestInit, token: string | null): Prom
     headers.set('Content-Type', 'application/json');
   }
   try {
-    return await fetch(path, { ...init, headers, credentials: 'include' });
+    // Production API requests resolve against the configured backend. Keep
+    // non-API paths usable for the client's transport-level test doubles.
+    const url = path.startsWith('/api/') ? apiUrl(path) : path;
+    return await fetch(url, { ...init, headers, credentials: 'include' });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ApiError(0, 'Could not reach the server. Check that the backend is running.');

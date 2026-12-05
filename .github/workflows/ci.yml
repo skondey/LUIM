@@ -103,6 +103,10 @@ jobs:
     defaults:
       run:
         working-directory: frontend
+    env:
+      # Non-secret contract values keep the production build validation credential-free.
+      VITE_API_BASE_URL: https://api.ci.example
+      VITE_API_WS_URL: wss://api.ci.example
     steps:
       - uses: actions/checkout@v4.2.2
       - uses: actions/setup-node@v4.1.0
@@ -113,12 +117,8 @@ jobs:
       - run: npm ci
       - name: vitest
         run: npx vitest --run
-      - name: tsc
-        run: npx tsc --noEmit
-      - name: build
-        run: npx vite build
-      - name: Built asset origins (no external origins, relative resources only)
-        run: node ../scripts/check-built-origins.mjs
+      - name: frontend validation (typecheck, production build, bundle scans)
+        run: npm run ci:validate
       - name: No Cloudflare challenge reference in the build
         run: |
           test -d dist || { echo "::error::frontend/dist was not produced"; exit 1; }

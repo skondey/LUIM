@@ -32,6 +32,7 @@ from pydantic_core import PydanticCustomError
 
 Profile = Literal["dev", "test", "prod"]
 Mode = Literal["auto", "review", "plan-only"]
+CookieSameSite = Literal["strict", "none"]
 LLMProvider = Literal["anthropic", "openai", "azure"]
 LLMParam = Literal["temperature", "response_format", "top_p", "max_tokens"]
 VoiceProvider = Literal["elevenlabs", "cartesia", "xtts", "f5tts", "playht"]
@@ -1021,13 +1022,26 @@ class AccessSection(StrictModel):
 
 
 class EmailSection(StrictModel):
-    """Outgoing mail. OPERATOR: all three. Secrets: SMTP_USERNAME, SMTP_PASSWORD."""
+    """Outgoing mail and the explicit no-mail readiness plan.
+
+    SMTP credentials are server-only values from :class:`SecretsSection`. A
+    production deployment may omit SMTP only when an operator has enabled the
+    no-mail plan and supplied its written approval/documentation. That plan is
+    deliberately a configuration escape hatch, not a source of verification
+    links: the no-mail sink never emits message bodies or tokens.
+    """
 
     smtp_host: str | None = Field(default=None, min_length=1, max_length=253)
     smtp_port: Annotated[int | None, bounded("email.smtp_port", 1, 65535, integer=True, optional=True)] = None
     from_address: Annotated[str | None, email_address("email.from_address")] = None
+    # SMTP relays using username/password must opt in explicitly. IP-authenticated
+    # relays remain supported when both credentials are absent.
+    smtp_auth_required: bool = False
+    # True only with an operator-approved written local/no-mail verification plan.
+    no_mail_plan_approved: bool = False
+    no_mail_plan_documentation: str | None = Field(default=None, min_length=1, max_length=2000)
     # True: STARTTLS (or implicit TLS on 465) is required. False lets a local catcher such as Mailpit
-    # receive mail without TLS. Development only; strict checks refuse it in prod.
+    # receive mail without TLS. Development only; strict checks refuse it for configured SMTP in prod.
     require_tls: bool = True
 
 
@@ -1268,6 +1282,10 @@ _ORIGIN_MESSAGE = (
     "security.cors_origins entries must be exact origins (http(s)://host[:port] "
     "with no path, trailing slash, wildcard or credentials)"
 )
+_COOKIE_SAMESITE_MESSAGE = (
+    "security.cookie_samesite must be 'strict' by default; set it explicitly to 'none' "
+    "only for an approved cross-site deployment"
+)
 
 
 def _is_origin(value: object) -> bool:
@@ -1290,23 +1308,37 @@ def _is_origin(value: object) -> bool:
 
 
 class SecuritySection(StrictModel):
-    """Edge security (headers, CORS, body limits)."""
+    """Edge security (headers, CORS, body limits and cookie policy)."""
 
-    # OPERATOR (prod): exact allowed origins. Never '*'.
+    # OPERATOR (prod): exact allowed origins. Never '*'. A trailing slash is normalized away.
     cors_origins: list[str] | None = None
+    # Strict is the safe default. None is permitted only when explicitly configured by the operator.
+    cookie_samesite: CookieSameSite = "strict"
     max_body_mb: Annotated[float, bounded("security.max_body_mb", 0, 100, unit=" MB", lo_exclusive=True)] = 1.0
     voice_upload_max_mb: Annotated[float, bounded("security.voice_upload_max_mb", 1, 4000, unit=" MB")] = 200.0
 
-    @field_validator("cors_origins")
+    @field_validator("cors_origins", mode="before")
     @classmethod
-    def _origins(cls, v: list[str] | None) -> list[str] | None:
+    def _origins(cls, v: object) -> object:
         if v is None:
             return None
-        if not all(_is_origin(origin) for origin in v):
+        if not isinstance(v, list):
             raise PydanticCustomError("config_origin", _ORIGIN_MESSAGE)
-        if len(set(v)) != len(v):
+        normalized = [origin.strip().rstrip("/") if isinstance(origin, str) else origin for origin in v]
+        if not all(_is_origin(origin) for origin in normalized):
+            raise PydanticCustomError("config_origin", _ORIGIN_MESSAGE)
+        if len(set(normalized)) != len(normalized):
             raise ValueError("security.cors_origins entries must be unique")
-        return v
+        return normalized
+
+    @field_validator("cookie_samesite", mode="before")
+    @classmethod
+    def _samesite(cls, v: object) -> object:
+        if isinstance(v, str):
+            normalized = v.strip().lower()
+            if normalized in {"strict", "none"}:
+                return normalized
+        raise PydanticCustomError("config_cookie_samesite", _COOKIE_SAMESITE_MESSAGE)
 
 
 # ===================================================== branding and learning
@@ -1503,9 +1535,52 @@ class AppConfig(StrictModel):
         if self.billing.provider == "fake":
             # The fake client confirms payments that never happened.
             problems.append("billing.provider 'fake' is a development stub; production must use stripe")
-        if not self.email.require_tls:
-            problems.append("email.require_tls is false; production mail must use STARTTLS")
+        problems.extend(self.smtp_readiness_problems())
         problems.extend(self.operator_problems())
+        return problems
+
+    def smtp_readiness_problems(self) -> list[str]:
+        """Return safe, value-free problems for the auth mail readiness contract."""
+        section = self.email
+        configured = (section.smtp_host, section.smtp_port, section.from_address)
+        any_smtp_setting = any(value is not None for value in configured)
+        complete_smtp = all(value is not None for value in configured)
+        has_username = self.secrets.smtp_username is not None
+        has_password = self.secrets.smtp_password is not None
+        has_credentials = has_username or has_password
+        problems: list[str] = []
+
+        if not any_smtp_setting:
+            if section.no_mail_plan_approved and section.no_mail_plan_documentation:
+                return problems
+            problems.extend(
+                [
+                    "email.smtp_host is not set (required for production auth mail)",
+                    "email.smtp_port is not set (required for production auth mail)",
+                    "email.from_address is not set (required for production auth mail)",
+                    "email.no_mail_plan_approved and email.no_mail_plan_documentation are required "
+                    "when production auth mail is intentionally disabled",
+                ]
+            )
+            return problems
+
+        if section.no_mail_plan_approved or section.no_mail_plan_documentation:
+            problems.append("email.no_mail_plan_* cannot be combined with SMTP settings")
+        if not complete_smtp:
+            if section.smtp_host is None:
+                problems.append("email.smtp_host is not set (required for production auth mail)")
+            if section.smtp_port is None:
+                problems.append("email.smtp_port is not set (required for production auth mail)")
+            if section.from_address is None:
+                problems.append("email.from_address is not set (required for production auth mail)")
+            return problems
+
+        if has_credentials and not (has_username and has_password):
+            problems.append("SMTP_USERNAME and SMTP_PASSWORD must be supplied together")
+        if section.smtp_auth_required and not (has_username and has_password):
+            problems.append("SMTP_USERNAME and SMTP_PASSWORD are required by email.smtp_auth_required")
+        if not section.require_tls:
+            problems.append("email.require_tls is false; production mail must use STARTTLS")
         return problems
 
     def operator_problems(self, root: Path = REPO_ROOT) -> list[str]:
@@ -1522,9 +1597,6 @@ class AppConfig(StrictModel):
                 missing.append(setting)
 
         need("app.public_base_url", self.app.public_base_url)
-        need("email.smtp_host", self.email.smtp_host)
-        need("email.smtp_port", self.email.smtp_port)
-        need("email.from_address", self.email.from_address)
         need("billing.usd_per_credit", self.billing.usd_per_credit)
         need("billing.monthly_caps_usd.per_user", self.billing.monthly_caps_usd.per_user)
         need("billing.monthly_caps_usd.platform", self.billing.monthly_caps_usd.platform)

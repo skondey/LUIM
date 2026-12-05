@@ -22,6 +22,37 @@ Off-site copies matter: a backup on the same VPS does not survive losing the VPS
 
 Windows/local Docker Desktop: `powershell -ExecutionPolicy Bypass -File scripts\backup.ps1`.
 
+## Production migration guard
+
+Production schema and PII migrations must run through the guarded wrapper, not as three independent shell commands:
+
+```bash
+scripts/migrate_external.sh --backup-marker backups/.migration-backup-complete
+# or, when the operator has verified the backups interactively:
+scripts/migrate_external.sh --confirm-backup
+```
+
+A marker is accepted only when it is a local, non-secret file containing all of
+these statements:
+
+```text
+backup_complete=true
+database_backup=<verified database backup identifier>
+object_storage_backup=<verified object-storage backup identifier>
+encryption_keys_external=true
+```
+
+Create the marker only after both backups are complete and verified. Keep
+`LUIM_DATA_KEK`, `LUIM_INDEX_KEY`, signing keys, database credentials, and
+provider credentials in a separate protected secret store. Never place those
+keys in the marker or in a database/object-storage backup.
+
+The wrapper runs exactly this sequence and stops on the first failure:
+
+1. `alembic upgrade 0010`
+2. `luim security migrate-pii`
+3. `alembic upgrade head`
+
 ## Restore
 
 ```bash
@@ -29,7 +60,17 @@ scripts/restore.sh                    # lists available stamps
 scripts/restore.sh 20250101T031500Z   # asks you to type 'restore'
 ```
 
-The script verifies checksums, stops `api`/`worker`, runs `pg_restore --clean --if-exists`, replaces the storage volume contents, starts the services and runs `alembic upgrade head`. With `RCLONE_REMOTE` set it fetches missing files from off-site first.
+The script verifies checksums, stops `api`/`worker`, runs `pg_restore --clean --if-exists`, and replaces the storage volume contents. It is a local restore helper, not an automatic migration rollback. Use it only with an application image and configuration known to be compatible with the restored database; do not blindly run `alembic downgrade` against an incompatible migration. For production migration rollback, follow the guidance below.
+
+## Production migration rollback
+
+1. Stop new traffic and workers as needed, preserve logs, and keep the migration failure evidence.
+2. Restore the previous immutable API/frontend image and its compatible configuration. Restore encryption keys and other secrets from the separate protected secret store, never from the database or object-storage backup.
+3. If the migration is backward-compatible, run the compatible application version and verify `/health`, `/ready`, authentication, access checks, course ownership, and WebSocket behavior.
+4. If the migration is not backward-compatible, restore the pre-migration database and object-storage backups, or use a reviewed forward-fix migration. Do not guess at or blindly run `alembic downgrade`.
+5. Start exactly one beat instance, verify worker queue behavior, and reopen traffic only after the health/readiness and application checks pass.
+
+A restored database or object-storage backup without the matching encryption keys is not a complete recovery. Record the image digest, configuration version, migration revision, backup identifiers, restore result, and verification evidence.
 
 ## Disaster recovery (new VPS)
 

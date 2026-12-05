@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { READ_TIMEOUT_MS, withTimeout } from '../api/timeout';
+import { apiUrl } from '../api/origin';
 import { applyBranding } from './apply';
 import { bundledDefault } from './bundled';
 import { BrandingContext, contextFrom, useBranding, type BrandingStatus } from './brandingContext';
@@ -48,7 +49,7 @@ export function PublicBrandingProvider({ children }: { children: ReactNode }) {
       const headers: Record<string, string> = { Accept: 'application/json' };
       if (etagRef.current !== null && fieldsRef.current !== null) headers['If-None-Match'] = etagRef.current;
       const response = await withTimeout(READ_TIMEOUT_MS, (signal) =>
-        fetch(PUBLIC_BRANDING_PATH, { headers, signal }),
+        fetch(apiUrl(PUBLIC_BRANDING_PATH), { headers, signal }),
       );
       if (!current()) return;
       if (response.status === 304 && fieldsRef.current !== null) {

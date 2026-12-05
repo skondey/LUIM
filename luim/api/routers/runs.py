@@ -53,6 +53,7 @@ from luim.config.schema import AppConfig
 from luim.models.base import utc_now
 from luim.models.run import GenerationRun
 from luim.orchestrator.state_manager import StateManager, StateStoreError
+from luim.security.origins import OriginAllowlist, header_values
 
 logger = logging.getLogger(__name__)
 
@@ -221,26 +222,30 @@ async def approve_run(
 # ============================================================== websocket
 
 
-async def _ws_user(websocket: WebSocket, token: str | None, gate: Gate | None) -> AuthUser | None:
-    """The caller if the Access_Gate allows :data:`RUN_VIEW`, else ``None`` (closed with 4401)."""
+def _ws_origin_allowed(websocket: WebSocket, config: AppConfig) -> bool:
+    """Return whether the handshake has one exact configured frontend Origin."""
+    origins = config.security.cors_origins
+    configured = origins if origins is not None else config.api.cors_origins
+    request_origins = header_values(websocket.scope, b"origin")
+    return len(request_origins) == 1 and OriginAllowlist(configured).allows(request_origins[0])
+
+
+async def _ws_user(websocket: WebSocket, gate: Gate | None) -> AuthUser | None:
+    """Authenticate the first WebSocket message with a short-lived access token."""
     if gate is None:
         logger.error("no access gate configured; refusing run events")
         return None
-    if gate.dev_subject is not None:  # api.auth.disabled (development only)
-        subject = gate.dev_subject
-    else:
-        if not token:
-            try:
-                message = await asyncio.wait_for(websocket.receive_json(), timeout=WS_AUTH_TIMEOUT_SECONDS)
-            except (TimeoutError, ValueError, KeyError):
-                return None
-            token = message.get("token") if isinstance(message, dict) else None
-            if not isinstance(token, str) or not token:
-                return None
-        try:
-            subject = await gate.authenticate(token)
-        except (TokenInvalid, GateUnavailable):
-            return None
+    try:
+        message = await asyncio.wait_for(websocket.receive_json(), timeout=WS_AUTH_TIMEOUT_SECONDS)
+    except (TimeoutError, ValueError, KeyError):
+        return None
+    token = message.get("token") if isinstance(message, dict) else None
+    if not isinstance(token, str) or not token:
+        return None
+    try:
+        subject = await gate.authenticate(token)
+    except (TokenInvalid, GateUnavailable):
+        return None
     if isinstance(decide(subject, RUN_VIEW, ResourceFacts(now=gate.clock())), Deny):
         return None
     return user_from_subject(subject)
@@ -256,14 +261,23 @@ async def _close(websocket: WebSocket, code: int, detail: str) -> None:
 async def run_events(
     websocket: WebSocket,
     run_id: str,
-    token: str | None = Query(None, max_length=4096),
     config: AppConfig = Depends(get_config),
     state_manager: StateManager = Depends(get_state_manager),
     gate: Gate | None = Depends(get_gate),
 ) -> None:
+    # Validate the browser Origin before accepting the upgrade. A query token is
+    # never an authentication channel, so reject it without exposing its value.
+    query_keys = {key.casefold() for key in websocket.query_params.keys()}
+    query_token = bool(query_keys & {"token", "access_token", "refresh_token"})
+    if not _ws_origin_allowed(websocket, config):
+        await websocket.close(code=4403)
+        return
+    if query_token:
+        await websocket.close(code=4401)
+        return
     await websocket.accept()
     try:
-        user = await _ws_user(websocket, token, gate)
+        user = await _ws_user(websocket, gate)
         if user is None:
             await _close(websocket, 4401, "not authenticated")
             return

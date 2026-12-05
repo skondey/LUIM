@@ -62,6 +62,7 @@ DEFAULT_CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 # Flat env vars kept for compatibility with .env / docker-compose / the old Settings.
 FLAT_ENV_MAP: dict[str, tuple[str, ...]] = {
     "ENVIRONMENT": ("app", "environment"),
+    "PUBLIC_BASE_URL": ("app", "public_base_url"),
     "LOG_LEVEL": ("app", "log_level"),
     "DATABASE_URL": ("database", "url"),
     "REDIS_URL": ("redis", "url"),
@@ -86,6 +87,8 @@ FLAT_ENV_MAP: dict[str, tuple[str, ...]] = {
     "LUIM_WEBHOOK_SECRET": ("secrets", "ddi_webhook_secret"),
     "SLACK_WEBHOOK_URL": ("secrets", "slack_webhook_url"),
     "JWT_SECRET": ("secrets", "jwt_secret"),  # API auth (task 28.2)
+    "CORS_ORIGINS": ("security", "cors_origins"),
+    "COOKIE_SAMESITE": ("security", "cookie_samesite"),
     # Paid access platform secrets (paid-access-security-and-assistant task 1.2).
     "STRIPE_SECRET_KEY": ("secrets", "stripe_secret_key"),
     "STRIPE_WEBHOOK_SECRET": ("secrets", "stripe_webhook_secret"),
@@ -180,7 +183,15 @@ def env_layer(env: Mapping[str, str]) -> dict[str, Any]:
     for name, path in FLAT_ENV_MAP.items():
         value = upper.get(name)
         if value is not None and value.strip() != "":
-            _set_path(layer, path, value.strip())
+            text = value.strip()
+            if name == "CORS_ORIGINS":
+                parsed = _parse_env_value(text)
+                text = (
+                    parsed
+                    if isinstance(parsed, list)
+                    else [item.strip() for item in text.split(",") if item.strip()]
+                )
+            _set_path(layer, path, text)
     nested = sorted((k, v) for k, v in upper.items() if k.startswith(ENV_PREFIX))
     for name, value in nested:
         parts = tuple(p.lower() for p in name[len(ENV_PREFIX):].split(ENV_SEPARATOR))
