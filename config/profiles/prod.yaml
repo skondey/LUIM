@@ -31,7 +31,6 @@ budget:
 security:
   # Exact transition origins; schema validation removes any trailing slash.
   cors_origins:
-    - https://ddi-agent-ai.vercel.app
-    - https://ddi-agent-ai-git-main-skondey.vercel.app
+    - https://luim.io
   # Strict is the default. Set security.cookie_samesite to none explicitly only after cross-site review.
   cookie_samesite: strict

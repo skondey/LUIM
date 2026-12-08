@@ -41,16 +41,20 @@ Complete this table before production approval. Unresolved values remain `BLOCKE
 
 ## 2. Origins and CORS allowlist
 
-### Confirmed Vercel transition origins
+### Canonical LUIM frontend origin
 
-These are the two confirmed exact CORS origins. Configuration must omit trailing slashes:
+The canonical production frontend is:
 
-1. `https://ddi-agent-ai.vercel.app`
-2. `https://ddi-agent-ai-git-main-skondey.vercel.app`
+1. `https://luim.io`
 
-**Status:** `CONFIRMED` as repository/operator decisions. The list is not evidence that either Vercel deployment is the canonical production frontend or that Vercel can run the backend workload.
+The backend API and WebSocket origins are:
 
-The backend must allow only these exact origins during the transition. Do not use `*`, suffix matching, scheme substitution, a path-bearing value, or a `null` origin for credentialed requests. The canonical frontend origin is a separate operator input and must not be invented from this list.
+- `https://api.luim.io`
+- `wss://api.luim.io`
+
+Configuration must omit trailing slashes. Vercel preview domains may be added separately when preview deployments need API access.
+
+**Status:** `OPERATOR-SELECTED`; verify DNS, TLS, and deployment ownership before production approval.
 
 ### Origin checks
 

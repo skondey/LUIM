@@ -58,7 +58,7 @@ At your DNS provider create an **A record** `api.example.com → <vps-ip>` (plus
 
 ```bash
 alias dc='docker compose --env-file .env.production -f docker-compose.prod.yml'
-export LUIM_DOMAIN=api.example.com       # same value as in .env.production
+export LUIM_DOMAIN=api.luim.io       # same value as in .env.production
 dc up -d --build
 dc ps                                   # all services healthy
 dc exec api alembic upgrade head        # database migrations
